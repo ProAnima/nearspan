@@ -78,7 +78,9 @@ jobs:
           git diff --exit-code -- lib/l10n
           test "$(tr -d '[:space:]' < build/untranslated_messages.json)" = "{}"
       - run: flutter analyze
-      - run: flutter test
+      # The layout sweep (tag sweep) runs before a release, not here: on a
+      # runner it outlasts the job (see app/test/layout_sweep_test.dart).
+      - run: flutter test --exclude-tags sweep
 
   hygiene:
     name: Repository hygiene

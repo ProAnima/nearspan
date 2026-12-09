@@ -11,10 +11,10 @@ flutter test --exclude-tags screenshots   # the quick suite; a plain `flutter te
 flutter build windows --release
 ```
 
-Every screen and state at ten window widths (320 px to the default window), at 100, 130 and 200 % text and in all six languages, with the real Windows fonts; it fails on any overflow:
+Every screen and state at ten window widths (320 px to the default window), at 100, 130 and 200 % text and in all six languages, with the real Windows fonts; it fails on any overflow. CI leaves it out (tag `sweep`: on a runner it takes longer than the job may), so run it before every release:
 
 ```powershell
-flutter test --tags screenshots test/layout_sweep_test.dart
+flutter test test/layout_sweep_test.dart
 ```
 
 Screenshots of every screen in all six languages with the real Windows fonts (for checking the layout by eye, C11):

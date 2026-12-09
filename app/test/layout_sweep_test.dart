@@ -1,10 +1,11 @@
 // Walks every screen and state at many window widths, text scales and in
 // all six languages, with the real Windows fonts, and fails on any overflow
 // (requirement T3: "font scaling up to 200 % without clipping"; T6: "no
-// clipped text anywhere"). Needs the Windows fonts, so run explicitly:
+// clipped text anywhere"). Needs the Windows fonts and takes minutes here
+// (far longer on a CI runner), so CI leaves it out; run it before a release:
 //
-//   flutter test --tags screenshots test/layout_sweep_test.dart
-@Tags(['screenshots'])
+//   flutter test test/layout_sweep_test.dart
+@Tags(['screenshots', 'sweep'])
 library;
 
 import 'dart:io';
