@@ -2,7 +2,7 @@
 
 Each `## [X.Y.Z]` section becomes that version's release notes (packaging/release.ps1) and the text the app shows next to "Install".
 
-## [Unreleased]
+## [0.3.0] - 2026-12-10
 
 - **Sets from your relay can hold apps.** A relay can now send programs and Android apps in its rule sets (for example, apps that should not see a VPN on Android, and browsers that should stay in it). Nearspan asks for them with the `rule-set-apps` feature, so older relays and clients are not affected.
 - **The ProAnima look.** Nearspan now looks the way the ProAnima brand describes it: the new Nearspan icon (two networks joined through a cyan core) for the app, the installer and the Android launcher, the dark Graphite colours with a cyan accent, and the brand's colours for every state. The tray icon is the one-colour mark with a coloured dot for the state, drawn dark on a light taskbar and light on a dark one.

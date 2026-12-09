@@ -7,10 +7,10 @@
 library;
 
 /// SemVer of this release.
-const appVersion = '0.2.0';
+const appVersion = '0.3.0';
 
 /// Build number: the part after "+" in pubspec.yaml, Android's versionCode.
-const appBuild = 16;
+const appBuild = 17;
 
 /// The product's name. Never translated or declined (ProAnima Brand,
 /// `l10n-names`).
