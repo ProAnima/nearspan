@@ -525,7 +525,7 @@
   },
   {
    "name": "github.com/miekg/dns",
-   "version": "v1.1.72",
+   "version": "v1.1.74",
    "files": [
     {
      "name": "LICENSE",
