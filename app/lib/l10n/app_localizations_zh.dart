@@ -1,0 +1,1458 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Chinese (`zh`).
+class AppLocalizationsZh extends AppLocalizations {
+  AppLocalizationsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get appTitle => 'Nearspan';
+
+  @override
+  String get navHome => '首页';
+
+  @override
+  String get navDevices => '设备';
+
+  @override
+  String get navExceptions => '例外';
+
+  @override
+  String get navActivity => '日志';
+
+  @override
+  String get navSettings => '设置';
+
+  @override
+  String get stateProtected => '已保护';
+
+  @override
+  String statePrimarySub(String route) {
+    return '主线路 · $route';
+  }
+
+  @override
+  String get stateReserve => '已保护 · 备用';
+
+  @override
+  String stateReserveSub(String route, int minutes) {
+    return '$route · 主线路已中断 $minutes 分钟 — 正在检测';
+  }
+
+  @override
+  String get stateReconnecting => '正在重新连接…';
+
+  @override
+  String stateReconnectingSub(int attempt, int seconds) {
+    return '第 $attempt 次尝试 · $seconds 秒后重试';
+  }
+
+  @override
+  String get stateStarting => '正在连接…';
+
+  @override
+  String get stateStartingSub => '正在检测线路';
+
+  @override
+  String get stateStartingNow => '正在启动 VPN';
+
+  @override
+  String get statePinned => '已保护 · 手动';
+
+  @override
+  String statePinnedSub(String route) {
+    return '已固定线路 $route';
+  }
+
+  @override
+  String get stateOff => '未连接';
+
+  @override
+  String get stateOffSub => '点击连接';
+
+  @override
+  String get connect => '连接';
+
+  @override
+  String get disconnect => '断开';
+
+  @override
+  String get routesTitle => '线路';
+
+  @override
+  String get routesAuto => '自动 · 按优先级';
+
+  @override
+  String get routesPinnedHint => '已手动固定';
+
+  @override
+  String get routeActive => '使用中';
+
+  @override
+  String get routeReady => '就绪';
+
+  @override
+  String get routeDown => '不可用';
+
+  @override
+  String get routeChecking => '检测中';
+
+  @override
+  String get routeIdle => '空闲';
+
+  @override
+  String get routePin => '固定';
+
+  @override
+  String get routeUnpin => '恢复自动';
+
+  @override
+  String latencyMs(int ms) {
+    return '$ms 毫秒';
+  }
+
+  @override
+  String get statVpn => '经 VPN';
+
+  @override
+  String get statDirect => '直连';
+
+  @override
+  String get statMesh => '设备之间';
+
+  @override
+  String get statWindow => '最近 24 小时';
+
+  @override
+  String get quickAddTitle => '让网站或应用直连';
+
+  @override
+  String get quickAddHint => '域名、链接、IP 或应用 (.exe)';
+
+  @override
+  String get add => '添加';
+
+  @override
+  String ruleAdded(String value, String action) {
+    return '完成：$value → $action';
+  }
+
+  @override
+  String get recentEvents => '最近事件';
+
+  @override
+  String get openActivity => '打开日志';
+
+  @override
+  String get noEvents => '目前一切正常';
+
+  @override
+  String eventSwitched(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get eventAllDown => '所有线路均无响应 — 正在重新连接';
+
+  @override
+  String get eventRefresh => '正在从服务器更新设置';
+
+  @override
+  String get eventNetwork => '网络已变化 — 重新检测线路';
+
+  @override
+  String get coreNotRunningTitle => 'Nearspan 服务未运行';
+
+  @override
+  String get coreNotRunningBody => '应用无法连接到客户端核心。请启动 Nearspan 服务并稍等几秒。';
+
+  @override
+  String get exceptionsSubtitle => '哪些流量不走 VPN。其余流量自动受保护。';
+
+  @override
+  String get smartFieldLabel => '添加例外';
+
+  @override
+  String get smartFieldHint => '粘贴链接、域名、IP 或应用名称';
+
+  @override
+  String get detectedEmpty => '类型会自动识别：网站、IP 或应用';
+
+  @override
+  String detectedSite(String value) {
+    return '网站 $value 及其所有子域名';
+  }
+
+  @override
+  String detectedIp(String value) {
+    return 'IP 地址或子网 $value';
+  }
+
+  @override
+  String detectedApp(String value) {
+    return '应用 $value';
+  }
+
+  @override
+  String get detectedNothing => '看起来不是网站、IP 或应用';
+
+  @override
+  String get actionDirect => '直连';
+
+  @override
+  String get actionProxy => '经 VPN';
+
+  @override
+  String get actionBlock => '阻止';
+
+  @override
+  String get presetsTitle => '规则集';
+
+  @override
+  String get appBypassTitle => '不走 VPN 的应用';
+
+  @override
+  String get appBypassBody => '有些应用发现 VPN 后会拒绝工作。在这里选择的应用使用普通网络，不会察觉 VPN。';
+
+  @override
+  String get appBypassPick => '选择应用';
+
+  @override
+  String get appBypassSearch => '搜索应用';
+
+  @override
+  String presetCount(int count) {
+    return '$count 个地址';
+  }
+
+  @override
+  String get setsEmpty =>
+      '规则集是一组网站、地址和应用，统一采用一种操作：直连、通过 VPN 或拦截。目前还没有规则集：新建一个，或导入规则集文件。';
+
+  @override
+  String get setNew => '新建规则集';
+
+  @override
+  String get setImport => '导入';
+
+  @override
+  String get setImportFiles => '导入文件';
+
+  @override
+  String get setExport => '导出';
+
+  @override
+  String get setFromRelay => '来自服务器';
+
+  @override
+  String get setCopy => '复制到我的规则集';
+
+  @override
+  String get setEditTitle => '编辑规则集';
+
+  @override
+  String get setDelete => '删除规则集';
+
+  @override
+  String setDeleteTitle(String name) {
+    return '删除规则集 $name？';
+  }
+
+  @override
+  String get setDeleteBody => '其中的网站和地址将恢复走常规路线。此操作无法撤销：如需保留副本，请先导出该规则集。';
+
+  @override
+  String get delete => '删除';
+
+  @override
+  String get setName => '名称';
+
+  @override
+  String get setAction => '操作';
+
+  @override
+  String get setEntries => '网站、地址和应用';
+
+  @override
+  String get setEntriesHint => '每行一个域名、IP 地址或应用';
+
+  @override
+  String setCount(int count) {
+    return '条目：$count';
+  }
+
+  @override
+  String setBadLines(String lines) {
+    return '不是域名、IP 地址或应用的行：$lines';
+  }
+
+  @override
+  String get setNameRequired => '请输入名称';
+
+  @override
+  String setNameTooLong(int max) {
+    return '最多 $max 个字符';
+  }
+
+  @override
+  String get setEmptyEntries => '请至少添加一个域名、IP 地址或应用';
+
+  @override
+  String setTooMany(int max) {
+    return '一个规则集最多 $max 个条目';
+  }
+
+  @override
+  String errSetLimit(int max) {
+    return '规则集数量已达上限：$max';
+  }
+
+  @override
+  String errSetTotal(int max) {
+    return '所有规则集合计最多 $max 个条目';
+  }
+
+  @override
+  String errSetEntry(String entry) {
+    return '不是域名、IP 地址或应用：$entry';
+  }
+
+  @override
+  String get errSetNotFound => '该规则集已不存在';
+
+  @override
+  String get errSetRelayGone => '服务器上已没有该规则集';
+
+  @override
+  String get errSetSchema => '不是 Nearspan 规则集文件';
+
+  @override
+  String get errSetId => '文件中的规则集 ID 无效';
+
+  @override
+  String get errSetDuplicate => '另一个文件包含相同的规则集';
+
+  @override
+  String get errSetAction => '未知操作';
+
+  @override
+  String get errSetName => '名称须为 1 到 80 个字符';
+
+  @override
+  String get errSetFileTooLarge => '文件大于 2 MB';
+
+  @override
+  String get errSetFileUnreadable => '无法读取文件';
+
+  @override
+  String get errSetFileJson => '文件已损坏或不是规则集';
+
+  @override
+  String get setImportConfirmTitle => '替换规则集？';
+
+  @override
+  String get setImportConfirmBody => '以下规则集已在此设备上，文件将替换它们：';
+
+  @override
+  String get setImportReplace => '替换';
+
+  @override
+  String setImportSummary(int added, int updated, int skipped) {
+    return '已添加：$added。已更新：$updated。已跳过：$skipped。';
+  }
+
+  @override
+  String get setImportNone => '未找到规则集文件';
+
+  @override
+  String setExportDone(int count) {
+    return '已写入文件：$count';
+  }
+
+  @override
+  String get setExportUnavailable => '此设备暂不支持导出';
+
+  @override
+  String setCopied(String name) {
+    return '已复制到我的规则集：$name';
+  }
+
+  @override
+  String get routeSetBody => '该规则集中的网站通过此路线访问。';
+
+  @override
+  String get yourRules => '你的规则';
+
+  @override
+  String get noRules => '还没有自定义规则';
+
+  @override
+  String removeRule(String value) {
+    return '删除规则 $value';
+  }
+
+  @override
+  String get kindSite => '网站';
+
+  @override
+  String get kindIp => 'IP';
+
+  @override
+  String get kindApp => '应用';
+
+  @override
+  String get activitySubtitle => '哪个应用访问了哪里、走哪条线路、为什么';
+
+  @override
+  String get live => '实时更新';
+
+  @override
+  String get filterAll => '全部';
+
+  @override
+  String get viewConnections => '连接';
+
+  @override
+  String get viewApps => '按应用';
+
+  @override
+  String get pathDirect => '直连';
+
+  @override
+  String get pathMesh => '设备之间';
+
+  @override
+  String pathVpn(String route) {
+    return 'VPN · $route';
+  }
+
+  @override
+  String get whyDefault => '默认规则：不在例外中的流量都走 VPN';
+
+  @override
+  String whyRule(String rule) {
+    return '匹配规则：$rule';
+  }
+
+  @override
+  String get inProgress => '进行中';
+
+  @override
+  String get unknownApp => '系统';
+
+  @override
+  String get noConnections => '暂无连接';
+
+  @override
+  String sendDirect(String dest) {
+    return '让 $dest 直连';
+  }
+
+  @override
+  String sendVpn(String dest) {
+    return '让 $dest 走 VPN';
+  }
+
+  @override
+  String get privacyNote => '日志仅保存在本设备上，保留 24 小时。';
+
+  @override
+  String get devicesSubtitle => '你的私有网络';
+
+  @override
+  String thisDevice(String name) {
+    return '本机 · $name';
+  }
+
+  @override
+  String get allowRdp => '允许连接到这台电脑';
+
+  @override
+  String get allowRdpBody => '通过 RDP，仅限你的设备。该端口对互联网和局域网保持关闭。';
+
+  @override
+  String get settingsLanguage => '语言';
+
+  @override
+  String get languageSystem => '跟随系统';
+
+  @override
+  String get killSwitch => '断网保护';
+
+  @override
+  String get killSwitchBody =>
+      '所有 VPN 线路都不可用时，在 VPN 恢复前阻止上网。关闭时，期间流量直连。本地网络和 RDP 始终可用';
+
+  @override
+  String version(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get welcomeTitle => '欢迎';
+
+  @override
+  String get welcomeBody => '语言跟随系统设置，可随时更改。';
+
+  @override
+  String get next => '下一步';
+
+  @override
+  String get back => '返回';
+
+  @override
+  String get enrollTitle => '连接此设备';
+
+  @override
+  String get enrollBody =>
+      '输入中继服务器地址和连接密钥。可在中继的管理面板或任意已安装 Nearspan 的设备上获取：设备 → 添加设备。粘贴包含两者的链接可一次填好两个字段。';
+
+  @override
+  String get enrollButton => '连接设备';
+
+  @override
+  String get doneTitle => '全部就绪';
+
+  @override
+  String get doneBody => '设备已添加，线路已自动配置。';
+
+  @override
+  String get startUsing => '连接';
+
+  @override
+  String unitB(String n) {
+    return '$n B';
+  }
+
+  @override
+  String unitKB(String n) {
+    return '$n KB';
+  }
+
+  @override
+  String unitMB(String n) {
+    return '$n MB';
+  }
+
+  @override
+  String unitGB(String n) {
+    return '$n GB';
+  }
+
+  @override
+  String devicesCount(int online, int total) {
+    return '$total 台中 $online 台在线';
+  }
+
+  @override
+  String get meshStopped => '连接后即可看到你的设备';
+
+  @override
+  String get deviceOnline => '在线';
+
+  @override
+  String get deviceOffline => '离线';
+
+  @override
+  String get deviceThis => '本机';
+
+  @override
+  String pathDirectMs(int ms) {
+    return '直连 · $ms 毫秒';
+  }
+
+  @override
+  String pathRelayMs(String relay, int ms) {
+    return '经中继 $relay · $ms 毫秒';
+  }
+
+  @override
+  String pathFailed(String error) {
+    return '无法连接：$error';
+  }
+
+  @override
+  String get checkPath => '检查连接';
+
+  @override
+  String get connectRdp => '连接';
+
+  @override
+  String get rdpOn => '已开启 · 端口仅对你的设备开放';
+
+  @override
+  String rdpPeerSignIn(String user) {
+    return '登录：$user 和该 Windows 账户的密码（PIN 不可用）';
+  }
+
+  @override
+  String get rdpPeerSignInUnknown => '登录：那台电脑的 Windows 账户及其密码（PIN 不可用）';
+
+  @override
+  String get rdpPeerNotReady =>
+      '这台电脑未允许连接。请在那台电脑上打开 Nearspan →“设备”→“允许连接”。再次点击“连接”可仍然尝试。';
+
+  @override
+  String rdpPeerNoPassword(String user) {
+    return '账户 $user 没有密码：Windows 不允许它远程登录。请在那台电脑上设置密码。';
+  }
+
+  @override
+  String get rdpNoPassword => '你的 Windows 账户没有密码：无法用它远程登录。请在 Windows 设置中设置密码。';
+
+  @override
+  String get rdpOff => '已关闭 · 无法连接到这台电脑';
+
+  @override
+  String rdpUnsupported(String edition) {
+    return 'Windows $edition 不支持传入的 RDP 连接。你仍可从这台电脑连接到其他电脑。';
+  }
+
+  @override
+  String get rdpBuiltinOpen => 'Windows 内置规则允许来自任何地址的 RDP，而不仅是你的设备。';
+
+  @override
+  String get rdpCloseBuiltin => '仅允许网状网络';
+
+  @override
+  String get rdpSignInHint => '请使用 Windows 账户密码登录：RDP 不支持 PIN 登录。';
+
+  @override
+  String get enrollCodeLabel => '连接密钥';
+
+  @override
+  String get enrollServerLabel => '服务器地址';
+
+  @override
+  String get enrollServerRequired => '请输入服务器地址';
+
+  @override
+  String get enrollKeyRequired => '请输入连接密钥';
+
+  @override
+  String get errInvalidCode => '连接密钥错误或已过期，请获取新的密钥';
+
+  @override
+  String errKeyNotOnServer(String server) {
+    return '连接密钥在 $server 上无效：密钥错误、已过期，或由其他服务器签发。请检查地址和密钥，或获取新的密钥。';
+  }
+
+  @override
+  String errServerUnreachable(String server) {
+    return '无法连接 $server。请检查地址和网络后重试。';
+  }
+
+  @override
+  String get errInvalidServer => '这不是服务器地址。请输入域名或 IP 地址，例如 relay.example.com。';
+
+  @override
+  String get errInvalidLink => '链接中有无效的地址。请重新复制链接，或手动输入服务器地址和密钥。';
+
+  @override
+  String get linkEnrolledTitle => '此设备已添加';
+
+  @override
+  String linkEnrolledBody(String server) {
+    return '它已连接到中继 $server，因此未使用该链接，也没有做任何更改。要将此设备转到其他中继，请先在设置中点击“断开中继”，然后再次打开链接。';
+  }
+
+  @override
+  String get linkUnreadable => '此链接无法用于连接。请从中继面板重新复制链接，或手动输入服务器地址和密钥。';
+
+  @override
+  String get errRateLimited => '尝试次数过多，请等待 15 分钟';
+
+  @override
+  String get errInactive => '账户未激活，请联系管理员';
+
+  @override
+  String get errDeviceLimit => '设备数量已达上限，请在面板中移除旧设备';
+
+  @override
+  String get errPanelUnavailable => '无法连接服务器，请检查网络后重试';
+
+  @override
+  String get errRevoked => '此设备已被移除。请输入新的连接密钥以重新连接。';
+
+  @override
+  String errGeneric(String error) {
+    return '操作失败：$error';
+  }
+
+  @override
+  String get addDevice => '添加设备';
+
+  @override
+  String get addDeviceTitle => '新设备的连接密钥';
+
+  @override
+  String get addDeviceBody =>
+      '在新设备上安装 Nearspan，输入服务器地址和此密钥，或在那里粘贴链接。密钥仅可使用一次，10 分钟内有效。';
+
+  @override
+  String get copyServer => '复制服务器地址';
+
+  @override
+  String get copyKey => '复制密钥';
+
+  @override
+  String get close => '关闭';
+
+  @override
+  String get refreshConfig => '从服务器更新设置';
+
+  @override
+  String get configUpdated => '设置已更新';
+
+  @override
+  String get configUnchanged => '设置已是最新';
+
+  @override
+  String get enterNewCode => '输入新的连接密钥';
+
+  @override
+  String deviceIdentity(String id, String server) {
+    return '设备 $id · $server';
+  }
+
+  @override
+  String get stateRetrying => '无法连接';
+
+  @override
+  String stateRetryingSub(int seconds) {
+    return '$seconds 秒后重试';
+  }
+
+  @override
+  String get autoConnect => '自动连接';
+
+  @override
+  String get autoConnectBody => '开机时和出现故障后，Nearspan 会自动连接';
+
+  @override
+  String get launchAtLogin => '登录 Windows 时在托盘中启动';
+
+  @override
+  String get launchAtLoginBody =>
+      '时钟旁的图标显示 VPN 状态：绿色—已开启，黄色—连接中，红色—已阻止上网，灰色—已关闭';
+
+  @override
+  String get customRoutesTitle => '自定义线路';
+
+  @override
+  String get customRoutesBody =>
+      '如果我们的线路不可用（例如在白名单限制下），Nearspan 会切换到你的线路。粘贴 VLESS、Hysteria、Trojan、VMess、TUIC 或 SS 链接、Amnezia 密钥（vpn://）、WireGuard/AmneziaWG 配置、sing-box、Hiddify、Xray 或 Clash 配置，或订阅地址。购买的代理（SOCKS5、HTTP、HTTPS）用“添加代理”按钮添加；socks5://、http:// 链接或形如 主机:端口:用户名:密码 的一行也可以粘贴到这里。';
+
+  @override
+  String get customRoutesHint => 'vless://… 或 https://…/sub';
+
+  @override
+  String customRoutesAdded(int count) {
+    return '已添加线路：$count';
+  }
+
+  @override
+  String get customRoutesEmpty => '没有自定义线路——仅使用我们的线路';
+
+  @override
+  String get routeCustomBadge => '自定义';
+
+  @override
+  String get subscriptionsTitle => '订阅';
+
+  @override
+  String subscriptionInfo(int count, String time) {
+    return '线路：$count · 更新于 $time';
+  }
+
+  @override
+  String subscriptionError(String error) {
+    return '更新失败：$error';
+  }
+
+  @override
+  String get refreshSubscriptions => '更新';
+
+  @override
+  String get remove => '删除';
+
+  @override
+  String detectedMany(int count) {
+    return '已识别：$count';
+  }
+
+  @override
+  String detectedSkipped(int count) {
+    return '未识别：$count';
+  }
+
+  @override
+  String rulesAdded(int count, String action) {
+    return '完成：$count → $action';
+  }
+
+  @override
+  String get smartFieldBulkHint => '可以一次粘贴整个列表——用逗号、空格或换行分隔';
+
+  @override
+  String get rdpSetup => '设置远程访问';
+
+  @override
+  String get rdpSetupBody => '一键完成：开启远程桌面和 NLA，启动服务，仅对你的设备开放防火墙，并允许你的账户登录。';
+
+  @override
+  String get rdpRepair => '修复';
+
+  @override
+  String get rdpTurnOff => '关闭访问';
+
+  @override
+  String get rdpDone => '完成——你的设备现在可以连接到这台电脑';
+
+  @override
+  String get rdpCheckEnabled => '远程桌面已开启';
+
+  @override
+  String get rdpCheckNla => '网络级别身份验证 (NLA)';
+
+  @override
+  String get rdpCheckService => '远程桌面服务正在运行';
+
+  @override
+  String get rdpCheckFirewall => '防火墙：仅允许你的设备使用 RDP';
+
+  @override
+  String get rdpCheckPing => '防火墙：允许你的设备 ping';
+
+  @override
+  String rdpCheckUser(String user) {
+    return '账户 $user 可以登录';
+  }
+
+  @override
+  String get rdpCheckListening => '端口 3389 正在接受连接';
+
+  @override
+  String get errNeedsAdmin => '需要管理员权限。请重新安装 Nearspan，其服务会自动完成设置。';
+
+  @override
+  String get meshAlways => '私有网络始终开启';
+
+  @override
+  String get meshAlwaysBody => '即使关闭 VPN，你的设备也能通过 RDP 连接到这台电脑';
+
+  @override
+  String get stateOffMeshSub => 'VPN 已关闭 · 私有网络运行中，可使用 RDP';
+
+  @override
+  String stateRetryingMeshSub(int seconds) {
+    return '$seconds 秒后重试 · 可使用 RDP';
+  }
+
+  @override
+  String get settingsConnection => '连接';
+
+  @override
+  String get settingsDevice => '此设备';
+
+  @override
+  String get meshNeedsLogin => '私有网络未登录：这台电脑需要新的连接密钥。';
+
+  @override
+  String get backToApp => '返回应用';
+
+  @override
+  String get errVpnPermission => 'Android 需要 VPN 权限才能连接。请再次点击“连接”并允许。';
+
+  @override
+  String rdpPhoneTitle(String name) {
+    return '连接到 $name';
+  }
+
+  @override
+  String get rdpPhoneSteps =>
+      '地址将被复制。在 Windows App 中点击“+”→“添加电脑”，粘贴地址并用 Windows 账户密码登录（PIN 不可用）。只需一次，之后电脑会留在列表中。';
+
+  @override
+  String get rdpPhoneOpen => '复制地址并打开 Windows App';
+
+  @override
+  String get diagnostics => '诊断';
+
+  @override
+  String get diagnosticsBody => '用于排查问题的核心日志。包含地址和线路，但不含密码和密钥。';
+
+  @override
+  String get showLog => '查看日志';
+
+  @override
+  String get copyLog => '复制日志';
+
+  @override
+  String get copied => '已复制';
+
+  @override
+  String stateBlockingSub(int seconds) {
+    return '在 VPN 恢复前已阻止上网 · $seconds 秒后重试';
+  }
+
+  @override
+  String killSwitchFailed(String error) {
+    return '无法启用 Kill switch：$error';
+  }
+
+  @override
+  String get trayOpen => '打开 Nearspan';
+
+  @override
+  String get trayQuit => '退出应用（VPN 继续运行）';
+
+  @override
+  String stateFailOpenSub(int seconds) {
+    return '流量直连（Kill switch 已关闭）· $seconds 秒后再检查';
+  }
+
+  @override
+  String get updatesTitle => '更新';
+
+  @override
+  String get updateChecking => '正在检查更新…';
+
+  @override
+  String updateDownloading(String version, int percent) {
+    return '正在下载 $version 版本 · $percent%';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '$version 版本已就绪';
+  }
+
+  @override
+  String updateInstalling(String version) {
+    return '正在安装 $version：应用将重新启动';
+  }
+
+  @override
+  String updateFailed(String error) {
+    return '更新失败：$error';
+  }
+
+  @override
+  String get updateUpToDate => '已是最新版本';
+
+  @override
+  String get updateDevBuild => '开发版本：更新已关闭';
+
+  @override
+  String get updateCheck => '检查';
+
+  @override
+  String get updateInstall => '安装';
+
+  @override
+  String updateInstallVersion(String version) {
+    return '安装更新 $version';
+  }
+
+  @override
+  String get updateBeta => '测试版';
+
+  @override
+  String get updateBetaBody => '比其他人更早获得新版本';
+
+  @override
+  String get shareStats => '匿名统计';
+
+  @override
+  String get shareStatsBody => '仅发送随机安装 ID、版本和系统，绝不包含地址或你的操作';
+
+  @override
+  String get serverReports => '向服务器报告连接状况';
+
+  @override
+  String get serverReportsBody =>
+      '设备每 15 分钟向 Relay 服务器报告哪些线路有响应、速度如何。不会发送网站地址、流量大小以及你自己线路的地址。';
+
+  @override
+  String get errInstallPermission => '请允许 Nearspan 安装应用（设置页面已打开），然后再次点击“安装”';
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get routesDragHint => '拖动序号以更改优先级';
+
+  @override
+  String routesDownGroup(int count) {
+    return '无响应（$count）：恢复后回到原位';
+  }
+
+  @override
+  String get networkTitle => '私有网络';
+
+  @override
+  String get networkBody => '同一网络中的设备互相可见：无需端口转发即可使用 RDP，即使 VPN 关闭。';
+
+  @override
+  String get networkRelay => 'Nearspan Relay';
+
+  @override
+  String get networkHeadscale => '自建 Headscale';
+
+  @override
+  String get networkTailscale => 'Tailscale';
+
+  @override
+  String get networkNone => '不使用私有网络';
+
+  @override
+  String get networkRelayBody => '你的中继网络：所有通过连接密钥添加的设备都在其中，并带有面板中的文件夹。';
+
+  @override
+  String get networkHeadscaleBody =>
+      '你的 Headscale 服务器：输入其地址和此设备的密钥（preauth key）。';
+
+  @override
+  String get networkTailscaleBody => '官方 Tailscale：点击“加入”后在浏览器中登录你的账户。';
+
+  @override
+  String get networkNoneBody => '仅 VPN：其他设备将无法通过 RDP 连接到此设备。';
+
+  @override
+  String get headscaleUrl => 'Headscale 地址';
+
+  @override
+  String get headscaleKey => '设备密钥（preauth key）';
+
+  @override
+  String get headscaleKeyHint =>
+      '在服务器上：headscale preauthkeys create --user <名称>';
+
+  @override
+  String get networkJoin => '加入';
+
+  @override
+  String get networkJoined => '已加入';
+
+  @override
+  String get tailscaleSignIn => '登录 Tailscale';
+
+  @override
+  String get tailscaleSignInBody => '在浏览器中登录，设备即会加入网络';
+
+  @override
+  String networkOnline(String name) {
+    return '网络 $name 正常';
+  }
+
+  @override
+  String get networkUnnamed => '私有网络正常';
+
+  @override
+  String get networkConnecting => '正在加入网络…';
+
+  @override
+  String get meshNeedsSignIn => '网络要求重新登录或提供新密钥。';
+
+  @override
+  String get devicesSearch => '按名称或地址搜索';
+
+  @override
+  String get foldersRelay => '中继的文件夹';
+
+  @override
+  String get foldersLocal => '我的文件夹';
+
+  @override
+  String get folderNew => '新建文件夹';
+
+  @override
+  String get folderName => '文件夹名称';
+
+  @override
+  String get folderRename => '重命名';
+
+  @override
+  String get folderDelete => '删除文件夹';
+
+  @override
+  String get folderNone => '未分组';
+
+  @override
+  String get moveToFolder => '移动到文件夹';
+
+  @override
+  String get relayNotConnected => '未连接 Nearspan Relay：VPN 使用你自己的服务器。';
+
+  @override
+  String get relayConnect => '连接到中继';
+
+  @override
+  String get chooseTitle => '如何连接？';
+
+  @override
+  String get chooseBody => '从任一方式开始，其余的以后可在设置中添加。';
+
+  @override
+  String get chooseRelay => 'Nearspan Relay 服务器';
+
+  @override
+  String get chooseRelayBody => '通过服务器地址和一次性连接密钥获取面板中的 VPN、例外和私有网络';
+
+  @override
+  String get chooseServer => '自己的服务器';
+
+  @override
+  String get chooseServerBody =>
+      '链接或密钥：VLESS、Hysteria、Trojan、VMess、TUIC、WireGuard、AmneziaWG';
+
+  @override
+  String get chooseNetwork => '仅私有网络';
+
+  @override
+  String get chooseNetworkBody => '自建 Headscale 或 Tailscale：设备间 RDP，无需 VPN';
+
+  @override
+  String get serverTitle => '添加服务器';
+
+  @override
+  String get serverBody =>
+      '粘贴链接（vless://、hy2://、trojan://、vmess://、tuic://、ss://…）、Amnezia 密钥（vpn://）、WireGuard 或 AmneziaWG 配置、sing-box、Hiddify、Xray 或 Clash 配置，或订阅地址。';
+
+  @override
+  String get serverField => '链接、密钥或配置';
+
+  @override
+  String get serverAdd => '添加';
+
+  @override
+  String get serverNothingFound => '此文本中没有可用的服务器。';
+
+  @override
+  String get errNoRoutes => '请先添加服务器：使用连接密钥的中继或你自己的链接。';
+
+  @override
+  String get noRoutesHint => '要开启 VPN，请添加服务器：你的链接或使用连接密钥的中继。';
+
+  @override
+  String get addServer => '添加服务器';
+
+  @override
+  String get routesEmpty => '还没有线路。添加你自己的服务器，或使用连接密钥连接 Nearspan Relay。';
+
+  @override
+  String get leaveRelay => '断开中继';
+
+  @override
+  String get leaveRelayTitle => '断开 Nearspan Relay？';
+
+  @override
+  String get leaveRelayBody =>
+      '中继的线路、规则集和私有网络将从此设备移除。你自己的服务器和网络会保留。使用新的连接密钥可重新连接。';
+
+  @override
+  String get workWithoutRelay => '不使用中继继续';
+
+  @override
+  String get networkTurnOff => '关闭私有网络';
+
+  @override
+  String get networkIsOff => '私有网络已关闭';
+
+  @override
+  String get signInPage => '打开登录页面';
+
+  @override
+  String get errRoutesUnrecognized =>
+      '没有找到任何线路。支持：链接（vless://、vmess://、trojan://、hy2://、ss://、tuic://…）、sing-box、Hiddify、Xray 或 Clash 配置、WireGuard 或 AmneziaWG 配置、订阅地址，以及代理：socks5://、http://、https:// 或形如 主机:端口:用户名:密码 的一行。';
+
+  @override
+  String errRouteInvalid(String detail) {
+    return '线路已识别，但无法使用：$detail';
+  }
+
+  @override
+  String get errRoutesLimit => '自己的线路最多 32 条。请删除一些后重试。';
+
+  @override
+  String get share => '分享';
+
+  @override
+  String get shareRouteTitle => '分享线路';
+
+  @override
+  String get shareSubscriptionTitle => '分享订阅';
+
+  @override
+  String get shareSecretWarning =>
+      '链接中包含服务器的访问密钥。任何拿到它的人都能使用这台服务器，费用由你承担。只发给你信任的人。';
+
+  @override
+  String get shareQrHint => '用另一台设备上的应用扫描二维码，或复制链接后粘贴到那里。';
+
+  @override
+  String get shareQrTooLong => '链接太长，无法生成二维码，请直接复制。';
+
+  @override
+  String get shareQrLabel => '包含链接的二维码';
+
+  @override
+  String get shareCopy => '复制链接';
+
+  @override
+  String get routeBroken => '配置有误';
+
+  @override
+  String get routeServicesBadge => '仅用于所选服务';
+
+  @override
+  String get routeViaVpn => '通过 VPN';
+
+  @override
+  String get routeDirectly => '直连';
+
+  @override
+  String get routeUse => '线路用途';
+
+  @override
+  String get routeServicesOnly => '仅用于所选服务';
+
+  @override
+  String get routeServicesOnlyBody =>
+      '该线路不参与自动切换：只有您指定的流量才会走它。这样付费代理不会被全部流量占用。';
+
+  @override
+  String get routeThroughVpn => '通过 VPN 连接它';
+
+  @override
+  String get routeThroughVpnBody =>
+      '与代理的连接在 VPN 内进行：运营商看不到代理及其密码，也无法封锁它。如果代理只接受您的家庭地址，请关闭此项。';
+
+  @override
+  String get routeThroughVpnLocal => '代理位于本设备或局域网内：与它的连接始终是直连。';
+
+  @override
+  String get exitCheck => '检查出口';
+
+  @override
+  String exitResult(String ip, String country, int ms) {
+    return '网站看到的地址是 $ip（$country），响应 $ms 毫秒';
+  }
+
+  @override
+  String get exitVpnOff => '请先开启 VPN 再检查出口。';
+
+  @override
+  String get exitFailed => '线路没有响应。请检查地址、用户名和密码。';
+
+  @override
+  String get proxyAddedForServices => '代理已添加为所选服务的出口。点击它旁边的设置图标来选择服务。';
+
+  @override
+  String get errLastRoute => '这是唯一可用的连接线路：不能只留给所选服务。';
+
+  @override
+  String get ruleRouteAuto => 'VPN 线路（自动）';
+
+  @override
+  String get ruleRouteLabel => '走哪条线路';
+
+  @override
+  String ruleVia(String route) {
+    return '经 $route';
+  }
+
+  @override
+  String get tourWelcomeTitle => '欢迎使用 Nearspan';
+
+  @override
+  String get tourWelcomeBody => '用一分钟了解：如何开启 VPN、你的设备在哪里、设置在哪里。';
+
+  @override
+  String get tourStart => '开始';
+
+  @override
+  String get tourSkip => '跳过';
+
+  @override
+  String get tourDone => '完成';
+
+  @override
+  String get tourConnectTitle => '连接';
+
+  @override
+  String get tourConnectBody =>
+      '这个按钮用来开启和关闭 VPN。它的颜色和下方的文字说明当前状态：已保护、正在连接或无连接。';
+
+  @override
+  String get tourSectionsTitle => '设备、例外和日志';
+
+  @override
+  String get tourSectionsBody =>
+      '“设备”列出你网络中的电脑和手机。“例外”决定哪些直连、哪些走 VPN。“日志”显示各个连接及其线路。';
+
+  @override
+  String get tourSettingsTitle => '设置';
+
+  @override
+  String get tourSettingsBody => '语言、自动连接、自定义线路、私有网络和更新。在这里还可以再次查看本介绍。';
+
+  @override
+  String get tourDoneTitle => '可以开始了';
+
+  @override
+  String get tourDoneBody => '在首页按下按钮即可开启 VPN。';
+
+  @override
+  String get tourDoneBodyNoRoutes => '要开启 VPN，请先在设置中添加服务器。';
+
+  @override
+  String get tourDoneAndroid => 'Android 会询问一次 VPN 权限。';
+
+  @override
+  String get tourAgainTitle => '应用介绍';
+
+  @override
+  String get tourAgainBody => '简要介绍主要内容：连接、各个页面和设置，大约一分钟。';
+
+  @override
+  String get tourAgain => '再次查看介绍';
+
+  @override
+  String get aboutTitle => '关于';
+
+  @override
+  String get aboutFree => '自由软件：您可以依据 GNU GPL 第 3 版或更高版本研究、修改和分发它。不提供任何担保。';
+
+  @override
+  String get aboutSite => '产品网站';
+
+  @override
+  String get aboutWhatsNew => '更新内容';
+
+  @override
+  String get aboutSource => '源代码';
+
+  @override
+  String get aboutLicence => '许可';
+
+  @override
+  String get aboutLicences => '第三方许可';
+
+  @override
+  String get aboutCopy => '复制详细信息';
+
+  @override
+  String get licencesCore => '网络核心';
+
+  @override
+  String get licencesApp => '应用';
+
+  @override
+  String get licencesVendored => '随 Nearspan 提供的副本，含我们的修改';
+
+  @override
+  String get proxyAdd => '添加代理';
+
+  @override
+  String get proxyEdit => '修改代理';
+
+  @override
+  String get proxyType => '类型';
+
+  @override
+  String get proxyAddress => '地址';
+
+  @override
+  String get proxyAddressHint => '可以把卖家给的整行或链接粘贴到这里，其余字段会自动填好。';
+
+  @override
+  String get proxyPort => '端口';
+
+  @override
+  String get proxyLogin => '用户名';
+
+  @override
+  String get proxyPassword => '密码';
+
+  @override
+  String get proxyPasswordKeep => '留空则保留当前密码。';
+
+  @override
+  String get proxyPasswordShow => '显示密码';
+
+  @override
+  String get proxyPasswordHide => '隐藏密码';
+
+  @override
+  String get proxyName => '名称（可选）';
+
+  @override
+  String get proxyUseAll => '用于全部流量';
+
+  @override
+  String get proxyUseAllBody => '设备像使用其他线路一样通过这个代理上网；代理无响应时会切换到其他线路。';
+
+  @override
+  String get proxyUseServices => '仅用于所选服务';
+
+  @override
+  String get proxyUseServicesBody => '只有你指定给它的内容才走这个代理：规则和 Google 服务。';
+
+  @override
+  String get proxyPlainHint => '用户名和密码会以未加密的方式发送给这个代理。HTTPS 类型的代理会保护它们。';
+
+  @override
+  String get proxyAddressRequired => '请填写代理地址。';
+
+  @override
+  String get proxyPortInvalid => '端口是 1 到 65535 之间的数字。';
+
+  @override
+  String get proxyLoginRequired => '有密码就需要用户名：请填写用户名。';
+
+  @override
+  String get proxyUseForAll => '用于全部流量';
+
+  @override
+  String get proxyAddressInvalid =>
+      '地址只能是服务器名称或 IP 地址，不含端口、空格或 http://。端口填在旁边的字段里。';
+
+  @override
+  String get proxyPasswordAgain => '类型、地址或端口已更改：请重新输入密码。已保存的密码只会发送给当初为其输入的服务器。';
+
+  @override
+  String get proxyLoginColon =>
+      'HTTP 或 HTTPS 代理的用户名不能包含冒号。如果卖家给的用户名就是这样，并且代理支持 SOCKS5，请选择 SOCKS5。';
+
+  @override
+  String proxyCredentialsTooLong(int max) {
+    return '用户名或密码太长：每项最多 $max 个字节（一个拉丁字母占一个字节，一个汉字占三个）。';
+  }
+
+  @override
+  String get proxyAlreadyAdded => '这个代理已经在列表中。';
+
+  @override
+  String get proxyUsedForAll => '代理现在用于全部流量。';
+
+  @override
+  String get proxiesUsedForAll => '这些代理现在用于全部流量。';
+
+  @override
+  String get routeTcpOnlyBadge => '仅 TCP';
+
+  @override
+  String get routeTcpOnlyBody =>
+      '这条线路只传输 TCP：使用它时，应用的 UDP（QUIC、通话）会立即被拒绝，并改用 TCP。';
+
+  @override
+  String get routeTcpOnlySocks => '如果代理服务器支持 UDP，请点击“检查出口”：Nearspan 会再询问一次。';
+
+  @override
+  String get errNotProxy => '这条线路不能作为代理修改。请删除后重新添加。';
+}

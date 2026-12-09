@@ -1,0 +1,1689 @@
+// Package service wires the core together: it owns the configuration on
+// disk, starts and stops the engine, runs the failover controller loop and
+// keeps the event timeline. The local API (package api) is a thin layer over
+// it, and so will be the Android binding.
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/sagernet/sing-box/adapter"
+
+	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/engine"
+	"github.com/ProAnima/nearspan/core/failover"
+	"github.com/ProAnima/nearspan/core/killswitch"
+	"github.com/ProAnima/nearspan/core/rdp"
+	"github.com/ProAnima/nearspan/core/traffic"
+	"github.com/ProAnima/nearspan/core/update"
+)
+
+const (
+	serverFile   = "server-config.json"
+	localFile    = "local-settings.json"
+	meshKeyFile  = "mesh-auth.key"
+	meshStateDir = "mesh"
+	maxEvents    = 500
+)
+
+// BuildFunc renders the sing-box config; tests replace it.
+type BuildFunc func(configgen.Input) ([]byte, error)
+
+// Options configure a Service.
+type Options struct {
+	StateDir string
+	Platform configgen.Platform
+	LogPath  string
+	Policy   failover.Policy
+	Build    BuildFunc
+	// BuildMesh renders the private-network-only config; nil uses
+	// configgen.BuildMesh.
+	BuildMesh BuildFunc
+	Now       func() time.Time
+	// ProbeTargets overrides the server's probe URLs (tests only).
+	ProbeTargets []string
+	// RDP manages "Allow connections to this PC"; nil picks the platform default.
+	RDP rdp.Manager
+	// Panel builds the panel API client; nil uses panel.New (tests replace it).
+	Panel PanelClient
+	// DeviceName names this device at enrollment when the UI gives none;
+	// empty uses the host name (Android passes the phone's model: its host
+	// name is always "localhost").
+	DeviceName string
+	// BaseContext carries platform services into sing-box (the Android
+	// VpnService bridge); nil uses context.Background.
+	BaseContext context.Context
+	// RetryBackoff spaces connection attempts while the user wants to be
+	// connected but the tunnel is down; nil uses DefaultRetryBackoff.
+	RetryBackoff []time.Duration
+	// KillSwitch blocks traffic outside the VPN while the user wants it on
+	// and the "kill switch" setting is on; nil where the platform has none.
+	KillSwitch killswitch.Func
+	// TunRetryDelay spaces the retries of a VPN adapter that Windows has
+	// not finished removing; zero uses a second per attempt.
+	TunRetryDelay time.Duration
+	// Updater keeps the app current through ProAnima Hub; nil: no updates.
+	Updater *update.Updater
+	// InstallUpdate hands a verified release to the platform's installer
+	// (Windows: the silent installer). nil: the app installs it itself
+	// (Android hands the APK to the system).
+	InstallUpdate func(file, version string, pid int, show bool) error
+	// OnHold tells the platform whether the core has, or is trying to get, a
+	// tunnel (the VPN is on or wanted, or the private network runs or is
+	// wanted). Android keeps its foreground service and notification exactly
+	// while it does. Called from the supervisor on every change, and again
+	// every few seconds. nil: unused.
+	OnHold func(hold bool)
+}
+
+// DefaultRetryBackoff: quick first retries (network still coming up after
+// boot or resume), then once a minute, forever.
+var DefaultRetryBackoff = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, 60 * time.Second}
+
+// Device is one machine of the private network as the UI lists it.
+type Device struct {
+	Name     string   `json:"name"`
+	DNSName  string   `json:"dns_name"`
+	OS       string   `json:"os"`
+	IPs      []string `json:"ips"`
+	Online   bool     `json:"online"`
+	Self     bool     `json:"self"`
+	LastSeen int64    `json:"last_seen,omitempty"`
+}
+
+// MeshInfo is the private network state.
+type MeshInfo struct {
+	State   string   `json:"state"`
+	Devices []Device `json:"devices"`
+	// Network is its kind (relay, headscale, tailscale, none) and
+	// ControlURL its control server.
+	Network    string `json:"network"`
+	ControlURL string `json:"control_url,omitempty"`
+	// AuthURL: the network wants a sign-in in the browser (Tailscale).
+	AuthURL string `json:"auth_url,omitempty"`
+	// Name is the network's name as its control server reports it.
+	Name string `json:"name,omitempty"`
+	// Folders group the devices: the relay's or this device's own.
+	Folders      []contract.Folder `json:"folders"`
+	FolderSource string            `json:"folder_source"`
+	// RelayFolders: the relay offers folders (the user may pick them).
+	RelayFolders bool `json:"relay_folders"`
+}
+
+// PathInfo says how this device reaches a peer.
+type PathInfo struct {
+	LatencyMs float64 `json:"latency_ms"`
+	Direct    bool    `json:"direct"`
+	Relay     string  `json:"relay,omitempty"`
+	Error     string  `json:"error,omitempty"`
+}
+
+// Status is what the UI polls.
+type Status struct {
+	Enrolled  bool            `json:"enrolled"`
+	Connected bool            `json:"connected"`
+	Device    contract.Device `json:"device"`
+	Routes    []RouteInfo     `json:"routes"`
+	// ServiceRoutes are the own routes kept for chosen services: not in
+	// the ladder, used only by the rules that name them.
+	ServiceRoutes []RouteInfo       `json:"service_routes,omitempty"`
+	RuleSets      []RuleSetInfo     `json:"rule_sets"`
+	Failover      failover.Snapshot `json:"failover"`
+	LastError     string            `json:"last_error,omitempty"`
+	// Wanted is the user's intent; with Connected false it means "retrying".
+	Wanted bool `json:"wanted"`
+	// Starting: a start of the VPN is under way right now (the adapter is
+	// coming up), as opposed to waiting for the next retry.
+	Starting bool `json:"starting,omitempty"`
+	// MeshOnly: the VPN is off but the private network runs, so this device
+	// is reachable over RDP.
+	MeshOnly    bool      `json:"mesh_only"`
+	MeshError   string    `json:"mesh_error,omitempty"`
+	NextRetryAt time.Time `json:"next_retry_at,omitempty"`
+	// Blocking: the kill switch holds the internet closed until the VPN is
+	// back (the VPN is wanted but down).
+	Blocking bool `json:"blocking,omitempty"`
+	// KillSwitchError: the blocker could not be set (the VPN still runs).
+	KillSwitchError string `json:"kill_switch_error,omitempty"`
+	// RouteCheckLimited is set when sing-box cannot build a route by itself
+	// on this system, so own routes are checked by their JSON only and one
+	// it cannot build is not kept out of a start (the reason, for support).
+	RouteCheckLimited string `json:"route_check_limited,omitempty"`
+	// FailOpen: every route is down and the kill switch is off, so traffic
+	// goes direct until a route answers again.
+	FailOpen bool `json:"fail_open,omitempty"`
+	// CanConnect: there is at least one route (the relay's or the user's).
+	CanConnect bool `json:"can_connect"`
+	// Network is the private network's kind (relay, headscale, tailscale,
+	// none).
+	Network string `json:"network"`
+}
+
+// RuleSetInfo is a rule set with the device's on/off choice applied: one
+// of the user's own (their entries come from GET /v1/rule-sets/{id}) or
+// the relay's.
+type RuleSetInfo struct {
+	ID      string          `json:"id"`
+	Label   string          `json:"label"`
+	Action  contract.Action `json:"action"`
+	Count   int             `json:"count"`
+	Enabled bool            `json:"enabled"`
+	// Route is the route the user gave the set ("" for the VPN's own).
+	Route string `json:"route,omitempty"`
+	// Source is RuleSetOwn or RuleSetRelay.
+	Source string `json:"source"`
+}
+
+// Where a rule set comes from (RuleSetInfo.Source).
+const (
+	RuleSetOwn   = "own"
+	RuleSetRelay = "relay"
+)
+
+// RouteInfo adds the human label to a route id.
+type RouteInfo struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// Custom marks the user's own routes (manual or from a subscription).
+	Custom bool   `json:"custom,omitempty"`
+	Source string `json:"source,omitempty"`
+	// Protocol is the route's protocol ("vless", "hysteria2", ...).
+	Protocol string `json:"protocol,omitempty"`
+	// Error is why an own route is left out of the ladder: sing-box cannot
+	// build it (see usable.go).
+	Error string `json:"error,omitempty"`
+	// Services: the route is kept for chosen services (Status.ServiceRoutes).
+	Services bool `json:"services,omitempty"`
+	// ThroughVPN: such a route is reached through the VPN's own route.
+	ThroughVPN bool `json:"through_vpn,omitempty"`
+	// Local: its server is this computer or the local network, so it is
+	// always reached directly.
+	Local bool `json:"local,omitempty"`
+	// TCPOnly: the route carries no UDP (an HTTP proxy, a SOCKS5 proxy whose
+	// server is not known to carry any). While it is the route in use, an
+	// application's UDP is refused at once and it falls back to TCP.
+	TCPOnly bool `json:"tcp_only,omitempty"`
+}
+
+// Service is the core of one device.
+type Service struct {
+	opts Options
+
+	// opMu serialises engine starts and stops; mu guards fields briefly.
+	opMu      sync.Mutex
+	mu        sync.Mutex
+	checks    routeChecks
+	server    *contract.ServerConfig
+	local     contract.LocalSettings
+	engine    *engine.Engine
+	ctrl      *failover.Controller
+	stopLoop  context.CancelFunc
+	loopDone  chan struct{}
+	wake      chan struct{}
+	lastError string
+
+	traffic  *traffic.Log
+	eventsMu sync.Mutex
+	events   []failover.Event
+
+	enroll enrollment
+
+	// want is the user's intent; the supervisor keeps reality in line with it.
+	want       atomic.Bool
+	retries    int
+	nextRetry  time.Time
+	wakeSup    chan struct{}
+	unwatchNet func()
+	netTimer   *time.Timer
+	netIface   string
+
+	mesh       atomic.Pointer[adapter.TailscaleEndpointStatus]
+	meshClient adapter.TailscaleEndpoint
+
+	// meshEng runs the private network alone while the VPN engine does not
+	// (the VPN engine carries the mesh itself). At most one runs at a time:
+	// both would use the same node state and interface.
+	meshEng   *engine.Engine
+	meshStop  context.CancelFunc
+	meshFails int
+	meshRetry time.Time
+	meshError string
+
+	// The kill switch's blocker as last applied (ksMu serialises applying).
+	ksMu      sync.Mutex
+	ksApplied bool
+	ksOn      bool
+	ksIface   string
+	ksError   string
+
+	// tunSlot is the running VPN engine's adapter (0 or 1): a seamless
+	// restart starts the new engine on the other one. pendingTun names the
+	// new adapter while both run. lastActive is the route that worked last.
+	tunSlot    int
+	pendingTun string
+	lastActive string
+	// failOpen: the running engine sends traffic direct (see keepFailOpen).
+	failOpen bool
+	// meshKeyPath is the running private network's one-time key file.
+	meshKeyPath string
+	// relayRevoked mirrors enroll.revoked for code that holds s.mu: the
+	// relay that revoked this device gives it nothing any more.
+	relayRevoked atomic.Bool
+
+	// starting counts VPN engine starts under way (Status.Starting).
+	starting atomic.Int32
+	// stopping counts Stop calls that have set the intent and are waiting
+	// for their turn: a restart under way does not bring the VPN back up
+	// only for them to take it down again.
+	stopping atomic.Int32
+	// failures watches real connections through the active route.
+	failures failureWatch
+	// lastTick is the supervisor's previous tick, by the wall clock.
+	lastTick time.Time
+	// vpnRevoked: the platform took the VPN interface away (Android: another
+	// VPN app started, or the user disconnected it in the system settings).
+	// Nothing opens a tunnel again until the user asks for one.
+	vpnRevoked bool
+	// held is what OnHold was last told (nil: nothing yet), heldTicks how
+	// many supervisor ticks ago.
+	held      *bool
+	heldTicks int
+	// reports collects and sends route reports (reports.go).
+	reports reports
+}
+
+// New loads saved state from opts.StateDir.
+func New(opts Options) (*Service, error) {
+	if opts.StateDir == "" {
+		return nil, errors.New("service: state directory is required")
+	}
+	if opts.Build == nil {
+		opts.Build = configgen.Build
+	}
+	if opts.BaseContext == nil {
+		opts.BaseContext = context.Background()
+	}
+	if opts.BuildMesh == nil {
+		opts.BuildMesh = configgen.BuildMesh
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	if opts.Policy.CheckInterval == 0 {
+		opts.Policy = failover.DefaultPolicy()
+	}
+	if opts.RDP == nil {
+		opts.RDP = rdp.Cached(rdp.New(opts.StateDir), 20*time.Second)
+	}
+	if err := os.MkdirAll(filepath.Join(opts.StateDir, meshStateDir), 0o700); err != nil {
+		return nil, err
+	}
+	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(5000, 24*time.Hour, opts.Now)}
+	s.enroll.kick = make(chan struct{}, 1)
+	s.wakeSup = make(chan struct{}, 1)
+	s.traffic.SetOnClose(s.connectionClosed)
+	if len(opts.RetryBackoff) == 0 {
+		s.opts.RetryBackoff = DefaultRetryBackoff
+	}
+	if err := s.loadDevice(); err != nil {
+		return nil, err
+	}
+	if data, err := os.ReadFile(s.path(serverFile)); err == nil {
+		cfg, err := contract.Parse(data)
+		if err != nil {
+			return nil, fmt.Errorf("service: saved server config is invalid: %w", err)
+		}
+		s.server = cfg
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if data, err := os.ReadFile(s.path(localFile)); err == nil {
+		if err := json.Unmarshal(data, &s.local); err != nil {
+			return nil, fmt.Errorf("service: saved local settings are invalid: %w", err)
+		}
+		if s.local.RuleSets == nil {
+			s.local.RuleSets = map[string]bool{}
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Service) path(name string) string { return filepath.Join(s.opts.StateDir, name) }
+
+// ImportServerConfig stores a new server config (last known good) and, if
+// meshAuthKey is set, the one-time key for the first mesh login. A running
+// connection is restarted to apply it.
+func (s *Service) ImportServerConfig(data []byte, meshAuthKey string) error {
+	cfg, err := contract.Parse(data)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if err := s.validateLocked(s.local, cfg); err != nil {
+		// A route the user pinned may have disappeared: fall back to auto.
+		s.local.PinnedRoute = ""
+		if err := s.validateLocked(s.local, cfg); err != nil {
+			s.mu.Unlock()
+			return err
+		}
+	}
+	if err := writeFile(s.path(serverFile), data); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if meshAuthKey != "" {
+		if err := writeFile(s.path(meshKeyFile), []byte(meshAuthKey)); err != nil {
+			s.mu.Unlock()
+			return err
+		}
+	}
+	s.server = cfg
+	connected := s.engine != nil
+	meshOnly := !connected && s.meshEng != nil
+	s.meshRetry = time.Time{}
+	s.mu.Unlock()
+	if meshOnly {
+		// Restart the private network with the new config.
+		s.opMu.Lock()
+		s.stopMeshOp()
+		s.opMu.Unlock()
+	}
+	s.pokeSupervisor()
+	if connected {
+		return s.Reconnect(context.Background())
+	}
+	return nil
+}
+
+// Settings returns the device-local settings.
+//
+// A copy of its own: the API decodes a request over it, and decoding writes
+// into the maps it finds. With the service's own maps in it, a rule set
+// switched on or off changed the running settings in place, the new
+// settings then looked the same as the old, and the VPN was not rebuilt.
+func (s *Service) Settings() contract.LocalSettings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.local.Clone()
+}
+
+// UpdateSettings validates, saves and applies new local settings.
+func (s *Service) UpdateSettings(ctx context.Context, next contract.LocalSettings) error {
+	return s.editSettings(ctx, func(current *contract.LocalSettings) error {
+		*current = next
+		return nil
+	})
+}
+
+// errUnchanged: an edit of the settings (editSettings) found nothing to
+// change; nothing is written.
+var errUnchanged = errors.New("service: settings unchanged")
+
+// editSettings changes the settings as they are now, then validates, saves
+// and applies them like UpdateSettings. Reading them, the edit and writing
+// them back happen under s.mu in one go, so a change made by anyone else
+// before - while a caller fetched a subscription or asked a proxy about UDP,
+// say - is kept rather than written over by an older copy. edit gets a copy
+// of the current settings to change; it runs under s.mu, so it must not
+// take s.mu (the ...Locked helpers are fine) nor wait for the network.
+// errUnchanged from edit writes nothing and is not an error.
+func (s *Service) editSettings(ctx context.Context, edit func(next *contract.LocalSettings) error) error {
+	s.mu.Lock()
+	next := s.local.Clone()
+	if err := edit(&next); err != nil {
+		s.mu.Unlock()
+		if errors.Is(err, errUnchanged) {
+			return nil
+		}
+		return err
+	}
+	if err := s.validateLocked(next, nil); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if next.RuleSets == nil {
+		next.RuleSets = map[string]bool{}
+	}
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err == nil {
+		err = writeFile(s.path(localFile), data)
+	}
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	prev := s.local
+	prevEff := s.effLocked()
+	s.local = next
+	if next.MeshAlways && !prev.MeshAlways {
+		// Asked for the private network: a revoked interface may be reopened.
+		s.vpnRevoked = false
+	}
+	connected := s.engine != nil
+	nextEff := s.effLocked()
+	networkChanged := prevEff.Mesh != nextEff.Mesh
+	s.meshRetry = time.Time{}
+	s.mu.Unlock()
+	if prev.ServerReportsOn() && !next.ServerReportsOn() {
+		// Off stops the reports at once and erases what was not sent.
+		s.disableReports()
+	}
+	s.onUpdateSettings(prev.UpdateChannel, next.UpdateChannel)
+	if networkChanged {
+		// Another private network: the mesh-only engine restarts on it
+		// (the supervisor brings it back).
+		s.opMu.Lock()
+		s.stopMeshOp()
+		s.opMu.Unlock()
+		s.pokeSupervisor()
+	}
+	s.mu.Lock()
+	ready := s.canConnectLocked()
+	s.mu.Unlock()
+	if connected && !ready {
+		// Nothing left to go through (the last own route removed): off.
+		return s.Stop()
+	}
+	if connected && s.tunnelChanges(prevEff, nextEff, prev, next) {
+		return s.Reconnect(ctx)
+	}
+	return nil
+}
+
+// tunnelChanges reports whether new settings change the VPN engine's
+// config; switches the engine does not see (auto-connect, the always-on
+// private network, the kill switch) apply without a restart.
+func (s *Service) tunnelChanges(prevEff, nextEff *contract.ServerConfig, prev, next contract.LocalSettings) bool {
+	// Compared as they would be started: without the routes left out.
+	prev, _ = s.withoutBrokenRoutes(prev, "")
+	next, _ = s.withoutBrokenRoutes(next, "")
+	s.mu.Lock()
+	prevDir, _ := s.meshPathsLocked(prev)
+	nextDir, _ := s.meshPathsLocked(next)
+	s.mu.Unlock()
+	a, errA := s.opts.Build(configgen.Input{Server: prevEff, Local: prev, Platform: s.opts.Platform, StateDir: prevDir, LogPath: s.opts.LogPath})
+	b, errB := s.opts.Build(configgen.Input{Server: nextEff, Local: next, Platform: s.opts.Platform, StateDir: nextDir, LogPath: s.opts.LogPath})
+	return errA != nil || errB != nil || string(a) != string(b)
+}
+
+// saveSettingsOnly persists a change that does not touch the tunnel
+// (subscription timestamps and errors), made by edit to the settings as
+// they are now (as in editSettings: under s.mu, so nothing else changed
+// meanwhile is written over). errUnchanged from edit writes nothing.
+func (s *Service) saveSettingsOnly(edit func(next *contract.LocalSettings) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.local.Clone()
+	if err := edit(&next); err != nil {
+		if errors.Is(err, errUnchanged) {
+			return nil
+		}
+		return err
+	}
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeFile(s.path(localFile), data); err != nil {
+		return err
+	}
+	s.local = next
+	return nil
+}
+
+// Engine lifecycle. Starting and stopping sing-box can take seconds (the
+// mesh signs in, adapters come and go), so it never runs under s.mu: opMu
+// serialises the operations, s.mu only guards the fields for a moment, and
+// the local API (Status, Settings) always answers at once.
+
+// closeTimeout bounds how long a stop may block the next start.
+const closeTimeout = 15 * time.Second
+
+// Connect builds the config, starts the engine and the failover loop.
+func (s *Service) Connect(ctx context.Context) error { return s.connect(false) }
+
+// connect starts the VPN engine. With onlyIfWanted (the supervisor) the
+// user's intent is checked inside the operation, so a Disconnect pressed
+// while the supervisor was deciding to reconnect always wins.
+func (s *Service) connect(onlyIfWanted bool) error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	return s.connectOp(onlyIfWanted)
+}
+
+// connectOp is connect for a caller that holds opMu.
+func (s *Service) connectOp(onlyIfWanted bool) error {
+	s.mu.Lock()
+	if s.engine != nil || (onlyIfWanted && !s.want.Load()) {
+		s.mu.Unlock()
+		return nil
+	}
+	if !s.canConnectLocked() {
+		s.mu.Unlock()
+		return ErrNoRoutes
+	}
+	server, local := s.effLocked(), s.local
+	s.mu.Unlock()
+
+	s.starting.Add(1)
+	defer s.starting.Add(-1)
+	if configgen.MeshInVPN(s.opts.Platform) {
+		// Android: the VPN engine carries the mesh; the two cannot run together.
+		s.stopMeshOp()
+	}
+	err := s.startVPNOp(server, local)
+	if err != nil {
+		// Keep RDP reachable while the VPN retries.
+		_ = s.startMeshOp()
+	}
+	return err
+}
+
+// startVPNOp starts the VPN engine. Caller holds opMu, not s.mu.
+func (s *Service) startVPNOp(server *contract.ServerConfig, local contract.LocalSettings) error {
+	s.mu.Lock()
+	slot, from := s.tunSlot, s.lastActive
+	s.mu.Unlock()
+	// Nothing runs: either adapter may be taken, so a busy one is skipped.
+	eng, ctrl, slot, err := s.startEngineOp(server, local, slot, from, true)
+	if err != nil {
+		return err
+	}
+	s.installEngine(eng, ctrl, slot)
+	return nil
+}
+
+// startEngineOp builds and starts a VPN engine on adapter slot, with its
+// failover controller. startRoute is the route new connections use until
+// the controller has checked them all (the one that worked last), so a
+// restart does not begin on a route that is down. With either the engine
+// may move to the other adapter when this one is busy, and the slot it
+// started on is returned. Caller holds opMu.
+func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.LocalSettings, slot int, startRoute string, either bool) (*engine.Engine, *failover.Controller, int, error) {
+	// An own route sing-box cannot build is left out, not allowed to fail
+	// the start.
+	pinned := local.PinnedRoute
+	local, startRoute = s.withoutBrokenRoutes(local, startRoute)
+	if pinned != "" && local.PinnedRoute == "" {
+		s.unpinBroken(pinned)
+	}
+	s.mu.Lock()
+	meshDir, meshKey := s.meshPathsLocked(local)
+	s.meshKeyPath = meshKey
+	s.mu.Unlock()
+	targets := server.Probe.Targets
+	if len(s.opts.ProbeTargets) > 0 {
+		targets = s.opts.ProbeTargets
+	}
+	start := func(slot int) (*engine.Engine, error) {
+		config, err := s.opts.Build(configgen.Input{
+			Server: server, Local: local, Platform: s.opts.Platform,
+			StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
+			TunSlot: slot, StartRoute: startRoute,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return engine.Start(s.opts.BaseContext, config, targets, s.traffic)
+	}
+	eng, err := start(slot)
+	for attempt := 1; err != nil && attempt <= 3 && s.tunBusy(err); attempt++ {
+		// Windows removes a stopped adapter in the background, and one with
+		// the same name cannot be configured until that is done ("configure
+		// tun interface: The system cannot find the file specified"; seen
+		// lasting minutes next to another VPN app). The other adapter is
+		// free, so a fresh start moves there at once; a seamless swap,
+		// whose other adapter carries the traffic, waits instead.
+		if either {
+			slot = 1 - slot
+		}
+		if !either || attempt > 1 {
+			delay := s.opts.TunRetryDelay
+			if delay == 0 {
+				delay = time.Second
+			}
+			time.Sleep(time.Duration(attempt) * delay)
+		}
+		eng, err = start(slot)
+	}
+	if err != nil {
+		s.setLastError(err.Error())
+		return nil, nil, slot, err
+	}
+	ctrl, err := failover.New(local.LadderIDs(server), s.opts.Policy, eng, eng, failover.Options{
+		OnEvent: s.onControllerEvent, OnRefresh: s.requestRefresh, OnProbe: s.onProbe,
+	})
+	if err == nil && local.PinnedRoute != "" {
+		err = ctrl.Pin(s.opts.Now(), local.PinnedRoute)
+	}
+	if err != nil {
+		s.closeEngine(eng)
+		s.setLastError(err.Error())
+		return nil, nil, slot, err
+	}
+	return eng, ctrl, slot, nil
+}
+
+// installEngine makes eng the running VPN engine and starts its loop.
+// Caller holds opMu; no other VPN engine is installed.
+func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, slot int) {
+	s.traffic.SetPathResolver(eng.PathFor)
+	loopCtx, cancel := context.WithCancel(context.Background())
+	s.mu.Lock()
+	s.lastError = ""
+	if mesh := eng.Mesh(); mesh != nil {
+		s.meshClient = mesh
+		s.watchMesh(loopCtx, mesh)
+	}
+	s.engine, s.ctrl, s.stopLoop, s.tunSlot = eng, ctrl, cancel, slot
+	s.failOpen = false
+	s.failures.reset()
+	s.netIface = eng.DefaultInterface()
+	s.wake = make(chan struct{}, 1)
+	s.loopDone = make(chan struct{})
+	wake, done := s.wake, s.loopDone
+	s.mu.Unlock()
+	unwatch := eng.WatchDefaultInterface(s.onDefaultInterface)
+	s.mu.Lock()
+	s.unwatchNet = unwatch
+	s.mu.Unlock()
+	go s.loop(loopCtx, eng, ctrl, wake, done)
+	// Let the new adapter's traffic through the kill switch at once.
+	s.applyKillSwitch()
+}
+
+// swapVPNOp applies a new config without a gap (Windows): the new engine
+// starts on the other adapter while the old one still carries the
+// traffic, then the old one stops. false: nothing was running or the new
+// engine did not start; the old engine is untouched. Caller holds opMu.
+func (s *Service) swapVPNOp() bool {
+	s.mu.Lock()
+	running := s.engine != nil
+	server, local, slot := s.effLocked(), s.local, 1-s.tunSlot
+	from := s.activeRouteLocked()
+	s.mu.Unlock()
+	if !running || server == nil {
+		return false
+	}
+	eng, ctrl, _, err := s.startEngineOp(server, local, slot, from, false)
+	if err != nil {
+		// The caller falls back to stop-and-start (startEngineOp set lastError).
+		return false
+	}
+	// Both adapters pass the kill switch while they overlap.
+	s.mu.Lock()
+	s.pendingTun = configgen.TunName(slot)
+	s.mu.Unlock()
+	s.applyKillSwitch()
+	// Hand over in one step (the VPN never reads as down), then stop the
+	// old engine.
+	s.mu.Lock()
+	oldEng, oldStop, oldDone, oldUnwatch := s.engine, s.stopLoop, s.loopDone, s.unwatchNet
+	s.lastActive = s.activeRouteLocked()
+	if s.netTimer != nil {
+		s.netTimer.Stop()
+	}
+	s.mu.Unlock()
+	if oldUnwatch != nil {
+		oldUnwatch()
+	}
+	s.installEngine(eng, ctrl, slot)
+	if oldStop != nil {
+		oldStop()
+		<-oldDone
+	}
+	if oldEng != nil {
+		s.closeEngine(oldEng)
+	}
+	s.mu.Lock()
+	s.pendingTun = ""
+	s.mu.Unlock()
+	s.applyKillSwitch()
+	return true
+}
+
+// activeRouteLocked is the route the running engine uses now ("" when it
+// has none that works). Caller holds s.mu.
+func (s *Service) activeRouteLocked() string {
+	if s.ctrl == nil {
+		return s.lastActive
+	}
+	snap := s.ctrl.Snapshot()
+	if snap.Mode == failover.ModeReconnecting || snap.Mode == failover.ModeStarting {
+		return s.lastActive
+	}
+	return snap.Active
+}
+
+// tunBusy reports a VPN adapter failure that clears up by itself.
+func (s *Service) tunBusy(err error) bool {
+	if s.opts.Platform != configgen.Windows {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "configure tun interface") || strings.Contains(msg, "create adapter")
+}
+
+// applyKillSwitch keeps the blocker in step with the user's intent: on
+// whenever the VPN is wanted with the kill switch enabled, whether or not
+// the engine runs right now (it covers failed starts, retries and
+// reconnects); the running VPN adapter's traffic is let through.
+func (s *Service) applyKillSwitch() {
+	if s.opts.KillSwitch == nil {
+		return
+	}
+	s.ksMu.Lock()
+	defer s.ksMu.Unlock()
+	s.mu.Lock()
+	on := s.want.Load() && s.local.KillSwitch && s.canConnectLocked()
+	var ifaces []string
+	if on && s.engine != nil {
+		ifaces = append(ifaces, configgen.TunName(s.tunSlot))
+	}
+	if on && s.pendingTun != "" {
+		ifaces = append(ifaces, s.pendingTun)
+	}
+	iface := strings.Join(ifaces, ",")
+	same := s.ksApplied && on == s.ksOn && iface == s.ksIface
+	if same {
+		// A failure to turn it on no longer matters once it is wanted off
+		// (or the retry found the blocker already in place).
+		s.ksError = ""
+	}
+	s.mu.Unlock()
+	if same {
+		return
+	}
+	err := s.opts.KillSwitch(on, ifaces)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil {
+		// Retried on the supervisor's next tick.
+		s.ksError = err.Error()
+		return
+	}
+	s.ksApplied, s.ksOn, s.ksIface, s.ksError = true, on, iface, ""
+}
+
+func (s *Service) setLastError(msg string) {
+	s.mu.Lock()
+	s.lastError = msg
+	s.mu.Unlock()
+}
+
+// closeEngine stops an engine, giving up waiting after closeTimeout so a
+// stuck stop cannot block everything after it.
+func (s *Service) closeEngine(eng *engine.Engine) {
+	done := make(chan struct{})
+	go func() {
+		_ = eng.Close()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(closeTimeout):
+		s.setLastError("engine: stopping took longer than 15 s")
+		// The hung engine may still hold its adapter: the next start takes
+		// the other one.
+		s.mu.Lock()
+		if s.engine == nil || s.engine == eng {
+			s.tunSlot = 1 - s.tunSlot
+		}
+		s.mu.Unlock()
+	}
+}
+
+// loop runs the controller whenever it is due or woken.
+func (s *Service) loop(ctx context.Context, eng *engine.Engine, ctrl *failover.Controller, wake <-chan struct{}, done chan<- struct{}) {
+	defer close(done)
+	for {
+		next := ctrl.Next()
+		// By the service's clock, the one the controller is driven with.
+		wait := next.Sub(s.opts.Now())
+		if next.IsZero() || wait < 0 {
+			wait = 0
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-wake:
+			timer.Stop()
+		case <-timer.C:
+		}
+		s.guard("failover", func() {
+			ctrl.Act(ctx, s.opts.Now())
+			s.keepFailOpen(eng, ctrl)
+		})
+	}
+}
+
+// guard runs one iteration of a background loop; a panic in it is logged
+// and the loop goes on, instead of taking the whole core (and the VPN) down.
+func (s *Service) guard(name string, fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("%s: recovered from panic: %v\n%s", name, r, debug.Stack())
+			s.setLastError(fmt.Sprintf("%s: internal error: %v", name, r))
+		}
+	}()
+	fn()
+}
+
+// keepFailOpen decides where traffic goes while every route is down: with
+// the kill switch on, nowhere (the user asked for that); with it off,
+// direct, so the internet keeps working through an outage of all our
+// servers. The controller's own switch to a route that answers again ends
+// it (activate selects that route).
+func (s *Service) keepFailOpen(eng *engine.Engine, ctrl *failover.Controller) {
+	snap := ctrl.Snapshot()
+	s.mu.Lock()
+	if s.engine != eng {
+		s.mu.Unlock()
+		return
+	}
+	want := snap.Mode == failover.ModeReconnecting && !s.local.KillSwitch
+	was := s.failOpen
+	s.mu.Unlock()
+	switch {
+	case want && !was:
+		if eng.Switch(configgen.TagDirect) != nil {
+			return
+		}
+		s.mu.Lock()
+		s.failOpen = true
+		s.mu.Unlock()
+		s.addEvent(failover.Event{At: s.opts.Now(), Kind: failover.EventSwitched, From: snap.Active, To: configgen.TagDirect,
+			Reason: "every route is down and the kill switch is off: traffic goes direct"})
+	case !want && was:
+		if snap.Mode == failover.ModeReconnecting && len(snap.Routes) > 0 {
+			// The kill switch came on during the outage: stop going direct.
+			_ = eng.Switch(snap.Routes[0].ID)
+		}
+		s.mu.Lock()
+		s.failOpen = false
+		s.mu.Unlock()
+	}
+}
+
+// Disconnect stops the loop and the VPN engine.
+func (s *Service) Disconnect() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.stopVPNOp()
+	return nil
+}
+
+// stopVPNOp stops the VPN engine. Caller holds opMu, not s.mu.
+func (s *Service) stopVPNOp() {
+	s.mu.Lock()
+	eng, stop, done := s.engine, s.stopLoop, s.loopDone
+	slot := s.tunSlot
+	unwatch := s.unwatchNet
+	carriedMesh := eng != nil && configgen.MeshInVPN(s.opts.Platform)
+	if eng != nil {
+		s.lastActive = s.activeRouteLocked()
+	}
+	s.engine, s.ctrl, s.stopLoop, s.loopDone, s.unwatchNet = nil, nil, nil, nil, nil
+	if carriedMesh {
+		s.meshClient = nil
+	}
+	if s.netTimer != nil {
+		s.netTimer.Stop()
+	}
+	s.mu.Unlock()
+	if unwatch != nil {
+		unwatch()
+	}
+	if carriedMesh {
+		s.mesh.Store(nil)
+	}
+	if eng == nil {
+		return
+	}
+	stop()
+	<-done
+	s.closeEngine(eng)
+	// Windows goes on removing the adapter after the engine stopped: the
+	// next start (a quick off-on) takes the other one instead of waiting.
+	s.mu.Lock()
+	if s.engine == nil {
+		s.tunSlot = 1 - slot
+	}
+	s.mu.Unlock()
+}
+
+// Start records that the user wants to be connected and tries right away;
+// if that fails the supervisor keeps retrying (see RunSupervisor).
+func (s *Service) Start(ctx context.Context) error {
+	s.mu.Lock()
+	ready := s.canConnectLocked()
+	s.mu.Unlock()
+	if !ready {
+		return ErrNoRoutes
+	}
+	s.mu.Lock()
+	s.vpnRevoked = false
+	s.mu.Unlock()
+	s.want.Store(true)
+	s.applyKillSwitch()
+	// The intent is checked again inside the operation: an Off pressed
+	// while this Start waited for its turn (another start or stop under
+	// way) must win, or the VPN would come up after the user turned it off.
+	err := s.connect(true)
+	s.mu.Lock()
+	if err != nil && s.want.Load() {
+		s.scheduleRetryLocked()
+	} else {
+		s.retries = 0
+	}
+	s.mu.Unlock()
+	s.pokeSupervisor()
+	return err
+}
+
+// Stop records that the user wants the VPN off and turns it off. The private
+// network stays up (MeshAlways), so the PC can still be reached over RDP.
+func (s *Service) Stop() error {
+	s.stopping.Add(1)
+	defer s.stopping.Add(-1)
+	// Under the lock: the supervisor checks the intent under it too.
+	s.mu.Lock()
+	s.want.Store(false)
+	s.retries, s.nextRetry = 0, time.Time{}
+	s.meshRetry = time.Time{}
+	// An old start failure means nothing once the user turned the VPN off.
+	s.lastError = ""
+	s.mu.Unlock()
+	s.applyKillSwitch()
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	if s.want.Load() {
+		// On was pressed again while this Off waited for its turn (Off
+		// during a slow start, then On): the last press wins, and the VPN
+		// that is up or coming up is not taken down only to be started
+		// again.
+		return nil
+	}
+	s.stopVPNOp()
+	s.keepMeshOp()
+	return nil
+}
+
+// VPNRevoked is called by the platform when it took the VPN interface away
+// (Android: another VPN app took over, or the user disconnected this one
+// in the system settings). The engine's interface is dead, so the VPN is
+// off - the status must not go on saying "protected" - and the private
+// network, which needs the same interface, stays down too until the user
+// turns something on again: reopening it at once would undo what they did.
+func (s *Service) VPNRevoked() error {
+	s.mu.Lock()
+	s.vpnRevoked = true
+	s.mu.Unlock()
+	return s.Stop()
+}
+
+// Shutdown stops everything when the core exits; unlike Stop it keeps the
+// user's intent, so the next start reconnects.
+func (s *Service) Shutdown() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.stopVPNOp()
+	s.stopMeshOp()
+	return nil
+}
+
+// startMeshOp starts the private network alone. Caller holds opMu.
+func (s *Service) startMeshOp() error {
+	s.mu.Lock()
+	vpnCarries := s.engine != nil && configgen.MeshInVPN(s.opts.Platform)
+	server, local := s.effLocked(), s.local
+	if s.meshEng != nil || vpnCarries || server.Mesh.ControlURL == "" || !s.meshWantedLocked() {
+		s.mu.Unlock()
+		return nil
+	}
+	meshDir, meshKey := s.meshPathsLocked(local)
+	s.meshKeyPath = meshKey
+	s.mu.Unlock()
+	// As for the VPN: an own route sing-box cannot build is left out, not
+	// allowed to keep the private network down.
+	local, _ = s.withoutBrokenRoutes(local, "")
+	config, err := s.opts.BuildMesh(configgen.Input{
+		Server: server, Local: local, Platform: s.opts.Platform,
+		StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
+	})
+	if err == nil {
+		var eng *engine.Engine
+		eng, err = engine.StartMesh(s.opts.BaseContext, config)
+		if err == nil {
+			ctx, cancel := context.WithCancel(context.Background())
+			s.mu.Lock()
+			s.meshError = ""
+			if mesh := eng.Mesh(); mesh != nil {
+				s.meshClient = mesh
+				s.watchMesh(ctx, mesh)
+			}
+			s.meshEng, s.meshStop = eng, cancel
+			s.mu.Unlock()
+			return nil
+		}
+	}
+	s.mu.Lock()
+	s.meshError = err.Error()
+	s.mu.Unlock()
+	return err
+}
+
+// watchMesh keeps s.mesh current until ctx ends. SubscribeTailscaleStatus
+// blocks for the whole subscription, so it runs in its own goroutine. Once
+// the node is signed in, the one-time key is no longer needed.
+func (s *Service) watchMesh(ctx context.Context, mesh adapter.TailscaleEndpoint) {
+	go func() {
+		err := mesh.SubscribeTailscaleStatus(ctx, func(st *adapter.TailscaleEndpointStatus) {
+			if ctx.Err() != nil {
+				return
+			}
+			s.mesh.Store(st)
+			if st != nil && st.BackendState == "Running" {
+				s.mu.Lock()
+				key := s.meshKeyPath
+				s.mu.Unlock()
+				if key != "" {
+					_ = os.Remove(key)
+				}
+			}
+		})
+		if err != nil && ctx.Err() == nil {
+			s.mu.Lock()
+			s.meshError = "mesh status: " + err.Error()
+			s.mu.Unlock()
+		}
+	}()
+}
+
+// stopMeshOp stops the private-network-only engine. Caller holds opMu.
+func (s *Service) stopMeshOp() {
+	s.mu.Lock()
+	eng, stop := s.meshEng, s.meshStop
+	s.meshEng, s.meshStop = nil, nil
+	if eng != nil {
+		s.meshClient = nil
+	}
+	s.mu.Unlock()
+	if eng == nil {
+		return
+	}
+	stop()
+	s.mesh.Store(nil)
+	s.closeEngine(eng)
+}
+
+// keepMeshOp runs the private network alone exactly when it should:
+// enrolled, not revoked, MeshAlways on and no VPN engine carrying it.
+// Failed starts are retried with the connection backoff. Caller holds opMu.
+func (s *Service) keepMeshOp() {
+	s.mu.Lock()
+	vpn := s.engine != nil && configgen.MeshInVPN(s.opts.Platform)
+	running := s.meshEng != nil
+	wanted := s.effLocked().Mesh.ControlURL != "" && s.meshWantedLocked()
+	due := !s.opts.Now().Before(s.meshRetry)
+	s.mu.Unlock()
+	switch {
+	case vpn:
+		return
+	case !wanted:
+		s.stopMeshOp()
+		return
+	case running || !due:
+		return
+	}
+	err := s.startMeshOp()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil {
+		step := s.meshFails
+		if step >= len(s.opts.RetryBackoff) {
+			step = len(s.opts.RetryBackoff) - 1
+		}
+		s.meshRetry = s.opts.Now().Add(s.opts.RetryBackoff[step])
+		s.meshFails++
+		return
+	}
+	s.meshFails = 0
+}
+
+// meshWantedLocked: the private network runs when it is always-on, and on
+// Windows also whenever the VPN is up or wanted (it lives in its own
+// engine there). Caller holds s.mu.
+func (s *Service) meshWantedLocked() bool {
+	if s.vpnRevoked {
+		return false
+	}
+	if s.local.MeshAlways {
+		return true
+	}
+	return !configgen.MeshInVPN(s.opts.Platform) && (s.engine != nil || s.want.Load())
+}
+
+// keepMesh is keepMeshOp for the supervisor tick: it skips the tick when
+// another engine operation is under way instead of waiting for it.
+func (s *Service) keepMesh() {
+	if !s.opMu.TryLock() {
+		return
+	}
+	defer s.opMu.Unlock()
+	s.keepMeshOp()
+}
+
+// Wanted reports the user's intent.
+func (s *Service) Wanted() bool { return s.want.Load() }
+
+func (s *Service) scheduleRetryLocked() {
+	step := s.retries
+	if step >= len(s.opts.RetryBackoff) {
+		step = len(s.opts.RetryBackoff) - 1
+	}
+	s.nextRetry = s.opts.Now().Add(s.opts.RetryBackoff[step])
+	s.retries++
+}
+
+func (s *Service) pokeSupervisor() {
+	select {
+	case s.wakeSup <- struct{}{}:
+	default:
+	}
+}
+
+// RunSupervisor keeps the tunnel up while the user wants it: it connects on
+// start when auto-connect is on, and retries a failed or dropped connection
+// with backoff, forever. It returns when ctx ends.
+func (s *Service) RunSupervisor(ctx context.Context) {
+	s.mu.Lock()
+	auto := s.local.AutoConnect && s.canConnectLocked()
+	s.mu.Unlock()
+	if auto {
+		s.want.Store(true)
+	}
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		case <-s.wakeSup:
+		}
+		s.guard("supervisor", s.reportHold)
+		s.guard("supervisor", func() {
+			s.noticeResume()
+			s.applyKillSwitch()
+			if !s.want.Load() {
+				// Off means off: an engine still running here (whatever
+				// left it) is stopped, unless an operation is under way.
+				s.mu.Lock()
+				stray := s.engine != nil
+				s.mu.Unlock()
+				if stray && s.opMu.TryLock() {
+					if !s.want.Load() {
+						s.stopVPNOp()
+					}
+					s.opMu.Unlock()
+				}
+				s.keepMesh()
+				return
+			}
+			s.mu.Lock()
+			due := s.engine == nil && s.canConnectLocked() && !s.opts.Now().Before(s.nextRetry)
+			s.mu.Unlock()
+			// Keep RDP reachable: while waiting for the next VPN attempt, and on
+			// Windows next to a running VPN too.
+			s.keepMesh()
+			if !due {
+				return
+			}
+			err := s.connect(true)
+			s.mu.Lock()
+			if err != nil {
+				s.scheduleRetryLocked()
+			} else {
+				s.retries, s.nextRetry = 0, time.Time{}
+			}
+			s.mu.Unlock()
+		})
+		// A tick that itself took long (a slow start, a stuck stop) is not
+		// a sleep: the pause is counted from its end.
+		s.mu.Lock()
+		s.lastTick = s.opts.Now().Round(0)
+		s.mu.Unlock()
+	}
+}
+
+// onDefaultInterface debounces default-route changes and tells the failover
+// controller to drop stale observations and reselect from the primary.
+func (s *Service) onDefaultInterface(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if name == s.netIface {
+		return
+	}
+	back := s.netIface == "" && name != ""
+	s.netIface = name
+	if s.netTimer != nil {
+		s.netTimer.Stop()
+	}
+	// A network that flips between interfaces is given time to settle; one
+	// that came back after there was none is used as soon as it is up.
+	delay := netSettle
+	if back {
+		delay = netBack
+	}
+	s.netTimer = time.AfterFunc(delay, s.NetworkChanged)
+}
+
+// How long after the last default-route change the routes are re-checked.
+var (
+	netSettle = 3 * time.Second
+	netBack   = time.Second
+)
+
+// reportHold tells the platform (Options.OnHold) when the core starts or
+// stops having, or wanting, a tunnel.
+func (s *Service) reportHold() {
+	if s.opts.OnHold == nil {
+		return
+	}
+	s.mu.Lock()
+	hold := s.engine != nil || s.meshEng != nil || (s.want.Load() && s.canConnectLocked()) ||
+		(s.effLocked().Mesh.ControlURL != "" && s.meshWantedLocked())
+	// Said again every few seconds: the platform also learns of tunnels on
+	// its own (it opens them), and a change it saw and the core did not
+	// report - a start that failed and was called off within one tick -
+	// must not leave the two disagreeing for good.
+	s.heldTicks++
+	tell := s.held == nil || *s.held != hold || s.heldTicks >= holdRepeat
+	if tell {
+		s.held, s.heldTicks = &hold, 0
+	}
+	s.mu.Unlock()
+	if tell {
+		s.opts.OnHold(hold)
+	}
+}
+
+// holdRepeat is how many supervisor ticks (seconds) pass before OnHold is
+// told an unchanged state again.
+const holdRepeat = 10
+
+// resumeGap is a pause between two supervisor ticks (they come every
+// second) that can only be the computer or phone having slept.
+const resumeGap = 20 * time.Second
+
+// resumeSettle is how long after a wake the active route is checked: the
+// network needs a moment to come back, and a check made before it has
+// would fail for no reason of the route's.
+var resumeSettle = 2 * time.Second
+
+// noticeResume spots a wake from sleep by the wall clock having jumped
+// between the end of one supervisor tick and the start of the next. The
+// timers set before the sleep say nothing now: the active route is checked
+// resumeSettle later (not at the next interval, which may be a minute
+// away), and a start that was waiting for its retry is tried at once.
+//
+// Nothing known about the routes is dropped and nothing is reselected: a
+// wake is not a network change (that one is reported by the platform and
+// handled by NetworkChanged). A phone in doze wakes many times an hour, and
+// a clock set forward by the network looks the same; each of those must
+// cost one probe, not a full reselection from the primary, a log entry and
+// the loss of what flap protection had learnt.
+func (s *Service) noticeResume() {
+	// Round(0) drops the monotonic reading, which may not advance in sleep.
+	now := s.opts.Now().Round(0)
+	s.mu.Lock()
+	last := s.lastTick
+	s.lastTick = now
+	resumed := !last.IsZero() && now.Sub(last) > resumeGap
+	ctrl := s.ctrl
+	if resumed {
+		// One attempt now; the backoff goes on from where it was.
+		s.nextRetry, s.meshRetry = time.Time{}, time.Time{}
+	}
+	s.mu.Unlock()
+	if resumed && ctrl != nil {
+		ctrl.CheckAt(now.Add(resumeSettle))
+		s.poke()
+	}
+}
+
+// connectionClosed is the traffic log's listener: a burst of connections
+// through the active route, to several destinations, that all ended without
+// a byte coming back, while nothing else answered through that route
+// either, makes the controller check the route now instead of at its next
+// interval (see failureWatch for what counts; the controller still wants
+// two failed probes before it switches).
+func (s *Service) connectionClosed(r traffic.Record) {
+	if r.Network != "tcp" {
+		return
+	}
+	s.mu.Lock()
+	ctrl := s.ctrl
+	s.mu.Unlock()
+	if ctrl == nil || r.Path == "" || r.Path != ctrl.ActiveID() {
+		return
+	}
+	received := func() int64 { return s.traffic.Received(r.Path) }
+	if s.failures.note(s.opts.Now(), r.Dest, r.Down > 0, r.End.Sub(r.Start), received) {
+		ctrl.ReportFailures()
+		s.poke()
+	}
+}
+
+// Reconnect applies changed configuration to a running VPN. On Windows the
+// new engine takes over before the old one stops, so traffic does not
+// pause; if that fails (or elsewhere) it stops and starts.
+func (s *Service) Reconnect(ctx context.Context) error {
+	// One operation from stop to start: an Off pressed meanwhile waits for
+	// its turn and then finds the intent it set honoured, instead of slipping
+	// in between the two halves and having the VPN come up after it.
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.mu.Lock()
+	running := s.engine != nil
+	s.mu.Unlock()
+	if !running || s.stopping.Load() > 0 {
+		// Nothing to restart: the VPN went off before this got its turn (the
+		// supervisor starts it with the new configuration if it is wanted),
+		// or Off was pressed and waits for its own turn.
+		return nil
+	}
+	if s.opts.Platform == configgen.Windows && s.swapVPNOp() {
+		return nil
+	}
+	s.stopVPNOp()
+	if s.stopping.Load() > 0 {
+		// Turned off while the old engine was stopping: leave it off.
+		return nil
+	}
+	return s.connectOp(false)
+}
+
+// Pin fixes a route manually ("" returns to automatic selection) and saves
+// the choice.
+func (s *Service) Pin(ctx context.Context, routeID string) error {
+	next := s.Settings()
+	next.PinnedRoute = routeID
+	// Everything that can refuse the pin comes before the running
+	// controller is touched: a refusal must not leave it pinned (or
+	// unpinned) while the settings say otherwise.
+	for _, r := range next.ExtraRoutes {
+		if r.ID == routeID {
+			if problem := s.checks.problem(r); problem != "" {
+				return fmt.Errorf("service: route %q cannot be used: %s", routeID, problem)
+			}
+		}
+	}
+	s.mu.Lock()
+	err := s.validateLocked(next, nil)
+	ctrl := s.ctrl
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if ctrl != nil {
+		if routeID == "" {
+			ctrl.Unpin()
+		} else if err := ctrl.Pin(s.opts.Now(), routeID); err != nil {
+			return err
+		}
+		s.poke()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeFile(s.path(localFile), data); err != nil {
+		return err
+	}
+	s.local = next
+	return nil
+}
+
+// NetworkChanged is called by the platform when the network changes.
+func (s *Service) NetworkChanged() {
+	s.mu.Lock()
+	ctrl := s.ctrl
+	s.mu.Unlock()
+	if ctrl != nil {
+		ctrl.NetworkChanged(s.opts.Now())
+		s.poke()
+	}
+}
+
+func (s *Service) poke() {
+	s.mu.Lock()
+	wake := s.wake
+	s.mu.Unlock()
+	if wake != nil {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// Status returns the state for the UI.
+func (s *Service) Status() Status {
+	// sing-box builds each own route once to say whether it can be used;
+	// that is done here, not under the lock every other call waits for.
+	for _, r := range s.Settings().ExtraRoutes {
+		s.checks.problem(r)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := Status{
+		RouteCheckLimited: engine.CheckLimited(),
+		Enrolled:          s.server != nil, Connected: s.engine != nil, LastError: s.lastError, Wanted: s.want.Load(),
+		MeshOnly: s.meshEng != nil && s.engine == nil, MeshError: s.meshError,
+		Blocking: s.ksApplied && s.ksOn && s.engine == nil, KillSwitchError: s.ksError,
+		FailOpen: s.failOpen && s.engine != nil,
+	}
+	if st.Wanted && !st.Connected {
+		st.NextRetryAt = s.nextRetry
+		st.Starting = s.starting.Load() > 0
+	}
+	eff := s.effLocked()
+	st.Device = eff.Device
+	st.CanConnect = s.canConnectLocked()
+	st.Network = s.local.NetworkKind(s.relayLocked() != nil)
+	st.Routes = s.routesLocked(eff)
+	st.ServiceRoutes = s.serviceRoutesLocked()
+	// The user's own sets (they work without a relay too), then the relay's.
+	st.RuleSets = []RuleSetInfo{}
+	for _, rs := range eff.RuleSets {
+		source := RuleSetRelay
+		if rs.Own {
+			source = RuleSetOwn
+		}
+		st.RuleSets = append(st.RuleSets, RuleSetInfo{
+			ID: rs.ID, Label: rs.Label, Action: rs.Action,
+			Count: len(rs.DomainSuffixes) + len(rs.IPCIDRs) + len(rs.Apps), Enabled: s.local.RuleSetEnabled(rs),
+			Route: s.local.SetRoute(rs), Source: source,
+		})
+	}
+	if s.ctrl != nil {
+		st.Failover = s.ctrl.Snapshot()
+	}
+	return st
+}
+
+// Traffic returns connection records newer than since and the route events.
+func (s *Service) Traffic(since uint64) ([]traffic.Record, []failover.Event) {
+	s.eventsMu.Lock()
+	events := append([]failover.Event(nil), s.events...)
+	s.eventsMu.Unlock()
+	return s.traffic.Since(since), events
+}
+
+func (s *Service) addEvent(e failover.Event) {
+	s.eventsMu.Lock()
+	defer s.eventsMu.Unlock()
+	s.events = append(s.events, e)
+	if over := len(s.events) - maxEvents; over > 0 {
+		s.events = append([]failover.Event(nil), s.events[over:]...)
+	}
+}
+
+// Mesh lists the devices of the private network: this device first, then
+// online devices before offline ones.
+func (s *Service) Mesh() MeshInfo {
+	s.mu.Lock()
+	base := MeshInfo{State: "stopped", Devices: []Device{}}
+	eff := s.effLocked()
+	base.Network = s.local.NetworkKind(s.relayLocked() != nil)
+	base.ControlURL = eff.Mesh.ControlURL
+	base.Folders, base.FolderSource, base.RelayFolders = s.foldersLocked()
+	s.mu.Unlock()
+	st := s.mesh.Load()
+	if st == nil {
+		return base
+	}
+	info := base
+	info.State, info.AuthURL = st.BackendState, st.AuthURL
+	info.Name = st.NetworkName
+	if info.Name == "" {
+		info.Name = strings.TrimSuffix(st.MagicDNSSuffix, ".")
+	}
+	if st.Self != nil {
+		info.Devices = append(info.Devices, device(st.Self, true))
+	}
+	var peers []Device
+	for _, g := range st.UserGroups {
+		for _, p := range g.Peers {
+			peers = append(peers, device(p, false))
+		}
+	}
+	sort.SliceStable(peers, func(i, j int) bool {
+		if peers[i].Online != peers[j].Online {
+			return peers[i].Online
+		}
+		return peers[i].Name < peers[j].Name
+	})
+	info.Devices = append(info.Devices, peers...)
+	return info
+}
+
+func device(p *adapter.TailscalePeer, self bool) Device {
+	name := p.HostName
+	dns := strings.TrimSuffix(p.DNSName, ".")
+	if dns != "" {
+		name = strings.SplitN(dns, ".", 2)[0]
+	}
+	ips := append([]string{}, p.TailscaleIPs...)
+	return Device{Name: name, DNSName: dns, OS: p.OS, IPs: ips, Online: self || p.Online, Self: self, LastSeen: p.LastSeen}
+}
+
+// Ping reports the path to a peer: direct, peer relay or DERP region.
+func (s *Service) Ping(ctx context.Context, ip string) (PathInfo, error) {
+	s.mu.Lock()
+	client := s.meshClient
+	s.mu.Unlock()
+	if client == nil {
+		return PathInfo{}, errors.New("service: not connected")
+	}
+	return pingPeer(ctx, client, ip, pingTimeout)
+}
+
+// pingTimeout leaves room for the first contact through a relay (the path
+// is set up on the first packets).
+const pingTimeout = 8 * time.Second
+
+// pingPeer returns the first successful disco ping, or the last error when
+// none succeeds in time. StartTailscalePing keeps pinging once a second
+// until its context ends and then returns that context's error, so it runs
+// in the background and only its results count.
+func pingPeer(ctx context.Context, client adapter.TailscaleEndpoint, ip string, timeout time.Duration) (PathInfo, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	results := make(chan PathInfo, 16)
+	done := make(chan error, 1)
+	go func() {
+		done <- client.StartTailscalePing(ctx, ip, func(r *adapter.TailscalePingResult) {
+			info := PathInfo{LatencyMs: r.LatencyMs, Direct: r.IsDirect, Error: r.Error}
+			switch {
+			case r.PeerRelay != "":
+				info.Relay = "peer:" + r.PeerRelay
+			case !r.IsDirect && r.DERPRegionCode != "":
+				info.Relay = "derp:" + r.DERPRegionCode
+			}
+			select {
+			case results <- info:
+			default:
+			}
+		})
+	}()
+	last := PathInfo{Error: "timeout"}
+	for {
+		select {
+		case info := <-results:
+			if info.Error == "" {
+				return info, nil
+			}
+			last = info
+		case err := <-done:
+			// Ended on its own before the deadline: a real failure (bad
+			// address, mesh not running).
+			if ctx.Err() == nil && err != nil {
+				return PathInfo{}, err
+			}
+			return last, nil
+		case <-ctx.Done():
+			return last, nil
+		}
+	}
+}
+
+// RDPStatus, AllowRDP, DisallowRDP and CloseBuiltinRDP back the "Allow
+// connections to this PC" switch (T1).
+func (s *Service) RDPStatus(ctx context.Context, user string) (rdp.Status, error) {
+	st, err := s.opts.RDP.Status(ctx, user)
+	if err == nil && user != "" && st.UserAllowed {
+		// Peers are told who to sign in as (PeerInfo).
+		s.rememberRDPUser(user)
+	}
+	return st, err
+}
+func (s *Service) AllowRDP(ctx context.Context, user string) error {
+	err := s.opts.RDP.Allow(ctx, user)
+	if err == nil {
+		s.rememberRDPUser(user)
+	}
+	return err
+}
+func (s *Service) DisallowRDP(ctx context.Context) error     { return s.opts.RDP.Disallow(ctx) }
+func (s *Service) CloseBuiltinRDP(ctx context.Context) error { return s.opts.RDP.CloseBuiltin(ctx) }
+
+// writeFile replaces a file atomically with owner-only permissions.
+func writeFile(path string, data []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}

@@ -1,0 +1,1486 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Japanese (`ja`).
+class AppLocalizationsJa extends AppLocalizations {
+  AppLocalizationsJa([String locale = 'ja']) : super(locale);
+
+  @override
+  String get appTitle => 'Nearspan';
+
+  @override
+  String get navHome => 'ホーム';
+
+  @override
+  String get navDevices => 'デバイス';
+
+  @override
+  String get navExceptions => '例外';
+
+  @override
+  String get navActivity => 'ログ';
+
+  @override
+  String get navSettings => '設定';
+
+  @override
+  String get stateProtected => '保護されています';
+
+  @override
+  String statePrimarySub(String route) {
+    return 'メインルート · $route';
+  }
+
+  @override
+  String get stateReserve => '保護中 · 予備';
+
+  @override
+  String stateReserveSub(String route, int minutes) {
+    return '$route · メインが$minutes分間停止中 — 確認中';
+  }
+
+  @override
+  String get stateReconnecting => '再接続中…';
+
+  @override
+  String stateReconnectingSub(int attempt, int seconds) {
+    return '試行 $attempt · $seconds 秒後に再試行';
+  }
+
+  @override
+  String get stateStarting => '接続中…';
+
+  @override
+  String get stateStartingSub => 'ルートを確認しています';
+
+  @override
+  String get stateStartingNow => 'VPN を起動しています';
+
+  @override
+  String get statePinned => '保護中 · 手動';
+
+  @override
+  String statePinnedSub(String route) {
+    return 'ルート $route を固定中';
+  }
+
+  @override
+  String get stateOff => '切断中';
+
+  @override
+  String get stateOffSub => 'タップして接続';
+
+  @override
+  String get connect => '接続';
+
+  @override
+  String get disconnect => '切断';
+
+  @override
+  String get routesTitle => 'ルート';
+
+  @override
+  String get routesAuto => '自動 · 優先順';
+
+  @override
+  String get routesPinnedHint => '手動で固定';
+
+  @override
+  String get routeActive => '使用中';
+
+  @override
+  String get routeReady => '準備完了';
+
+  @override
+  String get routeDown => '停止';
+
+  @override
+  String get routeChecking => '確認中';
+
+  @override
+  String get routeIdle => '未使用';
+
+  @override
+  String get routePin => '固定';
+
+  @override
+  String get routeUnpin => '自動に戻す';
+
+  @override
+  String latencyMs(int ms) {
+    return '$ms ミリ秒';
+  }
+
+  @override
+  String get statVpn => 'VPN経由';
+
+  @override
+  String get statDirect => '直接';
+
+  @override
+  String get statMesh => 'デバイス間';
+
+  @override
+  String get statWindow => '過去24時間';
+
+  @override
+  String get quickAddTitle => 'サイトやアプリを直接接続に';
+
+  @override
+  String get quickAddHint => 'ドメイン、リンク、IP、アプリ (.exe)';
+
+  @override
+  String get add => '追加';
+
+  @override
+  String ruleAdded(String value, String action) {
+    return '完了：$value → $action';
+  }
+
+  @override
+  String get recentEvents => '最近のイベント';
+
+  @override
+  String get openActivity => 'ログを開く';
+
+  @override
+  String get noEvents => '今のところ問題ありません';
+
+  @override
+  String eventSwitched(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get eventAllDown => '応答するルートがありません — 再接続中';
+
+  @override
+  String get eventRefresh => 'サーバーから設定を更新しています';
+
+  @override
+  String get eventNetwork => 'ネットワークが変わりました — ルートを再確認中';
+
+  @override
+  String get coreNotRunningTitle => 'Nearspan サービスが起動していません';
+
+  @override
+  String get coreNotRunningBody =>
+      'アプリがクライアントのコアに接続できません。Nearspan サービスを起動して数秒お待ちください。';
+
+  @override
+  String get exceptionsSubtitle => 'VPN を通さないもの。それ以外は自動で保護されます。';
+
+  @override
+  String get smartFieldLabel => '例外を追加';
+
+  @override
+  String get smartFieldHint => 'リンク、ドメイン、IP、アプリ名を入力';
+
+  @override
+  String get detectedEmpty => '種類は自動で判定されます：サイト、IP、アプリ';
+
+  @override
+  String detectedSite(String value) {
+    return 'サイト $value とそのすべてのサブドメイン';
+  }
+
+  @override
+  String detectedIp(String value) {
+    return 'IP アドレスまたはサブネット $value';
+  }
+
+  @override
+  String detectedApp(String value) {
+    return 'アプリ $value';
+  }
+
+  @override
+  String get detectedNothing => 'サイト、IP、アプリのいずれでもないようです';
+
+  @override
+  String get actionDirect => '直接';
+
+  @override
+  String get actionProxy => 'VPN経由';
+
+  @override
+  String get actionBlock => 'ブロック';
+
+  @override
+  String get presetsTitle => 'セット';
+
+  @override
+  String get appBypassTitle => 'VPN を通さないアプリ';
+
+  @override
+  String get appBypassBody =>
+      '一部のアプリは VPN を検出すると動作しません。ここで選んだアプリは通常のネットワークを使い、VPN に気づきません。';
+
+  @override
+  String get appBypassPick => 'アプリを選ぶ';
+
+  @override
+  String get appBypassSearch => 'アプリを検索';
+
+  @override
+  String presetCount(int count) {
+    return '$count 件のアドレス';
+  }
+
+  @override
+  String get setsEmpty =>
+      'セットは、1 つの動作（直接、VPN 経由、ブロック）を適用するサイト、アドレス、アプリの一覧です。まだありません。新しく作成するか、セットのファイルをインポートしてください。';
+
+  @override
+  String get setNew => '新しいセット';
+
+  @override
+  String get setImport => 'インポート';
+
+  @override
+  String get setImportFiles => 'ファイルをインポート';
+
+  @override
+  String get setExport => 'エクスポート';
+
+  @override
+  String get setFromRelay => 'サーバーから';
+
+  @override
+  String get setCopy => '自分のセットにコピー';
+
+  @override
+  String get setEditTitle => 'セットを編集';
+
+  @override
+  String get setDelete => 'セットを削除';
+
+  @override
+  String setDeleteTitle(String name) {
+    return 'セット $name を削除しますか？';
+  }
+
+  @override
+  String get setDeleteBody =>
+      'このセットのサイトとアドレスは通常のルートに戻ります。元に戻せません。コピーを残すには、先にセットをエクスポートしてください。';
+
+  @override
+  String get delete => '削除';
+
+  @override
+  String get setName => '名前';
+
+  @override
+  String get setAction => '動作';
+
+  @override
+  String get setEntries => 'サイト、アドレス、アプリ';
+
+  @override
+  String get setEntriesHint => '1 行に 1 つのドメイン、IP アドレス、またはアプリ';
+
+  @override
+  String setCount(int count) {
+    return '項目数：$count';
+  }
+
+  @override
+  String setBadLines(String lines) {
+    return 'ドメイン、IP アドレス、アプリのいずれでもない行：$lines';
+  }
+
+  @override
+  String get setNameRequired => '名前を入力してください';
+
+  @override
+  String setNameTooLong(int max) {
+    return '$max 文字以内';
+  }
+
+  @override
+  String get setEmptyEntries => 'ドメイン、IP アドレス、またはアプリを 1 つ以上追加してください';
+
+  @override
+  String setTooMany(int max) {
+    return '1 つのセットに入れられるのは $max 項目までです';
+  }
+
+  @override
+  String errSetLimit(int max) {
+    return 'セットはすでに上限の $max 個あります';
+  }
+
+  @override
+  String errSetTotal(int max) {
+    return 'すべてのセットを合わせて $max 項目までです';
+  }
+
+  @override
+  String errSetEntry(String entry) {
+    return 'ドメイン、IP アドレス、アプリのいずれでもありません：$entry';
+  }
+
+  @override
+  String get errSetNotFound => 'このセットはもうありません';
+
+  @override
+  String get errSetRelayGone => 'サーバーにはもうこのセットがありません';
+
+  @override
+  String get errSetSchema => 'Nearspan のセットファイルではありません';
+
+  @override
+  String get errSetId => 'ファイル内のセット ID が正しくありません';
+
+  @override
+  String get errSetDuplicate => '別のファイルに同じセットがあります';
+
+  @override
+  String get errSetAction => '不明な動作です';
+
+  @override
+  String get errSetName => '名前は 1～80 文字にしてください';
+
+  @override
+  String get errSetFileTooLarge => 'ファイルが 2 MB を超えています';
+
+  @override
+  String get errSetFileUnreadable => 'ファイルを読み込めません';
+
+  @override
+  String get errSetFileJson => 'ファイルが壊れているか、セットではありません';
+
+  @override
+  String get setImportConfirmTitle => 'セットを置き換えますか？';
+
+  @override
+  String get setImportConfirmBody => '次のセットはすでにこのデバイスにあります。ファイルの内容で置き換えます：';
+
+  @override
+  String get setImportReplace => '置き換える';
+
+  @override
+  String setImportSummary(int added, int updated, int skipped) {
+    return '追加：$added。更新：$updated。スキップ：$skipped。';
+  }
+
+  @override
+  String get setImportNone => 'セットのファイルが見つかりません';
+
+  @override
+  String setExportDone(int count) {
+    return '書き出したファイル：$count';
+  }
+
+  @override
+  String get setExportUnavailable => 'このデバイスではまだエクスポートできません';
+
+  @override
+  String setCopied(String name) {
+    return '自分のセットにコピーしました：$name';
+  }
+
+  @override
+  String get routeSetBody => 'このセットのサイトはこのルートを通ります。';
+
+  @override
+  String get yourRules => '自分のルール';
+
+  @override
+  String get noRules => '自分のルールはまだありません';
+
+  @override
+  String removeRule(String value) {
+    return 'ルール $value を削除';
+  }
+
+  @override
+  String get kindSite => 'サイト';
+
+  @override
+  String get kindIp => 'IP';
+
+  @override
+  String get kindApp => 'アプリ';
+
+  @override
+  String get activitySubtitle => 'どのアプリが、どこへ、どの経路で、なぜ通信したか';
+
+  @override
+  String get live => 'リアルタイム更新';
+
+  @override
+  String get filterAll => 'すべて';
+
+  @override
+  String get viewConnections => '接続';
+
+  @override
+  String get viewApps => 'アプリ別';
+
+  @override
+  String get pathDirect => '直接';
+
+  @override
+  String get pathMesh => 'デバイス間';
+
+  @override
+  String pathVpn(String route) {
+    return 'VPN · $route';
+  }
+
+  @override
+  String get whyDefault => '既定のルール：例外以外はすべて VPN を通ります';
+
+  @override
+  String whyRule(String rule) {
+    return '一致したルール：$rule';
+  }
+
+  @override
+  String get inProgress => '通信中';
+
+  @override
+  String get unknownApp => 'システム';
+
+  @override
+  String get noConnections => 'まだ接続はありません';
+
+  @override
+  String sendDirect(String dest) {
+    return '$dest を直接接続にする';
+  }
+
+  @override
+  String sendVpn(String dest) {
+    return '$dest を VPN 経由にする';
+  }
+
+  @override
+  String get privacyNote => 'ログはこのデバイスにのみ 24 時間保存されます。';
+
+  @override
+  String get devicesSubtitle => 'あなたのプライベートネットワーク';
+
+  @override
+  String thisDevice(String name) {
+    return 'このコンピューター · $name';
+  }
+
+  @override
+  String get allowRdp => 'この PC への接続を許可';
+
+  @override
+  String get allowRdpBody =>
+      'RDP で、あなたのデバイスからのみ。ポートはインターネットとローカルネットワークに対して閉じたままです。';
+
+  @override
+  String get settingsLanguage => '言語';
+
+  @override
+  String get languageSystem => 'システムに合わせる';
+
+  @override
+  String get killSwitch => 'キルスイッチ';
+
+  @override
+  String get killSwitchBody =>
+      'VPN のルートがすべて使えないとき、復旧までインターネットを遮断します。オフにするとその間は直接接続します。ローカル ネットワークと RDP は常に使えます';
+
+  @override
+  String version(String version) {
+    return 'バージョン $version';
+  }
+
+  @override
+  String get welcomeTitle => 'ようこそ';
+
+  @override
+  String get welcomeBody => '言語はシステムに合わせています。いつでも変更できます。';
+
+  @override
+  String get next => '次へ';
+
+  @override
+  String get back => '戻る';
+
+  @override
+  String get enrollTitle => 'このデバイスを接続';
+
+  @override
+  String get enrollBody =>
+      'リレーのサーバー アドレスと接続キーを入力してください。どちらもリレーの管理パネル、または Nearspan を入れた自分のデバイスで発行できます：デバイス → デバイスを追加。両方を含むリンクを貼り付けると、2 つの欄が一度に入力されます。';
+
+  @override
+  String get enrollButton => 'デバイスを接続';
+
+  @override
+  String get doneTitle => '準備完了';
+
+  @override
+  String get doneBody => 'デバイスを追加しました。ルートは自動で設定されています。';
+
+  @override
+  String get startUsing => '接続';
+
+  @override
+  String unitB(String n) {
+    return '$n B';
+  }
+
+  @override
+  String unitKB(String n) {
+    return '$n KB';
+  }
+
+  @override
+  String unitMB(String n) {
+    return '$n MB';
+  }
+
+  @override
+  String unitGB(String n) {
+    return '$n GB';
+  }
+
+  @override
+  String devicesCount(int online, int total) {
+    return '$total 台中 $online 台がオンライン';
+  }
+
+  @override
+  String get meshStopped => '接続するとデバイスが表示されます';
+
+  @override
+  String get deviceOnline => 'オンライン';
+
+  @override
+  String get deviceOffline => 'オフライン';
+
+  @override
+  String get deviceThis => 'この PC';
+
+  @override
+  String pathDirectMs(int ms) {
+    return '直接 · $ms ミリ秒';
+  }
+
+  @override
+  String pathRelayMs(String relay, int ms) {
+    return 'リレー $relay 経由 · $ms ミリ秒';
+  }
+
+  @override
+  String pathFailed(String error) {
+    return '接続できません：$error';
+  }
+
+  @override
+  String get checkPath => '接続を確認';
+
+  @override
+  String get connectRdp => '接続';
+
+  @override
+  String get rdpOn => 'オン · ポートはあなたのデバイスにのみ開いています';
+
+  @override
+  String rdpPeerSignIn(String user) {
+    return 'サインイン：$user とその Windows アカウントのパスワード（PIN は使えません）';
+  }
+
+  @override
+  String get rdpPeerSignInUnknown =>
+      'サインイン：その PC の Windows アカウントとパスワード（PIN は使えません）';
+
+  @override
+  String get rdpPeerNotReady =>
+      'この PC は接続を許可していません。その PC で Nearspan →「デバイス」→「接続を許可」を開いてください。もう一度「接続」を押すと、そのまま試せます。';
+
+  @override
+  String rdpPeerNoPassword(String user) {
+    return 'アカウント $user にはパスワードがありません。Windows はリモートでのサインインを拒否します。その PC でパスワードを設定してください。';
+  }
+
+  @override
+  String get rdpNoPassword =>
+      'お使いの Windows アカウントにはパスワードがなく、リモートでサインインできません。Windows の設定でパスワードを設定してください。';
+
+  @override
+  String get rdpOff => 'オフ · この PC には接続できません';
+
+  @override
+  String rdpUnsupported(String edition) {
+    return 'Windows $edition は RDP の着信接続を受け付けません。この PC から他の PC には接続できます。';
+  }
+
+  @override
+  String get rdpBuiltinOpen =>
+      'Windows の組み込みルールは、あなたのデバイスだけでなく任意のアドレスからの RDP を許可しています。';
+
+  @override
+  String get rdpCloseBuiltin => 'メッシュのみ許可';
+
+  @override
+  String get rdpSignInHint =>
+      'Windows アカウントのパスワードでサインインしてください。RDP では PIN は使えません。';
+
+  @override
+  String get enrollCodeLabel => '接続キー';
+
+  @override
+  String get enrollServerLabel => 'サーバー アドレス';
+
+  @override
+  String get enrollServerRequired => 'サーバー アドレスを入力してください';
+
+  @override
+  String get enrollKeyRequired => '接続キーを入力してください';
+
+  @override
+  String get errInvalidCode => '接続キーが正しくないか期限切れです。新しいキーを発行してください';
+
+  @override
+  String errKeyNotOnServer(String server) {
+    return '接続キーは $server では使えませんでした。キーが正しくないか、期限切れか、別のサーバーが発行したものです。アドレスとキーを確認するか、新しいキーを発行してください。';
+  }
+
+  @override
+  String errServerUnreachable(String server) {
+    return '$server に接続できません。アドレスとインターネット接続を確認して再試行してください。';
+  }
+
+  @override
+  String get errInvalidServer =>
+      'サーバー アドレスではありません。ドメイン名または IP アドレスを入力してください（例：relay.example.com）。';
+
+  @override
+  String get errInvalidLink =>
+      'リンクに無効なアドレスが含まれています。リンクをコピーし直すか、サーバー アドレスとキーを入力してください。';
+
+  @override
+  String get linkEnrolledTitle => 'このデバイスは追加済みです';
+
+  @override
+  String linkEnrolledBody(String server) {
+    return 'このデバイスはリレー $server に接続されているため、リンクは使われず、何も変更されていません。別のリレーに移すには、まず設定で「リレーから切断」を押してから、もう一度リンクを開いてください。';
+  }
+
+  @override
+  String get linkUnreadable =>
+      'このリンクでは接続できません。リレーのパネルからリンクをコピーし直すか、サーバー アドレスとキーを入力してください。';
+
+  @override
+  String get errRateLimited => '試行回数が多すぎます。15 分待ってください';
+
+  @override
+  String get errInactive => 'アカウントが無効です。管理者に連絡してください';
+
+  @override
+  String get errDeviceLimit => 'デバイス数の上限に達しました。パネルで古いデバイスを取り消してください';
+
+  @override
+  String get errPanelUnavailable => 'サーバーに接続できません。インターネット接続を確認して再試行してください';
+
+  @override
+  String get errRevoked => 'このデバイスは取り消されました。新しい接続キーを入力すると再接続できます。';
+
+  @override
+  String errGeneric(String error) {
+    return 'うまくいきませんでした：$error';
+  }
+
+  @override
+  String get addDevice => 'デバイスを追加';
+
+  @override
+  String get addDeviceTitle => '新しいデバイス用の接続キー';
+
+  @override
+  String get addDeviceBody =>
+      '新しいデバイスに Nearspan をインストールし、サーバー アドレスとこのキーを入力するか、リンクを貼り付けてください。キーは 1 回限りで、10 分間有効です。';
+
+  @override
+  String get copyServer => 'サーバー アドレスをコピー';
+
+  @override
+  String get copyKey => 'キーをコピー';
+
+  @override
+  String get close => '閉じる';
+
+  @override
+  String get refreshConfig => 'サーバーから設定を更新';
+
+  @override
+  String get configUpdated => '設定を更新しました';
+
+  @override
+  String get configUnchanged => '設定はすでに最新です';
+
+  @override
+  String get enterNewCode => '新しい接続キーを入力';
+
+  @override
+  String deviceIdentity(String id, String server) {
+    return 'デバイス $id · $server';
+  }
+
+  @override
+  String get stateRetrying => '接続できません';
+
+  @override
+  String stateRetryingSub(int seconds) {
+    return '$seconds 秒後に再試行します';
+  }
+
+  @override
+  String get autoConnect => '自動的に接続';
+
+  @override
+  String get autoConnectBody => 'コンピューターの起動時や障害の後に Nearspan が自動で接続します';
+
+  @override
+  String get launchAtLogin => 'Windows へのサインイン時にトレイで起動';
+
+  @override
+  String get launchAtLoginBody =>
+      '時計の横のアイコンで VPN の状態がわかります：緑—オン、黄—接続中、赤—インターネット遮断中、灰—オフ';
+
+  @override
+  String get customRoutesTitle => '自分のルート';
+
+  @override
+  String get customRoutesBody =>
+      '当社のルートが使えない場合（ホワイトリスト規制など）、Nearspan はあなたのルートに切り替えます。VLESS、Hysteria、Trojan、VMess、TUIC、SS のリンク、Amnezia のキー（vpn://）、WireGuard/AmneziaWG の設定、sing-box・Hiddify・Xray・Clash の設定、または購読 URL を貼り付けてください。購入したプロキシ（SOCKS5、HTTP、HTTPS）は「プロキシを追加」ボタンで追加します。socks5:// や http:// のリンク、ホスト:ポート:ユーザー名:パスワード の形式の行は、ここにも貼り付けられます。';
+
+  @override
+  String get customRoutesHint => 'vless://… または https://…/sub';
+
+  @override
+  String customRoutesAdded(int count) {
+    return '追加したルート: $count';
+  }
+
+  @override
+  String get customRoutesEmpty => '自分のルートはありません。当社のルートのみ使用します';
+
+  @override
+  String get routeCustomBadge => '自分';
+
+  @override
+  String get subscriptionsTitle => '購読';
+
+  @override
+  String subscriptionInfo(int count, String time) {
+    return 'ルート: $count · 更新 $time';
+  }
+
+  @override
+  String subscriptionError(String error) {
+    return '更新できませんでした: $error';
+  }
+
+  @override
+  String get refreshSubscriptions => '更新';
+
+  @override
+  String get remove => '削除';
+
+  @override
+  String detectedMany(int count) {
+    return '認識: $count';
+  }
+
+  @override
+  String detectedSkipped(int count) {
+    return '認識できない: $count';
+  }
+
+  @override
+  String rulesAdded(int count, String action) {
+    return '完了: $count → $action';
+  }
+
+  @override
+  String get smartFieldBulkHint => 'リストをまとめて貼り付けられます（カンマ・空白・改行区切り）';
+
+  @override
+  String get rdpSetup => 'リモートアクセスを設定';
+
+  @override
+  String get rdpSetupBody =>
+      'ワンクリックで、リモートデスクトップと NLA を有効にし、サービスを起動し、ファイアウォールを自分のデバイスにだけ開き、あなたのアカウントのサインインを許可します。';
+
+  @override
+  String get rdpRepair => '修正する';
+
+  @override
+  String get rdpTurnOff => 'アクセスをオフにする';
+
+  @override
+  String get rdpDone => '完了 — 自分のデバイスからこの PC に接続できます';
+
+  @override
+  String get rdpCheckEnabled => 'リモートデスクトップが有効';
+
+  @override
+  String get rdpCheckNla => 'ネットワーク レベル認証 (NLA)';
+
+  @override
+  String get rdpCheckService => 'リモート デスクトップ サービスが実行中';
+
+  @override
+  String get rdpCheckFirewall => 'ファイアウォール: 自分のデバイスからの RDP のみ';
+
+  @override
+  String get rdpCheckPing => 'ファイアウォール: 自分のデバイスからの ping';
+
+  @override
+  String rdpCheckUser(String user) {
+    return 'アカウント $user のサインインを許可';
+  }
+
+  @override
+  String get rdpCheckListening => 'ポート 3389 が接続を受け付けている';
+
+  @override
+  String get errNeedsAdmin => '管理者権限が必要です。Nearspan を再インストールすると、サービスが設定を行います。';
+
+  @override
+  String get meshAlways => 'プライベート ネットワークを常にオン';
+
+  @override
+  String get meshAlwaysBody => 'VPN をオフにしても、自分のデバイスからこの PC に RDP で接続できます';
+
+  @override
+  String get stateOffMeshSub => 'VPN オフ · プライベート ネットワークは動作中、RDP 利用可';
+
+  @override
+  String stateRetryingMeshSub(int seconds) {
+    return '$seconds 秒後に再試行 · RDP 利用可';
+  }
+
+  @override
+  String get settingsConnection => '接続';
+
+  @override
+  String get settingsDevice => 'このデバイス';
+
+  @override
+  String get meshNeedsLogin =>
+      'プライベート ネットワークにサインインしていません。この PC には新しい接続キーが必要です。';
+
+  @override
+  String get backToApp => 'アプリに戻る';
+
+  @override
+  String get errVpnPermission => '接続には VPN の許可が必要です。もう一度「接続」をタップして許可してください。';
+
+  @override
+  String rdpPhoneTitle(String name) {
+    return '$name に接続';
+  }
+
+  @override
+  String get rdpPhoneSteps =>
+      'アドレスがコピーされます。Windows App で「+」→「PC の追加」をタップし、貼り付けて Windows アカウントのパスワードでサインインしてください（PIN は使えません）。初回のみで、その後は一覧に残ります。';
+
+  @override
+  String get rdpPhoneOpen => 'アドレスをコピーして Windows App を開く';
+
+  @override
+  String get diagnostics => '診断';
+
+  @override
+  String get diagnosticsBody => '問題の調査用のコアのログです。アドレスとルートは含みますが、パスワードや鍵は含みません。';
+
+  @override
+  String get showLog => 'ログを表示';
+
+  @override
+  String get copyLog => 'ログをコピー';
+
+  @override
+  String get copied => 'コピーしました';
+
+  @override
+  String stateBlockingSub(int seconds) {
+    return 'VPN が戻るまでインターネットを遮断中 · $seconds 秒後に再試行';
+  }
+
+  @override
+  String killSwitchFailed(String error) {
+    return 'Kill switch を有効にできません: $error';
+  }
+
+  @override
+  String get trayOpen => 'Nearspan を開く';
+
+  @override
+  String get trayQuit => 'アプリを終了（VPN は動作し続けます）';
+
+  @override
+  String stateFailOpenSub(int seconds) {
+    return '通信は直接接続中（Kill switch オフ）· $seconds 秒後に再確認';
+  }
+
+  @override
+  String get updatesTitle => 'アップデート';
+
+  @override
+  String get updateChecking => 'アップデートを確認中…';
+
+  @override
+  String updateDownloading(String version, int percent) {
+    return 'バージョン $version をダウンロード中 · $percent%';
+  }
+
+  @override
+  String updateReady(String version) {
+    return 'バージョン $version の準備ができました';
+  }
+
+  @override
+  String updateInstalling(String version) {
+    return '$version をインストール中：アプリが再起動します';
+  }
+
+  @override
+  String updateFailed(String error) {
+    return 'アップデートできませんでした: $error';
+  }
+
+  @override
+  String get updateUpToDate => '最新バージョンです';
+
+  @override
+  String get updateDevBuild => '開発ビルド：アップデートはオフです';
+
+  @override
+  String get updateCheck => '確認';
+
+  @override
+  String get updateInstall => 'インストール';
+
+  @override
+  String updateInstallVersion(String version) {
+    return 'アップデート $version をインストール';
+  }
+
+  @override
+  String get updateBeta => 'ベータ版';
+
+  @override
+  String get updateBetaBody => '一般公開より前に新しいバージョンを受け取る';
+
+  @override
+  String get shareStats => '匿名の統計';
+
+  @override
+  String get shareStatsBody => 'ランダムなインストール ID、バージョン、システムのみ。アドレスや操作内容は送りません';
+
+  @override
+  String get serverReports => '接続状況をサーバーに送信';
+
+  @override
+  String get serverReportsBody =>
+      '15 分ごとに、どのルートが応答しているか、どれくらい速いかを Relay サーバーに知らせます。サイトのアドレス、通信量、ご自身のルートのアドレスは送信されません。';
+
+  @override
+  String get errInstallPermission =>
+      'Nearspan にアプリのインストールを許可して（画面は開いています）、もう一度「インストール」をタップしてください';
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get routesDragHint => '番号をドラッグして優先度を変更';
+
+  @override
+  String routesDownGroup(int count) {
+    return '応答なし（$count）：応答すれば元の位置に戻ります';
+  }
+
+  @override
+  String get networkTitle => 'プライベート ネットワーク';
+
+  @override
+  String get networkBody =>
+      '同じネットワークのデバイスは互いに見えます。ポート開放なしで、VPN オフでも RDP が使えます。';
+
+  @override
+  String get networkRelay => 'Nearspan Relay';
+
+  @override
+  String get networkHeadscale => '自前の Headscale';
+
+  @override
+  String get networkTailscale => 'Tailscale';
+
+  @override
+  String get networkNone => 'プライベート ネットワークなし';
+
+  @override
+  String get networkRelayBody =>
+      'リレーのネットワーク：接続キーで追加したすべてのデバイスと、パネルのフォルダーが含まれます。';
+
+  @override
+  String get networkHeadscaleBody =>
+      '自前の Headscale サーバー：アドレスとこのデバイス用のキー（preauth key）を入力してください。';
+
+  @override
+  String get networkTailscaleBody =>
+      '公式の Tailscale：「参加」の後、ブラウザーでアカウントにサインインします。';
+
+  @override
+  String get networkNoneBody => 'VPN のみ：他のデバイスからこのデバイスに RDP で接続できません。';
+
+  @override
+  String get headscaleUrl => 'Headscale のアドレス';
+
+  @override
+  String get headscaleKey => 'デバイス キー（preauth key）';
+
+  @override
+  String get headscaleKeyHint =>
+      'サーバーで：headscale preauthkeys create --user <名前>';
+
+  @override
+  String get networkJoin => '参加';
+
+  @override
+  String get networkJoined => '参加済み';
+
+  @override
+  String get tailscaleSignIn => 'Tailscale にサインイン';
+
+  @override
+  String get tailscaleSignInBody => 'ブラウザーでサインインするとデバイスがネットワークに参加します';
+
+  @override
+  String networkOnline(String name) {
+    return 'ネットワーク $name に接続中';
+  }
+
+  @override
+  String get networkUnnamed => 'プライベート ネットワークに接続中';
+
+  @override
+  String get networkConnecting => 'ネットワークに参加中…';
+
+  @override
+  String get meshNeedsSignIn => 'ネットワークが再サインインまたは新しいキーを求めています。';
+
+  @override
+  String get devicesSearch => '名前またはアドレスで検索';
+
+  @override
+  String get foldersRelay => 'リレーのフォルダー';
+
+  @override
+  String get foldersLocal => '自分のフォルダー';
+
+  @override
+  String get folderNew => '新しいフォルダー';
+
+  @override
+  String get folderName => 'フォルダー名';
+
+  @override
+  String get folderRename => '名前を変更';
+
+  @override
+  String get folderDelete => 'フォルダーを削除';
+
+  @override
+  String get folderNone => 'フォルダーなし';
+
+  @override
+  String get moveToFolder => 'フォルダーへ移動';
+
+  @override
+  String get relayNotConnected => 'Nearspan Relay に未接続：VPN は自分のサーバーを使います。';
+
+  @override
+  String get relayConnect => 'リレーに接続';
+
+  @override
+  String get chooseTitle => '接続方法を選択';
+
+  @override
+  String get chooseBody => 'どれから始めても構いません。ほかは後で設定から追加できます。';
+
+  @override
+  String get chooseRelay => 'Nearspan Relay サーバー';
+
+  @override
+  String get chooseRelayBody =>
+      'サーバー アドレスとワンタイムの接続キーで、パネルの VPN、例外、プライベート ネットワークを使用';
+
+  @override
+  String get chooseServer => '自分のサーバー';
+
+  @override
+  String get chooseServerBody =>
+      'リンクまたはキー：VLESS、Hysteria、Trojan、VMess、TUIC、WireGuard、AmneziaWG';
+
+  @override
+  String get chooseNetwork => 'プライベート ネットワークのみ';
+
+  @override
+  String get chooseNetworkBody =>
+      '自前の Headscale または Tailscale：VPN なしでデバイス間 RDP';
+
+  @override
+  String get serverTitle => 'サーバーを追加';
+
+  @override
+  String get serverBody =>
+      'リンク（vless://、hy2://、trojan://、vmess://、tuic://、ss://…）、Amnezia のキー（vpn://）、WireGuard または AmneziaWG の設定、sing-box・Hiddify・Xray・Clash の設定、または購読 URL を貼り付けてください。';
+
+  @override
+  String get serverField => 'リンク、キー、または設定';
+
+  @override
+  String get serverAdd => '追加';
+
+  @override
+  String get serverNothingFound => 'このテキストには使えるサーバーがありません。';
+
+  @override
+  String get errNoRoutes => 'まずサーバーを追加してください：接続キーでリレー、または自分のリンク。';
+
+  @override
+  String get noRoutesHint => 'VPN をオンにするにはサーバーを追加してください：自分のリンク、または接続キーでリレー。';
+
+  @override
+  String get addServer => 'サーバーを追加';
+
+  @override
+  String get routesEmpty =>
+      'まだルートがありません。自分のサーバーを追加するか、接続キーで Nearspan Relay に接続してください。';
+
+  @override
+  String get leaveRelay => 'リレーから切断';
+
+  @override
+  String get leaveRelayTitle => 'Nearspan Relay から切断しますか？';
+
+  @override
+  String get leaveRelayBody =>
+      'リレーのルート、ルール セット、プライベート ネットワークはこのデバイスから外れます。自分のサーバーとネットワークは残ります。新しい接続キーで戻せます。';
+
+  @override
+  String get workWithoutRelay => 'リレーなしで続ける';
+
+  @override
+  String get networkTurnOff => 'プライベート ネットワークをオフ';
+
+  @override
+  String get networkIsOff => 'プライベート ネットワークはオフです';
+
+  @override
+  String get signInPage => 'サインイン ページを開く';
+
+  @override
+  String get errRoutesUnrecognized =>
+      'ルートが見つかりませんでした。使えるもの：リンク（vless://、vmess://、trojan://、hy2://、ss://、tuic://…）、sing-box・Hiddify・Xray・Clash の設定、WireGuard または AmneziaWG の設定、購読 URL、プロキシ（socks5://、http://、https://、または ホスト:ポート:ユーザー名:パスワード の形式）。';
+
+  @override
+  String errRouteInvalid(String detail) {
+    return 'ルートは認識されましたが、使用できません：$detail';
+  }
+
+  @override
+  String get errRoutesLimit => '自分のルートは 32 個までです。いくつか削除してからもう一度お試しください。';
+
+  @override
+  String get share => '共有';
+
+  @override
+  String get shareRouteTitle => 'ルートを共有';
+
+  @override
+  String get shareSubscriptionTitle => '購読を共有';
+
+  @override
+  String get shareSecretWarning =>
+      'リンクにはサーバーへのアクセスキーが含まれています。受け取った人は誰でも、あなたの負担でサーバーを使えます。信頼できる相手にだけ送ってください。';
+
+  @override
+  String get shareQrHint => '別のデバイスのアプリでコードを読み取るか、リンクをコピーしてそちらに貼り付けてください。';
+
+  @override
+  String get shareQrTooLong => 'リンクが長すぎて QR コードにできません。コピーしてください。';
+
+  @override
+  String get shareQrLabel => 'リンクの QR コード';
+
+  @override
+  String get shareCopy => 'リンクをコピー';
+
+  @override
+  String get routeBroken => '設定エラー';
+
+  @override
+  String get routeServicesBadge => '選んだサービス専用';
+
+  @override
+  String get routeViaVpn => 'VPN 経由';
+
+  @override
+  String get routeDirectly => '直接';
+
+  @override
+  String get routeUse => 'ルートの用途';
+
+  @override
+  String get routeServicesOnly => '選んだサービス専用';
+
+  @override
+  String get routeServicesOnlyBody =>
+      'このルートは自動切り替えに参加しません。割り当てた通信だけが通ります。有料プロキシがすべての通信に使われることはありません。';
+
+  @override
+  String get routeThroughVpn => 'VPN 経由で接続する';
+
+  @override
+  String get routeThroughVpnBody =>
+      'プロキシへの接続は VPN の中を通ります。プロバイダーにはプロキシもそのパスワードも見えず、遮断もできません。プロキシが自宅のアドレスしか受け付けない場合はオフにしてください。';
+
+  @override
+  String get routeThroughVpnLocal => 'プロキシはこの端末またはローカルネットワーク上にあるため、接続は常に直接です。';
+
+  @override
+  String get exitCheck => '出口を確認';
+
+  @override
+  String exitResult(String ip, String country, int ms) {
+    return 'サイトから見えるアドレスは $ip（$country）、応答 $ms ms';
+  }
+
+  @override
+  String get exitVpnOff => '出口を確認するには VPN をオンにしてください。';
+
+  @override
+  String get exitFailed => 'ルートが応答しません。アドレス、ユーザー名、パスワードを確認してください。';
+
+  @override
+  String get proxyAddedForServices =>
+      'プロキシを、選んだサービス用の出口として追加しました。横の設定アイコンを押してサービスを選んでください。';
+
+  @override
+  String get errLastRoute => '接続に使える唯一のルートです。選んだサービス専用にはできません。';
+
+  @override
+  String get ruleRouteAuto => 'VPN のルート（自動）';
+
+  @override
+  String get ruleRouteLabel => 'どのルートを通すか';
+
+  @override
+  String ruleVia(String route) {
+    return '$route 経由';
+  }
+
+  @override
+  String get tourWelcomeTitle => 'Nearspan へようこそ';
+
+  @override
+  String get tourWelcomeBody => '1 分でひと通りご案内します。VPN をオンにする方法、デバイスの場所、設定の場所です。';
+
+  @override
+  String get tourStart => 'はじめる';
+
+  @override
+  String get tourSkip => 'スキップ';
+
+  @override
+  String get tourDone => '完了';
+
+  @override
+  String get tourConnectTitle => '接続';
+
+  @override
+  String get tourConnectBody =>
+      'このボタンで VPN をオン・オフします。色と下の表示で、保護されているか、接続中か、接続がないかがわかります。';
+
+  @override
+  String get tourSectionsTitle => 'デバイス・例外・ログ';
+
+  @override
+  String get tourSectionsBody =>
+      '「デバイス」にはネットワーク内のパソコンとスマートフォンが並びます。「例外」は直接つなぐものと VPN を通すものを決めます。「ログ」では各接続とその経路を確認できます。';
+
+  @override
+  String get tourSettingsTitle => '設定';
+
+  @override
+  String get tourSettingsBody =>
+      '言語、自動接続、自分のルート、プライベート ネットワーク、更新。この案内はここからもう一度表示できます。';
+
+  @override
+  String get tourDoneTitle => '準備ができました';
+
+  @override
+  String get tourDoneBody => 'ホーム画面のボタンを押すと VPN がオンになります。';
+
+  @override
+  String get tourDoneBodyNoRoutes => 'VPN をオンにするには、設定でサーバーを追加してください。';
+
+  @override
+  String get tourDoneAndroid => 'Android が VPN の許可を一度だけ確認します。';
+
+  @override
+  String get tourAgainTitle => 'アプリの案内';
+
+  @override
+  String get tourAgainBody => '接続、各画面、設定を短くご案内します。約 1 分です。';
+
+  @override
+  String get tourAgain => '案内をもう一度見る';
+
+  @override
+  String get aboutTitle => 'このアプリについて';
+
+  @override
+  String get aboutFree =>
+      'フリーソフトウェアです。GNU GPL バージョン 3 以降の条件で、調査、変更、再配布ができます。保証はありません。';
+
+  @override
+  String get aboutSite => '製品サイト';
+
+  @override
+  String get aboutWhatsNew => '新着情報';
+
+  @override
+  String get aboutSource => 'ソースコード';
+
+  @override
+  String get aboutLicence => 'ライセンス';
+
+  @override
+  String get aboutLicences => 'サードパーティのライセンス';
+
+  @override
+  String get aboutCopy => '詳細をコピー';
+
+  @override
+  String get licencesCore => 'ネットワークコア';
+
+  @override
+  String get licencesApp => 'アプリ';
+
+  @override
+  String get licencesVendored => 'Nearspan に同梱のコピー（当方の変更を含む）';
+
+  @override
+  String get proxyAdd => 'プロキシを追加';
+
+  @override
+  String get proxyEdit => 'プロキシを編集';
+
+  @override
+  String get proxyType => '種類';
+
+  @override
+  String get proxyAddress => 'アドレス';
+
+  @override
+  String get proxyAddressHint => '販売元から届いた行やリンクをそのまま貼り付けられます。ほかの欄は自動で埋まります。';
+
+  @override
+  String get proxyPort => 'ポート';
+
+  @override
+  String get proxyLogin => 'ユーザー名';
+
+  @override
+  String get proxyPassword => 'パスワード';
+
+  @override
+  String get proxyPasswordKeep => '空のままにすると、今のパスワードを使い続けます。';
+
+  @override
+  String get proxyPasswordShow => 'パスワードを表示';
+
+  @override
+  String get proxyPasswordHide => 'パスワードを隠す';
+
+  @override
+  String get proxyName => '名前（任意）';
+
+  @override
+  String get proxyUseAll => 'すべての通信に使う';
+
+  @override
+  String get proxyUseAllBody =>
+      'ほかのルートと同じように、端末はこのプロキシ経由でインターネットに出ます。応答しなくなると別のルートに切り替わります。';
+
+  @override
+  String get proxyUseServices => '選んだサービス専用';
+
+  @override
+  String get proxyUseServicesBody =>
+      'このプロキシを通るのは、割り当てたものだけです：ルールと Google のサービス。';
+
+  @override
+  String get proxyPlainHint =>
+      'ユーザー名とパスワードは暗号化されずにこのプロキシへ送られます。HTTPS プロキシなら保護されます。';
+
+  @override
+  String get proxyAddressRequired => 'プロキシのアドレスを入力してください。';
+
+  @override
+  String get proxyPortInvalid => 'ポートは 1 から 65535 までの数字です。';
+
+  @override
+  String get proxyLoginRequired => 'パスワードにはユーザー名が必要です。ユーザー名を入力してください。';
+
+  @override
+  String get proxyUseForAll => 'すべての通信に使う';
+
+  @override
+  String get proxyAddressInvalid =>
+      'アドレスにはサーバー名か IP アドレスだけを入力してください。ポート、スペース、http:// は含めません。ポートは隣の欄に入力します。';
+
+  @override
+  String get proxyPasswordAgain =>
+      '種類、アドレス、またはポートが変わりました。パスワードをもう一度入力してください。保存済みのパスワードは、入力したときのサーバーにだけ送られます。';
+
+  @override
+  String get proxyLoginColon =>
+      'HTTP / HTTPS プロキシのユーザー名にはコロンを使えません。販売元からそのようなユーザー名を受け取っていて、プロキシが SOCKS5 に対応している場合は SOCKS5 を選んでください。';
+
+  @override
+  String proxyCredentialsTooLong(int max) {
+    return 'ユーザー名またはパスワードが長すぎます。それぞれ $max バイトまでです（半角英字は 1 バイト、日本語の文字は 3 バイト）。';
+  }
+
+  @override
+  String get proxyAlreadyAdded => 'このプロキシはすでに一覧にあります。';
+
+  @override
+  String get proxyUsedForAll => 'プロキシをすべての通信に使うようにしました。';
+
+  @override
+  String get proxiesUsedForAll => 'これらのプロキシをすべての通信に使うようにしました。';
+
+  @override
+  String get routeTcpOnlyBadge => 'TCP のみ';
+
+  @override
+  String get routeTcpOnlyBody =>
+      'このルートは TCP だけを運びます。使用中は、アプリの UDP（QUIC、通話）はすぐに拒否され、TCP に切り替わります。';
+
+  @override
+  String get routeTcpOnlySocks =>
+      'プロキシのサーバーが UDP に対応している場合は「出口を確認」を押してください。Nearspan がもう一度確かめます。';
+
+  @override
+  String get errNotProxy => 'このルートはプロキシとして編集できません。削除して追加し直してください。';
+}

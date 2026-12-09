@@ -1,0 +1,38 @@
+# Nearspan — the app (Flutter)
+
+The client's interface for Windows and Android in the ProAnima Brand look: the dark Graphite palette with the Nearspan accent (`lib/theme/`). All networking lives in the core (`../core`); the app talks to it over the local API (`http://127.0.0.1:47321`, token from `<state>\api.token`). On Windows the tray icon is drawn by the runner (`windows/runner/flutter_window.cpp`) and fed by `lib/core/tray.dart`.
+
+## Build and tests
+
+```powershell
+$env:PATH = "D:\Tools\flutter\bin;$env:PATH"
+flutter analyze
+flutter test --exclude-tags screenshots   # the quick suite; a plain `flutter test` adds the checks below (minutes)
+flutter build windows --release
+```
+
+Every screen and state at ten window widths (320 px to the default window), at 100, 130 and 200 % text and in all six languages, with the real Windows fonts; it fails on any overflow:
+
+```powershell
+flutter test --tags screenshots test/layout_sweep_test.dart
+```
+
+Screenshots of every screen in all six languages with the real Windows fonts (for checking the layout by eye, C11):
+
+```powershell
+flutter test --tags screenshots test/screenshots_test.dart
+# output: build/screenshots/*.png
+```
+
+## Running with the core in development
+
+```powershell
+..\build\nearspan-core.exe run --state $env:LOCALAPPDATA\Nearspan\state
+.\build\windows\x64\runner\Release\nearspan.exe
+```
+
+The state folder and the port can be overridden with `NEARSPAN_STATE` and `NEARSPAN_CORE_PORT`. With `NEARSPAN_STATE` set the window is a development one: it runs next to the installed app's window instead of bringing that one to the front.
+
+## Languages
+
+`lib/l10n/app_*.arb`: ru (template), en, es, zh, ja, hi. `flutter gen-l10n` writes untranslated strings to `build/untranslated_messages.json`; the file must be `{}`. A native speaker proofreads es/zh/ja/hi before a release.

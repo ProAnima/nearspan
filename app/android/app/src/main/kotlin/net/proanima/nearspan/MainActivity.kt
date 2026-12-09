@@ -1,0 +1,216 @@
+package net.proanima.nearspan
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.net.VpnService
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.DocumentsContract
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * Hosts the Flutter UI and its channels to the Android side: "nearspan/core",
+ * and "nearspan/links" for nearspan://enroll links from a relay's panel.
+ */
+class MainActivity : FlutterActivity() {
+    private var pendingVpn: MethodChannel.Result? = null
+    private var pendingExport: MethodChannel.Result? = null
+    private var exportFiles: List<Map<String, String>> = emptyList()
+    private val main = Handler(Looper.getMainLooper())
+
+    // A link the app has not taken yet; once it has (linksReady), links go to
+    // it at once.
+    private var linksChannel: MethodChannel? = null
+    private var pendingLink: String? = null
+    private var linksReady = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // A link that started the app. Not again when the activity is
+        // recreated, or reopened from the recent apps with its old intent.
+        if (savedInstanceState == null) pendingLink = linkOf(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    // A link while the app runs (singleTop: this activity gets it).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val link = linkOf(intent) ?: return
+        val channel = linksChannel
+        if (linksReady && channel != null) {
+            channel.invokeMethod("link", link)
+        } else {
+            pendingLink = link
+        }
+    }
+
+    /** The nearspan: link of an intent, or null; the app reads it again. */
+    private fun linkOf(intent: Intent?): String? {
+        if (intent == null || intent.action != Intent.ACTION_VIEW) return null
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+        val link = intent.dataString ?: return null
+        if (!intent.data?.scheme.equals("nearspan", ignoreCase = true) || link.length > MAX_LINK_LENGTH) return null
+        return link
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        linksChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nearspan/links").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "take") {
+                    linksReady = true
+                    result.success(pendingLink)
+                    pendingLink = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nearspan/core").setMethodCallHandler { call, result ->
+            when (call.method) {
+                // Start the core off the main thread: it waits for the API.
+                "start" -> Thread {
+                    val outcome = runCatching { CoreBridge.ensureStarted(this) }
+                    main.post {
+                        outcome.fold(
+                            { result.success(CoreBridge.stateDir(this)) },
+                            { result.error("core", it.message, null) },
+                        )
+                    }
+                }.start()
+
+                "prepareVpn" -> {
+                    val consent = VpnService.prepare(this)
+                    if (consent == null) {
+                        result.success(true)
+                    } else {
+                        pendingVpn?.success(false)
+                        pendingVpn = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(consent, REQUEST_VPN)
+                    }
+                }
+
+                "openRdp" -> result.success(openRdp(call.argument<String>("address") ?: ""))
+                // Apps with a launcher icon, for "apps outside the VPN".
+                "installedApps" -> Thread {
+                    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    val apps = runCatching {
+                        packageManager.queryIntentActivities(launcher, 0)
+                            .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
+                            .filter { it.first != packageName }
+                            .distinctBy { it.first }
+                            .sortedBy { it.second.lowercase() }
+                            .map { mapOf("package" to it.first, "label" to it.second) }
+                    }.getOrDefault(emptyList())
+                    runOnUiThread { result.success(apps) }
+                }.start()
+                "openUrl" -> {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url") ?: "")))
+                    }
+                    result.success(null)
+                }
+                // Own rule sets to a folder the user picks (the app has no
+                // other way to write outside its own storage).
+                "exportFiles" -> {
+                    pendingExport?.success(null)
+                    pendingExport = result
+                    exportFiles = call.argument<List<Map<String, String>>>("files") ?: emptyList()
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_EXPORT)
+                    } catch (e: ActivityNotFoundException) {
+                        pendingExport = null
+                        result.error("export", e.message, null)
+                    }
+                }
+                "installUpdate" -> try {
+                    result.success(UpdateInstaller.install(this, call.argument<String>("path") ?: ""))
+                } catch (e: Exception) {
+                    result.error("update", e.message, null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    @Deprecated("FlutterActivity has no Activity Result API for the channel")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_VPN) {
+            pendingVpn?.success(resultCode == RESULT_OK)
+            pendingVpn = null
+        }
+        if (requestCode == REQUEST_EXPORT) {
+            val result = pendingExport ?: return
+            pendingExport = null
+            val tree = data?.data
+            if (resultCode != RESULT_OK || tree == null) {
+                result.success(null)
+                return
+            }
+            val files = exportFiles
+            exportFiles = emptyList()
+            Thread {
+                val written = runCatching { writeToTree(tree, files) }
+                main.post {
+                    written.fold({ result.success(it) }, { result.error("export", it.message, null) })
+                }
+            }.start()
+        }
+    }
+
+    /**
+     * Creates each file in the chosen folder. The provider gives a name that
+     * is taken a suffix of its own: no file there is replaced.
+     */
+    private fun writeToTree(tree: Uri, files: List<Map<String, String>>): Int {
+        val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        var written = 0
+        for (file in files) {
+            val name = file["name"] ?: continue
+            val doc = DocumentsContract.createDocument(contentResolver, folder, "application/json", name) ?: continue
+            contentResolver.openOutputStream(doc)?.use {
+                it.write((file["content"] ?: "").toByteArray(Charsets.UTF_8))
+                written++
+            }
+        }
+        return written
+    }
+
+    /**
+     * Copies the PC's address and opens Microsoft's Windows App (the new
+     * client ignores rdp:// links, and an old saved PC would open instead).
+     * False when the app is missing: its store page opens.
+     */
+    private fun openRdp(address: String): Boolean {
+        val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Nearspan", address))
+        val launch = packageManager.getLaunchIntentForPackage(RDP_PACKAGE)
+        if (launch != null) {
+            startActivity(launch)
+            return true
+        }
+        val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$RDP_PACKAGE"))
+        try {
+            startActivity(store)
+        } catch (e: ActivityNotFoundException) {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$RDP_PACKAGE")))
+            }
+        }
+        return false
+    }
+
+    private companion object {
+        const val REQUEST_VPN = 1001
+        const val REQUEST_EXPORT = 1002
+        const val MAX_LINK_LENGTH = 8192
+        const val RDP_PACKAGE = "com.microsoft.rdc.androidx"
+    }
+}

@@ -1,0 +1,65 @@
+/// What this build is and who made it: the one place the app's version,
+/// build number, names and addresses are written (About, the details copied
+/// for a report).
+///
+/// The version and the build number repeat `version:` of pubspec.yaml, which
+/// the packaging scripts read; test/about_test.dart keeps the two equal.
+library;
+
+/// SemVer of this release.
+const appVersion = '0.2.0';
+
+/// Build number: the part after "+" in pubspec.yaml, Android's versionCode.
+const appBuild = 16;
+
+/// The product's name. Never translated or declined (ProAnima Brand,
+/// `l10n-names`).
+const appName = 'Nearspan';
+
+/// The studio's signature under the name, as the brand writes it.
+const appEndorsement = 'by ProAnima';
+
+/// The year of this release, for the copyright line.
+const appCopyrightYear = 2026;
+
+/// The copyright line of ProAnima Brand (`name.copyright`): no personal names.
+const appCopyright = '© $appCopyrightYear ProAnima Studio';
+
+/// SPDX identifier of the licence this program is distributed under.
+const appLicence = 'GPL-3.0-or-later';
+
+/// Where the source code is: the licence promises it to everyone who has the
+/// program.
+const appSourceUrl = 'https://github.com/ProAnima/nearspan';
+
+/// Release notes of every version.
+const appReleasesUrl = 'https://github.com/ProAnima/nearspan/releases';
+
+/// The languages the studio's site has; the others get English.
+const _siteLanguages = {'en', 'ru', 'es', 'zh'};
+
+/// The product's page on the studio's site, in the interface language
+/// (ProAnima Brand, `about-links`).
+String appSiteUrl(String languageCode) {
+  final lang = _siteLanguages.contains(languageCode) ? languageCode : 'en';
+  return 'https://proanima.net/$lang/products/nearspan/';
+}
+
+/// "0.1.14 (15)", with the channel when it is not the stable one
+/// (ProAnima Brand, `about-version`).
+String appVersionLabel({String channel = ''}) {
+  final beta = channel.isNotEmpty && channel != 'stable';
+  return '$appVersion ($appBuild)${beta ? ' · $channel' : ''}';
+}
+
+/// What "Copy details" puts on the clipboard, to attach to a report: the
+/// version, the build, the channel, the system and the language. Nothing that
+/// names the person or the device.
+String appDetails({required String channel, required String system, required String language}) =>
+    [
+      '$appName ${appVersionLabel(channel: channel)}',
+      'Channel: ${channel.isEmpty ? 'stable' : channel}',
+      'System: $system',
+      'Language: $language',
+      'Licence: $appLicence',
+    ].join('\n');

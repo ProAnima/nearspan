@@ -1,0 +1,248 @@
+# Nearspan for Windows: the product manifest of ProAnima Setup, the shared installer of the
+# studio (proanima-brand/setup; its README describes every field). build.ps1 bakes this file
+# into the installer and packs build\dist\Nearspan into it.
+
+schema = 1
+id = "nearspan"
+name = "Nearspan"
+# For every user of the computer: the core runs as a Windows service.
+scope = "machine"
+main_exe = "nearspan.exe"
+dir_name = "Nearspan"
+languages = ["en", "ru", "es", "zh-Hans", "ja", "hi"]
+icon = "assets/nearspan.ico"
+tile = "assets/nearspan-512.png"
+# Next to the log of the core. Removed with the enrollment at uninstall.
+log = '{commonappdata}\Nearspan\install.log'
+
+[theme]
+palette = "graphite"
+mode = "dark"
+
+[tagline]
+en = "A VPN and a private network for your devices."
+ru = "VPN и частная сеть для ваших устройств."
+es = "Una VPN y una red privada para tus dispositivos."
+zh-Hans = "为你的设备提供 VPN 和私有网络。"
+ja = "あなたのデバイスのための VPN とプライベート ネットワーク。"
+hi = "आपके डिवाइसों के लिए VPN और निजी नेटवर्क।"
+
+[[point]]
+icon = "shield-check"
+[point.text]
+en = "Protects your connection with a VPN"
+ru = "Защищает подключение через VPN"
+es = "Protege tu conexión con una VPN"
+zh-Hans = "通过 VPN 保护你的连接"
+ja = "VPN で接続を保護"
+hi = "VPN से आपके कनेक्शन को सुरक्षित रखता है"
+
+[[point]]
+icon = "network"
+[point.text]
+en = "Joins your devices into a private network"
+ru = "Объединяет ваши устройства в частную сеть"
+es = "Une tus dispositivos en una red privada"
+zh-Hans = "把你的设备组成私有网络"
+ja = "デバイスをプライベート ネットワークにまとめる"
+hi = "आपके डिवाइसों को एक निजी नेटवर्क में जोड़ता है"
+
+[[point]]
+icon = "laptop"
+[point.text]
+en = "Remote Desktop without touching the router"
+ru = "Удалённый рабочий стол без настройки роутера"
+es = "Escritorio remoto sin tocar el router"
+zh-Hans = "无需设置路由器即可使用远程桌面"
+ja = "ルーターの設定なしでリモート デスクトップ"
+hi = "राउटर सेट किए बिना रिमोट डेस्कटॉप"
+
+[[point]]
+icon = "refresh-cw"
+[point.text]
+en = "Runs as a Windows service and reconnects on its own"
+ru = "Работает как служба Windows и переподключается сам"
+es = "Funciona como servicio de Windows y se reconecta sola"
+zh-Hans = "作为 Windows 服务运行，并会自动重新连接"
+ja = "Windows サービスとして動作し、自動で再接続"
+hi = "Windows सेवा के रूप में चलता है और खुद फिर से कनेक्ट हो जाता है"
+
+# After a first install. An update keeps the enrollment, so the generic text is right there.
+[finish]
+en = "Open it and enter the one-time code from the panel to add this computer."
+ru = "Откройте его и введите одноразовый код из панели, чтобы добавить этот компьютер."
+es = "Ábrelo e introduce el código de un solo uso del panel para añadir este equipo."
+zh-Hans = "打开它并输入面板中的一次性代码，即可添加这台电脑。"
+ja = "起動してパネルのワンタイム コードを入力すると、このコンピューターが追加されます。"
+hi = "इसे खोलें और इस कंप्यूटर को जोड़ने के लिए पैनल से मिला एक-बार का कोड डालें।"
+
+[stopping]
+en = "Stopping the running Nearspan…"
+ru = "Останавливаем запущенный Nearspan…"
+es = "Deteniendo Nearspan en ejecución…"
+zh-Hans = "正在停止运行中的 Nearspan…"
+ja = "実行中の Nearspan を停止しています…"
+hi = "चल रहा Nearspan रोका जा रहा है…"
+
+[[toggle]]
+id = "desktop"
+
+# The Run value belongs to one user. A silent update is started by the service as SYSTEM
+# and must not touch it; a silent first install turns it on for the account that runs it.
+[[toggle]]
+id = "autostart"
+default = true
+silent = "keep"
+[toggle.label]
+en = "Start Nearspan in the tray when I sign in"
+ru = "Запускать Nearspan в трее при входе в Windows"
+es = "Iniciar Nearspan en la bandeja al iniciar sesión"
+zh-Hans = "登录 Windows 时在托盘中启动 Nearspan"
+ja = "サインイン時に Nearspan をトレイで起動"
+hi = "साइन इन करने पर Nearspan को ट्रे में शुरू करें"
+
+# Close the window first, the way its close button does, while the service still answers:
+# a window that keeps failing to reach a stopped core can take up to a minute to exit.
+[[stop]]
+type = "close_window"
+class = "FLUTTER_RUNNER_WIN32_WINDOW"
+titles = ["Nearspan"]
+timeout_ms = 10000
+
+# The core stops and removes its own service and waits until it is down.
+[[stop]]
+type = "run"
+run = ['{dir}\nearspan-core.exe', "service", "uninstall"]
+if_exists = '{dir}\nearspan-core.exe'
+
+# Without the core (a broken copy) the service is removed through Windows.
+[[stop]]
+type = "run"
+run = ['{sys}\sc.exe', "stop", "Nearspan"]
+if_missing = '{dir}\nearspan-core.exe'
+pause_ms = 3000
+
+[[stop]]
+type = "run"
+run = ['{sys}\sc.exe', "delete", "Nearspan"]
+if_missing = '{dir}\nearspan-core.exe'
+
+# Whatever is left, a development core included: a running window keeps
+# flutter_windows.dll locked. Files still mapped after this are moved aside by the installer.
+[[stop]]
+type = "end_processes"
+names = ["nearspan.exe", "nearspan-core.exe"]
+grace_ms = 0
+timeout_ms = 15000
+
+# A fresh token proves that the new service is up.
+[[step]]
+delete = ['{commonappdata}\Nearspan\state\api.token']
+run = ['{dir}\nearspan-core.exe', "service", "install"]
+wait_file = '{commonappdata}\Nearspan\state\api.token'
+wait_seconds = 30
+[step.label]
+en = "Starting the Nearspan service…"
+ru = "Запускаем службу Nearspan…"
+es = "Iniciando el servicio de Nearspan…"
+zh-Hans = "正在启动 Nearspan 服务…"
+ja = "Nearspan サービスを起動しています…"
+hi = "Nearspan सेवा शुरू की जा रही है…"
+[step.error]
+en = "The Nearspan service could not be registered. Close the Services window if it is open and run the setup again."
+ru = "Не удалось зарегистрировать службу Nearspan. Закройте окно «Службы», если оно открыто, и запустите установку ещё раз."
+es = "No se pudo registrar el servicio de Nearspan. Cierra la ventana Servicios si está abierta y vuelve a ejecutar la instalación."
+zh-Hans = "无法注册 Nearspan 服务。如果“服务”窗口已打开，请关闭它，然后重新运行安装程序。"
+ja = "Nearspan サービスを登録できませんでした。「サービス」ウィンドウが開いていれば閉じて、もう一度セットアップを実行してください。"
+hi = "Nearspan सेवा पंजीकृत नहीं हो सकी। अगर Services विंडो खुली है तो उसे बंद करें और सेटअप फिर से चलाएँ।"
+[step.wait_warning]
+en = "The Nearspan service did not start. Restart the computer; if that does not help, run the setup again."
+ru = "Служба Nearspan не запустилась. Перезагрузите компьютер; если не поможет, запустите установку ещё раз."
+es = "El servicio de Nearspan no se inició. Reinicia el equipo; si no ayuda, vuelve a ejecutar la instalación."
+zh-Hans = "Nearspan 服务未能启动。请重启电脑；如果仍不行，请重新运行安装程序。"
+ja = "Nearspan サービスが起動しませんでした。コンピューターを再起動し、それでも解決しない場合はもう一度セットアップを実行してください。"
+hi = "Nearspan सेवा शुरू नहीं हुई। कंप्यूटर रीस्टार्ट करें; फिर भी न चले तो सेटअप दोबारा चलाएँ।"
+
+# For all users: the scope is the machine.
+[[shortcut]]
+where = "startmenu"
+name = "Nearspan"
+target = '{dir}\nearspan.exe'
+
+[[shortcut]]
+where = "desktop"
+name = "Nearspan"
+target = '{dir}\nearspan.exe'
+toggle = "desktop"
+
+[autostart]
+name = "Nearspan"
+command = '"{dir}\nearspan.exe" --tray'
+toggle = "autostart"
+
+# nearspan://enroll links from a relay's panel open the app with the link as its argument; a
+# second start hands it to the running window (app/windows/runner). The app only fills the
+# connect step from a link: the person presses Connect.
+[[registry]]
+root = "HKLM"
+key = 'Software\Classes\nearspan'
+name = ""
+value = "URL:Nearspan link"
+
+[[registry]]
+root = "HKLM"
+key = 'Software\Classes\nearspan'
+name = "URL Protocol"
+value = ""
+
+[[registry]]
+root = "HKLM"
+key = 'Software\Classes\nearspan\DefaultIcon'
+name = ""
+value = '"{dir}\nearspan.exe",0'
+
+[[registry]]
+root = "HKLM"
+key = 'Software\Classes\nearspan\shell\open\command'
+name = ""
+value = '"{dir}\nearspan.exe" "%1"'
+
+[uninstall]
+key = "Nearspan"
+exe = "uninstall.exe"
+# Only our files, in case the folder holds anything else.
+files = ["*.exe", "*.dll", "*.old", "native_assets.json", "LICENSE.txt"]
+dirs = ["data"]
+
+# Undo the remote access setup: the firewall rules of Nearspan, and RDP itself only if
+# Nearspan turned it on.
+[[uninstall.before]]
+run = ['{dir}\nearspan-core.exe', "service", "reset-rdp"]
+if_exists = '{dir}\nearspan-core.exe'
+optional = true
+
+# The values of [[registry]] go at uninstall; this takes the keys of the nearspan:// protocol.
+[[uninstall.registry]]
+root = "HKLM"
+key = 'Software\Classes\nearspan'
+tree = true
+
+# The data of Nearspan: the enrollment, the settings and the logs.
+[uninstall.data]
+dirs = ['{commonappdata}\Nearspan\state']
+files = ['{commonappdata}\Nearspan\install.log']
+dirs_if_empty = ['{commonappdata}\Nearspan']
+[uninstall.data.label]
+en = "Also remove this device's enrollment and settings"
+ru = "Удалить также регистрацию этого устройства и настройки"
+es = "Eliminar también el registro de este dispositivo y los ajustes"
+zh-Hans = "同时删除此设备的注册信息和设置"
+ja = "このデバイスの登録と設定も削除する"
+hi = "इस डिवाइस का पंजीकरण और सेटिंग्स भी हटाएँ"
+[uninstall.data.hint]
+en = "Keep them to reinstall later without setting anything up again."
+ru = "Если оставить, после повторной установки ничего не придётся настраивать заново."
+es = "Si los conservas, podrás reinstalar sin configurar nada de nuevo."
+zh-Hans = "保留它们，以后重新安装时无需重新设置。"
+ja = "残しておけば、再インストール後に設定し直す必要はありません。"
+hi = "रखेंगे तो दोबारा इंस्टॉल करने पर कुछ भी फिर से सेट नहीं करना पड़ेगा।"

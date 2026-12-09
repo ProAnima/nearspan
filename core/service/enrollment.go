@@ -1,0 +1,360 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/panel"
+)
+
+const (
+	deviceFile      = "device.json"
+	refreshInterval = time.Hour
+)
+
+// deviceState is this device's panel identity; the token is a secret.
+// Mirrors and Ingress are the panel's other addresses from its latest config
+// (before the first one, the enrollment link's via addresses), so a restart
+// can still reach a panel whose own address is blocked.
+type deviceState struct {
+	PanelBase string   `json:"panel_base"`
+	Mirrors   []string `json:"mirrors,omitempty"`
+	Ingress   []string `json:"ingress,omitempty"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	Token     string   `json:"token"`
+}
+
+func (d deviceState) endpoints() panel.Endpoints {
+	return panel.Endpoints{Mirrors: d.Mirrors, Ingress: d.Ingress}
+}
+
+// EnrollRequest is what the person gave to enroll this device.
+type EnrollRequest struct {
+	// Server is the relay's address as typed: a host, host:port or base URL.
+	Server string
+	// Code is the one-time connection key.
+	Code string
+	// Name names the device; empty uses Options.DeviceName or the host name.
+	Name string
+	// Via are the ingress addresses of the enrollment link (host:port).
+	Via []string
+}
+
+var (
+	// ErrCodeRequired: the connection key is empty.
+	ErrCodeRequired = errors.New("the connection key is required")
+	// ErrInvalidVia: a via address of the link is not host:port.
+	ErrInvalidVia = errors.New("a via address is not a valid host:port")
+)
+
+// EnrollmentInfo is the non-secret part shown to the UI.
+type EnrollmentInfo struct {
+	PanelBase    string    `json:"panel_base"`
+	DeviceID     string    `json:"device_id"`
+	Revoked      bool      `json:"revoked"`
+	LastRefresh  time.Time `json:"last_refresh,omitempty"`
+	RefreshError string    `json:"refresh_error,omitempty"`
+}
+
+type enrollment struct {
+	mu          sync.Mutex
+	device      *deviceState
+	revoked     bool
+	lastRefresh time.Time
+	refreshErr  string
+	refreshing  sync.Mutex
+	kick        chan struct{}
+}
+
+// PanelClient builds the panel API client; tests replace it.
+type PanelClient func(base string, ep panel.Endpoints) (*panel.Client, error)
+
+func (s *Service) panelClient(base string, ep panel.Endpoints) (*panel.Client, error) {
+	if s.opts.Panel != nil {
+		return s.opts.Panel(base, ep)
+	}
+	return panel.New(base, ep)
+}
+
+// panelEndpoints are the endpoints a config carries (none when it has no
+// "panel").
+func panelEndpoints(cfg *contract.ServerConfig) (mirrors, ingress []string) {
+	if cfg == nil || cfg.Panel == nil {
+		return nil, nil
+	}
+	return cfg.Panel.Mirrors, cfg.Panel.Ingress
+}
+
+// keepPanelEndpoints stores the panel endpoints of a config the panel just
+// sent; a new config replaces the previous ones, also with none.
+func (s *Service) keepPanelEndpoints(cfg *contract.ServerConfig) error {
+	mirrors, ingress := panelEndpoints(cfg)
+	s.enroll.mu.Lock()
+	defer s.enroll.mu.Unlock()
+	if s.enroll.device == nil {
+		return nil
+	}
+	if slices.Equal(s.enroll.device.Mirrors, mirrors) && slices.Equal(s.enroll.device.Ingress, ingress) {
+		return nil
+	}
+	next := *s.enroll.device
+	next.Mirrors, next.Ingress = mirrors, ingress
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeFile(s.path(deviceFile), data); err != nil {
+		return err
+	}
+	s.enroll.device = &next
+	return nil
+}
+
+func (s *Service) loadDevice() error {
+	data, err := os.ReadFile(s.path(deviceFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var d deviceState
+	if err := json.Unmarshal(data, &d); err != nil || d.Token == "" {
+		return fmt.Errorf("service: saved device identity is invalid")
+	}
+	s.enroll.device = &d
+	return nil
+}
+
+// Enroll registers this device with a one-time connection key at the relay
+// the person named and applies the config. There is no default relay: the
+// server is required. Its address is normalised (NormalizeBase); the via
+// addresses of an enrollment link are the ingress to use until the panel's
+// own config says otherwise.
+func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
+	base, err := panel.NormalizeBase(req.Server)
+	if err != nil {
+		return err
+	}
+	code := strings.TrimSpace(req.Code)
+	if code == "" {
+		return ErrCodeRequired
+	}
+	if len(req.Via) > contract.MaxPanelEndpoints {
+		return fmt.Errorf("%w: at most %d addresses", ErrInvalidVia, contract.MaxPanelEndpoints)
+	}
+	var via []string
+	for _, v := range req.Via {
+		a, ok := contract.NormalizeIngress(v)
+		if !ok {
+			return fmt.Errorf("%w: %q", ErrInvalidVia, v)
+		}
+		if !slices.Contains(via, a) {
+			via = append(via, a)
+		}
+	}
+	name := req.Name
+	if name == "" {
+		name = s.opts.DeviceName
+	}
+	if name == "" {
+		name, _ = os.Hostname()
+	}
+	client, err := s.panelClient(base, panel.Endpoints{Ingress: via})
+	if err != nil {
+		return err
+	}
+	result, err := client.Enroll(ctx, code, name, string(s.opts.Platform))
+	if err != nil {
+		return err
+	}
+	// Validate before persisting anything.
+	next, err := contract.Parse(result.Config)
+	if err != nil {
+		return fmt.Errorf("service: the panel's config is not usable: %w", err)
+	}
+	// Another relay (another private network server): the old relay's node
+	// identity must not go with this device to the new server.
+	s.mu.Lock()
+	prev := s.server
+	s.mu.Unlock()
+	if prev != nil && strings.TrimRight(prev.Mesh.ControlURL, "/") != strings.TrimRight(next.Mesh.ControlURL, "/") {
+		s.forgetRelayMesh()
+	}
+	// The config that came with the enrollment names the panel's endpoints
+	// (or none); the link's via addresses served only to get here.
+	mirrors, ingress := panelEndpoints(next)
+	device := deviceState{
+		PanelBase: client.Bases[0], Mirrors: mirrors, Ingress: ingress,
+		ID: result.DeviceID, Name: result.DeviceName, Token: result.DeviceToken,
+	}
+	data, err := json.MarshalIndent(device, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeFile(s.path(deviceFile), data); err != nil {
+		return err
+	}
+	s.enroll.mu.Lock()
+	s.enroll.device, s.enroll.revoked, s.enroll.lastRefresh, s.enroll.refreshErr = &device, false, s.opts.Now(), ""
+	s.enroll.mu.Unlock()
+	s.relayRevoked.Store(false)
+	return s.ImportServerConfig(result.Config, result.MeshAuthKey)
+}
+
+// RefreshConfig fetches the config and applies it when its revision changed.
+// A revoked device is disconnected.
+func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
+	s.enroll.refreshing.Lock()
+	defer s.enroll.refreshing.Unlock()
+	s.enroll.mu.Lock()
+	device := s.enroll.device
+	s.enroll.mu.Unlock()
+	if device == nil {
+		return false, errors.New("service: device is not enrolled with a panel")
+	}
+	client, err := s.panelClient(device.PanelBase, device.endpoints())
+	if err != nil {
+		return false, err
+	}
+	raw, err := client.FetchConfig(ctx, device.Token)
+	s.enroll.mu.Lock()
+	s.enroll.lastRefresh = s.opts.Now()
+	if err != nil {
+		s.enroll.refreshErr = err.Error()
+	} else {
+		s.enroll.refreshErr = ""
+	}
+	if errors.Is(err, panel.ErrRevoked) {
+		s.enroll.revoked = true
+		s.relayRevoked.Store(true)
+	}
+	s.enroll.mu.Unlock()
+	if errors.Is(err, panel.ErrRevoked) {
+		// The relay's routes and network are gone for this device; its own
+		// routes (if any) carry on.
+		s.mu.Lock()
+		connected, ready := s.engine != nil, s.canConnectLocked()
+		s.mu.Unlock()
+		switch {
+		case connected && ready:
+			_ = s.Reconnect(ctx)
+		case !ready:
+			_ = s.Stop()
+		}
+		s.pokeSupervisor()
+		return false, err
+	}
+	if err != nil {
+		return false, err
+	}
+	next, err := contract.Parse(raw)
+	if err != nil {
+		return false, fmt.Errorf("service: the panel's config is not usable: %w", err)
+	}
+	if err := s.keepPanelEndpoints(next); err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	same := s.server != nil && s.server.Revision == next.Revision
+	s.mu.Unlock()
+	if same {
+		return false, nil
+	}
+	return true, s.ImportServerConfig(raw, "")
+}
+
+// IssueCode returns a one-time connection key for adding another device,
+// with the server address and the link when the panel sends them.
+func (s *Service) IssueCode(ctx context.Context) (*panel.Code, error) {
+	s.enroll.mu.Lock()
+	device := s.enroll.device
+	s.enroll.mu.Unlock()
+	if device == nil {
+		return nil, errors.New("service: device is not enrolled with a panel")
+	}
+	client, err := s.panelClient(device.PanelBase, device.endpoints())
+	if err != nil {
+		return nil, err
+	}
+	return client.IssueCode(ctx, device.Token)
+}
+
+// Enrollment reports the panel identity without the token.
+func (s *Service) Enrollment() EnrollmentInfo {
+	s.enroll.mu.Lock()
+	defer s.enroll.mu.Unlock()
+	info := EnrollmentInfo{Revoked: s.enroll.revoked, LastRefresh: s.enroll.lastRefresh, RefreshError: s.enroll.refreshErr}
+	if d := s.enroll.device; d != nil {
+		info.PanelBase, info.DeviceID = d.PanelBase, d.ID
+	}
+	return info
+}
+
+// RunRefresher keeps the config fresh: shortly after start, every hour and
+// whenever the failover controller asks (all routes down). It returns when
+// ctx ends. Once, a little after start, it also asks the stored SOCKS5
+// proxies nothing is known about whether they carry UDP (askStoredUDP).
+func (s *Service) RunRefresher(ctx context.Context) {
+	go s.askStoredUDPLater(ctx)
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.enroll.kick:
+		case <-timer.C:
+		}
+		s.enroll.mu.Lock()
+		enrolled, revoked := s.enroll.device != nil, s.enroll.revoked
+		s.enroll.mu.Unlock()
+		if enrolled && !revoked {
+			s.guard("refresh", func() {
+				rctx, cancel := context.WithTimeout(ctx, time.Minute)
+				defer cancel()
+				_, _ = s.RefreshConfig(rctx)
+				_ = s.RefreshSubscriptions(rctx)
+			})
+		}
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+		timer.Reset(refreshInterval)
+	}
+}
+
+// requestRefresh is the failover controller's OnRefresh hook.
+func (s *Service) requestRefresh() {
+	select {
+	case s.enroll.kick <- struct{}{}:
+	default:
+	}
+}
+
+// forgetRelayMesh stops the relay's private network, if it runs, and clears
+// its node state (the next start joins with the new relay's key).
+func (s *Service) forgetRelayMesh() {
+	s.mu.Lock()
+	relayMesh := s.local.NetworkKind(true) == contract.NetworkRelay
+	s.mu.Unlock()
+	if relayMesh {
+		s.opMu.Lock()
+		s.stopMeshOp()
+		s.opMu.Unlock()
+	}
+	_ = os.RemoveAll(s.path(meshStateDir))
+	_ = os.MkdirAll(s.path(meshStateDir), 0o700)
+}

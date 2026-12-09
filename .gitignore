@@ -1,0 +1,28 @@
+# Build outputs
+build/
+.dart_tool/
+*.iml
+.idea/
+
+# Secrets and local state
+*.env
+.env*
+!*.env.example
+state/
+
+# Spike binaries, device state and configs with keys
+spikes/bin/
+spikes/local/
+
+# Build outputs of the core
+build/
+
+# Golden diffs from a screenshot run without --update-goldens
+app/test/failures/
+
+# Version resource of nearspan-core.exe, written by core/cmd/nearspan-winres
+# for one build (packaging/windows/build.ps1)
+core/cmd/nearspan-core/*.syso
+
+# Core library built by gomobile (packaging/android/build.ps1)
+app/android/app/libs/

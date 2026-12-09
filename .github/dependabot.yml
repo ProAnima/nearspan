@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /core
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # sing-box, tailscale and amneziawg-go move together with the patches in
+    # core/third_party (PATCHES.md): they are updated by hand.
+    ignore:
+      - dependency-name: github.com/sagernet/*
+      - dependency-name: github.com/amnezia-vpn/*
+  - package-ecosystem: pub
+    directory: /app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

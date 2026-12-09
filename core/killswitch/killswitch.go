@@ -1,0 +1,43 @@
+// Package killswitch keeps traffic from leaving outside the VPN while the
+// user wants the VPN on: during a failed start, a retry, a reconnect after a
+// settings change, a network change. sing-box's strict_route only guards a
+// running tunnel; once its adapter is gone, Windows routes everything
+// straight to the internet again.
+package killswitch
+
+import (
+	"net/netip"
+
+	"github.com/ProAnima/nearspan/core/configgen"
+)
+
+// Func sets the blocker. on=false removes it. vpnInterfaces name the running
+// VPN adapters, whose traffic stays allowed (none while the VPN is down; two
+// while a restart hands over from one to the other).
+type Func func(on bool, vpnInterfaces []string) error
+
+// Permitted are the ranges that stay reachable while the blocker is on: the
+// local network (printers, the router, LAN RDP) and the private network's
+// addresses, so this PC stays reachable over RDP with the VPN down.
+func Permitted() []netip.Prefix {
+	ranges := []string{
+		"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+		"224.0.0.0/4", "255.255.255.255/32",
+		"fc00::/7", "fe80::/10", "ff00::/8",
+	}
+	ranges = append(ranges, configgen.MeshPrefixes...)
+	out := make([]netip.Prefix, 0, len(ranges))
+	for _, r := range ranges {
+		out = append(out, netip.MustParsePrefix(r))
+	}
+	return out
+}
+
+// ForPlatform returns the platform's blocker, or nil where there is none
+// (Android: the system's "Block connections without VPN" does this).
+func ForPlatform(p configgen.Platform) Func {
+	if p != configgen.Windows {
+		return nil
+	}
+	return platformFunc()
+}
