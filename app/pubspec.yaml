@@ -1,0 +1,31 @@
+name: nearspan
+description: Nearspan — VPN with automatic failover, private mesh and one-click RDP.
+publish_to: none
+version: 0.2.0+16
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  cupertino_ui: ^1.1.7
+  file_selector: ^1.1.0
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    - assets/brand/
+    - assets/tray/
+    # Licences of the network core's modules (core/cmd/nearspan-licenses).
+    - assets/licenses/

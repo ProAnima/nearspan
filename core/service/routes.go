@@ -1,0 +1,451 @@
+package service
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/engine"
+	"github.com/ProAnima/nearspan/core/links"
+)
+
+// subscriptionClient fetches subscriptions; tests replace it.
+var subscriptionClient = http.DefaultClient
+
+// checkOutbound is sing-box's own reading of an outbound; tests replace it.
+var checkOutbound = engine.CheckOutbound
+
+// ErrRoutesUnrecognized: nothing in what was pasted (or in a subscription)
+// is a route this app reads.
+var ErrRoutesUnrecognized = errors.New("no supported routes found: share links, configs of other apps, " +
+	"subscription URLs and proxies (socks5://, http://, https://, host:port:login:password) are read")
+
+// ErrRoutesLimit: the settings already hold contract.MaxExtraRoutes routes.
+var ErrRoutesLimit = errors.New("too many own routes")
+
+// RouteInvalidError: a route was recognised but cannot be used (a field an
+// imported config must not set, a missing key, a value sing-box refuses).
+type RouteInvalidError struct{ Detail string }
+
+func (e *RouteInvalidError) Error() string { return e.Detail }
+
+func routesError(err error) error {
+	if err == nil || errors.Is(err, links.ErrUnsupported) {
+		return ErrRoutesUnrecognized
+	}
+	return &RouteInvalidError{Detail: err.Error()}
+}
+
+func shortID(prefix string, parts ...string) string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
+	return prefix + hex.EncodeToString(sum[:])[:10]
+}
+
+// extraRoute makes an entry a stored route. Its id is a hash of what it was
+// added as - the link's text, or the outbound of a route from a config - so
+// adding the same thing twice (or refreshing a subscription) gives the same
+// id.
+func extraRoute(prefix, source string, e links.Entry) (contract.ExtraRoute, error) {
+	// What the route is aimed at, then sing-box building it for real: a
+	// route that fails either is not stored.
+	if err := links.Vet(e.Outbound); err != nil {
+		return contract.ExtraRoute{}, err
+	}
+	if err := checkOutbound(e.Outbound); err != nil {
+		return contract.ExtraRoute{}, errors.New(scrub(err.Error(), e.Outbound))
+	}
+	r := contract.ExtraRoute{Label: e.Label, Link: e.Link, Source: source}
+	key := []string{e.Link}
+	if e.Config {
+		data, err := json.Marshal(e.Outbound)
+		if err != nil {
+			return r, err
+		}
+		r.Outbound, key = data, []string{"outbound", string(data)}
+	}
+	if source != "" {
+		key = append([]string{source}, key...)
+	}
+	r.ID = shortID(prefix, key...)
+	return r, nil
+}
+
+// AddRoutes adds the user's own routes from free input: share links (one
+// per line), a WireGuard config, another app's config (sing-box, Xray,
+// Clash) or an https subscription URL, which is fetched now and refreshed
+// with the config later. It returns how many routes were added.
+func (s *Service) AddRoutes(ctx context.Context, input string) (int, error) {
+	report, err := s.AddRoutesReport(ctx, input)
+	return report.Added, err
+}
+
+// AddRoutesReport is AddRoutes that also says what the routes were added
+// as: a plain proxy (http://, socks5://) is kept for chosen services when
+// there is another route to connect through (proxyForServices).
+func (s *Service) AddRoutesReport(ctx context.Context, input string) (AddReport, error) {
+	input = strings.TrimSpace(input)
+	// An http(s) URL is a subscription, unless it is a proxy's address.
+	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") &&
+		!strings.ContainsAny(input, "\n ") && !links.IsProxyURL(input) {
+		if u.Scheme != "https" {
+			return AddReport{}, errors.New("subscriptions must use https")
+		}
+		n, err := s.addSubscription(ctx, input)
+		return AddReport{Added: n}, err
+	}
+	entries, firstErr := links.Import(input)
+	if len(entries) == 0 {
+		return AddReport{}, routesError(firstErr)
+	}
+	// The routes that are new to the settings as they are now; asking the
+	// SOCKS5 proxies among them about UDP takes seconds, so they are placed
+	// again, among the settings as they are then, when they are stored.
+	type candidate struct {
+		route    contract.ExtraRoute
+		outbound map[string]any
+	}
+	var fresh []candidate
+	snapshot := s.Settings().ExtraRoutes
+	for _, e := range entries {
+		r, err := extraRoute("u-", "", e)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if placeNew(&r, snapshot) {
+			continue
+		}
+		snapshot = append(snapshot, r)
+		fresh = append(fresh, candidate{route: r, outbound: e.Outbound})
+	}
+	// Only the ones there is room for are asked.
+	room := contract.MaxExtraRoutes - (len(snapshot) - len(fresh))
+	routes := make([]contract.ExtraRoute, 0, len(fresh))
+	for _, c := range fresh[:max(0, min(room, len(fresh)))] {
+		routes = append(routes, c.route)
+	}
+	s.askAll(ctx, routes, nil)
+	for i := range routes {
+		fresh[i].route = routes[i]
+	}
+	var report AddReport
+	full := false
+	err := s.editSettings(ctx, func(next *contract.LocalSettings) error {
+		report, full = AddReport{}, false
+		ladder := len(next.LadderIDs(s.effLocked()))
+		for _, c := range fresh {
+			r := c.route
+			if placeNew(&r, next.ExtraRoutes) {
+				continue
+			}
+			if len(next.ExtraRoutes) >= contract.MaxExtraRoutes {
+				full = true
+				break
+			}
+			if proxyForServices(c.outbound, ladder) {
+				r.Services = true
+				report.Services++
+				report.ServiceIDs = append(report.ServiceIDs, r.ID)
+			} else {
+				ladder++
+			}
+			next.ExtraRoutes = append(next.ExtraRoutes, r)
+			report.Added++
+		}
+		if report.Added == 0 {
+			return errUnchanged
+		}
+		return nil
+	})
+	switch {
+	case err != nil:
+		return report, err
+	case report.Added > 0:
+		return report, nil
+	case full:
+		return AddReport{}, ErrRoutesLimit
+	case firstErr != nil:
+		return AddReport{}, routesError(firstErr)
+	}
+	// Everything in the input is there already.
+	return AddReport{}, nil
+}
+
+func (s *Service) addSubscription(ctx context.Context, subURL string) (int, error) {
+	snapshot := s.Settings()
+	for _, sub := range snapshot.Subscriptions {
+		if sub.URL == subURL {
+			return 0, s.RefreshSubscriptions(ctx)
+		}
+	}
+	routes, err := fetchSubscription(ctx, subURL)
+	if err != nil {
+		return 0, err
+	}
+	if room := contract.MaxExtraRoutes - len(snapshot.ExtraRoutes); room <= 0 {
+		return 0, ErrRoutesLimit
+	} else if len(routes) > room {
+		routes = routes[:room]
+	}
+	s.askAll(ctx, routes, nil)
+	// Stored among the settings as they are now: the fetch and the questions
+	// took seconds, and anything changed meanwhile stays.
+	added := 0
+	err = s.editSettings(ctx, func(next *contract.LocalSettings) error {
+		added = 0
+		for _, sub := range next.Subscriptions {
+			if sub.URL == subURL {
+				// Added meanwhile by another request.
+				return errUnchanged
+			}
+		}
+		room := contract.MaxExtraRoutes - len(next.ExtraRoutes)
+		if room <= 0 {
+			return ErrRoutesLimit
+		}
+		take := routes[:min(len(routes), room)]
+		next.Subscriptions = append(next.Subscriptions, contract.Subscription{URL: subURL, UpdatedAt: s.opts.Now().Unix()})
+		next.ExtraRoutes = append(next.ExtraRoutes, take...)
+		added = len(take)
+		return nil
+	})
+	return added, err
+}
+
+// fetchSubscription downloads a subscription and reads its routes: share
+// links (plain or base64) or a whole config (sing-box, Xray, Clash).
+func fetchSubscription(ctx context.Context, subURL string) ([]contract.ExtraRoute, error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, subURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	// Providers return plain share links to v2rayN-style clients.
+	req.Header.Set("User-Agent", "Nearspan/0.1 (v2rayN compatible)")
+	resp, err := subscriptionClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("subscription unreachable: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("subscription answered HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return nil, err
+	}
+	// A link's id is a hash of its text, so it stays the same across
+	// refreshes.
+	entries, firstErr := links.Import(string(body))
+	var out []contract.ExtraRoute
+	seen := map[string]bool{}
+	for _, e := range entries {
+		r, err := extraRoute("s-", subURL, e)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if seen[r.ID] {
+			continue
+		}
+		seen[r.ID] = true
+		if out = append(out, r); len(out) == contract.MaxExtraRoutes {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil, routesError(firstErr)
+	}
+	return out, nil
+}
+
+// RefreshSubscriptions re-downloads every subscription; a failing one keeps
+// its previous routes and records the error.
+//
+// The downloads and the questions about UDP take seconds: they are made
+// first, and only then are the subscriptions' routes put into the settings
+// as they are by that time, so a change made meanwhile (a setting switched,
+// a route added, a subscription removed) is kept.
+func (s *Service) RefreshSubscriptions(ctx context.Context) error {
+	snapshot := s.Settings()
+	if len(snapshot.Subscriptions) == 0 {
+		return nil
+	}
+	type result struct {
+		url   string
+		fresh []contract.ExtraRoute
+		err   error
+	}
+	results := make([]result, 0, len(snapshot.Subscriptions))
+	var firstErr error
+	for _, sub := range snapshot.Subscriptions {
+		fresh, err := fetchSubscription(ctx, sub.URL)
+		if err != nil {
+			results = append(results, result{url: sub.URL, err: err})
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		// Asked only as far as there is room now; the room is counted again
+		// when they are stored.
+		others := 0
+		for _, r := range snapshot.ExtraRoutes {
+			if r.Source != sub.URL {
+				others++
+			}
+		}
+		if room := contract.MaxExtraRoutes - others; len(fresh) > room {
+			fresh = fresh[:max(room, 0)]
+		}
+		// A SOCKS5 proxy that stays keeps the UDP an earlier probe found;
+		// the others are asked.
+		carries := map[string]string{}
+		for _, r := range snapshot.ExtraRoutes {
+			if r.Source == sub.URL && r.UDP == contract.UDPYes {
+				carries[r.ID] = r.UDP
+			}
+		}
+		s.askAll(ctx, fresh, carries)
+		results = append(results, result{url: sub.URL, fresh: fresh})
+	}
+
+	// merge puts what was fetched into the settings as they are now and
+	// reports whether a route changed (otherwise only the subscriptions'
+	// times and errors did).
+	merge := func(next *contract.LocalSettings) (routesChanged bool) {
+		now := s.opts.Now().Unix()
+		for _, res := range results {
+			at := slices.IndexFunc(next.Subscriptions, func(sub contract.Subscription) bool { return sub.URL == res.url })
+			if at < 0 {
+				// Removed meanwhile: its routes went with it.
+				continue
+			}
+			if res.err != nil {
+				next.Subscriptions[at].Error = res.err.Error()
+				continue
+			}
+			kept := next.ExtraRoutes[:0:0]
+			for _, r := range next.ExtraRoutes {
+				if r.Source != res.url {
+					kept = append(kept, r)
+				}
+			}
+			// The subscription grew: it gets the room the other routes leave.
+			fresh := res.fresh
+			if room := contract.MaxExtraRoutes - len(kept); len(fresh) > room {
+				fresh = fresh[:max(room, 0)]
+			}
+			if !sameRoutes(next.ExtraRoutes, res.url, fresh) {
+				routesChanged = true
+			}
+			next.ExtraRoutes = append(kept, fresh...)
+			next.Subscriptions[at].UpdatedAt, next.Subscriptions[at].Error = now, ""
+		}
+		return routesChanged
+	}
+
+	// First as if only times and errors moved: persisted without
+	// reconnecting. When a route changed after all, nothing is written here
+	// and the change goes the way every change of the routes does.
+	routesChanged := false
+	err := s.saveSettingsOnly(func(next *contract.LocalSettings) error {
+		if merge(next) {
+			routesChanged = true
+			return errUnchanged
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if routesChanged {
+		err = s.editSettings(ctx, func(next *contract.LocalSettings) error {
+			merge(next)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return firstErr
+}
+
+func sameRoutes(current []contract.ExtraRoute, source string, fresh []contract.ExtraRoute) bool {
+	var old []contract.ExtraRoute
+	for _, r := range current {
+		if r.Source == source {
+			old = append(old, r)
+		}
+	}
+	if len(old) != len(fresh) {
+		return false
+	}
+	for i := range old {
+		// What is known about UDP is part of the VPN's config.
+		if old[i].ID != fresh[i].ID || old[i].UDP != fresh[i].UDP {
+			return false
+		}
+	}
+	return true
+}
+
+// RemoveRoute removes one of the user's own routes.
+func (s *Service) RemoveRoute(ctx context.Context, id string) error {
+	next := s.Settings()
+	kept := next.ExtraRoutes[:0:0]
+	for _, r := range next.ExtraRoutes {
+		if r.ID != id {
+			kept = append(kept, r)
+		}
+	}
+	if len(kept) == len(next.ExtraRoutes) {
+		return fmt.Errorf("route %q not found", id)
+	}
+	next.ExtraRoutes = kept
+	next.ForgetRoute(id)
+	return s.UpdateSettings(ctx, next)
+}
+
+// RemoveSubscription removes a subscription and every route it brought.
+func (s *Service) RemoveSubscription(ctx context.Context, subURL string) error {
+	next := s.Settings()
+	subs := next.Subscriptions[:0:0]
+	for _, sub := range next.Subscriptions {
+		if sub.URL != subURL {
+			subs = append(subs, sub)
+		}
+	}
+	if len(subs) == len(next.Subscriptions) {
+		return fmt.Errorf("subscription not found")
+	}
+	routes := next.ExtraRoutes[:0:0]
+	var gone []string
+	for _, r := range next.ExtraRoutes {
+		if r.Source != subURL {
+			routes = append(routes, r)
+		} else {
+			gone = append(gone, r.ID)
+		}
+	}
+	next.Subscriptions, next.ExtraRoutes = subs, routes
+	for _, id := range gone {
+		next.ForgetRoute(id)
+	}
+	return s.UpdateSettings(ctx, next)
+}

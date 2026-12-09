@@ -1,0 +1,510 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+
+import '../core/app_state.dart';
+import '../core/models.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/tokens.dart';
+
+/// The user's text scale (1.0 = 100 %), within the range the layouts are
+/// checked for (test/layout_sweep_test.dart goes up to 200 %).
+double textScaleOf(BuildContext context) => (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(1.0, 2.5);
+
+/// A width measured in text rather than pixels: the real width (the
+/// window's, or [width]) divided by the text scale. Layouts fold by it, so a
+/// row that needs 600 px of text at 100 % folds at the same point of
+/// crowding whatever the font size: 200 % text in a 1000 px window folds
+/// like 100 % text in a 500 px one.
+double layoutWidth(BuildContext context, [double? width]) =>
+    (width ?? MediaQuery.sizeOf(context).width) / textScaleOf(context);
+
+/// Wide enough for the sidebar and table-like rows (a desktop window);
+/// below it the app is laid out like on a phone.
+bool isWideLayout(BuildContext context) => layoutWidth(context) >= 900;
+
+/// Shrinks a control that cannot wrap (a segmented button) to the width it
+/// has, instead of letting its labels be cut.
+class FitWidth extends StatelessWidget {
+  const FitWidth({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
+}
+
+/// Page margins: generous on desktop, compact on phones.
+EdgeInsets pagePadding(BuildContext context) => layoutWidth(context) < 600
+    ? const EdgeInsets.fromLTRB(16, 16, 16, 20)
+    : const EdgeInsets.fromLTRB(28, 20, 28, 20);
+
+/// The Nearspan product icon from ProAnima Brand (packaging/windows/assets/make_assets.py).
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 36});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/brand/mark.png',
+    width: size,
+    height: size,
+    filterQuality: FilterQuality.high,
+    semanticLabel: 'Nearspan',
+  );
+}
+
+/// "Nearspan" in one colour, as the brand's lockup sets the product name.
+class Wordmark extends StatelessWidget {
+  const Wordmark({super.key, this.size = 16});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Nearspan',
+    maxLines: 1,
+    softWrap: false,
+    style: TextStyle(fontWeight: FontWeight.w700, fontSize: size, letterSpacing: -0.1),
+  );
+}
+
+/// One step replaces another (the first start, the introduction tour): the
+/// new one fades in with a short rise over the old one, and the box grows or
+/// shrinks to it smoothly. [child] carries a key that names its step and
+/// takes the whole width. With animations switched off in the system the
+/// change is immediate.
+class StepSwitcher extends StatelessWidget {
+  const StepSwitcher({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = MediaQuery.disableAnimationsOf(context) ? const Duration(milliseconds: 1) : Pa.motion;
+    return AnimatedSize(
+      duration: time,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: time,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        // The box follows the new step from the first frame. The old one is
+        // out of the flow and fades where it stood, cut at the new height if
+        // it was taller. One wrapper type with the step's key for both, so a
+        // step keeps its state when it turns from current to previous (a
+        // Positioned without edges lays its child out as an ordinary one).
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            for (final old in previous) Positioned(key: old.key, top: 0, left: 0, right: 0, child: old),
+            if (current != null) Positioned(key: current.key, child: current),
+          ],
+        ),
+        // Only the step that comes in rises; the one that leaves just fades.
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: AnimatedBuilder(
+            animation: animation,
+            builder: (context, inner) => Transform.translate(
+              offset: Offset(0, animation.status == AnimationStatus.reverse ? 0 : 8 * (1 - animation.value)),
+              child: inner,
+            ),
+            child: child,
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Rounded graphite card used for every section.
+class PaCard extends StatelessWidget {
+  const PaCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.color,
+    this.borderColor,
+    this.clip = false,
+  });
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+  final Color? borderColor;
+
+  /// Clip children to the rounded corners (tables whose rows have a fill).
+  final bool clip;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: Pa.motion,
+    curve: Curves.easeOutCubic,
+    clipBehavior: clip ? Clip.antiAlias : Clip.none,
+    padding: padding,
+    decoration: BoxDecoration(
+      color: color ?? Pa.card,
+      borderRadius: BorderRadius.circular(Pa.radiusCard),
+      border: Border.all(color: borderColor ?? Pa.line),
+    ),
+    child: child,
+  );
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing});
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600));
+    final trailing = this.trailing;
+    if (trailing == null) return Align(alignment: AlignmentDirectional.centerStart, child: title);
+    // Side by side while both fit; otherwise the trailing note goes under
+    // the title instead of squeezing it into a column of syllables (a narrow
+    // phone, a large font). A Wrap, not a LayoutBuilder: the home cards
+    // measure their content's height.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 2,
+      children: [title, trailing],
+    );
+  }
+}
+
+class PageHeader extends StatelessWidget {
+  const PageHeader({super.key, required this.title, this.subtitle, this.trailing});
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(subtitle!, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+        ],
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (trailing != null && layoutWidth(context, c.maxWidth) < 560) {
+          // Phones: the action goes under the title instead of squeezing it.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [heading, const SizedBox(height: 12), trailing!],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: heading),
+            ?trailing,
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Small rounded label, e.g. a route or an action.
+class Pill extends StatelessWidget {
+  const Pill(this.text, {super.key, required this.fg, required this.bg});
+  final String text;
+  final Color fg;
+  final Color bg;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    child: Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+class Dot extends StatelessWidget {
+  const Dot(this.color, {super.key, this.size = 8});
+  final Color color;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
+}
+
+/// Colours and label for a rule action.
+({Color fg, Color bg, String label}) actionStyle(AppLocalizations l, RuleAction a) => switch (a) {
+  RuleAction.direct => (fg: Pa.success, bg: Pa.successSurface, label: l.actionDirect),
+  RuleAction.proxy => (fg: Pa.info, bg: Pa.infoSurface, label: l.actionProxy),
+  RuleAction.block => (fg: Pa.critical, bg: Pa.criticalSurface, label: l.actionBlock),
+};
+
+/// Picks the route some traffic takes: '' is the VPN's own route (whichever
+/// one it is on).
+class RoutePicker extends StatelessWidget {
+  const RoutePicker({super.key, required this.routes, required this.value, required this.onChanged});
+  final List<RouteInfo> routes;
+  final String value;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final current = routes.where((r) => r.id == value).firstOrNull;
+    return PopupMenuButton<String>(
+      tooltip: l.ruleRouteLabel,
+      color: Pa.popover,
+      enabled: onChanged != null,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        PopupMenuItem(value: '', child: Text(l.ruleRouteAuto)),
+        for (final r in routes)
+          PopupMenuItem(
+            value: r.id,
+            child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: Pa.well,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Pa.lineStrong),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                current?.label ?? l.ruleRouteAuto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: current == null ? Pa.text2 : Pa.info, fontSize: 13),
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.expand_more_rounded, size: 18, color: Pa.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Human-readable size in the current locale.
+String formatBytes(AppLocalizations l, int bytes) {
+  final locale = l.localeName;
+  String n(double v, int digits) => NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: digits).format(v);
+  if (bytes < 1024) return l.unitB(n(bytes.toDouble(), 0));
+  if (bytes < 1024 * 1024) return l.unitKB(n(bytes / 1024, 0));
+  if (bytes < 1024 * 1024 * 1024) return l.unitMB(n(bytes / (1024 * 1024), bytes < 10 * 1024 * 1024 ? 1 : 0));
+  return l.unitGB(n(bytes / (1024 * 1024 * 1024), 1));
+}
+
+String formatTime(BuildContext context, DateTime t) =>
+    DateFormat.Hm(Localizations.localeOf(context).toLanguageTag()).format(t);
+
+/// What the big status shows for the current connection state.
+class StateLook {
+  const StateLook(this.title, this.subtitle, this.accent, this.glow, {this.pulsing = false});
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final Color glow;
+  final bool pulsing;
+}
+
+StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool connectPending = false}) {
+  if (st != null && !st.connected && (connectPending || (st.wanted && st.starting))) {
+    // The adapter is coming up right now (or the press that asks for it has
+    // just been made): not a failure, nothing to count down to.
+    return StateLook(l.stateStarting, l.stateStartingNow, Pa.info, Pa.info.withValues(alpha: 0.12), pulsing: true);
+  }
+  if (st != null && !st.connected && st.wanted) {
+    // The start failed; the core retries on its own until it works.
+    final wait = st.nextRetryAt == null ? 0 : st.nextRetryAt!.difference(now).inSeconds.clamp(0, 3600);
+    return StateLook(
+      l.stateRetrying,
+      st.blocking
+          ? l.stateBlockingSub(wait)
+          : (st.meshOnly ? l.stateRetryingMeshSub(wait) : l.stateRetryingSub(wait)),
+      Pa.info,
+      Pa.info.withValues(alpha: 0.12),
+      pulsing: true,
+    );
+  }
+  if (st != null && !st.connected && !st.canConnect) {
+    // Nothing to connect through yet (only a private network so far).
+    return StateLook(l.stateOff, l.noRoutesHint, Pa.off, Colors.transparent);
+  }
+  if (st == null || !st.connected) {
+    // VPN off, private network on: say that RDP still works.
+    return StateLook(l.stateOff, st?.meshOnly == true ? l.stateOffMeshSub : l.stateOffSub, Pa.off, Colors.transparent);
+  }
+  final f = st.failover;
+  final active = st.labelFor(f.active);
+  switch (f.mode) {
+    case Mode.primary:
+      return StateLook(l.stateProtected, l.statePrimarySub(active), Pa.success, Pa.success.withValues(alpha: 0.14));
+    case Mode.reserve:
+      final minutes = f.reserveSince == null ? 0 : now.difference(f.reserveSince!).inMinutes;
+      return StateLook(
+        l.stateReserve,
+        l.stateReserveSub(active, minutes),
+        Pa.warning,
+        Pa.warning.withValues(alpha: 0.14),
+      );
+    case Mode.pinned:
+      return StateLook(l.statePinned, l.statePinnedSub(active), Pa.success, Pa.success.withValues(alpha: 0.12));
+    case Mode.reconnecting:
+      final wait = f.nextAttemptAt == null ? 0 : f.nextAttemptAt!.difference(now).inSeconds.clamp(0, 3600);
+      return StateLook(
+        l.stateReconnecting,
+        st.failOpen ? l.stateFailOpenSub(wait) : l.stateReconnectingSub(f.attempt, wait),
+        Pa.info,
+        Pa.info.withValues(alpha: 0.12),
+        pulsing: true,
+      );
+    case Mode.starting:
+    case Mode.off:
+      return StateLook(l.stateStarting, l.stateStartingSub, Pa.info, Pa.info.withValues(alpha: 0.12), pulsing: true);
+  }
+}
+
+/// Where a traffic record went, as shown in the activity log.
+({String label, Color fg, Color bg}) pathStyle(AppLocalizations l, CoreStatus? st, String path) => switch (path) {
+  'direct' => (label: l.pathDirect, fg: Pa.success, bg: Pa.successSurface),
+  'mesh' => (label: l.pathMesh, fg: Pa.mesh, bg: Pa.meshSurface),
+  _ => (label: l.pathVpn(st?.labelFor(path) ?? path), fg: Pa.info, bg: Pa.infoSurface),
+};
+
+/// A coloured notice with one action: side by side when there is room, the
+/// action under the text otherwise.
+class NoticeRow extends StatelessWidget {
+  const NoticeRow({super.key, required this.icon, required this.color, required this.text, required this.action});
+  final IconData icon;
+  final Color color;
+  final String text;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final body = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(text, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+            ),
+          ),
+        ],
+      );
+      if (layoutWidth(context, c.maxWidth) >= 620) {
+        return Row(
+          children: [
+            Expanded(child: body),
+            const SizedBox(width: 16),
+            action,
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [body, const SizedBox(height: 10), action],
+      );
+    },
+  );
+}
+
+/// Banner shown when the UI cannot reach the core.
+class CoreUnavailable extends StatelessWidget {
+  const CoreUnavailable({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return PaCard(
+      color: Pa.criticalSurface,
+      borderColor: Pa.critical.withValues(alpha: 0.4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.power_off_rounded, color: Pa.critical),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.coreNotRunningTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: Pa.critical),
+                ),
+                const SizedBox(height: 4),
+                Text(l.coreNotRunningBody, style: const TextStyle(color: Pa.text2)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Human text for a failed core action, from its stable error code.
+String errorText(AppLocalizations l, String code, String? message) => switch (code) {
+  'invalid_code' => l.errInvalidCode,
+  'server_required' => l.enrollServerRequired,
+  'code_required' => l.enrollKeyRequired,
+  'invalid_server' => l.errInvalidServer,
+  'invalid_via' => l.errInvalidLink,
+  'rate_limited' => l.errRateLimited,
+  'inactive' => l.errInactive,
+  'device_limit' => l.errDeviceLimit,
+  'panel_unavailable' => l.errPanelUnavailable,
+  'revoked' => l.errRevoked,
+  'needs_admin' => l.errNeedsAdmin,
+  'vpn_permission' => l.errVpnPermission,
+  'no_routes' => l.errNoRoutes,
+  'install_permission' => l.errInstallPermission,
+  'routes_unrecognized' => l.errRoutesUnrecognized,
+  'route_invalid' => l.errRouteInvalid(message ?? ''),
+  'routes_limit' => l.errRoutesLimit,
+  'last_route' => l.errLastRoute,
+  _ => message == 'core-not-running' ? l.coreNotRunningTitle : l.errGeneric(message ?? ''),
+};
+
+/// Asks before forgetting the relay (its routes and network go; own
+/// routes stay), then does it.
+Future<void> confirmLeaveRelay(BuildContext context, AppState state) async {
+  final l = AppLocalizations.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: Pa.card,
+      title: Text(l.leaveRelayTitle),
+      content: Text(l.leaveRelayBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.back)),
+        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l.leaveRelay)),
+      ],
+    ),
+  );
+  if (ok == true) await state.leaveRelay();
+}

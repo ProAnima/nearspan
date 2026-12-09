@@ -1,0 +1,394 @@
+// Walks every screen and state at many window widths, text scales and in
+// all six languages, with the real Windows fonts, and fails on any overflow
+// (requirement T3: "font scaling up to 200 % without clipping"; T6: "no
+// clipped text anywhere"). Needs the Windows fonts, so run explicitly:
+//
+//   flutter test --tags screenshots test/layout_sweep_test.dart
+@Tags(['screenshots'])
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nearspan/core/app_state.dart';
+import 'package:nearspan/core/locale_controller.dart';
+import 'package:nearspan/core/models.dart';
+import 'package:nearspan/main.dart';
+
+import 'fixtures.dart';
+import 'real_fonts.dart';
+import 'screens_test.dart' show fakeState;
+
+const _languages = ['ru', 'en', 'es', 'zh', 'ja', 'hi'];
+
+/// Phones from the narrowest still sold to a large one, the points where
+/// the layout changes (600, 720, 900) and their neighbours, the smallest
+/// window the app allows, a laptop and the default window.
+const _widths = [320.0, 360.0, 412.0, 599.0, 600.0, 719.0, 899.0, 900.0, 1040.0, 1264.0];
+const _scales = [1.0, 1.3, 2.0];
+
+const _icons = [
+  Icons.shield_outlined,
+  Icons.desktop_windows_outlined,
+  Icons.alt_route_rounded,
+  Icons.receipt_long_outlined,
+  Icons.tune_rounded,
+];
+
+/// A state with everything long: names, routes, errors, many rows.
+AppState _crowded() {
+  final s = fakeState();
+  final status = statusJson();
+  status['routes'] = <dynamic>[...(status['routes'] as List), {
+    'id': 's-1',
+    'label': 'Очень длинное название собственного маршрута из подписки · Франкфурт-на-Майне #12',
+    'custom': true,
+    'protocol': 'amneziawg',
+    'source': 'https://sub.example.net/s/abc',
+  }, {
+    'id': 'u-b0',
+    'label': 'Маршрут из старого конфига, который ядро не может собрать',
+    'custom': true,
+    'protocol': 'tuic',
+    'error': 'sing-box does not accept the route: initialize outbound[0]: invalid uuid: uuid: incorrect UUID length',
+  }];
+  status['last_error'] =
+      'engine: start: start inbound/tun[tun-in]: configure tun interface: The system cannot find the file specified.';
+  status['kill_switch_error'] = 'FwpmFilterAdd0: The specified group does not exist (0x80320006)';
+  status['rule_sets'] = <dynamic>[{
+    // An own set: edit and delete instead of "copy", a route picker.
+    'id': 'own.long-0a1b2c',
+    'label': 'Мой набор сайтов для работы, учёбы и всего остального, что идёт через VPN',
+    'action': 'proxy',
+    'count': 4999,
+    'enabled': true,
+    'source': 'own',
+  }, ...(status['rule_sets'] as List), {
+    'id': 'partner-portals',
+    'label': 'Порталы партнёров, общие документы и внутренние сервисы офиса',
+    'action': 'direct',
+    'count': 1234,
+    'enabled': true,
+  }];
+  s.status = CoreStatus.fromJson(status);
+  final settings = settingsJson();
+  settings['rules'] = <dynamic>[...(settings['rules'] as List), 
+    {'kind': 'domain', 'value': 'a-very-long-subdomain.of-some.really-long-domain-name.example.co.uk', 'action': 'proxy'},
+    {'kind': 'ip', 'value': '2001:0db8:85a3:0000:0000:8a2e:0370:7334/64', 'action': 'block'},
+    {'kind': 'app', 'value': 'com.example.android.application.with.a.long.package.name', 'action': 'direct'},];
+  settings['subscriptions'] = <dynamic>[...(settings['subscriptions'] as List), {
+    'url': 'https://a-very-long-subscription-host-name.example-provider.net/sub/0123456789abcdef',
+    'error': 'Get "https://a-very-long-subscription-host-name.example-provider.net/sub": context deadline exceeded',
+  }];
+  settings['folders'] = [
+    {'name': 'Офис на Большой Конюшенной, третий этаж', 'devices': ['home-pc']},
+    {'name': 'Дом', 'devices': <String>[]},
+  ];
+  settings['folder_source'] = 'local';
+  s.settings = LocalSettings.fromJson(settings);
+  final mesh = meshJson();
+  mesh['devices'] = <dynamic>[...(mesh['devices'] as List), 
+    {
+      'name': 'desktop-with-a-very-long-computer-name-0123456789',
+      'dns_name': 'desktop-with-a-very-long-computer-name-0123456789.pa.internal',
+      'os': 'windows',
+      'ips': ['100.64.0.123', 'fd7a:115c:a1e0::7b'],
+      'online': true,
+      'self': false,
+    },
+    {'name': 'macbook', 'dns_name': 'macbook.pa.internal', 'os': 'macOS', 'ips': ['100.64.0.9'], 'online': true, 'self': false},];
+  mesh['folders'] = settings['folders'];
+  mesh['folder_source'] = 'local';
+  mesh['relay_folders'] = true;
+  mesh['name'] = 'a-long-tailnet-name.example.ts.net';
+  s.mesh = MeshInfo.fromJson(mesh);
+  s.paths['100.64.0.123'] = PathInfo.fromJson({'latency_ms': 148.2, 'direct': false, 'relay': 'derp:frankfurt'});
+  s.paths['100.64.0.9'] = PathInfo.fromJson({'error': 'no reply: context deadline exceeded'});
+  final conns = <Map<String, dynamic>>[...connectionsJson()];
+  conns.addAll(<Map<String, dynamic>>[
+    {
+      'id': 4,
+      'start': DateTime.now().toUtc().toIso8601String(),
+      'end': DateTime.now().toUtc().toIso8601String(),
+      'app': 'com.example.android.application.with.a.long.package.name',
+      'dest': 'a-very-long-subdomain.of-some.really-long-domain-name.example.co.uk',
+      'network': 'tcp',
+      'path': 's-1',
+      'rule': 'domain_suffix=[a-very-long-subdomain.of-some.really-long-domain-name.example.co.uk] => route(proxy)',
+      'up': 123456789012,
+      'down': 987654321098,
+    },
+    {
+      'id': 5,
+      'start': DateTime.now().toUtc().toIso8601String(),
+      'end': '0001-01-01T00:00:00Z',
+      'app': '',
+      'dest': '2001:db8:85a3::8a2e:370:7334',
+      'network': 'udp',
+      'path': 'direct',
+      'rule': '',
+      'up': 0,
+      'down': 0,
+    },
+  ]);
+  s.connections = conns.map(TrafficRecord.fromJson).toList();
+  s.update = UpdateInfo.fromJson({
+    'current': '0.1.11',
+    'state': 'ready',
+    'latest': '0.1.12',
+    'enabled': true,
+    'notes': 'Исправления и улучшения.\nБыстрее переключение на резерв.\nВёрстка на узких экранах.',
+  });
+  return s;
+}
+
+AppState _withStatus(Map<String, dynamic> patch, {bool enrolled = true}) {
+  final s = fakeState(enrolled: enrolled);
+  s.status = CoreStatus.fromJson({...statusJson(enrolled: enrolled), ...patch});
+  return s;
+}
+
+/// Home in each connection state (the status card is what changes).
+final _homeStates = <String, AppState Function()>{
+  'off': () => _withStatus({'connected': false}),
+  'off, private network on': () => _withStatus({'connected': false, 'mesh_only': true}),
+  'starting': () => _withStatus({'connected': false, 'wanted': true, 'starting': true}),
+  'retrying': () => _withStatus({
+    'connected': false,
+    'wanted': true,
+    'next_retry_at': DateTime.now().toUtc().add(const Duration(seconds: 25)).toIso8601String(),
+    'last_error': 'engine: start: configure tun interface: The system cannot find the file specified.',
+  }),
+  'blocking': () => _withStatus({
+    'connected': false,
+    'wanted': true,
+    'blocking': true,
+    'next_retry_at': DateTime.now().toUtc().add(const Duration(seconds: 25)).toIso8601String(),
+  }),
+  'primary': () => fakeState(mode: 'primary'),
+  'pinned': () => fakeState(mode: 'pinned'),
+  'reconnecting': () => fakeState(mode: 'reconnecting'),
+  'fail open': () {
+    final s = fakeState(mode: 'reconnecting');
+    s.status = CoreStatus.fromJson({...statusJson(mode: 'reconnecting'), 'fail_open': true});
+    return s;
+  },
+  'revoked': () => fakeState()..enrollment = EnrollmentInfo.fromJson({'device_id': 'dev_0123456789abcdef', 'revoked': true}),
+  'core not running': () => fakeState()..error = 'core-not-running',
+  'no routes yet': () {
+    final s = _withStatus({'connected': false, 'can_connect': false, 'network': 'tailscale', 'routes': []}, enrolled: false);
+    s.enrollment = const EnrollmentInfo.none();
+    return s;
+  },
+};
+
+/// Devices in each state of the private network.
+final _deviceStates = <String, AppState Function()>{
+  'needs a new code': () => fakeState()..mesh = MeshInfo.fromJson({...meshJson(), 'state': 'NeedsLogin'}),
+  'own network wants a sign-in': () => fakeState()
+    ..mesh = MeshInfo.fromJson({
+      ...meshJson(),
+      'state': 'NeedsLogin',
+      'network': 'tailscale',
+      'auth_url': 'https://login.tailscale.com/a/0123456789abcdef',
+    }),
+  'no network': () {
+    final s = _withStatus({'network': 'none'});
+    s.mesh = MeshInfo.fromJson({...meshJson(), 'network': 'none', 'state': 'stopped', 'devices': []});
+    return s;
+  },
+  'stopped': () => fakeState()..mesh = MeshInfo.fromJson({...meshJson(), 'state': 'stopped', 'devices': []}),
+  'remote access ready': () => fakeState()..rdp = RdpStatus.fromJson(rdpJson(done: true)),
+  'Windows Home': () => fakeState()..rdp = RdpStatus.fromJson({...rdpJson(), 'supported': false, 'edition': 'Core'}),
+};
+
+class _Sweep {
+  _Sweep(this.tester, this.label);
+  final WidgetTester tester;
+  final String label;
+  final problems = <String>{};
+  String where = '';
+
+  /// With [tour] the introduction tour opens over the app.
+  Future<void> pump(AppState state, String lang, Size size, double scale, {bool tour = false}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    final locale = LocaleController(File('${Directory.systemTemp.path}/pa-sweep.json'))
+      ..locale = Locale(lang)
+      ..tourPending = tour;
+    await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: NearspanApp(state: state, locale: locale)));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  Future<void> settle() async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+  }
+
+  Future<void> open(int section, bool wide) async {
+    final icon = find.byIcon(_icons[section]);
+    await tester.tap(wide ? icon.first : icon.last);
+    await settle();
+  }
+
+  /// Scrolls the page from top to bottom so every lazily built row is laid
+  /// out at least once.
+  Future<void> scrollThrough() async {
+    final lists = find.byType(ListView);
+    if (lists.evaluate().isEmpty) return;
+    final scrollable = find.descendant(of: lists.first, matching: find.byType(Scrollable));
+    if (scrollable.evaluate().isEmpty) return;
+    final position = tester.state<ScrollableState>(scrollable.first).position;
+    for (var i = 0; i < 40 && position.pixels < position.maxScrollExtent; i++) {
+      position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
+      await tester.pump();
+    }
+    position.jumpTo(0);
+    await tester.pump();
+  }
+}
+
+void main() {
+  setUpAll(loadRealFonts);
+
+  for (final lang in _languages) {
+    for (final scale in _scales) {
+      testWidgets('no overflow anywhere: $lang at ${(scale * 100).round()} %', (tester) async {
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final sweep = _Sweep(tester, '$lang x$scale');
+        final previous = FlutterError.onError;
+        FlutterError.onError = (details) {
+          final text = details.exceptionAsString();
+          if (!text.contains('overflowed')) {
+            previous?.call(details);
+            return;
+          }
+          // "The relevant error-causing widget was: Row Row:file:///.../x.dart:12:34"
+          final source = RegExp(r'lib/ui/\w+\.dart:\d+').firstMatch(details.toString())?.group(0) ?? '?';
+          final by = RegExp(r'overflowed by ([\d.]+) pixels on the (\w+)').firstMatch(text);
+          sweep.problems.add('${sweep.where}: $source +${by?.group(1)}px ${by?.group(2)}');
+        };
+        addTearDown(() => FlutterError.onError = previous);
+
+        for (final width in _widths) {
+          final wide = width >= 900;
+          // A phone, or the smallest window; tall enough for the keyboard-less case.
+          final size = Size(width, wide ? 720 : 800);
+          final at = '${width.toInt()}px';
+
+          sweep.where = '$at crowded';
+          await sweep.pump(_crowded(), lang, size, scale);
+          for (var section = 0; section < 5; section++) {
+            sweep.where = '$at crowded section $section';
+            await sweep.open(section, wide);
+            await sweep.scrollThrough();
+            if (section == 4) {
+              // Own routes: the share dialog of a route (a short link) and
+              // of a subscription (a long one, a dense code).
+              final share = find.byIcon(Icons.qr_code_2_rounded);
+              final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
+              final position = tester.state<ScrollableState>(page).position;
+              for (var i = 0; i < 40 && share.evaluate().isEmpty && position.pixels < position.maxScrollExtent; i++) {
+                position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
+                await tester.pump();
+              }
+              if (share.evaluate().length < 2) sweep.problems.add('$at settings: no share buttons');
+              for (final button in share.evaluate().isEmpty ? <Finder>[] : [share.first, share.last]) {
+                sweep.where = '$at share dialog';
+                await tester.ensureVisible(button);
+                await tester.pump();
+                await tester.tap(button);
+                await sweep.settle();
+                final close = find.byKey(const Key('share-close'));
+                if (close.evaluate().isEmpty) {
+                  sweep.problems.add('${sweep.where}: the dialog did not open');
+                  continue;
+                }
+                await tester.ensureVisible(close);
+                await tester.pump();
+                await tester.tap(close);
+                await sweep.settle();
+              }
+            }
+            if (section == 3) {
+              // The log: open a row, then the per-app view.
+              sweep.where = '$at activity row open';
+              await tester.tap(find.byType(InkWell).at(wide ? 0 : 0), warnIfMissed: false);
+              await sweep.settle();
+              await sweep.scrollThrough();
+              sweep.where = '$at activity by app';
+              final segments = find.byType(SegmentedButton<bool>);
+              if (segments.evaluate().isNotEmpty) {
+                final box = tester.getRect(segments.first);
+                await tester.tapAt(Offset(box.right - 12, box.center.dy));
+                await sweep.settle();
+                await sweep.scrollThrough();
+              }
+            }
+          }
+
+          for (final entry in _homeStates.entries) {
+            sweep.where = '$at home ${entry.key}';
+            await sweep.pump(entry.value(), lang, size, scale);
+            await sweep.scrollThrough();
+          }
+          for (final entry in _deviceStates.entries) {
+            sweep.where = '$at devices ${entry.key}';
+            await sweep.pump(entry.value(), lang, size, scale);
+            await sweep.open(1, wide);
+            await sweep.scrollThrough();
+          }
+
+          // First start: language, the choice, each way in.
+          sweep.where = '$at onboarding language';
+          await sweep.pump(fakeState(enrolled: false), lang, size, scale);
+          await tester.tap(find.byType(FilledButton).first);
+          await sweep.settle();
+          sweep.where = '$at onboarding choose';
+          for (var way = 0; way < 3; way++) {
+            sweep.where = '$at onboarding way $way';
+            final tiles = find.byIcon(Icons.chevron_right_rounded);
+            await tester.ensureVisible(tiles.at(way));
+            await tester.pump();
+            await tester.tap(tiles.at(way));
+            await sweep.settle();
+            final back = find.byType(OutlinedButton).last;
+            await tester.ensureVisible(back);
+            await tester.pump();
+            await tester.tap(back);
+            await sweep.settle();
+          }
+
+          // The introduction tour over the home screen, card by card.
+          sweep.where = '$at tour';
+          await sweep.pump(fakeState(), lang, size, scale, tour: true);
+          await sweep.settle();
+          for (var step = 0; step < 5; step++) {
+            sweep.where = '$at tour card $step';
+            final next = find.byKey(const Key('tour-next'));
+            if (next.evaluate().isEmpty) {
+              sweep.problems.add('${sweep.where}: the tour is not on screen');
+              break;
+            }
+            // A card taller than the window scrolls: the button may be below.
+            await tester.ensureVisible(next);
+            await tester.pump();
+            await tester.tap(next);
+            await sweep.settle();
+          }
+          if (find.byKey(const Key('tour-next')).evaluate().isNotEmpty) {
+            sweep.problems.add('$at tour: its last card did not close it');
+          }
+        }
+        if (sweep.problems.isNotEmpty) {
+          debugPrint('OVERFLOWS ${sweep.label}:\n  ${(sweep.problems.toList()..sort()).join('\n  ')}');
+        }
+        expect(sweep.problems, isEmpty);
+      });
+    }
+  }
+}

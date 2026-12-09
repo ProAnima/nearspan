@@ -1,0 +1,662 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'autostart.dart';
+import 'android_bridge.dart';
+import 'core_client.dart';
+import 'enroll_links.dart';
+import 'models.dart';
+
+/// Single source of truth for the UI. Polls the core and exposes actions.
+class AppState extends ChangeNotifier {
+  AppState(this.core, {Autostart? autostart, String? windowsAccount, this.beforeConnect})
+    : autostart = autostart ?? Autostart.forPlatform(),
+      windowsAccount = windowsAccount ?? currentWindowsAccount();
+
+  /// Runs before connecting; false stops the connect (Android: the VPN
+  /// permission dialog was declined).
+  final Future<bool> Function()? beforeConnect;
+
+  final CoreClient core;
+  final Autostart autostart;
+
+  /// The signed-in Windows account (PC\name); the RDP setup lets it sign in.
+  final String windowsAccount;
+
+  /// The window opens when the user signs in (HKCU Run).
+  bool launchAtLogin = false;
+
+  CoreStatus? status;
+  LocalSettings settings = const LocalSettings();
+  List<TrafficRecord> connections = const [];
+  List<RouteEvent> events = const [];
+  MeshInfo mesh = const MeshInfo.empty();
+  EnrollmentInfo enrollment = const EnrollmentInfo.none();
+  UpdateInfo update = const UpdateInfo.none();
+
+  /// Set by the tray on Windows: closes the app before an update installs.
+  Future<void> Function()? quitApp;
+  RdpStatus rdp = const RdpStatus.unknown();
+  final Map<String, PathInfo> paths = {};
+
+  /// 'core-not-running' or a message from the core; null when all is well.
+  String? error;
+
+  /// Machine code of the last failed action (invalid_code, revoked, ...).
+  String errorCode = '';
+
+  /// The rule set entry the core refused in the last failed action.
+  String errorEntry = '';
+
+  /// A settings action is under way: its controls wait for it.
+  bool busy = false;
+
+  /// The connect button's own press is under way. It is not tied to [busy]:
+  /// a slow action elsewhere (refreshing subscriptions, entering a code)
+  /// must never lock the one button that turns the VPN off.
+  bool toggling = false;
+
+  /// The press under way is a connect whose answer has not come yet (a slow
+  /// start answers after up to three seconds): the button already reads
+  /// "disconnect", and pressing it calls the start off.
+  bool connectPending = false;
+  bool _calledOff = false;
+
+  Timer? _timer;
+  bool _disposed = false;
+  bool _started = false;
+  bool _visible = true;
+
+  static const _period = Duration(seconds: 2);
+
+  void start() {
+    _started = true;
+    autostart.enabled().then((v) {
+      launchAtLogin = v;
+      _notify();
+    });
+    refresh();
+    _schedule();
+  }
+
+  /// The window is on screen (or not): hidden, nothing reads the traffic
+  /// log, the devices or the settings, so they are not asked for every two
+  /// seconds. On Windows the tray still shows the state; on a phone nothing
+  /// does, and the polling stops until the app is opened again.
+  void setVisible(bool visible) {
+    if (visible == _visible) return;
+    _visible = visible;
+    if (!_started) return;
+    _schedule();
+    // Not refresh(): that would join a refresh begun while hidden, which
+    // asks for the state only, and the screens would show what they had
+    // when the window was closed until the next tick.
+    if (visible) _refreshAfter();
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = null;
+    if (_disposed || (!_visible && !Platform.isWindows)) return;
+    _timer = Timer.periodic(_period, (_) => refresh());
+  }
+
+  /// The refresh under way: the 2-second timer and actions join it instead
+  /// of piling more requests on a core that answers slowly.
+  Future<void>? _refreshing;
+
+  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  /// A refresh that starts after now: one already under way may have read
+  /// the core before an action changed it.
+  Future<void> _refreshAfter() async {
+    await _refreshing;
+    await refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      // The state first, and shown at once: the button and the big status
+      // must not wait for the slower answers (the Remote Desktop checklist,
+      // a long traffic log).
+      status = await core.status();
+      error = null;
+      _notify();
+      String? failed;
+      Future<void> part(Future<void> Function() load) async {
+        try {
+          await load();
+        } on CoreException catch (e) {
+          failed ??= e.message;
+        } on Object catch (e) {
+          // An answer the app cannot read must not stop the refreshes.
+          failed ??= '$e';
+        }
+      }
+
+      await Future.wait([
+        part(() async {
+          try {
+            update = await core.update();
+          } on CoreException catch (e) {
+            // An older core has no updater: keep "none".
+            if (e.status == null) rethrow;
+          }
+        }),
+        // With the window hidden only the tray is looking: the state and
+        // a waiting update are all it shows.
+        if (_visible) ...[
+          part(() async {
+            final tr = await core.traffic();
+            connections = tr.connections.reversed.toList();
+            events = tr.events.reversed.toList();
+          }),
+          part(() async => settings = await core.settings()),
+          part(() async => mesh = await core.devices()),
+          part(() async => enrollment = await core.enrollment()),
+          part(() async => rdp = await core.rdp(user: windowsAccount)),
+        ],
+      ]);
+      error = failed;
+    } on CoreException catch (e) {
+      error = e.message;
+    } on Object catch (e) {
+      error = '$e';
+    }
+    _notify();
+  }
+
+  Future<void> _run(Future<void> Function() action, {bool toggle = false}) async {
+    if (toggle ? toggling : busy) return;
+    if (toggle) {
+      toggling = true;
+    } else {
+      busy = true;
+    }
+    _notify();
+    String? failed;
+    var failedCode = '';
+    var failedEntry = '';
+    try {
+      await action();
+    } on CoreException catch (e) {
+      failed = e.message;
+      failedCode = e.code;
+      failedEntry = e.entry;
+    } on Object catch (e) {
+      // Anything unexpected is still shown where the user acted.
+      failed = '$e';
+    } finally {
+      if (toggle) {
+        toggling = false;
+      } else {
+        busy = false;
+      }
+      await _refreshAfter();
+      // The refresh must not wipe the action's error before the screen
+      // that asked has read it (it clears `error` when the core answers).
+      if (failed != null) {
+        error = failed;
+        errorCode = failedCode;
+        errorEntry = failedEntry;
+      } else {
+        errorCode = '';
+        errorEntry = '';
+      }
+      _notify();
+    }
+  }
+
+  Future<void> toggleConnection() async {
+    if (toggling && connectPending && !_calledOff) {
+      // Pressed again before the start was even confirmed: the user changed
+      // their mind, and the core lets Off win over a start under way.
+      _calledOff = true;
+      try {
+        status = await core.disconnect();
+      } on CoreException {
+        // The refresh after the first press shows what came of it.
+      }
+      _notify();
+      return;
+    }
+    await _toggle();
+  }
+
+  Future<void> _toggle() => _run(() async {
+    if (status?.active == true) {
+      status = await core.disconnect();
+    } else if (status?.canConnect == false) {
+      // Nothing to go through yet: say so before any VPN permission prompt.
+      throw CoreException('no-routes', code: 'no_routes');
+    } else {
+      final hook = beforeConnect;
+      if (hook != null && !await hook()) {
+        throw CoreException('vpn-permission', code: 'vpn_permission');
+      }
+      connectPending = true;
+      _calledOff = false;
+      _notify();
+      try {
+        // The answer is the new state: show it without waiting for a
+        // refresh (unless the start was called off meanwhile).
+        final answer = await core.connect();
+        if (!_calledOff) status = answer;
+      } finally {
+        connectPending = false;
+      }
+    }
+  }, toggle: true);
+
+  Future<void> addRule(LocalRule rule) => _run(() async {
+    final rules = [rule, ...settings.rules.where((r) => !(r.kind == rule.kind && r.value == rule.value))];
+    settings = await core.updateSettings(settings.copyWith(rules: rules));
+  });
+
+  /// Adds many rules at once (a pasted list); a rule for the same value
+  /// replaces the old one.
+  Future<void> addRules(List<LocalRule> added) => _run(() async {
+    bool replaced(LocalRule r) => added.any((a) => a.kind == r.kind && a.value == r.value);
+    final rules = [...added, ...settings.rules.where((r) => !replaced(r))];
+    settings = await core.updateSettings(settings.copyWith(rules: rules));
+  });
+
+  Future<void> removeRule(LocalRule rule) => _run(() async {
+    final rules = settings.rules.where((r) => !(r.kind == rule.kind && r.value == rule.value)).toList();
+    settings = await core.updateSettings(settings.copyWith(rules: rules));
+  });
+
+  Future<void> setRuleSet(String id, bool enabled) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(ruleSets: {...settings.ruleSets, id: enabled}));
+  });
+
+  /// Gives a rule set a route of its own and turns the set on; an empty
+  /// [routeId] takes it off the route (the set stays as it is).
+  Future<void> setRuleSetRoute(String id, String routeId) => _run(() async {
+    settings = await core.updateSettings(
+      settings.copyWith(
+        ruleSets: routeId.isEmpty ? null : {...settings.ruleSets, id: true},
+        ruleSetRoutes: {...settings.ruleSetRoutes, id: routeId},
+      ),
+    );
+  });
+
+  /// The user's own rule sets with their entries, or null on failure.
+  Future<List<OwnRuleSet>?> ownRuleSets() async {
+    List<OwnRuleSet>? sets;
+    await _run(() async => sets = await core.ruleSets());
+    return sets;
+  }
+
+  /// One own set with its entries, or null on failure.
+  Future<OwnRuleSet?> ownRuleSet(String id) async {
+    OwnRuleSet? set;
+    await _run(() async => set = await core.ruleSet(id));
+    return set;
+  }
+
+  /// Creates an own set ([set] without an id) or changes the set [id]; the
+  /// set as stored, or null (see [error], [errorCode], [errorEntry]).
+  Future<OwnRuleSet?> saveRuleSet(OwnRuleSet set, {String id = ''}) async {
+    OwnRuleSet? saved;
+    await _run(() async => saved = id.isEmpty ? await core.createRuleSet(set) : await core.updateRuleSet(id, set));
+    return saved;
+  }
+
+  /// Deletes an own set; true when it is gone.
+  Future<bool> deleteRuleSet(String id) async {
+    var ok = false;
+    await _run(() async {
+      await core.deleteRuleSet(id);
+      ok = true;
+    });
+    return ok;
+  }
+
+  /// Makes an own set of the relay's set [relayId]; the copy, or null.
+  Future<OwnRuleSet?> copyRuleSet(String relayId) async {
+    OwnRuleSet? copy;
+    await _run(() async => copy = await core.copyRuleSet(relayId));
+    return copy;
+  }
+
+  /// Sends sets read from files to the core (see CoreClient.importRuleSets).
+  Future<RuleSetImportReport?> importRuleSets(
+    List<({String file, Map<String, dynamic> set})> files, {
+    bool dryRun = false,
+  }) async {
+    RuleSetImportReport? report;
+    await _run(() async => report = await core.importRuleSets(files, dryRun: dryRun));
+    return report;
+  }
+
+  /// What an own route is for (see CoreClient.setRouteUse).
+  Future<void> setRouteUse(String id, {required bool services, bool direct = false}) =>
+      _run(() => core.setRouteUse(id, services: services, direct: direct));
+
+  /// Where each route's traffic comes out, as last asked ([checkExit]).
+  final exits = <String, ExitInfo>{};
+
+  /// Why the last [checkExit] of a route failed: vpn_off or exit_failed.
+  final exitErrors = <String, String>{};
+
+  /// Routes being asked right now.
+  final exitsAsked = <String>{};
+
+  /// Asks where traffic through a route comes out. Not a [_run] action:
+  /// it changes nothing and must not hold the other controls.
+  Future<void> checkExit(String id) async {
+    if (!exitsAsked.add(id)) return;
+    exitErrors.remove(id);
+    _notify();
+    try {
+      exits[id] = await core.routeExit(id);
+      // The check also asks a SOCKS5 proxy about UDP: the status says what
+      // it answered. A status that could not be read is read next time.
+      try {
+        status = await core.status();
+      } on Object {
+        // Nothing to show differently.
+      }
+    } on CoreException catch (e) {
+      exits.remove(id);
+      exitErrors[id] = e.code == 'vpn_off' ? 'vpn_off' : 'exit_failed';
+    } on Object {
+      exits.remove(id);
+      exitErrors[id] = 'exit_failed';
+    } finally {
+      exitsAsked.remove(id);
+    }
+    _notify();
+  }
+
+  Future<void> setKillSwitch(bool on) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(killSwitch: on));
+  });
+
+  Future<void> setMeshAlways(bool on) => _run(() async {
+    // The always-on private network needs the VPN interface on Android too.
+    final hook = beforeConnect;
+    if (on && hook != null && !await hook()) {
+      throw CoreException('vpn-permission', code: 'vpn_permission');
+    }
+    settings = await core.updateSettings(settings.copyWith(meshAlways: on));
+  });
+
+  /// The failover priority, as the user dragged it.
+  Future<void> setRouteOrder(List<String> ids) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(routeOrder: ids));
+  });
+
+  /// Joins a private network (see CoreClient.setNetwork).
+  Future<bool> setNetwork(String kind, {String controlUrl = '', String authKey = ''}) async {
+    var ok = false;
+    await _run(() async {
+      mesh = await core.setNetwork(kind: kind, controlUrl: controlUrl, authKey: authKey);
+      ok = true;
+    });
+    return ok;
+  }
+
+  /// Forgets the relay (its routes, network and folders); own routes stay.
+  Future<void> leaveRelay() => _run(core.leaveRelay);
+
+  /// Device folders: the relay's or this device's own.
+  Future<void> setFolderSource(String source) => _run(() async {
+    // Switching to own folders for the first time starts from the relay's.
+    final seed = source == 'local' && settings.folders.isEmpty ? mesh.folders : null;
+    settings = await core.updateSettings(settings.copyWith(folderSource: source, folders: seed));
+  });
+
+  Future<void> saveFolders(List<DeviceFolder> folders) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(folderSource: 'local', folders: folders));
+  });
+
+  Future<void> setUpdateChannel(bool beta) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(updateChannel: beta ? 'beta' : ''));
+  });
+
+  Future<void> setShareStats(bool on) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(noStats: !on));
+  });
+
+  /// Route reports to the relay; off also erases the ones not yet sent.
+  Future<void> setServerReports(bool on) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(serverReports: on));
+  });
+
+  Future<void> checkUpdate() => _run(core.checkUpdate);
+
+  /// Installs the waiting update. Windows: the core runs the installer and
+  /// reopens the app afterwards, so the app closes itself now. Android: the
+  /// system installer asks the user.
+  Future<void> installUpdate({bool show = true}) => _run(() async {
+    if (Platform.isAndroid) {
+      final r = await AndroidBridge.installUpdate(update.file);
+      if (r == 'permission') throw CoreException('install-permission', code: 'install_permission');
+      return;
+    }
+    await core.installUpdate(pid: pid, show: show);
+    await quitApp?.call();
+  });
+
+  Future<void> setAutoConnect(bool on) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(autoConnect: on));
+  });
+
+  Future<void> setLaunchAtLogin(bool on) async {
+    try {
+      await autostart.set(on);
+      launchAtLogin = await autostart.enabled();
+      error = null;
+    } on Exception catch (e) {
+      error = '$e';
+    }
+    _notify();
+  }
+
+  /// Adds the user's own routes (links or a subscription URL); returns how
+  /// many were added, or null on failure (see [error]).
+  Future<int?> addRoutes(String input) async {
+    int? added;
+    lastAddedServices = 0;
+    lastAddedServiceIds = const [];
+    await _run(() async {
+      final report = await core.addRoutesReport(input);
+      added = report.added;
+      lastAddedServices = report.services;
+      lastAddedServiceIds = report.serviceIds;
+    });
+    return added;
+  }
+
+  /// How many routes of the last [addRoutes] are kept for chosen services
+  /// (plain proxies): the screen then says where to choose the services.
+  int lastAddedServices = 0;
+
+  /// Those routes: the screen offers to use them for all traffic instead
+  /// ([useForAllTraffic]).
+  List<String> lastAddedServiceIds = const [];
+
+  /// Adds a proxy from the fields of its form; true when the core took it
+  /// (see [error] and [errorCode] otherwise).
+  Future<bool> addProxy(ProxyInput proxy, {required bool services}) async {
+    var ok = false;
+    lastProxyAdded = 0;
+    lastProxyServices = 0;
+    await _run(() async {
+      final report = await core.addProxy(proxy, services: services);
+      lastProxyAdded = report.added;
+      lastProxyServices = report.services;
+      ok = true;
+    });
+    return ok;
+  }
+
+  /// How many routes the last [addProxy] added: 0 when the same proxy was
+  /// there already.
+  int lastProxyAdded = 0;
+
+  /// How many of them are kept for chosen services: the screen then says
+  /// where to choose the services.
+  int lastProxyServices = 0;
+
+  /// Changes a stored proxy in place; true when the core took the change.
+  Future<bool> editProxy(String id, ProxyInput proxy) async {
+    var ok = false;
+    await _run(() async {
+      await core.editProxy(id, proxy);
+      ok = true;
+    });
+    return ok;
+  }
+
+  /// Makes routes kept for chosen services rungs of the ladder: all traffic
+  /// may leave through them. True when every one was moved.
+  Future<bool> useForAllTraffic(List<String> ids) async {
+    var ok = false;
+    await _run(() async {
+      for (final id in ids) {
+        await core.setRouteUse(id, services: false);
+      }
+      ok = true;
+    });
+    return ok;
+  }
+
+  Future<void> removeRoute(String id) => _run(() => core.removeRoute(id));
+
+  Future<void> removeSubscription(String url) => _run(() => core.removeSubscription(url));
+
+  Future<void> refreshSubscriptions() => _run(core.refreshSubscriptions);
+
+  Future<void> pin(String? routeId) => _run(() async {
+    if (routeId == null) {
+      await core.unpin();
+    } else {
+      await core.pin(routeId);
+    }
+  });
+
+  /// One click: RDP, NLA, service, mesh-only firewall, ping, and remote
+  /// sign-in for this account. True when the checklist came back green.
+  Future<bool> setupRdp() async {
+    await _run(() async {
+      rdp = await core.rdpAction('allow', user: windowsAccount);
+    });
+    return error == null && rdp.complete;
+  }
+
+  Future<void> disableRdp() => _run(() async {
+    rdp = await core.rdpAction('disallow', user: windowsAccount);
+  });
+
+  Future<void> closeBuiltinRdp() => _run(() async {
+    rdp = await core.rdpAction('close-builtin', user: windowsAccount);
+  });
+
+  /// Measures the path to a device; the result is kept per address.
+  /// What devices of the private network said about themselves, by address.
+  final peers = <String, PeerInfo>{};
+
+  /// Addresses being asked right now (their Connect buttons show it).
+  final peersAsked = <String>{};
+
+  /// Asks the device at [ip] who to sign in as over Remote Desktop.
+  Future<PeerInfo> fetchPeer(String ip) async {
+    peersAsked.add(ip);
+    _notify();
+    PeerInfo info;
+    try {
+      info = await core.peer(ip);
+    } on CoreException {
+      info = const PeerInfo.unknown();
+    } finally {
+      peersAsked.remove(ip);
+    }
+    peers[ip] = info;
+    _notify();
+    return info;
+  }
+
+  Future<void> checkPath(String ip) async {
+    try {
+      paths[ip] = await core.ping(ip);
+    } on CoreException catch (e) {
+      paths[ip] = PathInfo.fromJson({'error': e.message});
+    }
+    _notify();
+  }
+
+  /// Enrolls this device with the relay at [server] and a one-time
+  /// connection key; true on success. [via] are the ingress addresses a
+  /// link carried.
+  Future<bool> enroll(String code, {required String server, List<String> via = const []}) async {
+    var ok = false;
+    final before = enrollment.deviceId;
+    await _run(() async {
+      await core.enroll(code, server: server, via: via);
+      ok = true;
+    });
+    if (!ok && enrollment.deviceId.isNotEmpty && enrollment.deviceId != before) {
+      // The answer was lost (a timeout) but the core finished enrolling:
+      // a retry with the same code would only say "expired".
+      ok = true;
+      error = null;
+      errorCode = '';
+      _notify();
+    }
+    return ok;
+  }
+
+  /// Links the system opened the app with, waiting for a screen.
+  final links = EnrollLinks();
+
+  /// A nearspan://enroll link from outside the app (see [EnrollLinks]): the
+  /// screens take it from [links]. Nothing is sent to the core.
+  void openLink(String raw) {
+    links.open(raw);
+    _notify();
+  }
+
+  /// Fetches the config now; null on failure, otherwise whether it changed.
+  Future<bool?> refreshConfig() async {
+    bool? changed;
+    await _run(() async {
+      changed = await core.refreshConfig();
+    });
+    return changed;
+  }
+
+  /// A one-time code for adding another device, or null on failure.
+  Future<EnrollCode?> issueCode() async {
+    EnrollCode? code;
+    await _run(() async {
+      code = await core.issueCode();
+    });
+    return code;
+  }
+
+  Future<bool> importConfig(Map<String, dynamic> config, String meshKey) async {
+    var ok = false;
+    await _run(() async {
+      await core.importConfig(config, meshAuthKey: meshKey);
+      ok = true;
+    });
+    return ok;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    core.close();
+    super.dispose();
+  }
+}

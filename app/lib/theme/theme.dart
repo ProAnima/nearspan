@@ -1,0 +1,95 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'tokens.dart';
+
+const fontFallback = ['Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Yu Gothic UI', 'Nirmala UI', 'Noto Sans'];
+
+ThemeData buildTheme() {
+  const scheme = ColorScheme.dark(
+    surface: Pa.card,
+    onSurface: Pa.text,
+    primary: Pa.accent,
+    onPrimary: Pa.onAccent,
+    secondary: Pa.info,
+    error: Pa.critical,
+    outline: Pa.lineStrong,
+  );
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Brightness.dark);
+  // Explicit fallbacks so Chinese, Japanese and Hindi never render as
+  // missing glyphs (spike C11); Windows ships all of these.
+  final text = base.textTheme.apply(bodyColor: Pa.text, displayColor: Pa.text, fontFamilyFallback: fontFallback);
+  // Buttons and chips take their style from here, so they keep the fallbacks.
+  final label = text.labelLarge!.copyWith(fontWeight: FontWeight.w700, fontSize: 15);
+  return base.copyWith(
+    scaffoldBackgroundColor: Pa.bg,
+    textTheme: text,
+    dividerColor: Pa.line,
+    focusColor: Pa.accent.withValues(alpha: 0.25),
+    // Pushed pages (the code screen from settings) fade and rise slightly.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      },
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Pa.well,
+      hintStyle: const TextStyle(color: Pa.muted),
+      helperStyle: const TextStyle(color: Pa.muted, fontSize: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Pa.radiusControl),
+        borderSide: const BorderSide(color: Pa.lineStrong),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Pa.radiusControl),
+        borderSide: const BorderSide(color: Pa.lineStrong),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Pa.radiusControl),
+        borderSide: const BorderSide(color: Pa.accent, width: 2),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: Pa.accent,
+        foregroundColor: Pa.onAccent,
+        minimumSize: const Size(40, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Pa.radiusControl)),
+        textStyle: label,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Pa.text,
+        minimumSize: const Size(40, 38),
+        side: const BorderSide(color: Pa.lineStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Pa.radiusControl)),
+        textStyle: label.copyWith(fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(Pa.text),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Pa.accent : Pa.trackOff),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(textStyle: label.copyWith(fontWeight: FontWeight.w500, fontSize: 13)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(textStyle: label.copyWith(fontSize: 14)),
+    ),
+    chipTheme: ChipThemeData(labelStyle: label.copyWith(fontWeight: FontWeight.w500, fontSize: 14)),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: Pa.popover,
+      contentTextStyle: TextStyle(color: Pa.text),
+      behavior: SnackBarBehavior.floating,
+    ),
+    tooltipTheme: const TooltipThemeData(
+      decoration: BoxDecoration(color: Pa.popover, borderRadius: BorderRadius.all(Radius.circular(8))),
+      textStyle: TextStyle(color: Pa.text),
+    ),
+  );
+}

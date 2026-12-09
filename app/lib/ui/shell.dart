@@ -1,0 +1,497 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/app_state.dart';
+import '../core/enroll_input.dart';
+import '../core/enroll_links.dart';
+import '../core/locale_controller.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/tokens.dart';
+import 'activity_screen.dart';
+import 'common.dart';
+import 'devices_screen.dart';
+import 'exceptions_screen.dart';
+import 'home_screen.dart';
+import 'onboarding_screen.dart';
+import 'settings_screen.dart';
+import 'tour.dart';
+
+/// Sidebar on wide windows, bottom navigation on narrow ones (and phones).
+class Shell extends StatefulWidget {
+  const Shell({super.key, required this.state, required this.locale});
+  final AppState state;
+  final LocaleController locale;
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  int _index = 0;
+
+  // The introduction tour (ui/tour.dart). It is owed after the first start's
+  // setup, or when the previous run closed in the middle of it; Settings can
+  // ask for it again.
+  late bool _tourOwed = widget.locale.tourPending;
+  bool _tourOpen = false;
+  int _tourRun = 0;
+  final _anchors = TourAnchors();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// In the background nobody reads the screens: the state stops asking the
+  /// core for them. On Windows the runner says when the window is hidden in
+  /// the tray or minimised (core/tray.dart): Flutter's lifecycle does not
+  /// see that, and would report a hidden window that lost focus as visible.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (Platform.isWindows) return;
+    widget.state.setVisible(lifecycle == AppLifecycleState.resumed || lifecycle == AppLifecycleState.inactive);
+  }
+
+  /// A link the system opened the app with: the connect step on screen
+  /// takes it, or one opens for it; on a device already added to a relay
+  /// the app only says so. Nothing is sent: the person presses Connect.
+  void _handleLink() {
+    if (!mounted) return;
+    final state = widget.state;
+    final l = AppLocalizations.of(context);
+    if (state.links.takeUnreadable()) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.linkUnreadable)));
+    }
+    if (state.links.pending == null) return;
+    switch (linkAction(state.status, state.enrollment)) {
+      case LinkAction.wait:
+        return;
+      case LinkAction.fill:
+        // An open connect step takes the link itself.
+        if (state.links.hasTarget) return;
+        final link = state.links.take();
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: SafeArea(
+                child: OnboardingScreen(state: state, locale: widget.locale, startAtCode: true, link: link),
+              ),
+            ),
+          ),
+        );
+      case LinkAction.alreadyEnrolled:
+        state.links.take();
+        final server = serverHost(state.enrollment.panelBase);
+        showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            key: const Key('link-enrolled'),
+            title: Text(l.linkEnrolledTitle),
+            content: Text(l.linkEnrolledBody(server)),
+            actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close))],
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final st = widget.state.status;
+    if (widget.state.links.waiting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handleLink());
+    }
+
+    // First start: nothing to connect through and no private network yet
+    // (no relay code, no own server, no Headscale or Tailscale).
+    if (st != null && !st.enrolled && !st.canConnect && st.network == 'none') {
+      // The introduction follows the setup, once the app itself is on screen
+      // (not for someone who has seen it and sets the device up again).
+      if (!widget.locale.tourDone) _tourOwed = true;
+      return Scaffold(
+        body: SafeArea(
+          child: OnboardingScreen(state: widget.state, locale: widget.locale),
+        ),
+      );
+    }
+    if (st != null && _tourOwed) {
+      _tourOwed = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startTour();
+      });
+    }
+
+    final destinations = [
+      (Icons.shield_outlined, l.navHome),
+      (Icons.desktop_windows_outlined, l.navDevices),
+      (Icons.alt_route_rounded, l.navExceptions),
+      (Icons.receipt_long_outlined, l.navActivity),
+      (Icons.tune_rounded, l.navSettings),
+    ];
+    final page = switch (_index) {
+      0 => HomeScreen(
+        state: widget.state,
+        locale: widget.locale,
+        openActivity: () => setState(() => _index = 3),
+        openSettings: () => setState(() => _index = 4),
+        anchors: _anchors,
+      ),
+      1 => DevicesScreen(state: widget.state, locale: widget.locale),
+      2 => ExceptionsScreen(state: widget.state),
+      3 => ActivityScreen(state: widget.state),
+      _ => SettingsScreen(state: widget.state, locale: widget.locale, startTour: _startTour),
+    };
+
+    final app = LayoutBuilder(
+      builder: (context, c) {
+        if (layoutWidth(context, c.maxWidth) < 900) {
+          // Compact labels: the longest ones (Russian "Exceptions", "Devices")
+          // fit on one line on a 360-390 px phone (theme font, so zh/ja/hi
+          // keep fallbacks).
+          final labelStyle = Theme.of(context).textTheme.labelSmall!.copyWith(fontSize: 11, letterSpacing: 0);
+          // A label cannot wrap or scroll: it grows with the user's font only
+          // as far as the widest one still fits its fifth of the bar.
+          final fit = _labelScale(context, c.maxWidth, [for (final (_, label) in destinations) label], labelStyle);
+          return Scaffold(
+            body: SafeArea(child: _animated(page)),
+            bottomNavigationBar: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(fit)),
+              child: TourAnchor(
+                anchors: _anchors,
+                id: 'bar',
+                child: NavigationBar(
+                  backgroundColor: Pa.sidebar,
+                  indicatorColor: Pa.selected,
+                  height: 68 + 14 * (fit - 1).clamp(0.0, 1.0),
+                  labelTextStyle: WidgetStateProperty.resolveWith(
+                    (states) => labelStyle.copyWith(
+                      fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+                      color: states.contains(WidgetState.selected) ? Pa.text : Pa.text2,
+                    ),
+                  ),
+                  selectedIndex: _index,
+                  onDestinationSelected: (i) => setState(() => _index = i),
+                  destinations: [
+                    for (final (icon, label) in destinations)
+                      NavigationDestination(
+                        icon: Icon(icon, color: Pa.text2),
+                        selectedIcon: Icon(icon, color: Pa.accent),
+                        label: label,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        return Scaffold(
+          body: Row(
+            children: [
+              _Sidebar(
+                items: destinations,
+                index: _index,
+                deviceName: st?.deviceName ?? '',
+                onSelect: (i) => setState(() => _index = i),
+                anchors: _anchors,
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _animated(page)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Under the tour the app is a picture: it takes no keys, and the
+        // tour's dimmed layer takes the taps.
+        ExcludeFocus(excluding: _tourOpen, child: app),
+        if (_tourOpen) TourOverlay(key: ValueKey(_tourRun), steps: _tourSteps(l), onClose: _closeTour),
+      ],
+    );
+  }
+
+  /// Opens the tour on the home screen, where its first place is.
+  void _startTour() {
+    // Remembered until it is finished or skipped: an app closed in the
+    // middle of the tour starts with it the next time.
+    widget.locale.tourStarted();
+    setState(() {
+      _index = 0;
+      _tourOpen = true;
+      _tourRun++;
+    });
+  }
+
+  void _closeTour() {
+    widget.locale.tourClosed();
+    setState(() => _tourOpen = false);
+  }
+
+  /// Three places and no more: the button that does the job, the sections
+  /// around it, and Settings, where the tour can be asked for again.
+  List<TourStep> _tourSteps(AppLocalizations l) {
+    final canConnect = widget.state.status?.canConnect != false;
+    final wide = isWideLayout(context);
+    // The card stands beside the sidebar on a wide window and above the
+    // bottom bar on a phone; the sidebar's entries stand close, so their
+    // light is tight.
+    final navSide = wide ? TourSide.end : TourSide.above;
+    final navPad = wide ? 1.0 : 6.0;
+    // The button with the line under it that says the state: the card must
+    // not cover what it talks about.
+    final connectSide = wide ? TourSide.end : TourSide.below;
+    Rect? connect() => _anchors.rect('connect');
+    void showConnect() => _anchors.reveal('connect');
+    return [
+      TourStep(title: l.tourWelcomeTitle, body: l.tourWelcomeBody, hero: TourHero.mark),
+      TourStep(
+        title: l.tourConnectTitle,
+        body: l.tourConnectBody,
+        target: connect,
+        reveal: showConnect,
+        side: connectSide,
+        radius: Pa.radiusCard,
+      ),
+      TourStep(
+        title: l.tourSectionsTitle,
+        body: l.tourSectionsBody,
+        target: () => _navPlace(1, 3),
+        side: navSide,
+        pad: navPad,
+      ),
+      TourStep(
+        title: l.tourSettingsTitle,
+        body: l.tourSettingsBody,
+        target: () => _navPlace(4, 4),
+        side: navSide,
+        pad: navPad,
+      ),
+      // The end points back at the button it asks to press; with nothing to
+      // connect through yet it stands in the middle and sends to Settings.
+      TourStep(
+        title: l.tourDoneTitle,
+        body: [
+          canConnect ? l.tourDoneBody : l.tourDoneBodyNoRoutes,
+          // Android asks for the VPN permission at the first connect, not
+          // before: say so, and the system's question is no surprise.
+          if (canConnect && Platform.isAndroid) l.tourDoneAndroid,
+        ].join(' '),
+        target: canConnect ? connect : null,
+        reveal: canConnect ? showConnect : null,
+        side: connectSide,
+        radius: Pa.radiusCard,
+        hero: TourHero.done,
+      ),
+    ];
+  }
+
+  /// The place of the sections [from]..[to] in the navigation: a share of
+  /// the bottom bar, or their entries in the sidebar.
+  Rect? _navPlace(int from, int to) {
+    final bar = _anchors.rect('bar');
+    if (bar != null) {
+      final each = bar.width / 5;
+      return Rect.fromLTRB(bar.left + each * from, bar.top, bar.left + each * (to + 1), bar.bottom);
+    }
+    Rect? place;
+    for (var i = from; i <= to; i++) {
+      final entry = _anchors.rect('nav$i');
+      if (entry != null) place = place?.expandToInclude(entry) ?? entry;
+    }
+    return place;
+  }
+
+  /// The text scale for the bottom bar's labels: the user's, capped at 130 %
+  /// and at what lets the widest label fit one destination.
+  double _labelScale(BuildContext context, double width, List<String> labels, TextStyle style) {
+    var widest = 1.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style.copyWith(fontWeight: FontWeight.w600)),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    final room = width / labels.length - 8;
+    return (room / widest).clamp(0.8, math.min(textScaleOf(context), 1.3));
+  }
+
+  /// Sections cross-fade with a short rise instead of jumping.
+  Widget _animated(Widget page) => AnimatedSwitcher(
+    duration: Pa.motion,
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.012), end: Offset.zero).animate(animation),
+        child: child,
+      ),
+    ),
+    child: KeyedSubtree(key: ValueKey(_index), child: page),
+  );
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({
+    required this.items,
+    required this.index,
+    required this.deviceName,
+    required this.onSelect,
+    required this.anchors,
+  });
+  final List<(IconData, String)> items;
+  final int index;
+  final String deviceName;
+  final void Function(int) onSelect;
+  final TourAnchors anchors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      // Wider with a larger font, so the section names stay on one line.
+      width: 248 * textScaleOf(context).clamp(1.0, 1.4),
+      padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
+      decoration: const BoxDecoration(
+        color: Pa.sidebar,
+        border: Border(right: BorderSide(color: Pa.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                const BrandMark(size: 38),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Wordmark(size: 15),
+                      ),
+                      if (deviceName.isNotEmpty)
+                        Text(
+                          deviceName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pa.muted, fontSize: 12),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          for (final (i, (icon, label)) in items.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: TourAnchor(
+                anchors: anchors,
+                id: 'nav$i',
+                child: _NavItem(icon: icon, label: label, selected: i == index, onTap: () => onSelect(i)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One sidebar entry: hover is a faint wash, the selection a raised fill with
+/// a mint marker, and both animate.
+class _NavItem extends StatefulWidget {
+  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<_NavItem> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: Pa.motion,
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: selected ? Pa.selected : (_hover ? Pa.raised.withValues(alpha: 0.55) : Colors.transparent),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: Pa.motion,
+                  curve: Curves.easeOutCubic,
+                  width: 3,
+                  height: selected ? 18 : 0,
+                  margin: const EdgeInsets.only(right: 9),
+                  decoration: BoxDecoration(color: Pa.accent, borderRadius: BorderRadius.circular(2)),
+                ),
+                TweenAnimationBuilder<Color?>(
+                  duration: Pa.motion,
+                  tween: ColorTween(end: selected ? Pa.accent : (_hover ? Pa.text : Pa.text2)),
+                  builder: (context, color, _) => Icon(widget.icon, size: 20, color: color),
+                ),
+                const SizedBox(width: 12),
+                // Long labels (es, hi) wrap instead of being cut off.
+                Expanded(
+                  child: AnimatedDefaultTextStyle(
+                    duration: Pa.motion,
+                    // From the theme, so the font and its fallbacks (zh, ja, hi) stay.
+                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      color: selected || _hover ? Pa.text : Pa.text2,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 14,
+                    ),
+                    child: Text(widget.label),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

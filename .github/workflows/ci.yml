@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+  # The engine's optional parts the app is built with (packaging/*/build.ps1).
+  GOFLAGS: -tags=with_tailscale,with_utls,with_quic,with_gvisor
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  core:
+    name: Core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: core
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: |
+          unformatted=$(git ls-files '*.go' ':!third_party' | xargs gofmt -l)
+          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - name: Race detector on the concurrent parts
+        if: runner.os == 'Linux'
+        run: go test -race -count=1 ./panel/... ./contract/... ./service/... ./routereport/... ./failover/... ./api/...
+      - name: Known vulnerabilities in the modules the core calls
+        if: runner.os == 'Linux'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  app:
+    name: App
+    # The screenshot tests compare against images rendered on Windows.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Translations are generated and complete
+        run: |
+          flutter gen-l10n
+          git diff --exit-code -- lib/l10n
+          test "$(tr -d '[:space:]' < build/untranslated_messages.json)" = "{}"
+      - run: flutter analyze
+      - run: flutter test
+
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The app has no built-in relay: a person enters the server address. Only the
+      # studio's Hub and site may be named.
+      - name: No built-in relay hosts
+        run: |
+          found=$(git grep -n -I -E '[A-Za-z0-9-]+\.proanima\.net' -- . ':!core/third_party' \
+            | grep -v -E 'hub\.proanima\.net' || true)
+          if [ -n "$found" ]; then echo "$found"; exit 1; fi
+      - name: No secrets or signing material
+        run: |
+          found=$(git ls-files | grep -i -E '\.(jks|keystore|p12|pfx|pem|key)$|(^|/)key\.properties$|\.env$' || true)
+          if [ -n "$found" ]; then echo "$found"; exit 1; fi

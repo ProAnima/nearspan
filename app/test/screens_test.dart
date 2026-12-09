@@ -1,0 +1,781 @@
+import 'dart:io';
+
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nearspan/core/app_state.dart';
+import 'package:nearspan/core/autostart.dart';
+import 'package:nearspan/core/core_client.dart';
+import 'package:nearspan/core/locale_controller.dart';
+import 'package:nearspan/core/models.dart';
+import 'package:nearspan/l10n/app_localizations.dart';
+import 'package:nearspan/main.dart';
+import 'package:nearspan/ui/common.dart';
+import 'package:nearspan/ui/share_dialog.dart';
+
+import 'fixtures.dart';
+
+/// A core nothing listens behind, except for sharing a route: that is
+/// answered from fixtures (a route with a short link, a subscription with a
+/// long one and a dense code), or with [shareAnswer].
+class FakeCore extends CoreClient {
+  FakeCore() : super(base: Uri.parse('http://127.0.0.1:1'), tokenFile: File('missing'));
+
+  /// What was asked to be shared: route ids and subscription URLs.
+  final shared = <String>[];
+  Future<ShareInfo> Function()? shareAnswer;
+
+  /// What enrolling sent; [enrollError] makes it fail.
+  final enrolls = <Map<String, Object>>[];
+  CoreException? enrollError;
+
+  /// The relay's answer to "Add device".
+  Map<String, dynamic> issueAnswer = {
+    'code': 'ABCD-EFGH',
+    'expires_at': 1796000600,
+    'display': 'ABCD-EFGH',
+    'server': 'relay.example.com',
+    'link': 'nearspan://enroll?server=relay.example.com&code=ABCD-EFGH&via=203.0.113.7:443',
+  };
+
+  @override
+  Future<CoreStatus> enroll(
+    String code, {
+    required String server,
+    List<String> via = const [],
+    String name = '',
+  }) async {
+    enrolls.add({'code': code, 'server': server, 'via': via});
+    final error = enrollError;
+    if (error != null) throw error;
+    return CoreStatus.fromJson(statusJson());
+  }
+
+  @override
+  Future<EnrollCode> issueCode() async => EnrollCode.fromJson(issueAnswer);
+
+  @override
+  Future<ShareInfo> share({String id = '', String subscription = ''}) async {
+    shared.add(id.isNotEmpty ? id : subscription);
+    final answer = shareAnswer;
+    if (answer != null) return answer();
+    return ShareInfo.fromJson(
+      subscription.isNotEmpty
+          ? shareJson(label: subscription, link: subscription, size: 97)
+          : shareJson(label: id, link: shareRouteLink),
+    );
+  }
+}
+
+/// State filled from fixtures; never talks to a core.
+AppState fakeState({String mode = 'reserve', bool enrolled = true}) {
+  final s = AppState(
+    FakeCore(),
+    autostart: const NoAutostart(),
+    windowsAccount: r'HOME-PC\Анна',
+  );
+  s.status = CoreStatus.fromJson(statusJson(mode: mode, enrolled: enrolled));
+  s.settings = LocalSettings.fromJson(settingsJson());
+  s.connections = connectionsJson().map(TrafficRecord.fromJson).toList();
+  s.events = eventsJson().map(RouteEvent.fromJson).toList();
+  s.mesh = MeshInfo.fromJson(meshJson());
+  s.enrollment = EnrollmentInfo.fromJson({
+    'panel_base': 'https://relay.example.com',
+    'device_id': 'dev_0123456789abcdef',
+  });
+  s.rdp = RdpStatus.fromJson(rdpJson());
+  s.paths['100.64.0.4'] = PathInfo.fromJson({'latency_ms': 12.4, 'direct': true});
+  return s;
+}
+
+Future<void> pumpApp(WidgetTester tester, AppState state, String lang, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final locale = LocaleController(File('${Directory.systemTemp.path}/pa-ui-test.json'))..locale = Locale(lang);
+  await tester.pumpWidget(NearspanApp(state: state, locale: locale));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Lets an action of the app finish: the refresh after it reads the fake
+/// core's token file, real I/O that fake time does not move.
+Future<void> afterAction(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump();
+  }
+  await tester.pump(const Duration(seconds: 1));
+}
+
+/// Lets a section transition finish; the old page leaves on the next frame.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump(); // the tap's frame starts the transition
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(); // the old page leaves
+}
+
+const languages = ['ru', 'en', 'es', 'zh', 'ja', 'hi'];
+const desktop = Size(1280, 800);
+const phone = Size(390, 844);
+
+void main() {
+  for (final lang in languages) {
+    for (final size in [desktop, phone]) {
+      final label = '$lang ${size.width.toInt()}px';
+
+      testWidgets('every screen renders without overflow ($label)', (tester) async {
+        final state = fakeState();
+        await pumpApp(tester, state, lang, size);
+        final wide = size.width >= 900;
+        // Visit every section through the real navigation.
+        for (var i = 0; i < 5; i++) {
+          final icons = [
+            Icons.shield_outlined,
+            Icons.desktop_windows_outlined,
+            Icons.alt_route_rounded,
+            Icons.receipt_long_outlined,
+            Icons.tune_rounded,
+          ];
+          final target = wide ? find.byIcon(icons[i]).first : find.byIcon(icons[i]).last;
+          await tester.tap(target);
+          await settle(tester);
+          expect(tester.takeException(), isNull, reason: 'section $i in $label');
+        }
+      });
+    }
+
+    testWidgets('onboarding renders for a new device ($lang)', (tester) async {
+      await pumpApp(tester, fakeState(enrolled: false), lang, desktop);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BrandMark), findsWidgets);
+    });
+  }
+
+  testWidgets('first run asks for a server address and a connection key, not a config file', (tester) async {
+    await pumpApp(tester, fakeState(enrolled: false), 'ru', desktop);
+    await tester.tap(find.text('Дальше'));
+    await settle(tester);
+    // The choice: a relay, an own server or only a private network.
+    expect(find.text('Как подключаться?'), findsOneWidget);
+    await tester.tap(find.text('Сервер Nearspan Relay'));
+    await settle(tester);
+    expect(find.text('Адрес сервера'), findsOneWidget);
+    expect(find.text('relay.example.com'), findsOneWidget);
+    expect(find.text('Ключ подключения'), findsOneWidget);
+    expect(find.text('XXXX-XXXX'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  /// The relay step of the first run, in English.
+  Future<FakeCore> relayStep(WidgetTester tester) async {
+    final state = fakeState(enrolled: false);
+    await pumpApp(tester, state, 'en', desktop);
+    await tester.tap(find.text('Next'));
+    await settle(tester);
+    await tester.tap(find.text('Nearspan Relay server'));
+    await settle(tester);
+    return state.core as FakeCore;
+  }
+
+  String fieldText(WidgetTester tester, String key) => tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
+
+  /// Presses "Connect device" once the card has taken its new height, and
+  /// lets the answer arrive.
+  Future<void> connect(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Connect device'));
+    await afterAction(tester);
+  }
+
+  testWidgets('the server address and the key are both required', (tester) async {
+    final core = await relayStep(tester);
+    await connect(tester);
+    expect(find.text('Enter the server address'), findsOneWidget);
+    expect(find.text('Enter the connection key'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('enroll-server')), 'relay.example.com');
+    await connect(tester);
+    expect(find.text('Enter the server address'), findsNothing);
+    expect(find.text('Enter the connection key'), findsOneWidget);
+    expect(core.enrolls, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a link pasted into the key field fills both fields and keeps its ingress', (tester) async {
+    final core = await relayStep(tester);
+    await tester.enterText(
+      find.byKey(const Key('enroll-key')),
+      'nearspan://enroll?server=relay.example.com&code=abcd-efgh&via=203.0.113.7:443&via=not-an-address',
+    );
+    await tester.pump();
+    expect(fieldText(tester, 'enroll-server'), 'relay.example.com');
+    expect(fieldText(tester, 'enroll-key'), 'ABCD-EFGH');
+    await connect(tester);
+    expect(core.enrolls, [
+      {
+        'code': 'ABCD-EFGH',
+        'server': 'https://relay.example.com',
+        'via': ['203.0.113.7:443'],
+      },
+    ]);
+  });
+
+  testWidgets('"KEY@host" pasted into the server field fills both; another server drops the ingress', (tester) async {
+    final core = await relayStep(tester);
+    await tester.enterText(find.byKey(const Key('enroll-server')), 'abcd-efgh@relay.example.com:8443');
+    await tester.pump();
+    expect(fieldText(tester, 'enroll-server'), 'relay.example.com:8443');
+    expect(fieldText(tester, 'enroll-key'), 'ABCD-EFGH');
+
+    // A link's ingress leads to its own server only.
+    await tester.enterText(
+      find.byKey(const Key('enroll-key')),
+      'nearspan://enroll?server=relay.example.com&code=ABCD-EFGH&via=203.0.113.7:443',
+    );
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('enroll-server')), 'other.example.net');
+    await connect(tester);
+    expect(core.enrolls.single, {'code': 'ABCD-EFGH', 'server': 'https://other.example.net', 'via': <String>[]});
+  });
+
+  testWidgets('a wrong key and an unreachable server name the server typed', (tester) async {
+    final core = await relayStep(tester);
+    core.enrollError = CoreException('enrollment code is invalid or expired', status: 400, code: 'invalid_code');
+    await tester.enterText(find.byKey(const Key('enroll-server')), 'relay.example.com');
+    await tester.enterText(find.byKey(const Key('enroll-key')), 'ABCD-EFGH');
+    await connect(tester);
+    expect(find.textContaining('The connection key did not work on relay.example.com'), findsOneWidget);
+
+    core.enrollError = CoreException('the panel is unavailable', status: 503, code: 'panel_unavailable');
+    await connect(tester);
+    expect(find.textContaining('Cannot reach relay.example.com'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('first run can start from an own server or a private network', (tester) async {
+    await pumpApp(tester, fakeState(enrolled: false), 'en', desktop);
+    await tester.tap(find.text('Next'));
+    await settle(tester);
+    await tester.tap(find.text('Own server'));
+    await settle(tester);
+    expect(find.text('Link, key or config'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await settle(tester);
+    await tester.tap(find.text('Only a private network'));
+    await settle(tester);
+    expect(find.text('Own Headscale'), findsOneWidget);
+    expect(find.text('Tailscale'), findsWidgets);
+    expect(find.text('Nearspan Relay'), findsNothing, reason: 'no relay yet: its network is not offered');
+    expect(tester.takeException(), isNull);
+  });
+
+  // The introduction tour (lib/ui/tour.dart) opens a frame after the shell
+  // asks for it, fades in and finds its places.
+  Future<void> tourFrames(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+  }
+
+  testWidgets('the introduction follows the first setup and can be skipped', (tester) async {
+    final state = fakeState(enrolled: false);
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Добро пожаловать в Nearspan'), findsNothing, reason: 'the setup comes first');
+    // The device is set up: the core says so, and the app replaces the setup.
+    state.status = CoreStatus.fromJson(statusJson());
+    state.notifyListeners();
+    await tourFrames(tester);
+    expect(find.text('Добро пожаловать в Nearspan'), findsOneWidget);
+    expect(find.text('1 / 5'), findsOneWidget);
+    await tester.tap(find.text('Пропустить'));
+    await settle(tester);
+    expect(find.text('Добро пожаловать в Nearspan'), findsNothing);
+    expect(find.byKey(const Key('tour-next')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Settings show the introduction again: three places, then done', (tester) async {
+    for (final size in [desktop, phone]) {
+      await pumpApp(tester, fakeState(), 'en', size);
+      expect(find.text('Welcome to Nearspan'), findsNothing, reason: 'not owed to a device set up before');
+      final settings = find.byIcon(Icons.tune_rounded);
+      await tester.tap(size.width >= 900 ? settings.first : settings.last);
+      await settle(tester);
+      // The card is the last one of a long page.
+      final again = find.text('Show the introduction again');
+      final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
+      final position = tester.state<ScrollableState>(page).position;
+      for (var i = 0; i < 40 && again.evaluate().isEmpty && position.pixels < position.maxScrollExtent; i++) {
+        position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
+        await tester.pump();
+      }
+      await tester.ensureVisible(again);
+      await tester.pump();
+      await tester.tap(again);
+      await tourFrames(tester);
+      expect(find.text('Welcome to Nearspan'), findsOneWidget, reason: '${size.width}');
+      expect(find.text('Connect').evaluate().isNotEmpty || find.text('Disconnect').evaluate().isNotEmpty, isTrue,
+          reason: 'the tour opens over the home screen');
+
+      final next = find.byKey(const Key('tour-next'));
+      for (final title in ['Connection', 'Devices, Exceptions and Activity', 'Settings', 'Ready to go']) {
+        await tester.tap(next);
+        await tourFrames(tester);
+        expect(find.text(title), findsWidgets, reason: '$title at ${size.width}');
+        // The card stands whole inside the window.
+        final card = tester.getRect(find.ancestor(of: next, matching: find.byType(Material)).first);
+        expect(card.left >= 0 && card.top >= 0 && card.right <= size.width && card.bottom <= size.height, isTrue,
+            reason: '$title at ${size.width}: $card');
+      }
+      expect(find.byKey(const Key('tour-skip')), findsNothing, reason: 'the last card only ends the tour');
+      await tester.tap(find.byKey(const Key('tour-back')));
+      await tourFrames(tester);
+      expect(find.text('5 / 5'), findsNothing);
+      expect(find.text('4 / 5'), findsOneWidget);
+      await tester.tap(next);
+      await tourFrames(tester);
+      await tester.tap(next);
+      await settle(tester);
+      expect(next, findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  // Asked how to reach it, a PC answers with the account to sign in as (the
+  // row says what to type in Windows' prompt), or that it takes no
+  // connections, or that the account has no password.
+  testWidgets('a device row says how to sign in over Remote Desktop', (tester) async {
+    Future<void> show(Map<String, dynamic> rdp, String lang) async {
+      final state = fakeState();
+      state.peers['100.64.0.4'] = PeerInfo.fromJson({'name': 'home-pc', 'os': 'windows', 'rdp': rdp});
+      await pumpApp(tester, state, lang, desktop);
+      await tester.tap(find.byIcon(Icons.desktop_windows_outlined).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await show({'supported': true, 'ready': true, 'user': r'HOME-PC\olga'}, 'en');
+    expect(find.textContaining(r'Sign in as HOME-PC\olga'), findsOneWidget);
+    await show({'supported': true, 'ready': false}, 'en');
+    expect(find.textContaining('does not accept connections'), findsOneWidget);
+    await show({'supported': true, 'ready': true, 'user': r'HOME-PC\olga', 'no_password': true}, 'ru');
+    expect(find.textContaining('нет пароля'), findsOneWidget);
+    await show({'supported': true, 'ready': true}, 'ru');
+    expect(find.textContaining('учётная запись Windows того компьютера'), findsOneWidget);
+  });
+
+  testWidgets('devices screen offers to add a device once enrolled', (tester) async {
+    await pumpApp(tester, fakeState(), 'en', desktop);
+    await tester.tap(find.byIcon(Icons.desktop_windows_outlined).first);
+    await settle(tester);
+    expect(find.text('Add device'), findsOneWidget);
+  });
+
+  /// Opens "Add device" and returns what the copy buttons put on the
+  /// clipboard.
+  Future<List<String>> openAddDevice(WidgetTester tester, AppState state, Size size) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await pumpApp(tester, state, 'en', size);
+    final wide = size.width >= 900;
+    final devices = find.byIcon(Icons.desktop_windows_outlined);
+    await tester.tap(wide ? devices.first : devices.last);
+    await settle(tester);
+    await tester.tap(find.text('Add device'));
+    await afterAction(tester);
+    return copied;
+  }
+
+  for (final size in [desktop, phone]) {
+    testWidgets('"Add device" shows the server and the key with their own copy buttons (${size.width.toInt()}px)', (
+      tester,
+    ) async {
+      final copied = await openAddDevice(tester, fakeState(), size);
+      expect(find.text('Connection key for a new device'), findsOneWidget);
+      expect(find.text('Server address'), findsOneWidget);
+      expect(find.text('relay.example.com'), findsOneWidget);
+      expect(find.text('ABCD-EFGH'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('copy-server')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('copy-key')));
+      await tester.pump();
+      await tester.tap(find.text('Copy link'));
+      await tester.pump();
+      expect(copied, [
+        'relay.example.com',
+        'ABCD-EFGH',
+        'nearspan://enroll?server=relay.example.com&code=ABCD-EFGH&via=203.0.113.7:443',
+      ]);
+      expect(find.text('Copied'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('"Add device" with an older relay builds the server and the link itself', (tester) async {
+    final state = fakeState()
+      ..enrollment = EnrollmentInfo.fromJson({
+        'panel_base': 'https://relay.example.com:8443',
+        'device_id': 'dev_0123456789abcdef',
+      });
+    (state.core as FakeCore).issueAnswer = {'code': 'ABCD-EFGH', 'expires_at': 1796000600};
+    final copied = await openAddDevice(tester, state, desktop);
+    expect(find.text('relay.example.com:8443'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('copy-link')));
+    await tester.pump();
+    expect(copied, ['nearspan://enroll?server=relay.example.com:8443&code=ABCD-EFGH']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('devices are listed by folder, the rest under "No folder"', (tester) async {
+    final state = fakeState();
+    state.mesh = MeshInfo.fromJson({
+      ...meshJson(),
+      'network': 'relay',
+      'folders': [
+        {'name': 'Office', 'devices': ['home-pc']},
+      ],
+      'folder_source': 'relay',
+      'relay_folders': true,
+    });
+    await pumpApp(tester, state, 'en', desktop);
+    await tester.tap(find.byIcon(Icons.desktop_windows_outlined).first);
+    await settle(tester);
+    expect(find.text('Office'), findsOneWidget);
+    expect(find.text('No folder'), findsOneWidget);
+    expect(find.text("Relay's folders"), findsOneWidget, reason: 'the relay offers folders: the user may choose');
+    // Office holds home-pc; the phone is in no folder.
+    final office = tester.getTopLeft(find.text('Office')).dy;
+    final none = tester.getTopLeft(find.text('No folder')).dy;
+    final pc = tester.getTopLeft(find.text('home-pc')).dy;
+    final phone = tester.getTopLeft(find.text('phone')).dy;
+    expect(office < pc && pc < none && none < phone, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a route that does not answer sinks below the others', (tester) async {
+    // In "reserve" mode both VLESS routes are down (see fixtures): they
+    // move below Hysteria2 and Trojan, which still answer.
+    await pumpApp(tester, fakeState(), 'en', desktop);
+    final group = find.textContaining('Not answering (2)');
+    expect(group, findsOneWidget);
+    final hy2 = tester.getTopLeft(find.text('Hysteria2 · сервер 1')).dy;
+    final line = tester.getTopLeft(group).dy;
+    final vless = tester.getTopLeft(find.text('VLESS · сервер 1')).dy;
+    expect(hy2 < line && line < vless, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('without a relay, an own route is enough to connect', (tester) async {
+    final state = fakeState(enrolled: false)
+      ..status = CoreStatus.fromJson({
+        ...statusJson(enrolled: false, connected: false),
+        'can_connect': true,
+        'network': 'none',
+        'routes': [
+          {'id': 'u-0000000001', 'label': 'My AWG', 'custom': true, 'protocol': 'amneziawg'},
+        ],
+      });
+    await pumpApp(tester, state, 'en', desktop);
+    expect(find.text('Connect'), findsOneWidget, reason: 'the app, not onboarding');
+    final button = tester.widget<Semantics>(find.ancestor(of: find.text('Connect'), matching: find.byType(Semantics)).first);
+    expect(button.properties.enabled, isNot(false));
+    expect(find.textContaining('WireGuard / AmneziaWG'), findsOneWidget);
+    expect(find.text('Add device'), findsNothing);
+  });
+
+  testWidgets('only a private network: the home screen asks for a server', (tester) async {
+    final state = fakeState(enrolled: false)
+      ..status = CoreStatus.fromJson({
+        ...statusJson(enrolled: false, connected: false),
+        'can_connect': false,
+        'network': 'tailscale',
+        'routes': [],
+      });
+    await pumpApp(tester, state, 'en', desktop);
+    expect(find.text('Add a server'), findsWidgets);
+    expect(find.textContaining('No routes yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a revoked device says so on the home screen', (tester) async {
+    final state = fakeState();
+    state.enrollment = EnrollmentInfo.fromJson({'device_id': 'dev_0123456789abcdef', 'revoked': true});
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.textContaining('отозвано'), findsOneWidget);
+    expect(find.text('Работать без релея'), findsOneWidget);
+  });
+
+  testWidgets('reconnecting state shows attempt and countdown', (tester) async {
+    await pumpApp(tester, fakeState(mode: 'reconnecting'), 'ru', desktop);
+    expect(find.textContaining('Попытка 7'), findsOneWidget);
+  });
+
+  testWidgets('a failed start shows the retry countdown and can be stopped', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson(statusJson(connected: false, wanted: true));
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Нет связи'), findsOneWidget);
+    expect(find.textContaining('Повторю попытку через'), findsOneWidget);
+    expect(find.text('Отключить'), findsOneWidget);
+  });
+
+  testWidgets('a start under way says "connecting", not "no connection"', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson({...statusJson(connected: false, wanted: true), 'starting': true});
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Подключаемся…'), findsOneWidget);
+    expect(find.text('Запускаем VPN'), findsOneWidget);
+    expect(find.text('Нет связи'), findsNothing);
+    expect(find.text('Отключить'), findsOneWidget, reason: 'it can be called off meanwhile');
+  });
+
+  testWidgets('the connect button spins for its own press only', (tester) async {
+    final state = fakeState()..busy = true;
+    await pumpApp(tester, state, 'en', desktop);
+    expect(find.byIcon(Icons.shield_outlined), findsWidgets, reason: 'another action is busy: no spinner on the button');
+    expect(
+      find.descendant(of: find.byType(InkWell), matching: find.byType(CircularProgressIndicator)),
+      findsNothing,
+    );
+    state.toggling = true;
+    state.notifyListeners();
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byType(InkWell), matching: find.byType(CircularProgressIndicator)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('VPN off with the private network on says RDP still works', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson(statusJson(connected: false, meshOnly: true));
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Отключено'), findsOneWidget);
+    expect(find.text('VPN выключен · частная сеть работает, RDP доступен'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.tune_rounded).first);
+    await settle(tester);
+    expect(find.text('Частная сеть всегда включена'), findsOneWidget);
+  });
+
+  testWidgets('the route ladder marks the user own routes', (tester) async {
+    await pumpApp(tester, fakeState(), 'ru', desktop);
+    expect(find.text('Мой VLESS · белый список'), findsOneWidget);
+    expect(find.text('свой'), findsOneWidget);
+  });
+
+  testWidgets('an own route the core left out says so in the ladder', (tester) async {
+    for (final size in [desktop, phone]) {
+      final state = fakeState();
+      final status = statusJson();
+      status['routes'] = <dynamic>[
+        ...(status['routes'] as List).take(4),
+        {
+          'id': 'u-0a1b2c3d4e',
+          'label': 'Мой VLESS · белый список',
+          'custom': true,
+          'protocol': 'tuic',
+          'error': 'sing-box does not accept the route: initialize outbound[0]: invalid uuid',
+        },
+      ];
+      state.status = CoreStatus.fromJson(status);
+      await pumpApp(tester, state, 'ru', size);
+      await tester.scrollUntilVisible(find.text('Мой VLESS · белый список'), 200, scrollable: find.byType(Scrollable).first);
+      // Not "checking" or "ready": it is not in use, and the row says why not.
+      expect(find.textContaining('с ошибкой'), findsOneWidget, reason: '${size.width}');
+      expect(state.status!.routes.last.error, contains('invalid uuid'));
+    }
+  });
+
+  if (Platform.isWindows) {
+    testWidgets('remote access: one button and a checklist', (tester) async {
+      await pumpApp(tester, fakeState(), 'ru', desktop);
+      await tester.tap(find.byIcon(Icons.desktop_windows_outlined).first);
+      await settle(tester);
+      expect(find.text('Исправить'), findsOneWidget);
+      expect(find.textContaining(r'HOME-PC\Анна'), findsOneWidget);
+      expect(find.text('Порт 3389 принимает подключения'), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNWidgets(2));
+      expect(find.text('Оставить только mesh'), findsOneWidget);
+    });
+  }
+
+  testWidgets('settings list own routes and subscriptions', (tester) async {
+    await pumpApp(tester, fakeState(), 'ru', desktop);
+    await tester.tap(find.byIcon(Icons.tune_rounded).first);
+    await settle(tester);
+    await tester.scrollUntilVisible(find.text('sub.example.net'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Мой VLESS · белый список'), findsOneWidget);
+    expect(find.textContaining('Маршрутов: 1'), findsOneWidget);
+    expect(find.textContaining('HTTP 404'), findsOneWidget);
+    expect(find.text('Подключаться автоматически'), findsOneWidget);
+  });
+
+  /// Opens Settings and scrolls to the own routes.
+  Future<void> openOwnRoutes(WidgetTester tester, AppState state, Size size) async {
+    await pumpApp(tester, state, 'ru', size);
+    await tester.tap(find.byIcon(Icons.tune_rounded).last);
+    await settle(tester);
+    await tester.scrollUntilVisible(find.text('sub.example.net'), 300, scrollable: find.byType(Scrollable).last);
+  }
+
+  /// Presses the share button of the row [index] (routes, then subscriptions).
+  Future<void> pressShare(WidgetTester tester, int index) async {
+    final button = find.byTooltip('Поделиться').at(index);
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await settle(tester);
+  }
+
+  testWidgets('an own route is shared as a link with a QR code and a warning', (tester) async {
+    final state = fakeState();
+    final core = state.core as FakeCore;
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await openOwnRoutes(tester, state, desktop);
+
+    // The own route and the two subscriptions; not the routes of a subscription.
+    final share = find.byTooltip('Поделиться');
+    expect(share, findsNWidgets(3));
+    expect(core.shared, isEmpty, reason: 'the link is a secret: it is not asked for before the user wants it');
+
+    await pressShare(tester, 0);
+    expect(core.shared, ['u-0a1b2c3d4e']);
+    expect(find.text('Поделиться маршрутом'), findsOneWidget);
+    expect(find.textContaining('ключ доступа к серверу'), findsOneWidget);
+    expect(tester.widget<QrCode>(find.byType(QrCode)).rows, hasLength(33));
+    expect(find.bySemanticsLabel('QR-код со ссылкой'), findsOneWidget);
+    expect(find.text(shareRouteLink), findsOneWidget);
+    expect(copied, isNull);
+    await tester.tap(find.text('Скопировать ссылку'));
+    await tester.pump();
+    expect(copied, shareRouteLink);
+    expect(find.text('Скопировано'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('share-close')));
+    await settle(tester);
+    expect(find.byType(QrCode), findsNothing);
+
+    // A subscription is shared as its URL.
+    await pressShare(tester, 1);
+    expect(core.shared.last, 'https://sub.example.net/s/abc');
+    expect(find.text('Поделиться подпиской'), findsOneWidget);
+    expect(find.textContaining('ключ доступа к серверу'), findsOneWidget);
+    expect(tester.widget<QrCode>(find.byType(QrCode)).rows, hasLength(97));
+    await tester.tap(find.text('Скопировать ссылку'));
+    await tester.pump();
+    expect(copied, 'https://sub.example.net/s/abc');
+  });
+
+  // The dialog on its own (test/layout_sweep_test.dart opens it over the
+  // real screens with the real fonts): by width and by font size it puts the
+  // code beside the text or above it.
+  Future<void> pumpShareDialog(WidgetTester tester, Size size, double scale) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        locale: const Locale('ru'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ShareDialog(state: fakeState(), name: 'Мой VLESS · белый список', routeId: 'u-0a1b2c3d4e'),
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('the share dialog folds by width and font size', (tester) async {
+    await pumpShareDialog(tester, desktop, 1);
+    var code = tester.getRect(find.byType(QrCode));
+    var link = tester.getRect(find.text(shareRouteLink));
+    expect(code.right, lessThan(link.left), reason: 'a wide window: the code beside the link');
+    expect(code.width, code.height);
+
+    await pumpShareDialog(tester, const Size(320, 700), 2);
+    code = tester.getRect(find.byType(QrCode));
+    link = tester.getRect(find.text(shareRouteLink));
+    expect(code.bottom, lessThanOrEqualTo(link.top), reason: 'a phone with a large font: the code above the link');
+    expect(code.width, code.height);
+    expect(code.width, greaterThanOrEqualTo(200), reason: 'the code is not text: it keeps a size a camera reads');
+    expect(code.left, greaterThanOrEqualTo(0));
+    expect(code.right, lessThanOrEqualTo(320));
+
+    // The same window with a normal font is still too narrow for two columns;
+    // a wide window with a 200 % font folds too.
+    await pumpShareDialog(tester, const Size(320, 700), 1);
+    expect(tester.getRect(find.byType(QrCode)).bottom, lessThanOrEqualTo(tester.getRect(find.text(shareRouteLink)).top));
+    await pumpShareDialog(tester, const Size(700, 900), 2);
+    expect(tester.getRect(find.byType(QrCode)).bottom, lessThanOrEqualTo(tester.getRect(find.text(shareRouteLink)).top));
+  });
+
+  testWidgets('a link too long for a QR code can still be copied; a failure is said', (tester) async {
+    final state = fakeState();
+    final core = state.core as FakeCore;
+    core.shareAnswer = () async => ShareInfo.fromJson({'label': 'x', 'link': 'vpn-long-link', 'qr': <String>[]});
+    await openOwnRoutes(tester, state, desktop);
+    await pressShare(tester, 0);
+    expect(find.byType(QrCode), findsNothing);
+    expect(find.textContaining('слишком длинная для QR-кода'), findsOneWidget);
+    expect(find.text('Скопировать ссылку'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('share-close')));
+    await settle(tester);
+
+    core.shareAnswer = () async => throw CoreException('route "u-0a1b2c3d4e" not found', status: 404);
+    await pressShare(tester, 0);
+    expect(find.textContaining('Не получилось'), findsOneWidget);
+    expect(find.text('Скопировать ссылку'), findsNothing);
+  });
+
+  testWidgets('unusable routes are refused in words, not silently', (tester) async {
+    final l = await AppLocalizations.delegate.load(const Locale('ru'));
+    expect(errorText(l, 'routes_unrecognized', 'no supported routes found'), contains('Не нашлось ни одного маршрута'));
+    expect(errorText(l, 'route_invalid', '"Chained": "detour" is not allowed'), contains('"detour" is not allowed'));
+    expect(errorText(l, 'routes_limit', 'too many own routes'), contains('не больше 32'));
+  });
+
+  testWidgets('exceptions accept a whole pasted list', (tester) async {
+    await pumpApp(tester, fakeState(), 'ru', desktop);
+    await tester.tap(find.byIcon(Icons.alt_route_rounded).first);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'example.com, example.org\n192.0.2.4 ???');
+    await tester.pump();
+    expect(find.text('Распознано: 3 · не распознано: 1'), findsOneWidget);
+  });
+
+  testWidgets('a verified update shows a one-tap banner on every size', (tester) async {
+    for (final size in [desktop, phone]) {
+      final state = fakeState()
+        ..update = UpdateInfo.fromJson({'current': '0.1.1', 'state': 'ready', 'latest': '0.1.2', 'enabled': true});
+      await pumpApp(tester, state, 'en', size);
+      expect(find.text('Version 0.1.2 is ready'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Install'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('reserve state names the active backup route', (tester) async {
+    await pumpApp(tester, fakeState(), 'en', desktop);
+    expect(find.text('Protected · backup'), findsOneWidget);
+    expect(find.textContaining('Hysteria2'), findsWidgets);
+  });
+}

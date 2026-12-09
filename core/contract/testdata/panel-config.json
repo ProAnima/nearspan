@@ -1,0 +1,147 @@
+{
+  "schema": "proanima.client-config/v1",
+  "device": {
+    "id": "dev_0123456789abcdef",
+    "name": "home-pc"
+  },
+  "routes": [
+    {
+      "id": "vless-main",
+      "label": "VLESS · сервер 1",
+      "outbound": {
+        "type": "vless",
+        "server": "203.0.113.10",
+        "server_port": 2053,
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "tls": {
+          "enabled": true,
+          "server_name": "www.microsoft.com",
+          "utls": {
+            "enabled": true,
+            "fingerprint": "chrome"
+          },
+          "reality": {
+            "enabled": true,
+            "public_key": "jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0",
+            "short_id": "abcd"
+          }
+        },
+        "flow": "xtls-rprx-vision"
+      }
+    },
+    {
+      "id": "vless-ingress",
+      "label": "VLESS · через вход",
+      "outbound": {
+        "type": "vless",
+        "server": "198.51.100.20",
+        "server_port": 2053,
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "tls": {
+          "enabled": true,
+          "server_name": "www.microsoft.com",
+          "utls": {
+            "enabled": true,
+            "fingerprint": "chrome"
+          },
+          "reality": {
+            "enabled": true,
+            "public_key": "jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0",
+            "short_id": "abcd"
+          }
+        },
+        "flow": "xtls-rprx-vision"
+      }
+    },
+    {
+      "id": "hy2-main",
+      "label": "Hysteria2 · сервер 1",
+      "outbound": {
+        "type": "hysteria2",
+        "server": "r2.example.net",
+        "server_port": 443,
+        "password": "fixture-hysteria-password-not-real-0000000000",
+        "tls": {
+          "enabled": true,
+          "server_name": "r2.example.net",
+          "alpn": [
+            "h3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "trojan-main",
+      "label": "Trojan · сервер 1",
+      "outbound": {
+        "type": "trojan",
+        "server": "r1.example.net",
+        "server_port": 9443,
+        "password": "test-password",
+        "tls": {
+          "enabled": true,
+          "server_name": "r1.example.net"
+        }
+      }
+    }
+  ],
+  "probe": {
+    "targets": [
+      "https://www.gstatic.com/generate_204",
+      "https://cp.cloudflare.com/generate_204"
+    ]
+  },
+  "rule_sets": [
+    {
+      "id": "partner-sites",
+      "label": "Сайты партнёров",
+      "action": "direct",
+      "default_enabled": true,
+      "domain_suffixes": [
+        "example.com",
+        "partner.example.org",
+        "bank.example.net",
+        "pay.example.com",
+        "xn--e1afmkfd.xn--p1ai"
+      ],
+      "ip_cidrs": []
+    },
+    {
+      "id": "office",
+      "label": "Офис",
+      "action": "direct",
+      "default_enabled": true,
+      "domain_suffixes": [
+        "office.example.org",
+        "mail.example.org",
+        "docs.example.net"
+      ],
+      "ip_cidrs": [
+        "192.0.2.0/24",
+        "198.51.100.10/32"
+      ]
+    },
+    {
+      "id": "shops",
+      "label": "Магазины",
+      "action": "direct",
+      "default_enabled": false,
+      "domain_suffixes": [
+        "shop.example.com",
+        "market.example.net",
+        "store.example.org"
+      ],
+      "ip_cidrs": []
+    }
+  ],
+  "mesh": {
+    "control_url": "https://hs.example.net",
+    "base_domain": "pa.internal"
+  },
+  "dns": {
+    "remote": "1.1.1.1",
+    "direct": "203.0.113.53"
+  },
+  "revision": "b4d3de902e60fc95",
+  "issued_at": "2026-11-25T22:57:14Z"
+}
