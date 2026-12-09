@@ -6,10 +6,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     # sing-box, tailscale and amneziawg-go move together with the patches in
-    # core/third_party (PATCHES.md): they are updated by hand.
+    # core/third_party (PATCHES.md): they are updated by hand, and so are
+    # the WireGuard modules the patched tailscale is written against.
+    # A Go update also changes app/assets/licenses/core.json: before merging,
+    # run go run ./cmd/nearspan-licenses -out ../app/assets/licenses/core.json
+    # in core and commit the result (TestCommittedNoticesMatchTheBuild).
     ignore:
       - dependency-name: github.com/sagernet/*
       - dependency-name: github.com/amnezia-vpn/*
+      - dependency-name: golang.zx2c4.com/*
   - package-ecosystem: pub
     directory: /app
     schedule:
