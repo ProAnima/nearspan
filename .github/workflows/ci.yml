@@ -43,6 +43,9 @@ jobs:
         run: |
           unformatted=$(git ls-files '*.go' ':!third_party' | xargs gofmt -l)
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+      # Every module in go.mod, not only those the build needs: the licence
+      # notices test reads the licence of each one (golang.org/x/mobile too).
+      - run: go mod download
       - run: go vet ./...
       - run: go test -count=1 ./...
       - name: Race detector on the concurrent parts
@@ -92,5 +95,7 @@ jobs:
           if [ -n "$found" ]; then echo "$found"; exit 1; fi
       - name: No secrets or signing material
         run: |
-          found=$(git ls-files | grep -i -E '\.(jks|keystore|p12|pfx|pem|key)$|(^|/)key\.properties$|\.env$' || true)
+          # core/third_party holds upstream copies whose public roots and test
+          # certificates are theirs, not signing material of this project.
+          found=$(git ls-files ':!core/third_party' | grep -i -E '\.(jks|keystore|p12|pfx|pem|key)$|(^|/)key\.properties$|\.env$' || true)
           if [ -n "$found" ]; then echo "$found"; exit 1; fi
