@@ -1,0 +1,7 @@
+tags:
+  # Rendered with the real Windows fonts and compared with images made on
+  # Windows.
+  screenshots:
+  # The full layout sweep: minutes locally, too long for CI. Run before a
+  # release.
+  sweep:
