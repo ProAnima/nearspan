@@ -20,16 +20,18 @@ import 'ui/feedback.dart' show appScreenKey;
 import 'ui/notification_prompt.dart';
 import 'ui/shell.dart';
 
-/// The app's navigator: a dialog shown from outside the widget tree (the
-/// notification question before a connect) opens on it.
-final _navigator = GlobalKey<NavigatorState>();
+/// The navigator of the app on screen: a dialog shown from outside the
+/// widget tree (the notification question before a connect) opens on it.
+/// Each app has its own key, so a new app never takes over the routes of
+/// the one it replaces.
+GlobalKey<NavigatorState>? _navigator;
 
 /// Android, before a connect: the VPN permission (the system's dialog,
 /// once), then, the first time, the question about notifications; the VPN
 /// starts whatever the answer to that.
 Future<bool> _beforeConnectOnAndroid() async {
   if (!await AndroidBridge.prepareVpn()) return false;
-  final context = _navigator.currentContext;
+  final context = _navigator?.currentContext;
   if (context != null && context.mounted) await askNotificationsOnce(context);
   return true;
 }
@@ -72,12 +74,14 @@ class NearspanApp extends StatefulWidget {
 }
 
 class _NearspanAppState extends State<NearspanApp> with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   AppState get state => widget.state;
   LocaleController get locale => widget.locale;
 
   @override
   void initState() {
     super.initState();
+    _navigator = _navigatorKey;
     WidgetsBinding.instance.addObserver(this);
     locale.addListener(_themeChanged);
     _applyTheme();
@@ -132,7 +136,7 @@ class _NearspanAppState extends State<NearspanApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: Listenable.merge([state, locale]),
       builder: (context, _) => MaterialApp(
-        navigatorKey: _navigator,
+        navigatorKey: _navigatorKey,
         title: 'Nearspan',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
