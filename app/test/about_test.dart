@@ -120,8 +120,8 @@ void main() {
         expect(inCard(find.text('by ProAnima')), findsOneWidget);
         expect(inCard(find.text('© 2026 ProAnima Studio')), findsOneWidget);
         expect(inCard(find.textContaining('$appVersion ($appBuild)')), findsOneWidget);
-        // Site, what is new, source, own licence, third-party licences, copy.
-        expect(inCard(find.byType(OutlinedButton)), findsNWidgets(6));
+        // Site, what is new, source, own licence, third-party licences, feedback, copy.
+        expect(inCard(find.byType(OutlinedButton)), findsNWidgets(7));
         expect(tester.takeException(), isNull);
       });
     }

@@ -1610,4 +1610,47 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get errNotProxy =>
       'इस रूट को प्रॉक्सी के रूप में बदला नहीं जा सकता। इसे हटाकर फिर से जोड़ें।';
+
+  @override
+  String get feedbackTitle => 'फ़ीडबैक';
+
+  @override
+  String get feedbackMessage => 'क्या हुआ या क्या बेहतर हो सकता है';
+
+  @override
+  String get feedbackEmail => 'जवाब के लिए पता, वैकल्पिक';
+
+  @override
+  String get feedbackScreenshot => 'स्क्रीनशॉट जोड़ें';
+
+  @override
+  String get feedbackLog => 'लॉग जोड़ें';
+
+  @override
+  String get feedbackMeta =>
+      'संदेश के साथ संस्करण, सिस्टम, भाषा और स्क्रीन का नाम भेजा जाता है।';
+
+  @override
+  String get feedbackSend => 'भेजें';
+
+  @override
+  String feedbackSent(String id) {
+    return 'संदेश भेज दिया गया। संदर्भ संख्या: $id।';
+  }
+
+  @override
+  String get feedbackFailed =>
+      'भेजा नहीं जा सका। आपका टेक्स्ट सहेज लिया गया है, कृपया फिर से कोशिश करें।';
+
+  @override
+  String get feedbackLogCleaned =>
+      'लॉग से कंप्यूटर और उपयोगकर्ता के नाम, पते और आपका उपयोगकर्ता फ़ोल्डर पहले ही हटा दिए जाते हैं।';
+
+  @override
+  String get feedbackEmailInvalid => 'यह ईमेल पते जैसा नहीं लगता';
+
+  @override
+  String feedbackFallback(String email) {
+    return 'आप स्टूडियो को $email पर भी लिख सकते हैं।';
+  }
 }

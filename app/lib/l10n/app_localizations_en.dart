@@ -1607,4 +1607,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errNotProxy =>
       'This route can\'t be edited as a proxy. Remove it and add it again.';
+
+  @override
+  String get feedbackTitle => 'Feedback';
+
+  @override
+  String get feedbackMessage => 'What happened or what could be better';
+
+  @override
+  String get feedbackEmail => 'Reply address, optional';
+
+  @override
+  String get feedbackScreenshot => 'Attach a screenshot';
+
+  @override
+  String get feedbackLog => 'Attach the log';
+
+  @override
+  String get feedbackMeta =>
+      'The message is sent with the version, system, language and screen name.';
+
+  @override
+  String get feedbackSend => 'Send';
+
+  @override
+  String feedbackSent(String id) {
+    return 'Message sent. Reference: $id.';
+  }
+
+  @override
+  String get feedbackFailed => 'Could not send. Your text is saved, try again.';
+
+  @override
+  String get feedbackLogCleaned =>
+      'Computer and user names, addresses and your user folder are removed from the log first.';
+
+  @override
+  String get feedbackEmailInvalid => 'This does not look like a mail address';
+
+  @override
+  String feedbackFallback(String email) {
+    return 'You can also write to the studio at $email.';
+  }
 }

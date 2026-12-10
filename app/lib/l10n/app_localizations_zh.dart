@@ -1530,4 +1530,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errNotProxy => '这条线路不能作为代理修改。请删除后重新添加。';
+
+  @override
+  String get feedbackTitle => '反馈';
+
+  @override
+  String get feedbackMessage => '发生了什么，或有哪些可以改进';
+
+  @override
+  String get feedbackEmail => '回复地址（可选）';
+
+  @override
+  String get feedbackScreenshot => '附加屏幕截图';
+
+  @override
+  String get feedbackLog => '附加运行日志';
+
+  @override
+  String get feedbackMeta => '消息会附带版本、系统、语言和界面名称。';
+
+  @override
+  String get feedbackSend => '发送';
+
+  @override
+  String feedbackSent(String id) {
+    return '消息已发送。编号：$id。';
+  }
+
+  @override
+  String get feedbackFailed => '发送失败。文本已保存，请重试。';
+
+  @override
+  String get feedbackLogCleaned => '日志中的计算机名、用户名、地址和用户文件夹会事先移除。';
+
+  @override
+  String get feedbackEmailInvalid => '这看起来不像邮箱地址';
+
+  @override
+  String feedbackFallback(String email) {
+    return '也可以发邮件给工作室：$email。';
+  }
 }

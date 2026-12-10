@@ -7,13 +7,15 @@ import 'autostart.dart';
 import 'android_bridge.dart';
 import 'core_client.dart';
 import 'enroll_links.dart';
+import 'feedback.dart';
 import 'models.dart';
 
 /// Single source of truth for the UI. Polls the core and exposes actions.
 class AppState extends ChangeNotifier {
-  AppState(this.core, {Autostart? autostart, String? windowsAccount, this.beforeConnect})
+  AppState(this.core, {Autostart? autostart, String? windowsAccount, this.beforeConnect, FeedbackClient? feedback})
     : autostart = autostart ?? Autostart.forPlatform(),
-      windowsAccount = windowsAccount ?? currentWindowsAccount();
+      windowsAccount = windowsAccount ?? currentWindowsAccount(),
+      feedback = feedback ?? FeedbackClient();
 
   /// Runs before connecting; false stops the connect (Android: the VPN
   /// permission dialog was declined).
@@ -21,6 +23,9 @@ class AppState extends ChangeNotifier {
 
   final CoreClient core;
   final Autostart autostart;
+
+  /// Sends the feedback form to ProAnima Hub.
+  final FeedbackClient feedback;
 
   /// The signed-in Windows account (PC\name); the RDP setup lets it sign in.
   final String windowsAccount;

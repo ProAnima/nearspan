@@ -11,6 +11,7 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 - **A tour of every section.** The introduction now opens each section in turn, the connect button, the routes, Devices, Exceptions, Activity and Settings, and says what can be done in each.
 - **Licences you can read.** A licence opens as a document: headings, whole paragraphs in a comfortable width, and a button to copy the text.
 - **Ctrl+, opens Settings.**
+- **Feedback from the app.** Settings > About has a "Feedback" button. The form takes your message, an optional reply address, the app's log and a screenshot of the Nearspan window (each attached only if you tick it), and says what else goes with it: the version, the system, the architecture, the language and the screen. Before the log can be attached or viewed, the computer and user names, your user folder, IP and MAC addresses, mail addresses and anything that looks like a key or token are removed. The message goes to the studio through ProAnima Hub only when you press Send, whatever your statistics choice, and you get its reference number. If it cannot be sent, your text stays in the form to try again, with the studio's address to write to instead.
 
 ## [0.3.0] - 2026-12-10
 
