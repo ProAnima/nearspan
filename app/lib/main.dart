@@ -4,12 +4,16 @@ import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWid
 
 import 'dart:io';
 
+import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
+
 import 'core/android_bridge.dart';
 import 'core/app_state.dart';
 import 'core/core_client.dart';
 import 'core/link_channel.dart';
 import 'core/locale_controller.dart';
 import 'core/tray.dart';
+import 'core/window_frame.dart';
+import 'theme/tokens.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/theme.dart';
 import 'ui/shell.dart';
@@ -42,10 +46,70 @@ Future<void> main(List<String> args) async {
   runApp(NearspanApp(state: state, locale: locale));
 }
 
-class NearspanApp extends StatelessWidget {
+class NearspanApp extends StatefulWidget {
   const NearspanApp({super.key, required this.state, required this.locale});
   final AppState state;
   final LocaleController locale;
+
+  @override
+  State<NearspanApp> createState() => _NearspanAppState();
+}
+
+class _NearspanAppState extends State<NearspanApp> with WidgetsBindingObserver {
+  AppState get state => widget.state;
+  LocaleController get locale => widget.locale;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    locale.addListener(_themeChanged);
+    _applyTheme();
+  }
+
+  @override
+  void dispose() {
+    locale.removeListener(_themeChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _themeChanged();
+
+  /// Puts the chosen palette in the chosen mode ("system" follows the
+  /// system's light or dark setting) into Pa; true when it changed.
+  bool _applyTheme() {
+    final system = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final dark = switch (locale.themeMode) {
+      'dark' => true,
+      'light' => false,
+      _ => system == Brightness.dark,
+    };
+    final changed = Pa.scheme.palette != locale.palette || Pa.dark != dark || !_applied;
+    if (!changed) return false;
+    _applied = true;
+    Pa.use(locale.palette, dark: dark);
+    WindowFrame.set(dark: dark);
+    // Android: the transparent bars take light icons in the dark, dark ones
+    // in the light (ProAnima Brand, sys-edge-bars).
+    SystemChrome.setSystemUIOverlayStyle(dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark);
+    return true;
+  }
+
+  bool _applied = false;
+
+  void _themeChanged() {
+    if (!_applyTheme() || !mounted) return;
+    // Every widget reads its colours from Pa when it builds: build them all.
+    void rebuild(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {

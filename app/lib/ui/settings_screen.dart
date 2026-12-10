@@ -11,6 +11,7 @@ import 'onboarding_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'about.dart';
+import 'appearance.dart';
 import 'common.dart';
 import 'proxy_form.dart';
 import 'share_dialog.dart';
@@ -48,6 +49,8 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: Pa.gap),
+        AppearanceCard(locale: locale),
         const SizedBox(height: Pa.gap),
         PaCard(
           padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
@@ -92,7 +95,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               SectionTitle(l.networkTitle),
               const SizedBox(height: 6),
-              Text(l.networkBody, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+              Text(l.networkBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
               const SizedBox(height: 14),
               NetworkSetup(state: state),
             ],
@@ -105,13 +108,15 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: Pa.gap),
         _UpdatesCard(state: state),
         const SizedBox(height: Pa.gap),
+        _PrivacyCard(state: state),
+        const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SectionTitle(l.diagnostics),
               const SizedBox(height: 6),
-              Text(l.diagnosticsBody, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+              Text(l.diagnosticsBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
@@ -133,7 +138,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 SectionTitle(l.tourAgainTitle),
                 const SizedBox(height: 6),
-                Text(l.tourAgainBody, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+                Text(l.tourAgainBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -206,7 +211,7 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
           const SizedBox(height: 6),
           Text(
             e.deviceId.isNotEmpty ? l.deviceIdentity(e.deviceId, server) : l.relayNotConnected,
-            style: const TextStyle(color: Pa.text2, fontSize: 14),
+            style: TextStyle(color: Pa.text2, fontSize: 14),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -228,7 +233,7 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
               if (e.deviceId.isNotEmpty)
                 TextButton(
                   onPressed: widget.state.busy ? null : () => confirmLeaveRelay(context, widget.state),
-                  child: Text(l.leaveRelay, style: const TextStyle(color: Pa.text2)),
+                  child: Text(l.leaveRelay, style: TextStyle(color: Pa.text2)),
                 ),
             ],
           ),
@@ -261,7 +266,7 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 12),
     decoration: BoxDecoration(
-      border: last ? null : const Border(bottom: BorderSide(color: Pa.line)),
+      border: last ? null : Border(bottom: BorderSide(color: Pa.line)),
     ),
     child: Row(
       children: [
@@ -271,7 +276,7 @@ class _SwitchRow extends StatelessWidget {
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               const SizedBox(height: 4),
-              Text(body, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+              Text(body, style: TextStyle(color: Pa.text2, fontSize: 14)),
             ],
           ),
         ),
@@ -387,7 +392,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
         children: [
           SectionTitle(l.customRoutesTitle),
           const SizedBox(height: 6),
-          Text(l.customRoutesBody, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+          Text(l.customRoutesBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,7 +443,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
               child: TextButton(onPressed: state.busy ? null : _useForAll, child: Text(l.proxyUseForAll)),
             ),
           const SizedBox(height: 12),
-          if (s.extraRoutes.isEmpty) Text(l.customRoutesEmpty, style: const TextStyle(color: Pa.muted, fontSize: 14)),
+          if (s.extraRoutes.isEmpty) Text(l.customRoutesEmpty, style: TextStyle(color: Pa.muted, fontSize: 14)),
           for (final r in manual)
             _row(
               l,
@@ -504,7 +509,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   }) =>
       Container(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: Pa.line)),
         ),
         child: Row(
@@ -530,7 +535,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
                       ),
                       child: Text(
                         badge,
-                        style: const TextStyle(color: Pa.warning, fontSize: 11, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: Pa.warning, fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                     ),
                 ],
@@ -539,23 +544,23 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
             if (onEdit != null)
               IconButton(
                 tooltip: l.proxyEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18, color: Pa.muted),
+                icon: Icon(Icons.edit_outlined, size: 18, color: Pa.muted),
                 onPressed: widget.state.busy ? null : onEdit,
               ),
             if (onUse != null)
               IconButton(
                 tooltip: l.routeUse,
-                icon: const Icon(Icons.settings_outlined, size: 18, color: Pa.muted),
+                icon: Icon(Icons.settings_outlined, size: 18, color: Pa.muted),
                 onPressed: onUse,
               ),
             IconButton(
               tooltip: l.share,
-              icon: const Icon(Icons.qr_code_2_rounded, size: 18, color: Pa.muted),
+              icon: Icon(Icons.qr_code_2_rounded, size: 18, color: Pa.muted),
               onPressed: onShare,
             ),
             IconButton(
               tooltip: l.remove,
-              icon: const Icon(Icons.close_rounded, size: 18, color: Pa.muted),
+              icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
               onPressed: widget.state.busy ? null : onRemove,
             ),
           ],
@@ -610,7 +615,7 @@ class _RouteUseDialog extends StatelessWidget {
                   if (failed)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text(l.errLastRoute, style: const TextStyle(color: Pa.critical, fontSize: 13)),
+                      child: Text(l.errLastRoute, style: TextStyle(color: Pa.critical, fontSize: 13)),
                     ),
                   if (info != null)
                     _SwitchRow(
@@ -634,7 +639,7 @@ class _RouteUseDialog extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 10),
                       child: Text(
                         route.protocol == 'socks' ? '${l.routeTcpOnlyBody} ${l.routeTcpOnlySocks}' : l.routeTcpOnlyBody,
-                        style: const TextStyle(color: Pa.warning, fontSize: 13),
+                        style: TextStyle(color: Pa.warning, fontSize: 13),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -653,12 +658,12 @@ class _RouteUseDialog extends StatelessWidget {
                       if (exit != null)
                         Text(
                           l.exitResult(exit.ip, exit.country.isEmpty ? '—' : exit.country, exit.latencyMs),
-                          style: const TextStyle(color: Pa.success, fontSize: 14),
+                          style: TextStyle(color: Pa.success, fontSize: 14),
                         ),
                       if (exitError != null)
                         Text(
                           exitError == 'vpn_off' ? l.exitVpnOff : l.exitFailed,
-                          style: const TextStyle(color: Pa.critical, fontSize: 14),
+                          style: TextStyle(color: Pa.critical, fontSize: 14),
                         ),
                     ],
                   ),
@@ -728,7 +733,7 @@ class _LogPageState extends State<_LogPage> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   child: SelectableText(
                     text,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Pa.text2, height: 1.35),
+                    style: TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Pa.text2, height: 1.35),
                   ),
                 ),
               ),
@@ -804,7 +809,7 @@ class _UpdatesCard extends StatelessWidget {
           if (u.ready && u.notes.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(u.notes, maxLines: 6, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Pa.muted, fontSize: 13, height: 1.35)),
+                style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.35)),
           ],
           const SizedBox(height: 8),
           _SwitchRow(
@@ -812,11 +817,35 @@ class _UpdatesCard extends StatelessWidget {
             body: l.updateBetaBody,
             value: state.settings.updateChannel == 'beta',
             onChanged: state.busy ? null : state.setUpdateChannel,
+            last: true,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Privacy (ProAnima Brand set-order: after Updates): usage statistics to
+/// the studio and route reports to the relay, each with its switch, and a
+/// word on update checks, which are not statistics (stat-updates).
+class _PrivacyCard extends StatelessWidget {
+  const _PrivacyCard({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return PaCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionTitle(l.settingsPrivacy),
+          const SizedBox(height: 4),
           _SwitchRow(
             title: l.shareStats,
             body: l.shareStatsBody,
-            value: !state.settings.noStats,
+            value: state.settings.statsAsked && !state.settings.noStats,
             onChanged: state.busy ? null : state.setShareStats,
           ),
           _SwitchRow(
@@ -824,7 +853,10 @@ class _UpdatesCard extends StatelessWidget {
             body: l.serverReportsBody,
             value: state.settings.serverReports,
             onChanged: state.busy ? null : state.setServerReports,
-            last: true,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 12, 6, 12),
+            child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
         ],
       ),

@@ -57,7 +57,7 @@ class DevicesScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(l.meshNeedsSignIn, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+                Text(l.meshNeedsSignIn, style: TextStyle(color: Pa.text2, fontSize: 14)),
                 const SizedBox(height: 12),
                 NetworkSetup(state: state, allowNone: false),
               ],
@@ -96,7 +96,7 @@ class DevicesScreen extends StatelessWidget {
               children: [
                 SectionTitle(l.networkTitle),
                 const SizedBox(height: 6),
-                Text(l.networkBody, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+                Text(l.networkBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
                 const SizedBox(height: 14),
                 NetworkSetup(state: state, allowNone: false),
               ],
@@ -104,7 +104,7 @@ class DevicesScreen extends StatelessWidget {
           )
         else if (state.mesh.state == 'stopped' || devices.isEmpty)
           PaCard(
-            child: Text(l.meshStopped, style: const TextStyle(color: Pa.text2)),
+            child: Text(l.meshStopped, style: TextStyle(color: Pa.text2)),
           )
         else
           _DeviceList(state: state, peers: peers),
@@ -159,7 +159,7 @@ class _ThisPcState extends State<_ThisPc> {
         children: [
           Text(
             l.thisDevice(widget.name.isEmpty ? '—' : widget.name),
-            style: const TextStyle(color: Pa.muted, fontSize: 13),
+            style: TextStyle(color: Pa.muted, fontSize: 13),
           ),
           const SizedBox(height: 4),
           Text(l.allowRdp, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
@@ -170,7 +170,7 @@ class _ThisPcState extends State<_ThisPc> {
           ),
           if (rdp.userNoPassword) ...[
             const SizedBox(height: 6),
-            Text(l.rdpNoPassword, style: const TextStyle(color: Pa.critical, fontSize: 14)),
+            Text(l.rdpNoPassword, style: TextStyle(color: Pa.critical, fontSize: 14)),
           ],
           if (!unsupported) ...[
             const SizedBox(height: 16),
@@ -220,7 +220,7 @@ class _ThisPcState extends State<_ThisPc> {
                 if (rdp.allowed)
                   TextButton(
                     onPressed: state.busy ? null : state.disableRdp,
-                    child: Text(l.rdpTurnOff, style: const TextStyle(color: Pa.text2)),
+                    child: Text(l.rdpTurnOff, style: TextStyle(color: Pa.text2)),
                   ),
               ],
             ),
@@ -231,7 +231,7 @@ class _ThisPcState extends State<_ThisPc> {
           ],
           if (rdp.allowed && !unsupported) ...[
             const SizedBox(height: 10),
-            Text(l.rdpSignInHint, style: const TextStyle(color: Pa.muted, fontSize: 13)),
+            Text(l.rdpSignInHint, style: TextStyle(color: Pa.muted, fontSize: 13)),
           ],
           if (rdp.builtinOpen && !unsupported) ...[
             const SizedBox(height: 14),
@@ -457,7 +457,7 @@ class _FolderHeader extends StatelessWidget {
       l.devicesCount(online, total),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: Pa.muted, fontSize: 12),
+      style: TextStyle(color: Pa.muted, fontSize: 12),
     );
     final title = Text(
       name,
@@ -475,7 +475,7 @@ class _FolderHeader extends StatelessWidget {
           children: [
             Icon(collapsed ? Icons.chevron_right_rounded : Icons.expand_more_rounded, color: Pa.muted, size: 20),
             const SizedBox(width: 4),
-            const Icon(Icons.folder_outlined, color: Pa.muted, size: 18),
+            Icon(Icons.folder_outlined, color: Pa.muted, size: 18),
             const SizedBox(width: 8),
             Expanded(
               child: stacked
@@ -487,7 +487,7 @@ class _FolderHeader extends StatelessWidget {
               PopupMenuButton<String>(
                 tooltip: name,
                 color: Pa.popover,
-                icon: const Icon(Icons.more_horiz_rounded, color: Pa.muted, size: 20),
+                icon: Icon(Icons.more_horiz_rounded, color: Pa.muted, size: 20),
                 onSelected: (v) => v == 'rename' ? onRename?.call() : onDelete?.call(),
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'rename', child: Text(l.folderRename)),
@@ -603,7 +603,7 @@ class _DeviceRow extends StatelessWidget {
             device.online ? l.deviceOnline : l.deviceOffline,
           ].join(' · '),
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Pa.muted, fontSize: 12),
+          style: TextStyle(color: Pa.muted, fontSize: 12),
         ),
         ?_signInHint(l),
       ],
@@ -627,7 +627,7 @@ class _DeviceRow extends StatelessWidget {
         PopupMenuButton<String>(
           tooltip: l.moveToFolder,
           color: Pa.popover,
-          icon: const Icon(Icons.drive_file_move_outline, color: Pa.muted, size: 20),
+          icon: Icon(Icons.drive_file_move_outline, color: Pa.muted, size: 20),
           onSelected: (v) => onMove(v.isEmpty ? null : v),
           itemBuilder: (_) => [
             for (final f in folders!) PopupMenuItem(value: f, enabled: f != folder, child: Text(f)),
@@ -755,9 +755,9 @@ Future<void> showAddDeviceDialog(BuildContext context, AppState state) async {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (code == null)
-              Text(errorText(l, state.errorCode, state.error), style: const TextStyle(color: Pa.critical))
+              Text(errorText(l, state.errorCode, state.error), style: TextStyle(color: Pa.critical))
             else ...[
-              Text(l.addDeviceBody, style: const TextStyle(color: Pa.text2)),
+              Text(l.addDeviceBody, style: TextStyle(color: Pa.text2)),
               const SizedBox(height: 18),
               _NewDeviceKey(share: newDeviceShare(code, state.enrollment.panelBase), expiresAt: code.expiresAt),
             ],
@@ -798,7 +798,7 @@ class _NewDeviceKeyState extends State<_NewDeviceKey> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(color: Pa.muted, fontSize: 12)),
+              Text(label, style: TextStyle(color: Pa.muted, fontSize: 12)),
               const SizedBox(height: 2),
               text,
             ],
@@ -841,13 +841,13 @@ class _NewDeviceKeyState extends State<_NewDeviceKey> {
             child: Text(
               share.code,
               maxLines: 1,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: 4, color: Pa.text),
+              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: 4, color: Pa.text),
             ),
           ),
         ),
         const SizedBox(height: 6),
         Center(
-          child: Text(formatTime(context, widget.expiresAt), style: const TextStyle(color: Pa.muted)),
+          child: Text(formatTime(context, widget.expiresAt), style: TextStyle(color: Pa.muted)),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -899,14 +899,14 @@ Future<void> _phoneRdpSheet(BuildContext context, String name, String address, S
               decoration: BoxDecoration(color: Pa.well, borderRadius: BorderRadius.circular(Pa.radiusControl)),
               child: SelectableText(
                 address,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Pa.text, letterSpacing: 0.5),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Pa.text, letterSpacing: 0.5),
               ),
             ),
             const SizedBox(height: 12),
-            Text(l.rdpPhoneSteps, style: const TextStyle(color: Pa.text2, fontSize: 14, height: 1.4)),
+            Text(l.rdpPhoneSteps, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.4)),
             if (user.isNotEmpty) ...[
               const SizedBox(height: 8),
-              SelectableText(l.rdpPeerSignIn(user), style: const TextStyle(color: Pa.text, fontSize: 14, height: 1.4)),
+              SelectableText(l.rdpPeerSignIn(user), style: TextStyle(color: Pa.text, fontSize: 14, height: 1.4)),
             ],
             const SizedBox(height: 18),
             FilledButton.icon(

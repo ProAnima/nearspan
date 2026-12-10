@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
-/// Remembers the UI language (null = follow the system) and whether the
+/// Remembers the UI language (null = follow the system), the theme (mode and
+/// palette, ProAnima Brand's `theme.mode` and `theme.palette`) and whether the
 /// introduction tour is still owed, in a small file.
 class LocaleController extends ChangeNotifier {
   LocaleController(this._file);
@@ -28,6 +29,15 @@ class LocaleController extends ChangeNotifier {
   final File _file;
   Locale? locale;
 
+  /// The modes of `theme.mode`: as the system (the default), dark, light.
+  static const themeModes = ['system', 'dark', 'light'];
+
+  /// `theme.mode`.
+  String themeMode = 'system';
+
+  /// `theme.palette`: an id of Pa.palettes; the product default is Graphite.
+  String palette = 'graphite';
+
   /// The introduction tour (ui/tour.dart) was started and neither finished
   /// nor skipped: the next start shows it again. A device set up before the
   /// tour existed has no mark and is not shown it.
@@ -44,6 +54,10 @@ class LocaleController extends ChangeNotifier {
       tourDone = j['tour'] == 'done';
       final code = j['locale'];
       if (code is String && supported.contains(code)) locale = Locale(code);
+      final mode = j['theme.mode'];
+      if (mode is String && themeModes.contains(mode)) themeMode = mode;
+      final pal = j['theme.palette'];
+      if (pal is String && pal.isNotEmpty) palette = pal;
     } catch (_) {
       // First start or unreadable file: follow the system language.
     }
@@ -51,6 +65,20 @@ class LocaleController extends ChangeNotifier {
 
   Future<void> set(String? code) async {
     locale = code == null ? null : Locale(code);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setThemeMode(String mode) async {
+    if (!themeModes.contains(mode) || mode == themeMode) return;
+    themeMode = mode;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setPalette(String id) async {
+    if (id == palette) return;
+    palette = id;
     notifyListeners();
     await _save();
   }
@@ -82,6 +110,8 @@ class LocaleController extends ChangeNotifier {
       await _file.writeAsString(
         jsonEncode({
           'locale': locale?.languageCode,
+          'theme.mode': themeMode,
+          'theme.palette': palette,
           if (tourPending) 'tour': 'pending' else if (tourDone) 'tour': 'done',
         }),
       );

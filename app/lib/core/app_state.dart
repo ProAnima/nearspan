@@ -30,6 +30,10 @@ class AppState extends ChangeNotifier {
 
   CoreStatus? status;
   LocalSettings settings = const LocalSettings();
+
+  /// The core's settings have been read at least once: until then the app
+  /// does not know whether the statistics question was answered.
+  bool settingsLoaded = false;
   List<TrafficRecord> connections = const [];
   List<RouteEvent> events = const [];
   MeshInfo mesh = const MeshInfo.empty();
@@ -153,7 +157,10 @@ class AppState extends ChangeNotifier {
             connections = tr.connections.reversed.toList();
             events = tr.events.reversed.toList();
           }),
-          part(() async => settings = await core.settings()),
+          part(() async {
+            settings = await core.settings();
+            settingsLoaded = true;
+          }),
           part(() async => mesh = await core.devices()),
           part(() async => enrollment = await core.enrollment()),
           part(() async => rdp = await core.rdp(user: windowsAccount)),
@@ -418,8 +425,10 @@ class AppState extends ChangeNotifier {
     settings = await core.updateSettings(settings.copyWith(updateChannel: beta ? 'beta' : ''));
   });
 
+  /// The statistics switch, and the answer to the question the app asks
+  /// once: either way the person has now been asked.
   Future<void> setShareStats(bool on) => _run(() async {
-    settings = await core.updateSettings(settings.copyWith(noStats: !on));
+    settings = await core.updateSettings(settings.copyWith(noStats: !on, statsAsked: true));
   });
 
   /// Route reports to the relay; off also erases the ones not yet sent.

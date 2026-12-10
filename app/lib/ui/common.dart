@@ -43,12 +43,21 @@ class BrandMark extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/brand/mark.png',
-    width: size,
-    height: size,
-    filterQuality: FilterQuality.high,
-    semanticLabel: 'Nearspan',
+  // The mark is a dark tile: on a dark surface a thin line keeps its edge.
+  Widget build(BuildContext context) => Container(
+    foregroundDecoration: Pa.dark
+        ? BoxDecoration(
+            borderRadius: BorderRadius.circular(size * 0.24),
+            border: Border.all(color: Pa.lineStrong),
+          )
+        : null,
+    child: Image.asset(
+      'assets/brand/mark.png',
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.high,
+      semanticLabel: 'Nearspan',
+    ),
   );
 }
 
@@ -187,7 +196,7 @@ class PageHeader extends StatelessWidget {
         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
         if (subtitle != null) ...[
           const SizedBox(height: 2),
-          Text(subtitle!, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+          Text(subtitle!, style: TextStyle(color: Pa.text2, fontSize: 14)),
         ],
       ],
     );
@@ -296,7 +305,7 @@ class RoutePicker extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(Icons.expand_more_rounded, size: 18, color: Pa.muted),
+            Icon(Icons.expand_more_rounded, size: 18, color: Pa.muted),
           ],
         ),
       ),
@@ -411,7 +420,7 @@ class NoticeRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(text, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+              child: Text(text, style: TextStyle(color: Pa.text2, fontSize: 14)),
             ),
           ),
         ],
@@ -446,7 +455,7 @@ class CoreUnavailable extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.power_off_rounded, color: Pa.critical),
+          Icon(Icons.power_off_rounded, color: Pa.critical),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -454,10 +463,10 @@ class CoreUnavailable extends StatelessWidget {
               children: [
                 Text(
                   l.coreNotRunningTitle,
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: Pa.critical),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: Pa.critical),
                 ),
                 const SizedBox(height: 4),
-                Text(l.coreNotRunningBody, style: const TextStyle(color: Pa.text2)),
+                Text(l.coreNotRunningBody, style: TextStyle(color: Pa.text2)),
               ],
             ),
           ),

@@ -257,6 +257,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get setFromRelay => 'सर्वर से';
 
   @override
+  String get setMine => 'मेरा सेट';
+
+  @override
   String get setCopy => 'मेरे सेट में कॉपी करें';
 
   @override
@@ -493,6 +496,24 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get languageSystem => 'सिस्टम के अनुसार';
+
+  @override
+  String get settingsAppearance => 'रूप-रंग';
+
+  @override
+  String get themeModeLabel => 'थीम';
+
+  @override
+  String get themeSystem => 'सिस्टम के अनुसार';
+
+  @override
+  String get themeDark => 'डार्क';
+
+  @override
+  String get themeLight => 'लाइट';
+
+  @override
+  String get paletteLabel => 'पैलेट';
 
   @override
   String get killSwitch => 'किल स्विच';
@@ -1001,11 +1022,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get updateBetaBody => 'नए संस्करण सबसे पहले पाएँ';
 
   @override
-  String get shareStats => 'अनाम आँकड़े';
+  String get shareStats => 'उपयोग के आंकड़े भेजें';
 
   @override
   String get shareStatsBody =>
-      'सिर्फ़ एक रैंडम इंस्टॉल ID, संस्करण और सिस्टम — पते या आपकी गतिविधि कभी नहीं';
+      'संस्करण, सिस्टम, लॉन्च और सत्र की अवधि। फ़ाइलें, नाम और पते नहीं।';
 
   @override
   String get serverReports => 'सर्वर को कनेक्शन की स्थिति भेजें';
@@ -1013,6 +1034,26 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get serverReportsBody =>
       'हर 15 मिनट में डिवाइस Relay सर्वर को बताता है कि कौन-से रूट जवाब दे रहे हैं और कितनी तेज़ी से। साइटों के पते, ट्रैफ़िक की मात्रा और आपके अपने रूट के पते नहीं भेजे जाते।';
+
+  @override
+  String get consentTitle => 'क्या आप Nearspan को बेहतर बनाने में मदद करेंगे?';
+
+  @override
+  String get consentBody =>
+      'Nearspan स्टूडियो को गुमनाम आंकड़े भेज सकता है: संस्करण, सिस्टम, लॉन्च और सत्र की अवधि। फ़ाइलें, नाम और पते कभी नहीं भेजे जाते। आप इसे सेटिंग्स में बदल सकते हैं।';
+
+  @override
+  String get consentUpdates =>
+      'अपडेट की जांच अलग से चलती है और संस्करण, सिस्टम और एक रैंडम इंस्टॉल नंबर भेजती है।';
+
+  @override
+  String get consentYes => 'आंकड़े भेजें';
+
+  @override
+  String get consentNo => 'न भेजें';
+
+  @override
+  String get settingsPrivacy => 'गोपनीयता';
 
   @override
   String get errInstallPermission =>
@@ -1028,6 +1069,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String routesDownGroup(int count) {
     return 'जवाब नहीं ($count): जवाब मिलते ही अपनी जगह लौटेंगे';
   }
+
+  @override
+  String routesShowAll(int count) {
+    return 'सभी रूट दिखाएँ ($count)';
+  }
+
+  @override
+  String get routesShowFewer => 'कम दिखाएँ';
 
   @override
   String get networkTitle => 'निजी नेटवर्क';
@@ -1330,7 +1379,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tourWelcomeBody =>
-      'एक मिनट का परिचय: VPN कैसे चालू करें, आपके डिवाइस कहाँ हैं और सेटिंग्स कहाँ हैं।';
+      'Nearspan आपके कंप्यूटर और फ़ोन को एक निजी नेटवर्क में जोड़ता है और आपका इंटरनेट आपके अपने सर्वर से भेजता है। कुछ मिनट में आप जान जाएँगे कि क्या कहाँ है।';
 
   @override
   String get tourStart => 'शुरू करें';
@@ -1346,21 +1395,49 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tourConnectBody =>
-      'यह बटन VPN को चालू और बंद करता है। इसका रंग और नीचे की पंक्ति बताती है कि क्या हो रहा है: सुरक्षित, कनेक्ट हो रहा है या कनेक्शन नहीं है।';
-
-  @override
-  String get tourSectionsTitle => 'डिवाइस, अपवाद और लॉग';
-
-  @override
-  String get tourSectionsBody =>
-      '“डिवाइस” में आपके नेटवर्क के कंप्यूटर और फ़ोन हैं। “अपवाद” तय करते हैं कि क्या सीधे जाए और क्या VPN से। “लॉग” कनेक्शन और हर एक का रास्ता दिखाता है।';
+      'एक ही बटन सुरक्षा चालू और बंद करता है। इसके चारों ओर का घेरा और नीचे की पंक्ति बताती है कि क्या हो रहा है।';
 
   @override
   String get tourSettingsTitle => 'सेटिंग्स';
 
   @override
-  String get tourSettingsBody =>
-      'भाषा, अपने-आप कनेक्ट होना, आपके अपने रूट, निजी नेटवर्क और अपडेट। यह परिचय यहाँ से दोबारा देखा जा सकता है।';
+  String get tourSettingsBody => 'वह सब जो कभी-कभार बदला जाता है।';
+
+  @override
+  String get tourConnectPoints =>
+      'हरा घेरा: सुरक्षित, ट्रैफ़िक मुख्य रूट से जा रहा है\nपीला: मुख्य रूट जवाब नहीं दे रहा, बैकअप रूट काम कर रहा है\nनीला, घूमते चाप के साथ: कनेक्ट हो रहा है';
+
+  @override
+  String get tourRoutesBody =>
+      'आपके सर्वर तक कई रास्ते जाते हैं। Nearspan उन्हें जाँचता है और मौजूदा रास्ता जवाब देना बंद करे तो अपने-आप अगले पर चला जाता है।';
+
+  @override
+  String get tourRoutesPoints =>
+      'क्रम बदलने के लिए नंबर खींचें\nरूट के मेनू से उसे पिन करें\nअपने प्रॉक्सी और सदस्यताएँ सेटिंग्स में जोड़ें';
+
+  @override
+  String get tourDevicesBody =>
+      'आपके कंप्यूटर और फ़ोन एक निजी नेटवर्क में, चाहे वे कहीं भी हों।';
+
+  @override
+  String get tourDevicesPoints =>
+      'हर एक का अपना पता और रास्ता: सीधा या सर्वर से होकर\nएक क्लिक में Windows रिमोट डेस्कटॉप\nडिवाइस ज़्यादा हों तो फ़ोल्डर और खोज';
+
+  @override
+  String get tourExceptionsBody =>
+      'यहाँ तय होता है कि क्या VPN से बाहर जाएगा। बाकी सब अपने-आप सुरक्षित रहता है।';
+
+  @override
+  String get tourExceptionsPoints =>
+      'साइट, IP या ऐप चिपकाएँ: प्रकार अपने-आप पहचाना जाता है\nतीन क्रियाएँ: सीधा, VPN से, या ब्लॉक\nनियम सेट, आपके अपने और सर्वर के, एक स्विच से चालू होते हैं';
+
+  @override
+  String get tourActivityBody =>
+      'कौन-सा ऐप कहाँ जाता है, किस रास्ते से और क्यों। रिकॉर्ड 24 घंटे रखे जाते हैं और केवल इसी डिवाइस पर।';
+
+  @override
+  String get tourSettingsPoints =>
+      'भाषा, थीम और पैलेट\nआपके अपने रूट: लिंक, सदस्यता या QR कोड\nअपडेट, निजी नेटवर्क और यह परिचय दोबारा';
 
   @override
   String get tourDoneTitle => 'अब शुरू कर सकते हैं';
@@ -1380,7 +1457,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tourAgainBody =>
-      'मुख्य बातों की छोटी झलक: कनेक्शन, सेक्शन और सेटिंग्स। लगभग एक मिनट लगता है।';
+      'हर हिस्से का परिचय: कनेक्शन, रूट, डिवाइस, अपवाद, लॉग और सेटिंग्स। इसमें कुछ मिनट लगते हैं।';
 
   @override
   String get tourAgain => 'परिचय दोबारा देखें';
@@ -1403,6 +1480,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get aboutLicence => 'लाइसेंस';
+
+  @override
+  String get licenceCopy => 'टेक्स्ट कॉपी करें';
 
   @override
   String get aboutLicences => 'तृतीय-पक्ष लाइसेंस';

@@ -108,7 +108,7 @@ class _NetworkSetupState extends State<NetworkSetup> {
             'tailscale' => l.networkTailscaleBody,
             _ => l.networkNoneBody,
           },
-          style: const TextStyle(color: Pa.text2, fontSize: 14, height: 1.35),
+          style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.35),
         ),
         if (_kind == 'headscale') ...[
           const SizedBox(height: 12),
@@ -126,7 +126,7 @@ class _NetworkSetupState extends State<NetworkSetup> {
         ],
         if (_error != null) ...[
           const SizedBox(height: 10),
-          Text(_error!, style: const TextStyle(color: Pa.critical, fontSize: 13)),
+          Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
         ],
         const SizedBox(height: 14),
         Wrap(

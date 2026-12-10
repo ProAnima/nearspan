@@ -1,7 +1,7 @@
 // Copied unchanged from ProAnima Brand, dist/flutter/proanima_tokens.dart
 // (https://github.com/ProAnima/proanima-brand). Not edited in this repository:
 // a colour changes in the brand first, then the file is copied again.
-// ProAnima Brand 2.7.0 — generated. Do not edit.
+// ProAnima Brand 2.12.1 — generated. Do not edit.
 import 'package:flutter/animation.dart';
 
 class ProAnimaDark {
@@ -166,6 +166,10 @@ class ProAnimaStandard {
   static const settingCrashReports = 'crash_reports';
   static const settingServerReports = 'server_reports';
   static const settingInstallId = 'install_id';
+  static const settingNotifications = 'notifications';
+  static const settingSoundSignals = 'sound.signals';
+  static const settingSoundEffects = 'sound.effects';
+  static const settingHaptics = 'haptics';
   static const eventLaunch = 'launch';
   static const eventSession = 'session';
   static const eventUpdated = 'updated';
@@ -212,7 +216,7 @@ class ProAnimaStandard {
     'settings.data.export': {'ru': 'Выгрузить мои данные', 'en': 'Export my data'},
     'settings.data.delete': {'ru': 'Удалить мои данные', 'en': 'Delete my data'},
     'settings.data.reset': {'ru': 'Сбросить настройки', 'en': 'Reset settings'},
-    'consent.title': {'ru': 'Помочь улучшить {product}?', 'en': 'Help improve {product}?'},
+    'consent.title': {'ru': 'Помочь улучшить приложение {product}?', 'en': 'Help improve {product}?'},
     'consent.body': {'ru': '{product} может отправлять в студию обезличенную статистику: версию, систему, запуски и длительность сеансов. Файлы, имена и адреса не отправляются. Решение можно изменить в настройках.', 'en': '{product} can send anonymous statistics to the studio: version, system, launches and session length. Files, names and addresses are never sent. You can change this in settings.'},
     'consent.updates': {'ru': 'Проверка обновлений работает отдельно и передаёт версию, систему и случайный номер установки.', 'en': 'Update checks work separately and send the version, the system and a random install number.'},
     'consent.yes': {'ru': 'Отправлять статистику', 'en': 'Send statistics'},
@@ -232,7 +236,7 @@ class ProAnimaStandard {
     'feedback.send': {'ru': 'Отправить', 'en': 'Send'},
     'feedback.sent': {'ru': 'Сообщение отправлено. Номер обращения: {id}.', 'en': 'Message sent. Reference: {id}.'},
     'feedback.failed': {'ru': 'Не удалось отправить. Текст сохранён, попробуйте ещё раз.', 'en': 'Could not send. Your text is saved, try again.'},
-    'crash.title': {'ru': '{product} закрылся из-за ошибки', 'en': '{product} closed because of an error'},
+    'crash.title': {'ru': 'Приложение {product} закрылось из-за ошибки', 'en': '{product} closed because of an error'},
     'crash.body': {'ru': 'Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.', 'en': 'A report helps fix it. You can see what is in it before sending.'},
     'crash.show': {'ru': 'Показать отчёт', 'en': 'Show the report'},
     'crash.send': {'ru': 'Отправить отчёт', 'en': 'Send the report'},
@@ -264,6 +268,10 @@ class ProAnimaStandard {
     'settings.statistics.enabled.label': {'ru': 'Отправлять статистику использования', 'en': 'Send usage statistics'},
     'settings.crash_reports.label': {'ru': 'Отчёты об ошибках', 'en': 'Crash reports'},
     'settings.server_reports.label': {'ru': 'Сообщать серверу о работе подключения', 'en': 'Send connection health to the server'},
+    'settings.notifications.label': {'ru': 'Уведомления', 'en': 'Notifications'},
+    'settings.sound.signals.label': {'ru': 'Звуковые сигналы', 'en': 'Sound signals'},
+    'settings.sound.effects.label': {'ru': 'Звуки интерфейса', 'en': 'Interface sounds'},
+    'settings.haptics.label': {'ru': 'Вибрация', 'en': 'Haptics'},
     'licence.state.none': {'ru': 'Без лицензии', 'en': 'No licence'},
     'licence.state.trial': {'ru': 'Пробный период', 'en': 'Trial'},
     'licence.state.active': {'ru': 'Активна', 'en': 'Active'},

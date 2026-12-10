@@ -81,6 +81,11 @@ class FlutterWindow : public Win32Window {
   std::string pending_link_;
   bool links_ready_ = false;
   bool start_hidden_ = false;
+
+  // The title bar's mode as the app chose it: -1 not yet (the system's), 0
+  // light, 1 dark.
+  int frame_dark_ = -1;
+  void ApplyFrame();
   bool reported_visible_ = true;
   bool tray_added_ = false;
   std::wstring tray_state_;

@@ -280,7 +280,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _language(AppLocalizations l) => [
     Text(l.welcomeTitle, style: _title),
     const SizedBox(height: 6),
-    Text(l.welcomeBody, style: const TextStyle(color: Pa.text2)),
+    Text(l.welcomeBody, style: TextStyle(color: Pa.text2)),
     const SizedBox(height: 20),
     GridView(
       // Three in a row; two when a large font leaves no room for three. A
@@ -309,7 +309,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _choose(AppLocalizations l) => [
     Text(l.chooseTitle, style: _title),
     const SizedBox(height: 6),
-    Text(l.chooseBody, style: const TextStyle(color: Pa.text2)),
+    Text(l.chooseBody, style: TextStyle(color: Pa.text2)),
     const SizedBox(height: 18),
     for (final (way, icon, title, body) in [
       ('code', Icons.qr_code_2_rounded, l.chooseRelay, l.chooseRelayBody),
@@ -349,7 +349,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _serverStep(AppLocalizations l) => [
     Text(l.serverTitle, style: _title),
     const SizedBox(height: 6),
-    Text(l.serverBody, style: const TextStyle(color: Pa.text2)),
+    Text(l.serverBody, style: TextStyle(color: Pa.text2)),
     const SizedBox(height: 18),
     TextField(
       controller: _link,
@@ -361,7 +361,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     if (_error != null) ...[
       const SizedBox(height: 10),
-      Text(_error!, style: const TextStyle(color: Pa.critical, fontSize: 13)),
+      Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
     ],
     const SizedBox(height: 20),
     _backRow(l, action: l.serverAdd, onAction: widget.state.busy ? null : _addServer),
@@ -370,7 +370,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _networkStep(AppLocalizations l) => [
     Text(l.networkTitle, style: _title),
     const SizedBox(height: 6),
-    Text(l.networkBody, style: const TextStyle(color: Pa.text2)),
+    Text(l.networkBody, style: TextStyle(color: Pa.text2)),
     const SizedBox(height: 18),
     NetworkSetup(state: widget.state, allowNone: false, onJoined: () => setState(() => _step = 4)),
     const SizedBox(height: 16),
@@ -383,7 +383,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _enrollStep(AppLocalizations l) => [
     Text(l.enrollTitle, style: _title),
     const SizedBox(height: 6),
-    Text(l.enrollBody, style: const TextStyle(color: Pa.text2)),
+    Text(l.enrollBody, style: TextStyle(color: Pa.text2)),
     const SizedBox(height: 20),
     // Both are required; a link or "KEY@server" pasted into either fills
     // both. Long enough for a link with all its ingress addresses.
@@ -424,7 +424,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     if (_error != null) ...[
       const SizedBox(height: 10),
-      Text(_error!, style: const TextStyle(color: Pa.critical, fontSize: 13)),
+      Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
     ],
     const SizedBox(height: 20),
     Row(
@@ -451,7 +451,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           border: Border.all(color: Pa.success, width: 3),
           boxShadow: [BoxShadow(color: Pa.success.withValues(alpha: 0.18), blurRadius: 40)],
         ),
-        child: const Icon(Icons.check_rounded, color: Pa.success, size: 36),
+        child: Icon(Icons.check_rounded, color: Pa.success, size: 36),
       ),
     ),
     const SizedBox(height: 14),
@@ -464,7 +464,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     Text(
       l.doneBody,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: Pa.text2),
+      style: TextStyle(color: Pa.text2),
     ),
     const SizedBox(height: 24),
     // Back to the app, nothing else: the VPN stays as it was (connecting is
@@ -492,7 +492,7 @@ class _WayTile extends StatelessWidget {
     color: Pa.well,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: Pa.lineStrong),
+      side: BorderSide(color: Pa.lineStrong),
     ),
     child: InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -514,11 +514,11 @@ class _WayTile extends StatelessWidget {
                 children: [
                   Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
-                  Text(body, style: const TextStyle(color: Pa.text2, fontSize: 13, height: 1.3)),
+                  Text(body, style: TextStyle(color: Pa.text2, fontSize: 13, height: 1.3)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Pa.muted),
+            Icon(Icons.chevron_right_rounded, color: Pa.muted),
           ],
         ),
       ),

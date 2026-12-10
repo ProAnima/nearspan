@@ -464,6 +464,10 @@ type LocalSettings struct {
 	UpdateChannel string `json:"update_channel,omitempty"`
 	// NoStats turns off the anonymous usage statistics sent to the hub.
 	NoStats bool `json:"no_stats,omitempty"`
+	// StatsAsked is set once the person answered the statistics question
+	// (ProAnima Brand rule stat-consent): until then nothing is sent, and
+	// the app asks. See StatsOn.
+	StatsAsked bool `json:"stats_asked,omitempty"`
 	// ServerReports sends route reports to the relay that issued the config
 	// (ProAnima Brand shared setting "server_reports", on by default): nil
 	// means on. See ServerReportsOn.
@@ -510,6 +514,12 @@ func (l LocalSettings) Clone() LocalSettings {
 		l.ServerReports = &on
 	}
 	return l
+}
+
+// StatsOn reports whether usage statistics may go to ProAnima Hub: only
+// after the person was asked and agreed (statistics are off by default).
+func (l LocalSettings) StatsOn() bool {
+	return l.StatsAsked && !l.NoStats
 }
 
 // ServerReportsOn reports whether route reports may go to the relay (the

@@ -121,7 +121,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
                 Text(l.setImportConfirmBody),
                 const SizedBox(height: 8),
                 for (final u in updated)
-                  Text('• ${u.name}  (${u.file})', style: const TextStyle(color: Pa.text2, fontSize: 14)),
+                  Text('• ${u.name}  (${u.file})', style: TextStyle(color: Pa.text2, fontSize: 14)),
               ],
             ),
           ),
@@ -167,7 +167,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
                           ),
                           TextSpan(
                             text: ' — ${setErrorText(l, s.code, entry: s.entry)}',
-                            style: const TextStyle(color: Pa.text2),
+                            style: TextStyle(color: Pa.text2),
                           ),
                         ],
                       ),
@@ -262,25 +262,38 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
     final candidates = state.status?.allRoutes ?? const <RouteInfo>[];
     final pickable = (state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1;
 
+    // A grid of equal columns; the cards of a row share their height, so the
+    // switches, the lines and the actions of a row line up.
     Widget cards(List<RuleSetInfo> list) => LayoutBuilder(
       builder: (context, c) {
-        final width = (280 * textScaleOf(context)).clamp(0.0, c.maxWidth);
-        return Wrap(
-          spacing: 14,
-          runSpacing: 14,
+        const gap = 14.0;
+        final min = 340 * textScaleOf(context);
+        final columns = ((c.maxWidth + gap) / (min + gap)).floor().clamp(1, 4);
+        Widget card(RuleSetInfo s) => _SetCard(
+          set: s,
+          state: state,
+          routes: pickable ? candidates : const [],
+          onEdit: () => showRuleSetEditor(context, state, set: s),
+          onDelete: () => _delete(s),
+          onCopy: () => _copy(s),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final s in list)
-              SizedBox(
-                width: width,
-                child: _SetCard(
-                  set: s,
-                  state: state,
-                  routes: pickable ? candidates : const [],
-                  onEdit: () => showRuleSetEditor(context, state, set: s),
-                  onDelete: () => _delete(s),
-                  onCopy: () => _copy(s),
+            for (var i = 0; i < list.length; i += columns) ...[
+              if (i > 0) const SizedBox(height: gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = i; j < i + columns; j++) ...[
+                      if (j > i) const SizedBox(width: gap),
+                      Expanded(child: j < list.length ? card(list[j]) : const SizedBox()),
+                    ],
+                  ],
                 ),
               ),
+            ],
           ],
         );
       },
@@ -302,7 +315,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.setsEmpty, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+                Text(l.setsEmpty, style: TextStyle(color: Pa.text2, fontSize: 14)),
                 const SizedBox(height: 14),
                 Wrap(spacing: 8, runSpacing: 8, children: [newButton, importButton]),
               ],
@@ -324,8 +337,10 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
   }
 }
 
-/// One set: its name, action and size, its route (a "through the VPN" set,
-/// when there is a route to pick), its switch; edit and delete for an own
+/// One set, laid out the same way for every set: the action's mark, the
+/// name (two lines at most) with its action and size, the switch; below a
+/// line, where the set comes from, its route (a "through the VPN" set, when
+/// there is a route to pick) and its actions: edit and delete for an own
 /// set, "copy to my sets" for the relay's.
 class _SetCard extends StatelessWidget {
   const _SetCard({
@@ -343,75 +358,111 @@ class _SetCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onCopy;
 
+  static IconData actionIcon(RuleAction a) => switch (a) {
+    RuleAction.direct => Icons.north_east_rounded,
+    RuleAction.proxy => Icons.shield_outlined,
+    RuleAction.block => Icons.block_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final s = set;
     final busy = state.busy;
+    final picker = s.action == RuleAction.proxy && routes.isNotEmpty
+        ? RoutePicker(
+            routes: routes,
+            value: routes.any((r) => r.id == s.route) ? s.route : '',
+            onChanged: busy ? null : (v) => state.setRuleSetRoute(s.id, v),
+          )
+        : null;
+    final stacked = textScaleOf(context) > 1.3 || layoutWidth(context) < 600;
+    final look = actionStyle(l, s.action);
+    final on = s.enabled;
+    Widget action(IconData icon, String tip, VoidCallback onTap) => IconButton(
+      tooltip: tip,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 18, color: Pa.text2),
+      onPressed: busy ? null : onTap,
+    );
     return PaCard(
-      padding: const EdgeInsets.fromLTRB(18, 14, 8, 10),
-      color: s.enabled ? Pa.accentSurface : Pa.card,
-      borderColor: s.enabled ? Pa.accentBorder : Pa.line,
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 6),
+      borderColor: on ? look.fg.withValues(alpha: 0.45) : Pa.line,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              AnimatedContainer(
+                duration: Pa.motion,
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: on ? look.bg : Pa.well,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(actionIcon(s.action), size: 20, color: on ? look.fg : Pa.off),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
                     Text(
-                      '${actionStyle(l, s.action).label} · ${l.presetCount(s.count)}',
-                      style: const TextStyle(color: Pa.muted, fontSize: 13),
+                      s.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: on ? Pa.text : Pa.text2),
                     ),
-                    if (!s.own) ...[const SizedBox(height: 6), Pill(l.setFromRelay, fg: Pa.text2, bg: Pa.well)],
+                    const SizedBox(height: 3),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: look.label,
+                            style: TextStyle(color: on ? look.fg : Pa.text2, fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: ' · ${l.presetCount(s.count)}'),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Pa.muted, fontSize: 13),
+                    ),
                   ],
                 ),
               ),
-              Switch(value: s.enabled, onChanged: busy ? null : (v) => state.setRuleSet(s.id, v)),
+              const SizedBox(width: 6),
+              Switch(value: on, onChanged: busy ? null : (v) => state.setRuleSet(s.id, v)),
             ],
           ),
-          if (s.action == RuleAction.proxy && routes.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: RoutePicker(
-                routes: routes,
-                value: routes.any((r) => r.id == s.route) ? s.route : '',
-                onChanged: busy ? null : (v) => state.setRuleSetRoute(s.id, v),
-              ),
-            ),
-          ],
+          const Spacer(),
+          const SizedBox(height: 10),
+          Divider(height: 1, color: Pa.line),
           const SizedBox(height: 4),
-          Wrap(
-            spacing: 0,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: s.own
-                ? [
-                    IconButton(
-                      tooltip: l.setEditTitle,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.edit_outlined, size: 18, color: Pa.text2),
-                      onPressed: busy ? null : onEdit,
-                    ),
-                    IconButton(
-                      tooltip: l.setDelete,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Pa.text2),
-                      onPressed: busy ? null : onDelete,
-                    ),
-                  ]
-                : [
-                    TextButton.icon(
-                      onPressed: busy ? null : onCopy,
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: Text(l.setCopy),
-                    ),
-                  ],
+          // On a phone or with a large font the route takes a line of its own.
+          if (picker != null && stacked) ...[const SizedBox(height: 6), picker, const SizedBox(height: 2)],
+          Row(
+            children: [
+              Icon(s.own ? Icons.person_outline_rounded : Icons.dns_outlined, size: 16, color: Pa.muted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  s.own ? l.setMine : l.setFromRelay,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Pa.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (picker != null && !stacked)
+                ConstrainedBox(constraints: BoxConstraints(maxWidth: 200 * textScaleOf(context)), child: picker),
+              if (s.own) ...[
+                action(Icons.edit_outlined, l.setEditTitle, onEdit),
+                action(Icons.delete_outline_rounded, l.setDelete, onDelete),
+              ] else
+                action(Icons.library_add_outlined, l.setCopy, onCopy),
+            ],
           ),
         ],
       ),
@@ -569,7 +620,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
               decoration: InputDecoration(labelText: l.setName, errorText: nameProblem, counterText: ''),
             ),
             const SizedBox(height: 14),
-            Text(l.setAction, style: const TextStyle(color: Pa.text2, fontSize: 13)),
+            Text(l.setAction, style: TextStyle(color: Pa.text2, fontSize: 13)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 12,
@@ -584,7 +635,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                       foregroundColor: Pa.text2,
                       selectedBackgroundColor: actionStyle(l, _action).bg,
                       selectedForegroundColor: actionStyle(l, _action).fg,
-                      side: const BorderSide(color: Pa.lineStrong),
+                      side: BorderSide(color: Pa.lineStrong),
                     ),
                     segments: [
                       for (final a in RuleAction.values) ButtonSegment(value: a, label: Text(actionStyle(l, a).label)),
@@ -631,14 +682,14 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
             Text(
               l.setCount(lines.count),
               key: const Key('set-count'),
-              style: const TextStyle(color: Pa.text2, fontSize: 13),
+              style: TextStyle(color: Pa.text2, fontSize: 13),
             ),
             if (shownProblem != null) ...[
               const SizedBox(height: 6),
               Text(
                 shownProblem,
                 key: const Key('set-problem'),
-                style: const TextStyle(color: Pa.critical, fontSize: 13),
+                style: TextStyle(color: Pa.critical, fontSize: 13),
               ),
             ],
             if (_error != null) ...[
@@ -646,7 +697,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
               Text(
                 _error!,
                 key: const Key('set-error'),
-                style: const TextStyle(color: Pa.critical, fontSize: 13),
+                style: TextStyle(color: Pa.critical, fontSize: 13),
               ),
             ],
           ],

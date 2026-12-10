@@ -139,7 +139,7 @@ func Run(ctx context.Context, o Options) error {
 			Hub: update.HubURL, Project: update.Project, Version: version.Version,
 			Target: update.Target(), Arch: update.Arch(),
 			InstallID: func() string { return installID }, Channel: channel,
-			Enabled:          func() bool { return !settings().NoStats },
+			Enabled:          func() bool { return settings().StatsOn() },
 			JustUpdatedEvent: updated,
 		}
 		go stats.Run(bg)

@@ -112,7 +112,7 @@ class AboutCard extends StatelessWidget {
                   children: [
                     const Text(appName, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    const Text(appEndorsement, style: TextStyle(color: Pa.text2, fontSize: 13)),
+                    Text(appEndorsement, style: TextStyle(color: Pa.text2, fontSize: 13)),
                   ],
                 ),
               ),
@@ -122,12 +122,12 @@ class AboutCard extends StatelessWidget {
           Text(
             l.version(appVersionLabel(channel: channel)),
             key: const Key('about-version'),
-            style: const TextStyle(color: Pa.text, fontSize: 14),
+            style: TextStyle(color: Pa.text, fontSize: 14),
           ),
           const SizedBox(height: 4),
-          const Text(appCopyright, style: TextStyle(color: Pa.text2, fontSize: 13)),
+          Text(appCopyright, style: TextStyle(color: Pa.text2, fontSize: 13)),
           const SizedBox(height: 10),
-          Text(l.aboutFree, style: const TextStyle(color: Pa.text2, fontSize: 13, height: 1.35)),
+          Text(l.aboutFree, style: TextStyle(color: Pa.text2, fontSize: 13, height: 1.35)),
           const SizedBox(height: 14),
           Wrap(
             spacing: 10,
@@ -189,7 +189,7 @@ class _LicencesPageState extends State<LicencesPage> {
         future: _set,
         builder: (context, snap) {
           if (snap.hasError) {
-            return Center(child: Text('${snap.error}', style: const TextStyle(color: Pa.critical)));
+            return Center(child: Text('${snap.error}', style: TextStyle(color: Pa.critical)));
           }
           final set = snap.data;
           if (set == null) return const Center(child: CircularProgressIndicator());
@@ -197,31 +197,43 @@ class _LicencesPageState extends State<LicencesPage> {
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
             child: Text(
               text,
-              style: const TextStyle(color: Pa.muted, fontSize: 13, fontWeight: FontWeight.w600),
+              style: TextStyle(color: Pa.muted, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           );
           Widget row(LicenceItem item) => ListTile(
             dense: true,
-            title: Text(item.name, style: const TextStyle(color: Pa.text, fontSize: 14)),
+            title: Text(item.name, style: TextStyle(color: Pa.text, fontSize: 14)),
             subtitle: item.version.isEmpty && !item.vendored
                 ? null
                 : Text(
                     [if (item.version.isNotEmpty) item.version, if (item.vendored) l.licencesVendored].join(' · '),
-                    style: const TextStyle(color: Pa.muted, fontSize: 12),
+                    style: TextStyle(color: Pa.muted, fontSize: 12),
                   ),
-            trailing: const Icon(Icons.chevron_right_rounded, color: Pa.muted, size: 20),
+            trailing: Icon(Icons.chevron_right_rounded, color: Pa.muted, size: 20),
             onTap: () => Navigator.of(
               context,
             ).push(MaterialPageRoute<void>(builder: (_) => LicenceTextPage(item: item))),
           );
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 24),
-            children: [
-              header(l.licencesCore),
-              for (final item in set.core) row(item),
-              header(l.licencesApp),
-              for (final item in set.app) row(item),
-            ],
+          return Scrollbar(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header(l.licencesCore),
+                        for (final item in set.core) row(item),
+                        header(l.licencesApp),
+                        for (final item in set.app) row(item),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -256,18 +268,130 @@ class _LicenceTextPageState extends State<LicenceTextPage> {
           body: item == null
               ? Center(
                   child: snap.hasError
-                      ? Text('${snap.error}', style: const TextStyle(color: Pa.critical))
+                      ? Text('${snap.error}', style: TextStyle(color: Pa.critical))
                       : const CircularProgressIndicator(),
                 )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  child: SelectableText(
-                    item.text,
-                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Pa.text2, height: 1.35),
-                  ),
-                ),
+              : _LicenceReader(item: item),
         );
       },
+    );
+  }
+}
+
+/// One block of a licence as [reflowLicence] reads it.
+enum LicenceBlockKind { heading, paragraph, preformatted }
+
+typedef LicenceBlock = ({LicenceBlockKind kind, String text});
+
+/// Licence texts come hard-wrapped at about 72 columns, for a terminal. For
+/// reading they are reflowed: the lines of a paragraph join, a short line on
+/// its own (a centred title, "0. Definitions.", "TERMS AND CONDITIONS") is a
+/// heading, and an indented block (a notice to copy, a code sample) keeps its
+/// lines.
+List<LicenceBlock> reflowLicence(String text) {
+  final blocks = <LicenceBlock>[];
+  final chunks = text.replaceAll('\r\n', '\n').split(RegExp(r'\n[ \t]*\n'));
+  final numbered = RegExp(r'^\d{1,2}\.\s+\S.{0,60}\.$');
+  for (final chunk in chunks) {
+    final lines = chunk.split('\n').where((l) => l.trim().isNotEmpty).toList();
+    if (lines.isEmpty) continue;
+    final indents = [for (final l in lines) l.length - l.trimLeft().length];
+    final minIndent = indents.reduce((a, b) => a < b ? a : b);
+    final joined = lines.map((l) => l.trim()).join(' ').replaceAll(RegExp(r'\s+'), ' ');
+    final letters = joined.replaceAll(RegExp(r'[^A-Za-z]'), '');
+    final caps = letters.length > 3 && letters == letters.toUpperCase();
+    // A short line standing alone that does not end like a sentence: "MIT
+    // License", "Preamble". A copyright line is not a title.
+    final title =
+        joined.length <= 50 && !RegExp(r'[.,;:]$').hasMatch(joined) && !joined.toLowerCase().startsWith('copyright');
+    if (lines.length == 1 && joined.length <= 72 && (minIndent >= 8 || caps || title || numbered.hasMatch(joined))) {
+      blocks.add((kind: LicenceBlockKind.heading, text: joined));
+    } else if (minIndent >= 8 && lines.every((l) => l.trim().length <= 60)) {
+      // A centred title with lines under it (the GPL's name and version).
+      blocks.add((kind: LicenceBlockKind.heading, text: lines.first.trim()));
+      blocks.add((kind: LicenceBlockKind.paragraph, text: lines.skip(1).map((l) => l.trim()).join(' ')));
+    } else if (lines.length > 1 && minIndent >= 4 && lines.every((l) => l.trim().length < 70)) {
+      blocks.add((kind: LicenceBlockKind.preformatted, text: lines.map((l) => l.substring(minIndent)).join('\n')));
+    } else {
+      blocks.add((kind: LicenceBlockKind.paragraph, text: joined));
+    }
+  }
+  return blocks;
+}
+
+/// A licence to read: its name and a copy button on top, then the text in
+/// paragraphs of a comfortable measure.
+class _LicenceReader extends StatelessWidget {
+  const _LicenceReader({required this.item});
+  final LicenceItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final blocks = reflowLicence(item.text);
+    final body = TextStyle(color: Pa.text, fontSize: 15, height: 1.6);
+    return Scrollbar(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SelectionArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [item.name, if (item.version.isNotEmpty) item.version].join(' · '),
+                          style: TextStyle(color: Pa.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: item.text));
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.copied)));
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: Text(l.licenceCopy),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (final b in blocks)
+                    switch (b.kind) {
+                      LicenceBlockKind.heading => Padding(
+                        padding: const EdgeInsets.only(top: 18, bottom: 6),
+                        child: Text(
+                          b.text,
+                          style: TextStyle(color: Pa.text, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
+                        ),
+                      ),
+                      LicenceBlockKind.paragraph => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(b.text, style: body),
+                      ),
+                      LicenceBlockKind.preformatted => Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Pa.well,
+                          borderRadius: BorderRadius.circular(Pa.radiusControl),
+                          border: Border.all(color: Pa.line),
+                        ),
+                        child: Text(
+                          b.text,
+                          style: TextStyle(color: Pa.text2, fontSize: 13, height: 1.5, fontFamily: 'Consolas'),
+                        ),
+                      ),
+                    },
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

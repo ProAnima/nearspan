@@ -64,6 +64,8 @@ Map<String, dynamic> settingsJson() => {
     {'kind': 'domain', 'value': 'doubleclick.net', 'action': 'block'},
   ],
   'rule_sets': {'partner-sites': true},
+  // The statistics question was answered (the screens under test follow it).
+  'stats_asked': true,
   'pinned_route': '',
   'kill_switch': true,
   'auto_connect': true,

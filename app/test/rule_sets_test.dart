@@ -338,7 +338,8 @@ void main() {
     expect(find.text('From the relay'), findsNWidgets(2));
     expect(find.byTooltip('Edit set'), findsOneWidget);
     expect(find.byTooltip('Delete set'), findsOneWidget);
-    expect(find.text('Copy to my sets'), findsNWidgets(2));
+    expect(find.byTooltip('Copy to my sets'), findsNWidgets(2));
+    expect(find.text('My set'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

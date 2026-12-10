@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -11,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'activity_screen.dart';
 import 'common.dart';
+import 'consent.dart';
 import 'devices_screen.dart';
 import 'exceptions_screen.dart';
 import 'home_screen.dart';
@@ -123,6 +125,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         ),
       );
     }
+    // Statistics: asked once, as the last step of the first start (and once
+    // on a device set up before the question existed). Nothing is sent until
+    // the answer; the tour waits for it.
+    if (st != null && widget.state.settingsLoaded && !widget.state.settings.statsAsked) {
+      return Scaffold(body: SafeArea(child: StatsConsent(state: widget.state)));
+    }
     if (st != null && _tourOwed) {
       _tourOwed = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -219,7 +227,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       children: [
         // Under the tour the app is a picture: it takes no keys, and the
         // tour's dimmed layer takes the taps.
-        ExcludeFocus(excluding: _tourOpen, child: app),
+        // Ctrl+, opens Settings, as in every studio product (ProAnima Brand
+        // set-shortcut); Cmd+, where that is the convention.
+        ExcludeFocus(
+          excluding: _tourOpen,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.comma, control: true): () => setState(() => _index = 4),
+              const SingleActivator(LogicalKeyboardKey.comma, meta: true): () => setState(() => _index = 4),
+            },
+            child: Focus(autofocus: true, child: app),
+          ),
+        ),
         if (_tourOpen) TourOverlay(key: ValueKey(_tourRun), steps: _tourSteps(l), onClose: _closeTour),
       ],
     );
@@ -242,8 +261,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     setState(() => _tourOpen = false);
   }
 
-  /// Three places and no more: the button that does the job, the sections
-  /// around it, and Settings, where the tour can be asked for again.
+  /// The button that does the job and the routes behind it, then each
+  /// section in turn: the tour opens the section it talks about, so the
+  /// place lit in the navigation has its page beside it. Settings, last,
+  /// is where the tour can be asked for again.
   List<TourStep> _tourSteps(AppLocalizations l) {
     final canConnect = widget.state.status?.canConnect != false;
     final wide = isWideLayout(context);
@@ -256,31 +277,54 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // not cover what it talks about.
     final connectSide = wide ? TourSide.end : TourSide.below;
     Rect? connect() => _anchors.rect('connect');
-    void showConnect() => _anchors.reveal('connect');
+    void page(int i) {
+      if (_index != i) setState(() => _index = i);
+    }
+
+    // The page may have just been opened: scroll once it is laid out.
+    void showOnHome(String id) {
+      if (_index == 0) _anchors.reveal(id);
+      page(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _anchors.reveal(id);
+      });
+    }
+
+    void showConnect() => showOnHome('connect');
+    List<String> points(String text) => text.split('\n');
+    TourStep section(int i, String title, String body, [String? list]) => TourStep(
+      title: title,
+      body: body,
+      points: list == null ? const [] : points(list),
+      target: () => _navPlace(i, i),
+      reveal: () => page(i),
+      side: navSide,
+      pad: navPad,
+    );
     return [
-      TourStep(title: l.tourWelcomeTitle, body: l.tourWelcomeBody, hero: TourHero.mark),
+      TourStep(title: l.tourWelcomeTitle, body: l.tourWelcomeBody, hero: TourHero.mark, reveal: () => page(0)),
       TourStep(
         title: l.tourConnectTitle,
         body: l.tourConnectBody,
+        points: points(l.tourConnectPoints),
         target: connect,
         reveal: showConnect,
         side: connectSide,
         radius: Pa.radiusCard,
       ),
       TourStep(
-        title: l.tourSectionsTitle,
-        body: l.tourSectionsBody,
-        target: () => _navPlace(1, 3),
-        side: navSide,
-        pad: navPad,
+        title: l.routesTitle,
+        body: l.tourRoutesBody,
+        points: points(l.tourRoutesPoints),
+        target: () => _anchors.rect('routes'),
+        reveal: () => showOnHome('routes'),
+        side: wide ? TourSide.below : TourSide.above,
+        radius: Pa.radiusCard,
       ),
-      TourStep(
-        title: l.tourSettingsTitle,
-        body: l.tourSettingsBody,
-        target: () => _navPlace(4, 4),
-        side: navSide,
-        pad: navPad,
-      ),
+      section(1, l.navDevices, l.tourDevicesBody, l.tourDevicesPoints),
+      section(2, l.navExceptions, l.tourExceptionsBody, l.tourExceptionsPoints),
+      section(3, l.navActivity, l.tourActivityBody),
+      section(4, l.tourSettingsTitle, l.tourSettingsBody, l.tourSettingsPoints),
       // The end points back at the button it asks to press; with nothing to
       // connect through yet it stands in the middle and sends to Settings.
       TourStep(
@@ -370,7 +414,7 @@ class _Sidebar extends StatelessWidget {
       // Wider with a larger font, so the section names stay on one line.
       width: 248 * textScaleOf(context).clamp(1.0, 1.4),
       padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Pa.sidebar,
         border: Border(right: BorderSide(color: Pa.line)),
       ),
@@ -397,7 +441,7 @@ class _Sidebar extends StatelessWidget {
                           deviceName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Pa.muted, fontSize: 12),
+                          style: TextStyle(color: Pa.muted, fontSize: 12),
                         ),
                     ],
                   ),
