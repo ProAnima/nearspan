@@ -7,6 +7,7 @@ import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'motion.dart';
 import 'network_setup.dart';
 
 /// First start (T3): language → how to connect (a relay's server address
@@ -316,15 +317,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ('server', Icons.vpn_key_outlined, l.chooseServer, l.chooseServerBody),
       ('network', Icons.lan_outlined, l.chooseNetwork, l.chooseNetworkBody),
     ]) ...[
-      _WayTile(
-        icon: icon,
-        title: title,
-        body: body,
-        onTap: () => setState(() {
-          _way = way;
-          _error = null;
-          _step = 3;
-        }),
+      Reveal(
+        order: ['code', 'server', 'network'].indexOf(way),
+        child: _WayTile(
+          icon: icon,
+          title: title,
+          body: body,
+          onTap: () => setState(() {
+            _way = way;
+            _error = null;
+            _step = 3;
+          }),
+        ),
       ),
       const SizedBox(height: 10),
     ],
@@ -442,18 +446,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   List<Widget> _done(AppLocalizations l) => [
-    Center(
-      child: Container(
-        width: 72,
-        height: 72,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Pa.success, width: 3),
-          boxShadow: [BoxShadow(color: Pa.success.withValues(alpha: 0.18), blurRadius: 40)],
-        ),
-        child: Icon(Icons.check_rounded, color: Pa.success, size: 36),
-      ),
-    ),
+    const Center(child: DrawnCheck()),
     const SizedBox(height: 14),
     Text(
       l.doneTitle,

@@ -13,6 +13,7 @@ import '../theme/tokens.dart';
 import 'activity_screen.dart';
 import 'common.dart';
 import 'consent.dart';
+import 'motion.dart';
 import 'devices_screen.dart';
 import 'exceptions_screen.dart';
 import 'home_screen.dart';
@@ -120,8 +121,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       // (not for someone who has seen it and sets the device up again).
       if (!widget.locale.tourDone) _tourOwed = true;
       return Scaffold(
-        body: SafeArea(
-          child: OnboardingScreen(state: widget.state, locale: widget.locale),
+        body: NetworkBackdrop(
+          child: SafeArea(
+            child: OnboardingScreen(state: widget.state, locale: widget.locale),
+          ),
         ),
       );
     }
@@ -129,7 +132,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     // on a device set up before the question existed). Nothing is sent until
     // the answer; the tour waits for it.
     if (st != null && widget.state.settingsLoaded && !widget.state.settings.statsAsked) {
-      return Scaffold(body: SafeArea(child: StatsConsent(state: widget.state)));
+      return Scaffold(
+        body: NetworkBackdrop(child: SafeArea(child: StatsConsent(state: widget.state))),
+      );
     }
     if (st != null && _tourOwed) {
       _tourOwed = false;
