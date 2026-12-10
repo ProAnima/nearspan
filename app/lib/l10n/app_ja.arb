@@ -463,5 +463,9 @@
   "feedbackFailed": "送信できませんでした。テキストは保存されています。もう一度お試しください。",
   "feedbackLogCleaned": "ログからは、コンピューター名とユーザー名、アドレス、ユーザーフォルダーを事前に取り除きます。",
   "feedbackEmailInvalid": "メールアドレスの形式ではありません",
-  "feedbackFallback": "{email} 宛てにスタジオへ直接ご連絡いただくこともできます。"
+  "feedbackFallback": "{email} 宛てにスタジオへ直接ご連絡いただくこともできます。",
+  "notifyAskTitle": "VPN 接続中の通知",
+  "notifyAskBody": "Nearspan が接続を保護している間、Android に通知が表示されます。VPN がオンであることがわかり、タップするとアプリが開きます。許可しなくても動作は変わらず、通知が表示されないだけです。確認は一度だけです。",
+  "notifyAskContinue": "続ける",
+  "notifyAskSkip": "通知なしで続ける"
 }

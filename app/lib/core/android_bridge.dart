@@ -12,6 +12,19 @@ class AndroidBridge {
   /// granted.
   static Future<bool> prepareVpn() async => await _channel.invokeMethod<bool>('prepareVpn') ?? false;
 
+  /// Whether the app may post notifications (Android 13+ asks):
+  /// 'granted', 'ask' while it has not asked yet, or 'off' once it has
+  /// and the answer was no (it does not ask again).
+  static Future<String> notifications() async => await _channel.invokeMethod<String>('notifications') ?? 'granted';
+
+  /// Asks the system for notifications (its own dialog, once); true when
+  /// allowed.
+  static Future<bool> requestNotifications() async =>
+      await _channel.invokeMethod<bool>('requestNotifications') ?? false;
+
+  /// The person chose to go on without notifications: the app does not ask.
+  static Future<void> declineNotifications() => _channel.invokeMethod<void>('declineNotifications');
+
   /// Opens a Remote Desktop client on [address]; false when none is
   /// installed (the store page opens instead).
   /// Hands the verified APK to the system installer: 'started', or

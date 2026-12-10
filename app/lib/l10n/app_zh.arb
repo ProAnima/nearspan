@@ -463,5 +463,9 @@
   "feedbackFailed": "发送失败。文本已保存，请重试。",
   "feedbackLogCleaned": "日志中的计算机名、用户名、地址和用户文件夹会事先移除。",
   "feedbackEmailInvalid": "这看起来不像邮箱地址",
-  "feedbackFallback": "也可以发邮件给工作室：{email}。"
+  "feedbackFallback": "也可以发邮件给工作室：{email}。",
+  "notifyAskTitle": "VPN 开启时的通知",
+  "notifyAskBody": "Nearspan 保护连接期间，Android 会显示它的通知：表明 VPN 已开启，点按即可打开应用。不授予权限也一样正常工作，只是没有通知。Nearspan 只会询问一次。",
+  "notifyAskContinue": "继续",
+  "notifyAskSkip": "不要通知"
 }
