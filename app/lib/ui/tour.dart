@@ -94,9 +94,13 @@ class TourStep {
     this.radius = Pa.radiusControl,
     this.pad = 6,
     this.hero = TourHero.none,
+    this.points = const [],
   });
   final String title;
   final String body;
+
+  /// Short lines under the body: what can be done in the place.
+  final List<String> points;
 
   /// The place to light, in screen coordinates. Without it, or while it
   /// answers null, the card stands in the middle of the window.
@@ -256,8 +260,13 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
     setState(() => _index = next);
     widget.steps[next].reveal?.call();
     _aim();
-    // Once more after the frame: a page that had to scroll has moved.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _aim());
+    // Again after the frame, and once more after the next: a page that was
+    // opened or scrolled for this step is laid out only then.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _aim();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _aim());
+      WidgetsBinding.instance.scheduleFrame();
+    });
   }
 
   Duration _time(Duration time) => _still ? const Duration(milliseconds: 1) : time;
@@ -354,7 +363,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Pa.radiusCard),
-            side: const BorderSide(color: Pa.lineSelected),
+            side: BorderSide(color: Pa.lineSelected),
           ),
           // A card taller than the window (a small phone with a large font)
           // scrolls instead of being cut.
@@ -383,7 +392,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
                       ),
                     const Spacer(),
                     ExcludeSemantics(
-                      child: Text('${_index + 1} / $total', style: const TextStyle(color: Pa.muted, fontSize: 12)),
+                      child: Text('${_index + 1} / $total', style: TextStyle(color: Pa.muted, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -414,7 +423,26 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(step.body, style: const TextStyle(color: Pa.text2, fontSize: 14, height: 1.45)),
+                        Text(step.body, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.45)),
+                        if (step.points.isNotEmpty) const SizedBox(height: 6),
+                        for (final point in step.points)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  margin: const EdgeInsets.only(top: 7, right: 10),
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(color: Pa.accent, shape: BoxShape.circle),
+                                ),
+                                Expanded(
+                                  child: Text(point, style: TextStyle(color: Pa.text, fontSize: 13.5, height: 1.4)),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -610,6 +638,6 @@ class _DoneBadge extends StatelessWidget {
       // A short glow: the card's edge is close and would cut a wide one.
       boxShadow: [BoxShadow(color: Pa.success.withValues(alpha: 0.18), blurRadius: 14)],
     ),
-    child: const Icon(Icons.check_rounded, color: Pa.success, size: 28),
+    child: Icon(Icons.check_rounded, color: Pa.success, size: 28),
   );
 }

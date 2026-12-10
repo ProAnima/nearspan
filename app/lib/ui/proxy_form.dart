@@ -228,7 +228,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                   ),
                   if (!_editing) ...[
                     const SizedBox(height: 6),
-                    Text(l.proxyAddressHint, style: const TextStyle(color: Pa.muted, fontSize: 12)),
+                    Text(l.proxyAddressHint, style: TextStyle(color: Pa.muted, fontSize: 12)),
                   ],
                   const SizedBox(height: 12),
                   TextField(
@@ -258,7 +258,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                   ),
                   if (_type != 'https') ...[
                     const SizedBox(height: 8),
-                    Text(l.proxyPlainHint, style: const TextStyle(color: Pa.warning, fontSize: 13)),
+                    Text(l.proxyPlainHint, style: TextStyle(color: Pa.warning, fontSize: 13)),
                   ],
                   const SizedBox(height: 12),
                   TextField(
@@ -283,7 +283,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 10),
-                    Text(_error!, style: const TextStyle(color: Pa.critical, fontSize: 13)),
+                    Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
                   ],
                 ],
               ),
@@ -332,7 +332,7 @@ class _UseChoice extends StatelessWidget {
                 children: [
                   Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                   const SizedBox(height: 2),
-                  Text(body, style: const TextStyle(color: Pa.text2, fontSize: 13)),
+                  Text(body, style: TextStyle(color: Pa.text2, fontSize: 13)),
                 ],
               ),
             ),

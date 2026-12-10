@@ -57,9 +57,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Dot(Pa.success),
+              Dot(Pa.success),
               const SizedBox(width: 8),
-              Text(l.live, style: const TextStyle(color: Pa.success, fontSize: 13)),
+              Text(l.live, style: TextStyle(color: Pa.success, fontSize: 13)),
             ],
           ),
         ),
@@ -97,7 +97,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   foregroundColor: Pa.text2,
                   selectedBackgroundColor: Pa.selected,
                   selectedForegroundColor: Pa.text,
-                  side: const BorderSide(color: Pa.lineStrong),
+                  side: BorderSide(color: Pa.lineStrong),
                 ),
                 segments: [
                   ButtonSegment(value: false, label: Text(l.viewConnections)),
@@ -115,7 +115,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             color: Pa.successSurface,
             borderColor: Pa.successBorder,
-            child: Text(_toast!, style: const TextStyle(color: Pa.success)),
+            child: Text(_toast!, style: TextStyle(color: Pa.success)),
           ),
         ],
         const SizedBox(height: 16),
@@ -139,7 +139,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           ),
         const SizedBox(height: 14),
-        Text(l.privacyNote, style: const TextStyle(color: Pa.muted, fontSize: 13)),
+        Text(l.privacyNote, style: TextStyle(color: Pa.muted, fontSize: 13)),
       ],
     );
   }
@@ -166,7 +166,7 @@ class _Timeline extends StatelessWidget {
     final l = AppLocalizations.of(context);
     if (timeline.isEmpty) {
       return PaCard(
-        child: Text(l.noConnections, style: const TextStyle(color: Pa.muted)),
+        child: Text(l.noConnections, style: TextStyle(color: Pa.muted)),
       );
     }
     return PaCard(
@@ -207,13 +207,13 @@ class _EventRow extends StatelessWidget {
         color: color == Pa.success
             ? Pa.successSurface
             : (color == Pa.critical ? Pa.criticalSurface : Pa.warningSurface),
-        border: const Border(bottom: BorderSide(color: Pa.line)),
+        border: Border(bottom: BorderSide(color: Pa.line)),
       ),
       child: Row(
         children: [
           SizedBox(
             width: 64 * textScaleOf(context),
-            child: Text(formatTime(context, event.at), style: const TextStyle(color: Pa.muted, fontSize: 13)),
+            child: Text(formatTime(context, event.at), style: TextStyle(color: Pa.muted, fontSize: 13)),
           ),
           Icon(Icons.alt_route_rounded, color: color, size: 18),
           const SizedBox(width: 10),
@@ -251,7 +251,7 @@ class _ConnectionRow extends StatelessWidget {
     final path = pathStyle(l, status, rec.path);
     final app = rec.app.isEmpty ? l.unknownApp : rec.app;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: Pa.line)),
       ),
       child: Column(
@@ -264,7 +264,7 @@ class _ConnectionRow extends StatelessWidget {
                 builder: (context, c) {
                   final time = Text(
                     formatTime(context, rec.start),
-                    style: const TextStyle(color: Pa.muted, fontSize: 13),
+                    style: TextStyle(color: Pa.muted, fontSize: 13),
                   );
                   final avatar = Container(
                     width: 26,
@@ -273,7 +273,7 @@ class _ConnectionRow extends StatelessWidget {
                     decoration: BoxDecoration(color: Pa.raised, borderRadius: BorderRadius.circular(8)),
                     child: Text(
                       app.characters.first.toUpperCase(),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Pa.text2),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Pa.text2),
                     ),
                   );
                   final appName = Text(
@@ -283,11 +283,11 @@ class _ConnectionRow extends StatelessWidget {
                   );
                   final bytes = Text(
                     '↑ ${formatBytes(l, rec.up)} · ↓ ${formatBytes(l, rec.down)}',
-                    style: const TextStyle(color: Pa.text2, fontSize: 13),
+                    style: TextStyle(color: Pa.text2, fontSize: 13),
                   );
                   final state = rec.end == null
-                      ? const Dot(Pa.info)
-                      : const Icon(Icons.check_rounded, size: 16, color: Pa.success);
+                      ? Dot(Pa.info)
+                      : Icon(Icons.check_rounded, size: 16, color: Pa.success);
                   final pill = Pill(path.label, fg: path.fg, bg: path.bg);
 
                   final scale = textScaleOf(context);
@@ -355,12 +355,12 @@ class _ConnectionRow extends StatelessWidget {
                       children: [
                         Text(
                           rec.rule.isEmpty ? l.whyDefault : l.whyRule(rec.rule),
-                          style: const TextStyle(color: Pa.text2, fontSize: 13),
+                          style: TextStyle(color: Pa.text2, fontSize: 13),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '${rec.network.toUpperCase()} · ${rec.end == null ? l.inProgress : formatTime(context, rec.end!)}',
-                          style: const TextStyle(color: Pa.muted, fontSize: 13),
+                          style: TextStyle(color: Pa.muted, fontSize: 13),
                         ),
                         const SizedBox(height: 10),
                         Wrap(
@@ -370,7 +370,7 @@ class _ConnectionRow extends StatelessWidget {
                             OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Pa.success,
-                                side: const BorderSide(color: Pa.successBorder),
+                                side: BorderSide(color: Pa.successBorder),
                               ),
                               onPressed: onDirect,
                               child: Text(l.sendDirect(rec.dest)),
@@ -378,7 +378,7 @@ class _ConnectionRow extends StatelessWidget {
                             OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Pa.info,
-                                side: const BorderSide(color: Pa.infoBorder),
+                                side: BorderSide(color: Pa.infoBorder),
                               ),
                               onPressed: onVpn,
                               child: Text(l.sendVpn(rec.app.isNotEmpty ? rec.app : rec.dest)),
@@ -419,7 +419,7 @@ class _ByApp extends StatelessWidget {
       );
     if (rows.isEmpty) {
       return PaCard(
-        child: Text(l.noConnections, style: const TextStyle(color: Pa.muted)),
+        child: Text(l.noConnections, style: TextStyle(color: Pa.muted)),
       );
     }
     final narrow = !isWideLayout(context);
@@ -443,7 +443,7 @@ class _ByApp extends StatelessWidget {
                   final total = Text(
                     formatBytes(l, e.value.vpn + e.value.direct + e.value.mesh),
                     textAlign: TextAlign.right,
-                    style: const TextStyle(color: Pa.text2, fontSize: 13),
+                    style: TextStyle(color: Pa.text2, fontSize: 13),
                   );
                   final bar = ClipRRect(
                     borderRadius: BorderRadius.circular(999),

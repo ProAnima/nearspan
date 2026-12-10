@@ -248,6 +248,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setFromRelay => '来自服务器';
 
   @override
+  String get setMine => '我的规则集';
+
+  @override
   String get setCopy => '复制到我的规则集';
 
   @override
@@ -478,6 +481,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get languageSystem => '跟随系统';
+
+  @override
+  String get settingsAppearance => '外观';
+
+  @override
+  String get themeModeLabel => '主题';
+
+  @override
+  String get themeSystem => '跟随系统';
+
+  @override
+  String get themeDark => '深色';
+
+  @override
+  String get themeLight => '浅色';
+
+  @override
+  String get paletteLabel => '调色板';
 
   @override
   String get killSwitch => '断网保护';
@@ -965,10 +986,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateBetaBody => '比其他人更早获得新版本';
 
   @override
-  String get shareStats => '匿名统计';
+  String get shareStats => '发送使用统计';
 
   @override
-  String get shareStatsBody => '仅发送随机安装 ID、版本和系统，绝不包含地址或你的操作';
+  String get shareStatsBody => '版本、系统、启动次数和会话时长。不含文件、姓名和地址。';
 
   @override
   String get serverReports => '向服务器报告连接状况';
@@ -976,6 +997,25 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get serverReportsBody =>
       '设备每 15 分钟向 Relay 服务器报告哪些线路有响应、速度如何。不会发送网站地址、流量大小以及你自己线路的地址。';
+
+  @override
+  String get consentTitle => '帮助改进 Nearspan？';
+
+  @override
+  String get consentBody =>
+      'Nearspan 可以向工作室发送匿名统计：版本、系统、启动次数和会话时长。绝不发送文件、姓名和地址。您可以在设置中更改此选项。';
+
+  @override
+  String get consentUpdates => '更新检查独立运行，会发送版本、系统和一个随机安装编号。';
+
+  @override
+  String get consentYes => '发送统计';
+
+  @override
+  String get consentNo => '不发送';
+
+  @override
+  String get settingsPrivacy => '隐私';
 
   @override
   String get errInstallPermission => '请允许 Nearspan 安装应用（设置页面已打开），然后再次点击“安装”';
@@ -990,6 +1030,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String routesDownGroup(int count) {
     return '无响应（$count）：恢复后回到原位';
   }
+
+  @override
+  String routesShowAll(int count) {
+    return '显示全部线路（$count）';
+  }
+
+  @override
+  String get routesShowFewer => '收起';
 
   @override
   String get networkTitle => '私有网络';
@@ -1270,7 +1318,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourWelcomeTitle => '欢迎使用 Nearspan';
 
   @override
-  String get tourWelcomeBody => '用一分钟了解：如何开启 VPN、你的设备在哪里、设置在哪里。';
+  String get tourWelcomeBody =>
+      'Nearspan 把你的电脑和手机连成一个私有网络，并让上网流量经过你自己的服务器。花几分钟，了解各功能的位置。';
 
   @override
   String get tourStart => '开始';
@@ -1285,21 +1334,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourConnectTitle => '连接';
 
   @override
-  String get tourConnectBody =>
-      '这个按钮用来开启和关闭 VPN。它的颜色和下方的文字说明当前状态：已保护、正在连接或无连接。';
-
-  @override
-  String get tourSectionsTitle => '设备、例外和日志';
-
-  @override
-  String get tourSectionsBody =>
-      '“设备”列出你网络中的电脑和手机。“例外”决定哪些直连、哪些走 VPN。“日志”显示各个连接及其线路。';
+  String get tourConnectBody => '一个按钮开启和关闭保护。按钮周围的圆环和下方的文字说明当前状态。';
 
   @override
   String get tourSettingsTitle => '设置';
 
   @override
-  String get tourSettingsBody => '语言、自动连接、自定义线路、私有网络和更新。在这里还可以再次查看本介绍。';
+  String get tourSettingsBody => '不常更改的一切。';
+
+  @override
+  String get tourConnectPoints =>
+      '绿色圆环：已保护，流量走主线路\n黄色：主线路无响应，正在使用备用线路\n蓝色并有转动的弧线：正在连接';
+
+  @override
+  String get tourRoutesBody => '通往服务器的线路有好几条。Nearspan 会检查它们，当前线路无响应时自动切换到下一条。';
+
+  @override
+  String get tourRoutesPoints => '拖动编号即可调整顺序\n可在线路菜单中固定该线路\n自己的代理和订阅在设置中添加';
+
+  @override
+  String get tourDevicesBody => '你的电脑和手机同处一个私有网络，无论身在何处。';
+
+  @override
+  String get tourDevicesPoints =>
+      '每台设备都有自己的地址和路径：直连或经服务器\n一键使用 Windows 远程桌面\n设备多时可用文件夹和搜索';
+
+  @override
+  String get tourExceptionsBody => '在这里决定哪些流量绕过 VPN。其余的一切自动受保护。';
+
+  @override
+  String get tourExceptionsPoints =>
+      '粘贴网站、IP 或应用，类型会自动识别\n三种操作：直连、经 VPN 或拦截\n规则集（自己的和服务器的）一个开关即可启用';
+
+  @override
+  String get tourActivityBody => '哪个应用访问了哪里、走哪条路径、原因是什么。记录只保留 24 小时，且仅存于本设备。';
+
+  @override
+  String get tourSettingsPoints =>
+      '语言、主题和配色\n自己的线路：链接、订阅或二维码\n更新、私有网络，以及再次查看本介绍';
 
   @override
   String get tourDoneTitle => '可以开始了';
@@ -1317,7 +1389,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourAgainTitle => '应用介绍';
 
   @override
-  String get tourAgainBody => '简要介绍主要内容：连接、各个页面和设置，大约一分钟。';
+  String get tourAgainBody => '逐一介绍所有部分：连接、线路、设备、例外、日志和设置。只需几分钟。';
 
   @override
   String get tourAgain => '再次查看介绍';
@@ -1339,6 +1411,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutLicence => '许可';
+
+  @override
+  String get licenceCopy => '复制文本';
 
   @override
   String get aboutLicences => '第三方许可';

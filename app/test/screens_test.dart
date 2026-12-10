@@ -288,7 +288,7 @@ void main() {
     state.notifyListeners();
     await tourFrames(tester);
     expect(find.text('Добро пожаловать в Nearspan'), findsOneWidget);
-    expect(find.text('1 / 5'), findsOneWidget);
+    expect(find.text('1 / 8'), findsOneWidget);
     await tester.tap(find.text('Пропустить'));
     await settle(tester);
     expect(find.text('Добро пожаловать в Nearspan'), findsNothing);
@@ -296,7 +296,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Settings show the introduction again: three places, then done', (tester) async {
+  testWidgets('Settings show the introduction again: every section, then done', (tester) async {
     for (final size in [desktop, phone]) {
       await pumpApp(tester, fakeState(), 'en', size);
       expect(find.text('Welcome to Nearspan'), findsNothing, reason: 'not owed to a device set up before');
@@ -320,7 +320,7 @@ void main() {
           reason: 'the tour opens over the home screen');
 
       final next = find.byKey(const Key('tour-next'));
-      for (final title in ['Connection', 'Devices, Exceptions and Activity', 'Settings', 'Ready to go']) {
+      for (final title in ['Connection', 'Routes', 'Devices', 'Exceptions', 'Activity', 'Settings', 'Ready to go']) {
         await tester.tap(next);
         await tourFrames(tester);
         expect(find.text(title), findsWidgets, reason: '$title at ${size.width}');
@@ -332,8 +332,8 @@ void main() {
       expect(find.byKey(const Key('tour-skip')), findsNothing, reason: 'the last card only ends the tour');
       await tester.tap(find.byKey(const Key('tour-back')));
       await tourFrames(tester);
-      expect(find.text('5 / 5'), findsNothing);
-      expect(find.text('4 / 5'), findsOneWidget);
+      expect(find.text('8 / 8'), findsNothing);
+      expect(find.text('7 / 8'), findsOneWidget);
       await tester.tap(next);
       await tourFrames(tester);
       await tester.tap(next);
@@ -460,10 +460,13 @@ void main() {
 
   testWidgets('a route that does not answer sinks below the others', (tester) async {
     // In "reserve" mode both VLESS routes are down (see fixtures): they
-    // move below Hysteria2 and Trojan, which still answer.
+    // move below Hysteria2 and Trojan, which still answer, folded.
     await pumpApp(tester, fakeState(), 'en', desktop);
     final group = find.textContaining('Not answering (2)');
     expect(group, findsOneWidget);
+    expect(find.text('VLESS · сервер 1'), findsNothing, reason: 'folded');
+    await tester.tap(group);
+    await settle(tester);
     final hy2 = tester.getTopLeft(find.text('Hysteria2 · сервер 1')).dy;
     final line = tester.getTopLeft(group).dy;
     final vless = tester.getTopLeft(find.text('VLESS · сервер 1')).dy;
@@ -538,18 +541,12 @@ void main() {
   testWidgets('the connect button spins for its own press only', (tester) async {
     final state = fakeState()..busy = true;
     await pumpApp(tester, state, 'en', desktop);
-    expect(find.byIcon(Icons.shield_outlined), findsWidgets, reason: 'another action is busy: no spinner on the button');
-    expect(
-      find.descendant(of: find.byType(InkWell), matching: find.byType(CircularProgressIndicator)),
-      findsNothing,
-    );
+    expect(find.byIcon(Icons.shield_rounded), findsWidgets, reason: 'another action is busy: no spinner on the button');
+    expect(find.byKey(const ValueKey('connect-busy')), findsNothing);
     state.toggling = true;
     state.notifyListeners();
     await tester.pump();
-    expect(
-      find.descendant(of: find.byType(InkWell), matching: find.byType(CircularProgressIndicator)),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('connect-busy')), findsOneWidget);
   });
 
   testWidgets('VPN off with the private network on says RDP still works', (tester) async {

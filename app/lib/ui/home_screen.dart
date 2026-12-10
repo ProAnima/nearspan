@@ -54,7 +54,7 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Dot(st.connected ? Pa.success : (st.meshOnly ? Pa.mesh : Pa.off)),
                       const SizedBox(width: 8),
-                      Text(st.deviceName, style: const TextStyle(color: Pa.text2, fontSize: 13)),
+                      Text(st.deviceName, style: TextStyle(color: Pa.text2, fontSize: 13)),
                     ],
                   ),
                 ),
@@ -71,9 +71,9 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.block_rounded, color: Pa.critical),
+                    Icon(Icons.block_rounded, color: Pa.critical),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(l.errRevoked, style: const TextStyle(color: Pa.text2))),
+                    Expanded(child: Text(l.errRevoked, style: TextStyle(color: Pa.text2))),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -102,7 +102,11 @@ class HomeScreen extends StatelessWidget {
         ],
         _wrap([
           _StatusCard(state: state, openSettings: openSettings, anchors: anchors),
-          _RoutesCard(state: state, openSettings: openSettings),
+          TourAnchor(
+            anchors: anchors,
+            id: 'routes',
+            child: _RoutesCard(state: state, openSettings: openSettings),
+          ),
         ], minWidth: 340),
         const SizedBox(height: Pa.gap),
         _Stats(state: state),
@@ -174,6 +178,7 @@ class _StatusCard extends StatelessWidget {
               children: [
                 _ConnectButton(
                   look: look,
+                  on: connected,
                   label: connected ? l.disconnect : l.connect,
                   busy: state.toggling,
                   // Off with nothing to go through (only a private network so far);
@@ -202,7 +207,7 @@ class _StatusCard extends StatelessWidget {
                         Text(
                           look.subtitle,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Pa.text2, fontSize: 14),
+                          style: TextStyle(color: Pa.text2, fontSize: 14),
                         ),
                       ],
                     ),
@@ -224,7 +229,7 @@ class _StatusCard extends StatelessWidget {
             Text(
               state.status!.lastError,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Pa.critical, fontSize: 13),
+              style: TextStyle(color: Pa.critical, fontSize: 13),
             ),
           ],
           if ((state.status?.killSwitchError ?? '').isNotEmpty) ...[
@@ -232,7 +237,7 @@ class _StatusCard extends StatelessWidget {
             Text(
               AppLocalizations.of(context).killSwitchFailed(state.status!.killSwitchError),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Pa.critical, fontSize: 13),
+              style: TextStyle(color: Pa.critical, fontSize: 13),
             ),
           ],
         ],
@@ -244,12 +249,16 @@ class _StatusCard extends StatelessWidget {
 class _ConnectButton extends StatefulWidget {
   const _ConnectButton({
     required this.look,
+    required this.on,
     required this.label,
     required this.busy,
     required this.enabled,
     required this.onPressed,
   });
   final StateLook look;
+
+  /// The VPN is on or being turned on: the disc fills with the state colour.
+  final bool on;
   final String label;
   final bool busy;
   final bool enabled;
@@ -259,11 +268,16 @@ class _ConnectButton extends StatefulWidget {
   State<_ConnectButton> createState() => _ConnectButtonState();
 }
 
-class _ConnectButtonState extends State<_ConnectButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  );
+/// The big button: a ring in the state's colour around a disc. Off, the ring
+/// is a thin neutral track and the disc holds the power mark; on, the ring is
+/// whole and glows, the disc takes a tint of the colour and the shield; while
+/// it connects, an arc runs round the track and the glow breathes. Hovered it
+/// lifts a little, pressed it gives.
+class _ConnectButtonState extends State<_ConnectButton> with TickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: Pa.tourPulse);
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  bool _hover = false;
+  bool _down = false;
 
   @override
   void didUpdateWidget(covariant _ConnectButton old) {
@@ -277,11 +291,17 @@ class _ConnectButtonState extends State<_ConnectButton> with SingleTickerProvide
     _sync();
   }
 
+  bool get _working => widget.look.pulsing || widget.busy;
+
   void _sync() {
-    if (widget.look.pulsing && !_pulse.isAnimating) {
-      _pulse.repeat(reverse: true);
-    } else if (!widget.look.pulsing && _pulse.isAnimating) {
-      _pulse.stop();
+    // Reduced motion: the state still shows in colour and words.
+    final still = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    if (_working && !still) {
+      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
+      if (!_spin.isAnimating) _spin.repeat();
+    } else {
+      if (_pulse.isAnimating) _pulse.stop();
+      if (_spin.isAnimating) _spin.stop();
       _pulse.value = 0;
     }
   }
@@ -289,67 +309,127 @@ class _ConnectButtonState extends State<_ConnectButton> with SingleTickerProvide
   @override
   void dispose() {
     _pulse.dispose();
+    _spin.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final accent = widget.look.accent;
+    final on = widget.on;
     // A larger font gets a somewhat larger button, and whatever still does
-    // not fit the circle shrinks into it instead of spilling out.
-    final size = 148.0 * textScaleOf(context).clamp(1.0, 1.25);
+    // not fit the disc shrinks into it instead of spilling out.
+    final size = 172.0 * textScaleOf(context).clamp(1.0, 1.2);
+    final scale = !widget.enabled ? 1.0 : (_down ? 0.97 : (_hover ? 1.03 : 1.0));
     return Semantics(
       button: true,
       label: widget.label,
-      child: AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, _) => AnimatedContainer(
-          duration: const Duration(milliseconds: 400),
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Pa.well,
-            border: Border.all(color: accent, width: 3),
-            boxShadow: [BoxShadow(color: widget.look.glow, blurRadius: 60, spreadRadius: 4 + 14 * _pulse.value)],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: widget.enabled ? widget.onPressed : null,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // The same box for the shield and the spinner: the label
-                      // under them does not move when one replaces the other.
-                      SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: AnimatedSwitcher(
-                          duration: Pa.motion,
-                          child: widget.busy
-                              ? Padding(
-                                  key: const ValueKey('busy'),
-                                  padding: const EdgeInsets.all(4),
-                                  child: CircularProgressIndicator(color: accent, strokeWidth: 2.5),
-                                )
-                              : Icon(Icons.shield_outlined, key: const ValueKey('idle'), size: 56, color: accent),
+      child: MouseRegion(
+        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = _down = false),
+        child: GestureDetector(
+          onTapDown: widget.enabled ? (_) => setState(() => _down = true) : null,
+          onTapCancel: () => setState(() => _down = false),
+          onTapUp: (_) => setState(() => _down = false),
+          onTap: widget.enabled ? widget.onPressed : null,
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_pulse, _spin]),
+              builder: (context, _) => SizedBox(
+                width: size,
+                height: size,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // The glow behind, only when there is a state to show.
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 400),
+                      width: size - 24,
+                      height: size - 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: widget.look.glow,
+                            blurRadius: 44 + 16 * _pulse.value,
+                            spreadRadius: 2 + 8 * _pulse.value,
+                          ),
+                        ],
+                      ),
+                    ),
+                    CustomPaint(
+                      size: Size.square(size),
+                      painter: _RingPainter(
+                        colour: accent,
+                        track: Pa.line,
+                        whole: on && !_working,
+                        arc: _working ? _spin.value : null,
+                        width: on ? 4 : 2.5,
+                      ),
+                    ),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 400),
+                      width: size - 30,
+                      height: size - 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            Color.alphaBlend(accent.withValues(alpha: on ? 0.22 : 0.06), Pa.card),
+                            Color.alphaBlend(accent.withValues(alpha: on ? 0.08 : 0.0), Pa.well),
+                          ],
+                        ),
+                        border: Border.all(color: _hover && widget.enabled ? Pa.lineStrong : Pa.line),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 52,
+                                height: 52,
+                                // Its own press under way: a spinner in the
+                                // same box, so the label does not move.
+                                child: AnimatedSwitcher(
+                                  duration: Pa.motion,
+                                  child: widget.busy
+                                      ? Padding(
+                                          key: const ValueKey('connect-busy'),
+                                          padding: const EdgeInsets.all(6),
+                                          child: CircularProgressIndicator(color: accent, strokeWidth: 2.5),
+                                        )
+                                      : Icon(
+                                          on ? Icons.shield_rounded : Icons.power_settings_new_rounded,
+                                          key: ValueKey(on),
+                                          size: 52,
+                                          color: on ? accent : (widget.enabled ? Pa.text : Pa.off),
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                widget.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: on ? Pa.text2 : Pa.text,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        widget.label,
-                        maxLines: 1,
-                        style: const TextStyle(color: Pa.text2, fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -360,10 +440,61 @@ class _ConnectButtonState extends State<_ConnectButton> with SingleTickerProvide
   }
 }
 
-class _RoutesCard extends StatelessWidget {
+/// The connect button's ring: a track, the whole ring in the state colour,
+/// or a running arc (connecting).
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.colour, required this.track, required this.whole, required this.arc, required this.width});
+  final Color colour;
+  final Color track;
+  final bool whole;
+  final double? arc;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final r = rect.deflate(width / 2 + 3);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..color = whole ? colour : track;
+    canvas.drawOval(r, base);
+    if (arc != null) {
+      final sweep = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width + 1
+        ..strokeCap = StrokeCap.round
+        ..shader = SweepGradient(
+          colors: [colour.withValues(alpha: 0), colour],
+          transform: GradientRotation(arc! * 2 * 3.141592653589793),
+        ).createShader(r);
+      canvas.drawArc(r, arc! * 2 * 3.141592653589793, 4.2, false, sweep);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.colour != colour || old.track != track || old.whole != whole || old.arc != arc || old.width != width;
+}
+
+class _RoutesCard extends StatefulWidget {
   const _RoutesCard({required this.state, required this.openSettings});
   final AppState state;
   final VoidCallback openSettings;
+
+  @override
+  State<_RoutesCard> createState() => _RoutesCardState();
+}
+
+class _RoutesCardState extends State<_RoutesCard> {
+  AppState get state => widget.state;
+  VoidCallback get openSettings => widget.openSettings;
+
+  /// Working routes shown before "show all": the card stays as tall as the
+  /// status card next to it, so the home screen fits its window.
+  static const _shown = 4;
+  bool _all = false;
+  bool _downOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +511,7 @@ class _RoutesCard extends StatelessWidget {
             l.routesTitle,
             trailing: Text(
               pinned ? l.routesPinnedHint : l.routesAuto,
-              style: const TextStyle(color: Pa.muted, fontSize: 12),
+              style: TextStyle(color: Pa.muted, fontSize: 12),
             ),
           ),
           const SizedBox(height: 10),
@@ -391,7 +522,7 @@ class _RoutesCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l.routesEmpty, style: const TextStyle(color: Pa.text2, fontSize: 14, height: 1.35)),
+                  Text(l.routesEmpty, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.35)),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: openSettings,
@@ -451,9 +582,31 @@ class _RoutesCard extends StatelessWidget {
 
     // Rows sit 6 px apart with nothing after the last one, and the drop
     // highlight takes no space: the card must fit a 1366x768 laptop without
-    // a scrollbar (test/fit_test.dart).
+    // a scrollbar (test/fit_test.dart). Past four working routes the rest
+    // wait behind "show all"; the routes that do not answer are folded.
+    final visible = _all || up.length <= _shown + 1 ? up : up.take(_shown).toList();
+    Widget fold({required String text, required bool open, required VoidCallback onTap, Key? key}) => InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(text, style: TextStyle(color: Pa.muted, fontSize: 12.5, height: 1.2)),
+            ),
+            AnimatedRotation(
+              turns: open ? 0.5 : 0,
+              duration: Pa.motion,
+              child: Icon(Icons.expand_more_rounded, size: 18, color: Pa.muted),
+            ),
+          ],
+        ),
+      ),
+    );
     return [
-      for (final (i, r) in up.indexed) ...[
+      for (final (i, r) in visible.indexed) ...[
         if (i > 0) const SizedBox(height: 6),
         DragTarget<String>(
           key: ValueKey(r.id),
@@ -469,18 +622,25 @@ class _RoutesCard extends StatelessWidget {
           ),
         ),
       ],
-      if (sunk.isNotEmpty) ...[
-        Padding(
-          padding: EdgeInsets.fromLTRB(4, up.isEmpty ? 0 : 6, 4, 4),
-          child: Text(
-            l.routesDownGroup(sunk.length),
-            style: const TextStyle(color: Pa.muted, fontSize: 12, height: 1.2),
-          ),
+      if (visible.length < up.length || _all && up.length > _shown + 1)
+        fold(
+          key: const Key('routes-more'),
+          text: _all ? l.routesShowFewer : l.routesShowAll(up.length),
+          open: _all,
+          onTap: () => setState(() => _all = !_all),
         ),
-        for (final (i, r) in sunk.indexed) ...[
-          if (i > 0) const SizedBox(height: 6),
-          Opacity(opacity: 0.6, child: row(r)),
-        ],
+      if (sunk.isNotEmpty) ...[
+        fold(
+          key: const Key('routes-down'),
+          text: l.routesDownGroup(sunk.length),
+          open: _downOpen,
+          onTap: () => setState(() => _downOpen = !_downOpen),
+        ),
+        if (_downOpen)
+          for (final (i, r) in sunk.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Opacity(opacity: 0.6, child: row(r)),
+          ],
       ],
     ];
   }
@@ -594,13 +754,13 @@ class _RouteRow extends StatelessWidget {
                         if (custom)
                           TextSpan(
                             text: protocol.isEmpty ? l.routeCustomBadge : '${l.routeCustomBadge} · ${protocolName(protocol)}',
-                            style: const TextStyle(color: Pa.text2),
+                            style: TextStyle(color: Pa.text2),
                           ),
                         if (custom && detail.isNotEmpty) const TextSpan(text: ' · '),
                         if (detail.isNotEmpty) TextSpan(text: detail),
                       ],
                     ),
-                    style: const TextStyle(color: Pa.muted, fontSize: 12),
+                    style: TextStyle(color: Pa.muted, fontSize: 12),
                   ),
               ],
             ),
@@ -622,7 +782,7 @@ class _RouteRow extends StatelessWidget {
               minimumSize: const Size(34, 34),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            icon: const Icon(Icons.more_vert_rounded, color: Pa.muted, size: 20),
+            icon: Icon(Icons.more_vert_rounded, color: Pa.muted, size: 20),
             onSelected: (v) => v == 'pin' ? onPin() : onUnpin?.call(),
             itemBuilder: (_) => [
               PopupMenuItem(value: 'pin', enabled: connected && error.isEmpty, child: Text(l.routePin)),
@@ -661,13 +821,13 @@ class _Stats extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Pa.muted, fontSize: 13)),
+          Text(label, style: TextStyle(color: Pa.muted, fontSize: 13)),
           const SizedBox(height: 2),
           Text(
             formatBytes(l, bytes),
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: color),
           ),
-          Text(l.statWindow, style: const TextStyle(color: Pa.muted, fontSize: 12)),
+          Text(l.statWindow, style: TextStyle(color: Pa.muted, fontSize: 12)),
         ],
       ),
     );
@@ -736,7 +896,7 @@ class _QuickAddState extends State<_QuickAdd> {
           ),
           if (_done != null) ...[
             const SizedBox(height: 10),
-            Text(_done!, style: const TextStyle(color: Pa.success, fontSize: 13)),
+            Text(_done!, style: TextStyle(color: Pa.success, fontSize: 13)),
           ],
         ],
       ),
@@ -761,11 +921,11 @@ class _RecentEvents extends StatelessWidget {
             l.recentEvents,
             trailing: TextButton(
               onPressed: openActivity,
-              child: Text(l.openActivity, style: const TextStyle(color: Pa.text2, fontSize: 13)),
+              child: Text(l.openActivity, style: TextStyle(color: Pa.text2, fontSize: 13)),
             ),
           ),
           const SizedBox(height: 6),
-          if (events.isEmpty) Text(l.noEvents, style: const TextStyle(color: Pa.muted)),
+          if (events.isEmpty) Text(l.noEvents, style: TextStyle(color: Pa.muted)),
           for (final e in events)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
@@ -774,7 +934,7 @@ class _RecentEvents extends StatelessWidget {
                 children: [
                   SizedBox(
                     width: 52 * textScaleOf(context),
-                    child: Text(formatTime(context, e.at), style: const TextStyle(color: Pa.muted, fontSize: 13)),
+                    child: Text(formatTime(context, e.at), style: TextStyle(color: Pa.muted, fontSize: 13)),
                   ),
                   Padding(padding: const EdgeInsets.only(top: 6, right: 8), child: Dot(eventColor(state.status, e))),
                   Expanded(child: Text(eventText(l, state.status, e), style: const TextStyle(fontSize: 14))),
@@ -813,7 +973,7 @@ class _UpdateBanner extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final text = Row(
       children: [
-        const Icon(Icons.system_update_alt_rounded, color: Pa.info, size: 22),
+        Icon(Icons.system_update_alt_rounded, color: Pa.info, size: 22),
         const SizedBox(width: 12),
         Expanded(
           child: Text(l.updateReady(state.update.latest), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -866,7 +1026,7 @@ class _DragNumber extends StatelessWidget {
       decoration: BoxDecoration(color: Pa.raised, borderRadius: BorderRadius.circular(9)),
       child: Text(
         '$index',
-        style: const TextStyle(color: Pa.text2, fontWeight: FontWeight.w600, fontSize: 13),
+        style: TextStyle(color: Pa.text2, fontWeight: FontWeight.w600, fontSize: 13),
       ),
     );
     final id = dragId;

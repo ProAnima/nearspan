@@ -52,7 +52,7 @@ class _ShareDialogState extends State<ShareDialog> {
       insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 40, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Pa.radiusCard),
-        side: const BorderSide(color: Pa.line),
+        side: BorderSide(color: Pa.line),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
@@ -71,7 +71,7 @@ class _ShareDialogState extends State<ShareDialog> {
                 widget.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Pa.text2, fontSize: 14),
+                style: TextStyle(color: Pa.text2, fontSize: 14),
               ),
               const SizedBox(height: 14),
               _Warning(l.shareSecretWarning),
@@ -83,7 +83,7 @@ class _ShareDialogState extends State<ShareDialog> {
                     final e = snap.error;
                     return Text(
                       e is CoreException ? errorText(l, e.code, e.message) : l.errGeneric('$e'),
-                      style: const TextStyle(color: Pa.critical),
+                      style: TextStyle(color: Pa.critical),
                     );
                   }
                   final info = snap.data;
@@ -117,7 +117,7 @@ class _ShareDialogState extends State<ShareDialog> {
         children: [
           Text(
             info.qr.isEmpty ? l.shareQrTooLong : l.shareQrHint,
-            style: const TextStyle(color: Pa.text2, fontSize: 14),
+            style: TextStyle(color: Pa.text2, fontSize: 14),
           ),
           const SizedBox(height: 10),
           Container(
@@ -131,7 +131,7 @@ class _ShareDialogState extends State<ShareDialog> {
               info.link,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: Pa.text2, height: 1.35),
+              style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: Pa.text2, height: 1.35),
             ),
           ),
           const SizedBox(height: 12),
@@ -189,10 +189,10 @@ class _Warning extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.key_rounded, color: Pa.warning, size: 20),
+        Icon(Icons.key_rounded, color: Pa.warning, size: 20),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(text, style: const TextStyle(color: Pa.text, fontSize: 14)),
+          child: Text(text, style: TextStyle(color: Pa.text, fontSize: 14)),
         ),
       ],
     ),

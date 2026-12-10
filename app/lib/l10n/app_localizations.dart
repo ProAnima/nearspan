@@ -538,6 +538,12 @@ abstract class AppLocalizations {
   /// **'От сервера'**
   String get setFromRelay;
 
+  /// No description provided for @setMine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мой набор'**
+  String get setMine;
+
   /// No description provided for @setCopy.
   ///
   /// In ru, this message translates to:
@@ -933,6 +939,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Как в системе'**
   String get languageSystem;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In ru, this message translates to:
+  /// **'Внешний вид'**
+  String get settingsAppearance;
+
+  /// No description provided for @themeModeLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема'**
+  String get themeModeLabel;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Как в системе'**
+  String get themeSystem;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тёмная'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In ru, this message translates to:
+  /// **'Светлая'**
+  String get themeLight;
+
+  /// No description provided for @paletteLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Палитра'**
+  String get paletteLabel;
 
   /// No description provided for @killSwitch.
   ///
@@ -1753,13 +1795,13 @@ abstract class AppLocalizations {
   /// No description provided for @shareStats.
   ///
   /// In ru, this message translates to:
-  /// **'Анонимная статистика'**
+  /// **'Отправлять статистику использования'**
   String get shareStats;
 
   /// No description provided for @shareStatsBody.
   ///
   /// In ru, this message translates to:
-  /// **'Только случайный ID установки, версия и система — без адресов и того, что вы делаете'**
+  /// **'Версия, система, запуски и длительность сеансов. Без файлов, имён и адресов.'**
   String get shareStatsBody;
 
   /// No description provided for @serverReports.
@@ -1773,6 +1815,42 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Раз в 15 минут устройство сообщает серверу Relay, какие маршруты отвечают и как быстро. Адреса сайтов, объём трафика и адреса ваших собственных маршрутов не передаются.'**
   String get serverReportsBody;
+
+  /// No description provided for @consentTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Помочь улучшить приложение Nearspan?'**
+  String get consentTitle;
+
+  /// No description provided for @consentBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Nearspan может отправлять в студию обезличенную статистику: версию, систему, запуски и длительность сеансов. Файлы, имена и адреса не отправляются. Решение можно изменить в настройках.'**
+  String get consentBody;
+
+  /// No description provided for @consentUpdates.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверка обновлений работает отдельно и передаёт версию, систему и случайный номер установки.'**
+  String get consentUpdates;
+
+  /// No description provided for @consentYes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправлять статистику'**
+  String get consentYes;
+
+  /// No description provided for @consentNo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отправлять'**
+  String get consentNo;
+
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Конфиденциальность'**
+  String get settingsPrivacy;
 
   /// No description provided for @errInstallPermission.
   ///
@@ -1797,6 +1875,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не отвечают ({count}) — вернутся на своё место, как только оживут'**
   String routesDownGroup(int count);
+
+  /// No description provided for @routesShowAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать все маршруты ({count})'**
+  String routesShowAll(int count);
+
+  /// No description provided for @routesShowFewer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть'**
+  String get routesShowFewer;
 
   /// No description provided for @networkTitle.
   ///
@@ -2323,7 +2413,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourWelcomeBody.
   ///
   /// In ru, this message translates to:
-  /// **'Минута на знакомство: как включить VPN, где ваши устройства и где настройки.'**
+  /// **'Nearspan объединяет ваши компьютеры и телефоны в частную сеть и пускает интернет через ваш сервер. Пара минут, и вы будете знать, где что.'**
   String get tourWelcomeBody;
 
   /// No description provided for @tourStart.
@@ -2353,20 +2443,8 @@ abstract class AppLocalizations {
   /// No description provided for @tourConnectBody.
   ///
   /// In ru, this message translates to:
-  /// **'Эта кнопка включает и выключает VPN. Цвет и подпись под ней показывают, что происходит: защищено, идёт подключение или нет связи.'**
+  /// **'Одна кнопка включает и выключает защиту. Кольцо вокруг неё и строка под ней говорят, что происходит.'**
   String get tourConnectBody;
-
-  /// No description provided for @tourSectionsTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Устройства, исключения и журнал'**
-  String get tourSectionsTitle;
-
-  /// No description provided for @tourSectionsBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'В «Устройствах» — компьютеры и телефоны вашей сети. «Исключения» решают, что идёт напрямую, а что через VPN. «Журнал» показывает соединения и путь каждого.'**
-  String get tourSectionsBody;
 
   /// No description provided for @tourSettingsTitle.
   ///
@@ -2377,8 +2455,62 @@ abstract class AppLocalizations {
   /// No description provided for @tourSettingsBody.
   ///
   /// In ru, this message translates to:
-  /// **'Язык, автоподключение, свои маршруты, частная сеть и обновления. Отсюда же это знакомство можно пройти снова.'**
+  /// **'Всё, что меняется редко.'**
   String get tourSettingsBody;
+
+  /// No description provided for @tourConnectPoints.
+  ///
+  /// In ru, this message translates to:
+  /// **'зелёное кольцо: защищено, трафик идёт основным маршрутом\nжёлтое: основной не отвечает, работает запасной\nсинее с бегущей дугой: идёт подключение'**
+  String get tourConnectPoints;
+
+  /// No description provided for @tourRoutesBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'До сервера ведут несколько путей. Nearspan проверяет их и сам переходит на следующий, если текущий перестал отвечать.'**
+  String get tourRoutesBody;
+
+  /// No description provided for @tourRoutesPoints.
+  ///
+  /// In ru, this message translates to:
+  /// **'перетащите номер, чтобы поменять порядок\nв меню маршрута его можно закрепить\nсвои прокси и подписки добавляются в настройках'**
+  String get tourRoutesPoints;
+
+  /// No description provided for @tourDevicesBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваши компьютеры и телефоны в одной частной сети, где бы они ни были.'**
+  String get tourDevicesBody;
+
+  /// No description provided for @tourDevicesPoints.
+  ///
+  /// In ru, this message translates to:
+  /// **'у каждого свой адрес и путь: напрямую или через сервер\nудалённый рабочий стол Windows в один клик\nпапки и поиск, когда устройств много'**
+  String get tourDevicesPoints;
+
+  /// No description provided for @tourExceptionsBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь решается, что идёт мимо VPN. Всё остальное защищено само.'**
+  String get tourExceptionsBody;
+
+  /// No description provided for @tourExceptionsPoints.
+  ///
+  /// In ru, this message translates to:
+  /// **'вставьте сайт, IP или приложение, тип определится сам\nтри действия: напрямую, через VPN или блокировать\nнаборы правил, свои и от сервера, включаются одним переключателем'**
+  String get tourExceptionsPoints;
+
+  /// No description provided for @tourActivityBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Какое приложение куда ходит, каким путём и почему. Записи хранятся сутки и только на этом устройстве.'**
+  String get tourActivityBody;
+
+  /// No description provided for @tourSettingsPoints.
+  ///
+  /// In ru, this message translates to:
+  /// **'язык, тема и палитра оформления\nсвои маршруты: ссылка, подписка или QR-код\nобновления, частная сеть и это знакомство заново'**
+  String get tourSettingsPoints;
 
   /// No description provided for @tourDoneTitle.
   ///
@@ -2413,7 +2545,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourAgainBody.
   ///
   /// In ru, this message translates to:
-  /// **'Короткий показ главного: подключение, разделы и настройки. Занимает около минуты.'**
+  /// **'Показ всех разделов: подключение, маршруты, устройства, исключения, журнал и настройки. Занимает пару минут.'**
   String get tourAgainBody;
 
   /// No description provided for @tourAgain.
@@ -2457,6 +2589,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Лицензия'**
   String get aboutLicence;
+
+  /// No description provided for @licenceCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать текст'**
+  String get licenceCopy;
 
   /// No description provided for @aboutLicences.
   ///

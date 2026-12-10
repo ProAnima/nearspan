@@ -447,6 +447,7 @@ class LocalSettings {
     this.subscriptions = const [],
     this.updateChannel = '',
     this.noStats = false,
+    this.statsAsked = false,
     this.serverReports = true,
     this.routeOrder = const [],
     this.folderSource = '',
@@ -471,6 +472,7 @@ class LocalSettings {
       subscriptions = _list(j['subscriptions']).map(Subscription.fromJson).toList(),
       updateChannel = _str(j['update_channel']),
       noStats = j['no_stats'] == true,
+      statsAsked = j['stats_asked'] == true,
       serverReports = j['server_reports'] != false,
       routeOrder = ((j['route_order'] as List?) ?? const []).whereType<String>().toList(),
       folderSource = _str(j['folder_source']),
@@ -499,6 +501,10 @@ class LocalSettings {
   /// Anonymous usage statistics are off.
   final bool noStats;
 
+  /// The person answered the statistics question; until then nothing is
+  /// sent (ProAnima Brand rule stat-consent).
+  final bool statsAsked;
+
   /// Route reports to the relay that issued the config (ProAnima Brand
   /// setting `server_reports`, on by default).
   final bool serverReports;
@@ -521,6 +527,7 @@ class LocalSettings {
     bool? meshAlways,
     String? updateChannel,
     bool? noStats,
+    bool? statsAsked,
     bool? serverReports,
     List<String>? routeOrder,
     String? folderSource,
@@ -537,6 +544,7 @@ class LocalSettings {
     subscriptions: subscriptions,
     updateChannel: updateChannel ?? this.updateChannel,
     noStats: noStats ?? this.noStats,
+    statsAsked: statsAsked ?? this.statsAsked,
     serverReports: serverReports ?? this.serverReports,
     routeOrder: routeOrder ?? this.routeOrder,
     folderSource: folderSource ?? this.folderSource,
@@ -556,6 +564,7 @@ class LocalSettings {
     'mesh_always': meshAlways,
     'update_channel': updateChannel,
     'no_stats': noStats,
+    'stats_asked': statsAsked,
     'server_reports': serverReports,
     'route_order': routeOrder,
     'folder_source': folderSource,

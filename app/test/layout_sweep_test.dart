@@ -364,17 +364,19 @@ void main() {
             await sweep.settle();
           }
 
-          // The introduction tour over the home screen, card by card.
+          // The introduction tour, card by card: the home screen, then each section.
           sweep.where = '$at tour';
           await sweep.pump(fakeState(), lang, size, scale, tour: true);
           await sweep.settle();
-          for (var step = 0; step < 5; step++) {
+          for (var step = 0; step < 8; step++) {
             sweep.where = '$at tour card $step';
             final next = find.byKey(const Key('tour-next'));
             if (next.evaluate().isEmpty) {
               sweep.problems.add('${sweep.where}: the tour is not on screen');
               break;
             }
+            // The card may still glide after a section opened: let it stand.
+            await tester.pump(const Duration(milliseconds: 600));
             // A card taller than the window scrolls: the button may be below.
             await tester.ensureVisible(next);
             await tester.pump();

@@ -1,3 +1,4 @@
+#include <dwmapi.h>
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
@@ -161,6 +162,13 @@ void FlutterWindow::HandleTrayCall(
     result->Success();
   } else if (method == "show") {
     RestoreWindow();
+    result->Success();
+  } else if (method == "frame") {
+    // The app's theme, which may differ from the system's: the title bar
+    // follows it from now on (WM_DWMCOLORIZATIONCOLORCHANGED below).
+    const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+    frame_dark_ = args != nullptr && BoolField(*args, "dark", false) ? 1 : 0;
+    ApplyFrame();
     result->Success();
   } else if (method == "quit") {
     result->Success();
@@ -332,6 +340,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_DWMCOLORIZATIONCOLORCHANGED:
+      // Win32Window would set the frame to the system's mode again.
+      if (frame_dark_ >= 0) {
+        ApplyFrame();
+        return 0;
+      }
+      break;
     case WM_SETTINGCHANGE:
       // The taskbar turned light or dark: the tray icon follows it.
       if (lparam != 0 && wcscmp(reinterpret_cast<const wchar_t*>(lparam), L"ImmersiveColorSet") == 0 &&
@@ -400,4 +415,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+void FlutterWindow::ApplyFrame() {
+  if (frame_dark_ < 0 || GetHandle() == nullptr) return;
+  // DWMWA_USE_IMMERSIVE_DARK_MODE (20), as win32_window.cpp sets it.
+  BOOL dark = frame_dark_ == 1;
+  DwmSetWindowAttribute(GetHandle(), 20, &dark, sizeof(dark));
 }

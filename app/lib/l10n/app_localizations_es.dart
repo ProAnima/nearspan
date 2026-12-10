@@ -257,6 +257,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setFromRelay => 'Del servidor';
 
   @override
+  String get setMine => 'Mi conjunto';
+
+  @override
   String get setCopy => 'Copiar a mis conjuntos';
 
   @override
@@ -496,6 +499,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get languageSystem => 'Como el sistema';
+
+  @override
+  String get settingsAppearance => 'Apariencia';
+
+  @override
+  String get themeModeLabel => 'Tema';
+
+  @override
+  String get themeSystem => 'Igual que el sistema';
+
+  @override
+  String get themeDark => 'Oscuro';
+
+  @override
+  String get themeLight => 'Claro';
+
+  @override
+  String get paletteLabel => 'Paleta';
 
   @override
   String get killSwitch => 'Kill switch';
@@ -1012,11 +1033,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Recibir las versiones nuevas antes que los demás';
 
   @override
-  String get shareStats => 'Estadísticas anónimas';
+  String get shareStats => 'Enviar estadísticas de uso';
 
   @override
   String get shareStatsBody =>
-      'Solo un ID de instalación aleatorio, la versión y el sistema; nunca direcciones ni lo que haces';
+      'Versión, sistema, inicios y duración de las sesiones. Sin archivos, nombres ni direcciones.';
 
   @override
   String get serverReports => 'Enviar al servidor el estado de la conexión';
@@ -1024,6 +1045,26 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get serverReportsBody =>
       'Cada 15 minutos el dispositivo informa al servidor Relay de qué rutas responden y con qué rapidez. No se envían las direcciones de los sitios, el volumen de tráfico ni las direcciones de tus propias rutas.';
+
+  @override
+  String get consentTitle => '¿Quiere ayudar a mejorar Nearspan?';
+
+  @override
+  String get consentBody =>
+      'Nearspan puede enviar estadísticas anónimas al estudio: versión, sistema, inicios y duración de las sesiones. Nunca se envían archivos, nombres ni direcciones. Puede cambiarlo en la configuración.';
+
+  @override
+  String get consentUpdates =>
+      'La búsqueda de actualizaciones funciona por separado y envía la versión, el sistema y un número de instalación aleatorio.';
+
+  @override
+  String get consentYes => 'Enviar estadísticas';
+
+  @override
+  String get consentNo => 'No enviar';
+
+  @override
+  String get settingsPrivacy => 'Privacidad';
 
   @override
   String get errInstallPermission =>
@@ -1039,6 +1080,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String routesDownGroup(int count) {
     return 'Sin respuesta ($count): vuelven a su lugar en cuanto respondan';
   }
+
+  @override
+  String routesShowAll(int count) {
+    return 'Mostrar todas las rutas ($count)';
+  }
+
+  @override
+  String get routesShowFewer => 'Mostrar menos';
 
   @override
   String get networkTitle => 'Red privada';
@@ -1341,7 +1390,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourWelcomeBody =>
-      'Un minuto para conocer la aplicación: cómo activar la VPN, dónde están tus dispositivos y dónde están los ajustes.';
+      'Nearspan une tus ordenadores y teléfonos en una red privada y envía tu conexión a internet a través de tu propio servidor. En un par de minutos sabrás dónde está cada cosa.';
 
   @override
   String get tourStart => 'Empezar';
@@ -1357,21 +1406,49 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourConnectBody =>
-      'Este botón activa y desactiva la VPN. Su color y el texto de debajo indican qué ocurre: protegido, conectando o sin conexión.';
-
-  @override
-  String get tourSectionsTitle => 'Dispositivos, excepciones y registro';
-
-  @override
-  String get tourSectionsBody =>
-      'En Dispositivos están los ordenadores y teléfonos de tu red. Las Excepciones deciden qué va directo y qué pasa por la VPN. El Registro muestra las conexiones y el camino de cada una.';
+      'Un solo botón activa y desactiva la protección. El anillo que lo rodea y el texto de debajo indican qué ocurre.';
 
   @override
   String get tourSettingsTitle => 'Ajustes';
 
   @override
-  String get tourSettingsBody =>
-      'Idioma, conexión automática, tus propias rutas, la red privada y las actualizaciones. Desde aquí puedes volver a ver esta introducción.';
+  String get tourSettingsBody => 'Todo lo que cambias pocas veces.';
+
+  @override
+  String get tourConnectPoints =>
+      'anillo verde: protegido, el tráfico va por la ruta principal\namarillo: la ruta principal no responde, funciona una de reserva\nazul con un arco en movimiento: conectando';
+
+  @override
+  String get tourRoutesBody =>
+      'Varios caminos llevan a tu servidor. Nearspan los comprueba y pasa al siguiente por sí solo cuando el actual deja de responder.';
+
+  @override
+  String get tourRoutesPoints =>
+      'arrastra un número para cambiar el orden\nfija una ruta desde su menú\nañade tus propios proxies y suscripciones en Ajustes';
+
+  @override
+  String get tourDevicesBody =>
+      'Tus ordenadores y teléfonos en una sola red privada, estén donde estén.';
+
+  @override
+  String get tourDevicesPoints =>
+      'cada uno con su dirección y su camino: directo o a través del servidor\nescritorio remoto de Windows con un clic\ncarpetas y búsqueda cuando hay muchos';
+
+  @override
+  String get tourExceptionsBody =>
+      'Aquí decides qué pasa por fuera de la VPN. Todo lo demás queda protegido solo.';
+
+  @override
+  String get tourExceptionsPoints =>
+      'pega un sitio, una IP o una aplicación: el tipo se detecta solo\ntres acciones: directo, por la VPN o bloquear\nconjuntos de reglas, tuyos y del servidor, se activan con un interruptor';
+
+  @override
+  String get tourActivityBody =>
+      'Qué aplicación se conecta a dónde, por qué camino y por qué. Las entradas se guardan 24 horas y solo en este dispositivo.';
+
+  @override
+  String get tourSettingsPoints =>
+      'idioma, tema y paleta\ntus propias rutas: un enlace, una suscripción o un código QR\nactualizaciones, la red privada y este recorrido de nuevo';
 
   @override
   String get tourDoneTitle => 'Todo listo para empezar';
@@ -1393,7 +1470,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourAgainBody =>
-      'Un repaso breve de lo esencial: la conexión, las secciones y los ajustes. Dura cerca de un minuto.';
+      'Un recorrido por todas las secciones: conexión, rutas, dispositivos, excepciones, registro y ajustes. Lleva un par de minutos.';
 
   @override
   String get tourAgain => 'Ver la introducción otra vez';
@@ -1416,6 +1493,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aboutLicence => 'Licencia';
+
+  @override
+  String get licenceCopy => 'Copiar texto';
 
   @override
   String get aboutLicences => 'Licencias de terceros';

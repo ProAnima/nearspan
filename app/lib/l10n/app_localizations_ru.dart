@@ -259,6 +259,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setFromRelay => 'От сервера';
 
   @override
+  String get setMine => 'Мой набор';
+
+  @override
   String get setCopy => 'Скопировать в мои наборы';
 
   @override
@@ -497,6 +500,24 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get languageSystem => 'Как в системе';
+
+  @override
+  String get settingsAppearance => 'Внешний вид';
+
+  @override
+  String get themeModeLabel => 'Тема';
+
+  @override
+  String get themeSystem => 'Как в системе';
+
+  @override
+  String get themeDark => 'Тёмная';
+
+  @override
+  String get themeLight => 'Светлая';
+
+  @override
+  String get paletteLabel => 'Палитра';
 
   @override
   String get killSwitch => 'Kill switch';
@@ -1009,11 +1030,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Получать новые версии раньше, до общего выпуска';
 
   @override
-  String get shareStats => 'Анонимная статистика';
+  String get shareStats => 'Отправлять статистику использования';
 
   @override
   String get shareStatsBody =>
-      'Только случайный ID установки, версия и система — без адресов и того, что вы делаете';
+      'Версия, система, запуски и длительность сеансов. Без файлов, имён и адресов.';
 
   @override
   String get serverReports => 'Сообщать серверу о работе подключения';
@@ -1021,6 +1042,26 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get serverReportsBody =>
       'Раз в 15 минут устройство сообщает серверу Relay, какие маршруты отвечают и как быстро. Адреса сайтов, объём трафика и адреса ваших собственных маршрутов не передаются.';
+
+  @override
+  String get consentTitle => 'Помочь улучшить приложение Nearspan?';
+
+  @override
+  String get consentBody =>
+      'Nearspan может отправлять в студию обезличенную статистику: версию, систему, запуски и длительность сеансов. Файлы, имена и адреса не отправляются. Решение можно изменить в настройках.';
+
+  @override
+  String get consentUpdates =>
+      'Проверка обновлений работает отдельно и передаёт версию, систему и случайный номер установки.';
+
+  @override
+  String get consentYes => 'Отправлять статистику';
+
+  @override
+  String get consentNo => 'Не отправлять';
+
+  @override
+  String get settingsPrivacy => 'Конфиденциальность';
 
   @override
   String get errInstallPermission =>
@@ -1036,6 +1077,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String routesDownGroup(int count) {
     return 'Не отвечают ($count) — вернутся на своё место, как только оживут';
   }
+
+  @override
+  String routesShowAll(int count) {
+    return 'Показать все маршруты ($count)';
+  }
+
+  @override
+  String get routesShowFewer => 'Свернуть';
 
   @override
   String get networkTitle => 'Частная сеть';
@@ -1337,7 +1386,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourWelcomeBody =>
-      'Минута на знакомство: как включить VPN, где ваши устройства и где настройки.';
+      'Nearspan объединяет ваши компьютеры и телефоны в частную сеть и пускает интернет через ваш сервер. Пара минут, и вы будете знать, где что.';
 
   @override
   String get tourStart => 'Начать';
@@ -1353,21 +1402,49 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourConnectBody =>
-      'Эта кнопка включает и выключает VPN. Цвет и подпись под ней показывают, что происходит: защищено, идёт подключение или нет связи.';
-
-  @override
-  String get tourSectionsTitle => 'Устройства, исключения и журнал';
-
-  @override
-  String get tourSectionsBody =>
-      'В «Устройствах» — компьютеры и телефоны вашей сети. «Исключения» решают, что идёт напрямую, а что через VPN. «Журнал» показывает соединения и путь каждого.';
+      'Одна кнопка включает и выключает защиту. Кольцо вокруг неё и строка под ней говорят, что происходит.';
 
   @override
   String get tourSettingsTitle => 'Настройки';
 
   @override
-  String get tourSettingsBody =>
-      'Язык, автоподключение, свои маршруты, частная сеть и обновления. Отсюда же это знакомство можно пройти снова.';
+  String get tourSettingsBody => 'Всё, что меняется редко.';
+
+  @override
+  String get tourConnectPoints =>
+      'зелёное кольцо: защищено, трафик идёт основным маршрутом\nжёлтое: основной не отвечает, работает запасной\nсинее с бегущей дугой: идёт подключение';
+
+  @override
+  String get tourRoutesBody =>
+      'До сервера ведут несколько путей. Nearspan проверяет их и сам переходит на следующий, если текущий перестал отвечать.';
+
+  @override
+  String get tourRoutesPoints =>
+      'перетащите номер, чтобы поменять порядок\nв меню маршрута его можно закрепить\nсвои прокси и подписки добавляются в настройках';
+
+  @override
+  String get tourDevicesBody =>
+      'Ваши компьютеры и телефоны в одной частной сети, где бы они ни были.';
+
+  @override
+  String get tourDevicesPoints =>
+      'у каждого свой адрес и путь: напрямую или через сервер\nудалённый рабочий стол Windows в один клик\nпапки и поиск, когда устройств много';
+
+  @override
+  String get tourExceptionsBody =>
+      'Здесь решается, что идёт мимо VPN. Всё остальное защищено само.';
+
+  @override
+  String get tourExceptionsPoints =>
+      'вставьте сайт, IP или приложение, тип определится сам\nтри действия: напрямую, через VPN или блокировать\nнаборы правил, свои и от сервера, включаются одним переключателем';
+
+  @override
+  String get tourActivityBody =>
+      'Какое приложение куда ходит, каким путём и почему. Записи хранятся сутки и только на этом устройстве.';
+
+  @override
+  String get tourSettingsPoints =>
+      'язык, тема и палитра оформления\nсвои маршруты: ссылка, подписка или QR-код\nобновления, частная сеть и это знакомство заново';
 
   @override
   String get tourDoneTitle => 'Можно начинать';
@@ -1388,7 +1465,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourAgainBody =>
-      'Короткий показ главного: подключение, разделы и настройки. Занимает около минуты.';
+      'Показ всех разделов: подключение, маршруты, устройства, исключения, журнал и настройки. Занимает пару минут.';
 
   @override
   String get tourAgain => 'Пройти знакомство снова';
@@ -1411,6 +1488,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aboutLicence => 'Лицензия';
+
+  @override
+  String get licenceCopy => 'Скопировать текст';
 
   @override
   String get aboutLicences => 'Лицензии третьих сторон';

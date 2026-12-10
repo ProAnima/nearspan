@@ -250,6 +250,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setFromRelay => 'サーバーから';
 
   @override
+  String get setMine => 'マイセット';
+
+  @override
   String get setCopy => '自分のセットにコピー';
 
   @override
@@ -482,6 +485,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get languageSystem => 'システムに合わせる';
+
+  @override
+  String get settingsAppearance => '外観';
+
+  @override
+  String get themeModeLabel => 'テーマ';
+
+  @override
+  String get themeSystem => 'システムと同じ';
+
+  @override
+  String get themeDark => 'ダーク';
+
+  @override
+  String get themeLight => 'ライト';
+
+  @override
+  String get paletteLabel => 'パレット';
 
   @override
   String get killSwitch => 'キルスイッチ';
@@ -978,10 +999,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateBetaBody => '一般公開より前に新しいバージョンを受け取る';
 
   @override
-  String get shareStats => '匿名の統計';
+  String get shareStats => '使用統計を送信';
 
   @override
-  String get shareStatsBody => 'ランダムなインストール ID、バージョン、システムのみ。アドレスや操作内容は送りません';
+  String get shareStatsBody => 'バージョン、システム、起動回数、セッションの長さ。ファイル、名前、アドレスは含みません。';
 
   @override
   String get serverReports => '接続状況をサーバーに送信';
@@ -989,6 +1010,26 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get serverReportsBody =>
       '15 分ごとに、どのルートが応答しているか、どれくらい速いかを Relay サーバーに知らせます。サイトのアドレス、通信量、ご自身のルートのアドレスは送信されません。';
+
+  @override
+  String get consentTitle => 'Nearspan の改善にご協力いただけますか？';
+
+  @override
+  String get consentBody =>
+      'Nearspan は匿名の統計をスタジオに送信できます。内容はバージョン、システム、起動回数、セッションの長さです。ファイル、名前、アドレスは送信されません。この設定はあとから変更できます。';
+
+  @override
+  String get consentUpdates =>
+      'アップデートの確認は別に動作し、バージョン、システム、ランダムなインストール番号を送信します。';
+
+  @override
+  String get consentYes => '統計を送信する';
+
+  @override
+  String get consentNo => '送信しない';
+
+  @override
+  String get settingsPrivacy => 'プライバシー';
 
   @override
   String get errInstallPermission =>
@@ -1004,6 +1045,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String routesDownGroup(int count) {
     return '応答なし（$count）：応答すれば元の位置に戻ります';
   }
+
+  @override
+  String routesShowAll(int count) {
+    return 'すべてのルートを表示（$count）';
+  }
+
+  @override
+  String get routesShowFewer => '折りたたむ';
 
   @override
   String get networkTitle => 'プライベート ネットワーク';
@@ -1291,7 +1340,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tourWelcomeTitle => 'Nearspan へようこそ';
 
   @override
-  String get tourWelcomeBody => '1 分でひと通りご案内します。VPN をオンにする方法、デバイスの場所、設定の場所です。';
+  String get tourWelcomeBody =>
+      'Nearspan は、パソコンとスマートフォンを 1 つのプライベート ネットワークにまとめ、インターネットの通信を自分のサーバー経由にします。数分で、どこに何があるかをご案内します。';
 
   @override
   String get tourStart => 'はじめる';
@@ -1306,22 +1356,47 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tourConnectTitle => '接続';
 
   @override
-  String get tourConnectBody =>
-      'このボタンで VPN をオン・オフします。色と下の表示で、保護されているか、接続中か、接続がないかがわかります。';
-
-  @override
-  String get tourSectionsTitle => 'デバイス・例外・ログ';
-
-  @override
-  String get tourSectionsBody =>
-      '「デバイス」にはネットワーク内のパソコンとスマートフォンが並びます。「例外」は直接つなぐものと VPN を通すものを決めます。「ログ」では各接続とその経路を確認できます。';
+  String get tourConnectBody => '1 つのボタンで保護をオン・オフします。周りのリングと下の表示で、いまの状態がわかります。';
 
   @override
   String get tourSettingsTitle => '設定';
 
   @override
-  String get tourSettingsBody =>
-      '言語、自動接続、自分のルート、プライベート ネットワーク、更新。この案内はここからもう一度表示できます。';
+  String get tourSettingsBody => 'たまに変える項目はすべてここにあります。';
+
+  @override
+  String get tourConnectPoints =>
+      '緑のリング：保護中、通信はメインのルートを通っています\n黄色：メインのルートが応答せず、予備のルートで接続中\n青で円弧が回っている：接続中';
+
+  @override
+  String get tourRoutesBody =>
+      'サーバーへの経路は複数あります。Nearspan は経路を確認し、使用中の経路が応答しなくなると自動で次に切り替えます。';
+
+  @override
+  String get tourRoutesPoints =>
+      '番号をドラッグして順番を変更\nルートのメニューから固定できます\n自分のプロキシやサブスクリプションは設定で追加';
+
+  @override
+  String get tourDevicesBody => 'パソコンとスマートフォンが、どこにあっても 1 つのプライベート ネットワークに入ります。';
+
+  @override
+  String get tourDevicesPoints =>
+      'それぞれにアドレスと経路があります：直接またはサーバー経由\nWindows のリモート デスクトップをワンクリックで\nデバイスが多いときはフォルダーと検索';
+
+  @override
+  String get tourExceptionsBody => 'ここで VPN を通さないものを決めます。それ以外はすべて自動で保護されます。';
+
+  @override
+  String get tourExceptionsPoints =>
+      'サイト、IP、アプリを貼り付けると種類は自動で判別\n3 つの動作：直接、VPN 経由、ブロック\nルール セットは自分のものもサーバーのものもスイッチ 1 つでオン';
+
+  @override
+  String get tourActivityBody =>
+      'どのアプリがどこへ、どの経路で、なぜ接続したか。記録は 24 時間、この端末にだけ保存されます。';
+
+  @override
+  String get tourSettingsPoints =>
+      '言語、テーマ、パレット\n自分のルート：リンク、サブスクリプション、QR コード\n更新、プライベート ネットワーク、この案内をもう一度';
 
   @override
   String get tourDoneTitle => '準備ができました';
@@ -1339,7 +1414,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tourAgainTitle => 'アプリの案内';
 
   @override
-  String get tourAgainBody => '接続、各画面、設定を短くご案内します。約 1 分です。';
+  String get tourAgainBody => '接続、ルート、デバイス、例外、ログ、設定のすべてをご案内します。数分で終わります。';
 
   @override
   String get tourAgain => '案内をもう一度見る';
@@ -1362,6 +1437,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aboutLicence => 'ライセンス';
+
+  @override
+  String get licenceCopy => 'テキストをコピー';
 
   @override
   String get aboutLicences => 'サードパーティのライセンス';

@@ -37,6 +37,7 @@ void main() {
   autoUpdateGoldenFiles = true;
   setUpAll(loadRealFonts);
   _states();
+  _themes();
 
   for (final lang in ['ru', 'en', 'es', 'zh', 'ja', 'hi']) {
     for (final size in [const Size(1280, 800), const Size(390, 844)]) {
@@ -44,7 +45,9 @@ void main() {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot.json'))..locale = Locale(lang);
+        final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot.json'))
+          ..locale = Locale(lang)
+          ..themeMode = 'dark';
         await tester.pumpWidget(NearspanApp(state: fakeState(), locale: locale));
         await tester.pump(const Duration(milliseconds: 500));
         for (final (icon, name) in _screens) {
@@ -90,8 +93,12 @@ void _states() {
         addTearDown(tester.view.reset);
         final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot.json'))
           ..locale = Locale(lang)
+          ..themeMode = 'dark'
           ..tourPending = tour;
         await tester.pumpWidget(NearspanApp(state: make(), locale: locale));
+        await tester.runAsync(
+          () => precacheImage(const AssetImage('assets/brand/mark.png'), tester.element(find.byType(MaterialApp))),
+        );
         await tester.pump(const Duration(milliseconds: 500));
         return locale;
       }
@@ -110,12 +117,36 @@ void _states() {
         }
       });
 
-      // The introduction tour: the welcome, its three places and the end.
+      // The statistics question, last step of the first start.
+      testWidgets('states consent $lang $w', (tester) async {
+        await start(
+          tester,
+          () => fakeState()
+            ..settings = LocalSettings.fromJson({...settingsJson(), 'stats_asked': false})
+            ..settingsLoaded = true,
+        );
+        await settle(tester);
+        await shot(tester, 'consent');
+      });
+
+      // The introduction tour: the welcome, the button, the routes, each
+      // section and the end.
       testWidgets('states tour $lang $w', (tester) async {
         await start(tester, fakeState, tour: true);
         await settle(tester);
-        for (final name in ['tour_welcome', 'tour_connect', 'tour_sections', 'tour_settings', 'tour_done']) {
+        for (final name in [
+          'tour_welcome',
+          'tour_connect',
+          'tour_routes',
+          'tour_devices',
+          'tour_exceptions',
+          'tour_activity',
+          'tour_settings',
+          'tour_done',
+        ]) {
           await settle(tester);
+          // The light glides to its place.
+          await tester.pump(const Duration(milliseconds: 600));
           await shot(tester, name);
           await tester.tap(find.byKey(const Key('tour-next')));
         }
@@ -223,6 +254,63 @@ void _states() {
         await settle(tester);
         await shot(tester, 'sets_editor');
       });
+    }
+  }
+}
+
+/// Every palette in both modes, in Russian, on a computer and a phone; the
+/// default palette in English too (the pictures of the README).
+/// Output: `build/screenshots/themes/<screen>_<palette>-<mode>_<width>.png`,
+/// `..._<width>_en.png` in English.
+void _themes() {
+  for (final (palette, lang) in [('graphite', 'ru'), ('proanima', 'ru'), ('graphite', 'en')]) {
+    final suffix = lang == 'ru' ? '' : '_$lang';
+    for (final mode in ['dark', 'light']) {
+      for (final size in [const Size(1280, 800), const Size(390, 844)]) {
+        final w = size.width.toInt();
+        testWidgets('themes $palette $mode $w$suffix', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot.json'))
+            ..locale = Locale(lang)
+            ..themeMode = mode
+            ..palette = palette;
+          await tester.pumpWidget(NearspanApp(state: fakeState(), locale: locale));
+          // The brand mark is a picture: loaded before the first shot.
+          await tester.runAsync(
+            () => precacheImage(const AssetImage('assets/brand/mark.png'), tester.element(find.byType(MaterialApp))),
+          );
+          await tester.pump(const Duration(milliseconds: 500));
+          for (final (icon, name) in _screens) {
+            if (name == 'settings') tester.view.physicalSize = Size(size.width, 1900);
+            final target = size.width >= 900 ? find.byIcon(icon).first : find.byIcon(icon).last;
+            await tester.tap(target);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            await tester.pump();
+            await expectLater(
+              find.byType(MaterialApp),
+              matchesGoldenFile('../build/screenshots/themes/${name}_$palette-${mode}_$w$suffix.png'),
+            );
+          }
+          // The program's own licence, as the reader shows it.
+          tester.view.physicalSize = size;
+          await tester.pump();
+          final own = find.text(lang == 'ru' ? 'Лицензия' : 'Licence');
+          await tester.scrollUntilVisible(own, 300, scrollable: find.byType(Scrollable).first);
+          await tester.pump();
+          await tester.tap(own);
+          for (var i = 0; i < 50 && find.text('Preamble').evaluate().isEmpty; i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            await tester.pump(const Duration(milliseconds: 400));
+          }
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('../build/screenshots/themes/licence_$palette-${mode}_$w$suffix.png'),
+          );
+        });
+      }
     }
   }
 }

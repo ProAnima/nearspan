@@ -5,7 +5,7 @@ import 'tokens.dart';
 const fontFallback = ['Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Yu Gothic UI', 'Nirmala UI', 'Noto Sans'];
 
 ThemeData buildTheme() {
-  const scheme = ColorScheme.dark(
+  final scheme = (Pa.dark ? ColorScheme.dark : ColorScheme.light)(
     surface: Pa.card,
     onSurface: Pa.text,
     primary: Pa.accent,
@@ -14,7 +14,7 @@ ThemeData buildTheme() {
     error: Pa.critical,
     outline: Pa.lineStrong,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Brightness.dark);
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Pa.dark ? Brightness.dark : Brightness.light);
   // Explicit fallbacks so Chinese, Japanese and Hindi never render as
   // missing glyphs (spike C11); Windows ships all of these.
   final text = base.textTheme.apply(bodyColor: Pa.text, displayColor: Pa.text, fontFamilyFallback: fontFallback);
@@ -35,20 +35,20 @@ ThemeData buildTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Pa.well,
-      hintStyle: const TextStyle(color: Pa.muted),
-      helperStyle: const TextStyle(color: Pa.muted, fontSize: 12),
+      hintStyle: TextStyle(color: Pa.muted),
+      helperStyle: TextStyle(color: Pa.muted, fontSize: 12),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Pa.radiusControl),
-        borderSide: const BorderSide(color: Pa.lineStrong),
+        borderSide: BorderSide(color: Pa.lineStrong),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Pa.radiusControl),
-        borderSide: const BorderSide(color: Pa.lineStrong),
+        borderSide: BorderSide(color: Pa.lineStrong),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Pa.radiusControl),
-        borderSide: const BorderSide(color: Pa.accent, width: 2),
+        borderSide: BorderSide(color: Pa.accent, width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -65,13 +65,16 @@ ThemeData buildTheme() {
       style: OutlinedButton.styleFrom(
         foregroundColor: Pa.text,
         minimumSize: const Size(40, 38),
-        side: const BorderSide(color: Pa.lineStrong),
+        side: BorderSide(color: Pa.lineStrong),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Pa.radiusControl)),
         textStyle: label.copyWith(fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: const WidgetStatePropertyAll(Pa.text),
+      thumbColor: WidgetStateProperty.resolveWith(
+        // Light ink on the dark track; white on the light one, on or off.
+        (s) => Pa.dark ? Pa.text : (s.contains(WidgetState.selected) ? Pa.onAccent : Pa.card),
+      ),
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Pa.accent : Pa.trackOff),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
@@ -82,12 +85,12 @@ ThemeData buildTheme() {
       style: SegmentedButton.styleFrom(textStyle: label.copyWith(fontSize: 14)),
     ),
     chipTheme: ChipThemeData(labelStyle: label.copyWith(fontWeight: FontWeight.w500, fontSize: 14)),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
       backgroundColor: Pa.popover,
       contentTextStyle: TextStyle(color: Pa.text),
       behavior: SnackBarBehavior.floating,
     ),
-    tooltipTheme: const TooltipThemeData(
+    tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(color: Pa.popover, borderRadius: BorderRadius.all(Radius.circular(8))),
       textStyle: TextStyle(color: Pa.text),
     ),

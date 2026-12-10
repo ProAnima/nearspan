@@ -138,7 +138,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                         foregroundColor: Pa.text2,
                         selectedBackgroundColor: actionStyle(l, _action).bg,
                         selectedForegroundColor: actionStyle(l, _action).fg,
-                        side: const BorderSide(color: Pa.lineStrong),
+                        side: BorderSide(color: Pa.lineStrong),
                       ),
                       segments: [
                         for (final a in RuleAction.values)
@@ -177,7 +177,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
             children: [
               SectionTitle(l.yourRules),
               const SizedBox(height: 8),
-              if (rules.isEmpty) Text(l.noRules, style: const TextStyle(color: Pa.muted)),
+              if (rules.isEmpty) Text(l.noRules, style: TextStyle(color: Pa.muted)),
               for (final r in rules)
                 _RuleRow(rule: r, via: via(r.route), onRemove: state.busy ? null : () => state.removeRule(r)),
             ],
@@ -206,18 +206,18 @@ class _RuleRow extends StatelessWidget {
       RuleKind.domain => l.kindSite,
       RuleKind.ip => l.kindIp,
       RuleKind.app => l.kindApp,
-    }, style: const TextStyle(color: Pa.muted, fontSize: 12));
+    }, style: TextStyle(color: Pa.muted, fontSize: 12));
     final value = Text(rule.value, style: const TextStyle(fontWeight: FontWeight.w500));
     final pill = Pill(via == null ? style.label : l.ruleVia(via!), fg: style.fg, bg: style.bg);
     final remove = IconButton(
       tooltip: l.removeRule(rule.value),
       visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.close_rounded, size: 18, color: Pa.muted),
+      icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
       onPressed: onRemove,
     );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: Pa.line)),
       ),
       child: LayoutBuilder(
@@ -281,7 +281,7 @@ class _AppBypassCard extends StatelessWidget {
         children: [
           SectionTitle(l.appBypassTitle),
           const SizedBox(height: 6),
-          Text(l.appBypassBody, style: const TextStyle(color: Pa.text2, fontSize: 14)),
+          Text(l.appBypassBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
@@ -370,7 +370,7 @@ class _AppPickerState extends State<_AppPicker> {
                               subtitle: Text(
                                 a.package,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Pa.muted, fontSize: 12),
+                                style: TextStyle(color: Pa.muted, fontSize: 12),
                               ),
                               value: on,
                               onChanged: state.busy ? null : (v) => v ? state.addRule(rule) : state.removeRule(rule),
