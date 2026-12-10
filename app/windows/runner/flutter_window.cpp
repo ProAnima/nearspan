@@ -13,6 +13,12 @@ namespace {
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kTrayId = 1;
 constexpr UINT_PTR kRevealTimer = 1;
+constexpr UINT_PTR kTrayTurnTimer = 2;
+// The working arc turns once per this long (ProAnima Brand,
+// motion.core_states.working.period), drawn in kTrayTurnFrames frames
+// assets/tray/working-<n>.ico (TURN_FRAMES in make_assets.py).
+constexpr UINT kTrayTurnMs = 1400;
+constexpr int kTrayTurnFrames = 8;
 // Started hidden but the tray never appeared (the UI failed early): show
 // the window after this long, so the app is never invisible.
 constexpr UINT kRevealAfterMs = 15000;
@@ -55,15 +61,38 @@ int IntField(const flutter::EncodableMap& map, const char* key) {
   return 0;
 }
 
-// The tray icons ship as Flutter assets next to the executable: <state>.ico
-// with a light mark for a dark taskbar, <state>-light.ico with a dark mark
-// for a light one (packaging/windows/assets/make_assets.py).
-std::wstring TrayIconPath(const std::wstring& state, bool light_taskbar) {
+// The tray icons ship as Flutter assets next to the executable
+// (packaging/windows/assets/make_assets.py), named by the brand's state
+// marks: <mark>.ico with a light mark for a dark taskbar, <mark>-light.ico
+// with a dark mark for a light one, and the taskbar overlays in overlay\.
+std::wstring TrayAssetsDir() {
   wchar_t exe[MAX_PATH];
   DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
   std::wstring dir(exe, n);
   dir = dir.substr(0, dir.find_last_of(L"\\/"));
-  return dir + L"\\data\\flutter_assets\\assets\\tray\\" + state + (light_taskbar ? L"-light" : L"") + L".ico";
+  return dir + L"\\data\\flutter_assets\\assets\\tray\\";
+}
+
+std::wstring TrayIconPath(const std::wstring& name, bool light_taskbar) {
+  return TrayAssetsDir() + name + (light_taskbar ? L"-light" : L"") + L".ico";
+}
+
+std::wstring OverlayIconPath(const std::wstring& mark) {
+  return TrayAssetsDir() + L"overlay\\" + mark + L".ico";
+}
+
+// A small (16 px at 100 %) icon from a file, or nullptr.
+HICON LoadSmallIcon(const std::wstring& path) {
+  return static_cast<HICON>(LoadImageW(nullptr, path.c_str(), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                       GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE));
+}
+
+// "Show animations in Windows" (Settings > Accessibility > Visual effects):
+// with it off, the working arc stands still (ProAnima Brand, inst-motion).
+bool AnimationsOn() {
+  BOOL on = TRUE;
+  if (!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0)) return true;
+  return on != FALSE;
 }
 
 // Whether the taskbar is light: "Choose your Windows mode" in Settings.
@@ -80,12 +109,15 @@ bool TaskbarIsLight() {
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project, bool start_hidden, std::string link)
     // Started in the tray, the app itself begins as not visible (main.dart).
-    : project_(project), start_hidden_(start_hidden), reported_visible_(!start_hidden) {
+    : project_(project), start_hidden_(start_hidden), reported_visible_(!start_hidden),
+      window_seen_(!start_hidden) {
   if (IsNearspanLink(link)) pending_link_ = std::move(link);
 }
 
 FlutterWindow::~FlutterWindow() {
+  StopTrayTurn();
   if (tray_icon_ != nullptr) DestroyIcon(tray_icon_);
+  if (taskbar_ != nullptr) taskbar_->Release();
 }
 
 bool FlutterWindow::OnCreate() {
@@ -108,6 +140,11 @@ bool FlutterWindow::OnCreate() {
 
   taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
   show_window_ = RegisterWindowMessageW(kShowWindowMessage);
+  taskbar_button_created_ = RegisterWindowMessageW(L"TaskbarButtonCreated");
+  // Explorer's message still arrives if the app ever runs elevated.
+  if (taskbar_button_created_ != 0) {
+    ChangeWindowMessageFilterEx(GetHandle(), taskbar_button_created_, MSGFLT_ALLOW, nullptr);
+  }
   tray_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "nearspan/tray",
       &flutter::StandardMethodCodec::GetInstance());
@@ -138,6 +175,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  StopTrayTurn();
   RemoveTrayIcon();
   tray_channel_ = nullptr;
   links_channel_ = nullptr;
@@ -205,8 +243,11 @@ void FlutterWindow::OpenLink(const std::string& link) {
 }
 
 void FlutterWindow::UpdateTray(const flutter::EncodableMap& args) {
-  std::wstring state = Widen(StringField(args, "state"));
-  if (state.empty()) state = L"off";
+  // The brand state mark (lib/core/tray.dart, TrayMark).
+  std::wstring mark = Widen(StringField(args, "mark"));
+  if (mark.empty()) mark = L"offline";
+  overlay_mark_ = Widen(StringField(args, "overlay"));
+  overlay_label_ = Widen(StringField(args, "overlayLabel"));
   tray_tooltip_ = Widen(StringField(args, "tooltip"));
   tray_menu_.clear();
   if (const auto* items = Field(args, "items")) {
@@ -224,21 +265,50 @@ void FlutterWindow::UpdateTray(const flutter::EncodableMap& args) {
       }
     }
   }
-  if (state != tray_state_ || tray_icon_ == nullptr || TaskbarIsLight() != tray_light_) LoadTrayIcon(state);
+  if (mark != tray_mark_ || tray_icon_ == nullptr || TaskbarIsLight() != tray_light_) LoadTrayIcon(mark);
   AddTrayIcon();
+  ApplyOverlay();
 }
 
-bool FlutterWindow::LoadTrayIcon(const std::wstring& state) {
+bool FlutterWindow::LoadTrayIcon(const std::wstring& mark) {
   const bool light = TaskbarIsLight();
-  HICON icon = static_cast<HICON>(LoadImageW(
-      nullptr, TrayIconPath(state, light).c_str(), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
-      GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE));
+  HICON icon = LoadSmallIcon(TrayIconPath(mark, light));
   if (icon == nullptr) return false;
   if (tray_icon_ != nullptr) DestroyIcon(tray_icon_);
   tray_icon_ = icon;
-  tray_state_ = state;
+  tray_mark_ = mark;
   tray_light_ = light;
+  RefreshTrayTurn();
   return true;
+}
+
+void FlutterWindow::RefreshTrayTurn() {
+  StopTrayTurn();
+  HWND hwnd = GetHandle();
+  if (hwnd == nullptr || tray_mark_ != L"working" || !AnimationsOn()) return;
+  for (int n = 0; n < kTrayTurnFrames; ++n) {
+    HICON frame = LoadSmallIcon(TrayIconPath(L"working-" + std::to_wstring(n), tray_light_));
+    if (frame == nullptr) {
+      // A frame is missing: the still arc stays.
+      StopTrayTurn();
+      return;
+    }
+    tray_frames_.push_back(frame);
+  }
+  tray_frame_ = 0;
+  SetTimer(hwnd, kTrayTurnTimer, kTrayTurnMs / kTrayTurnFrames, nullptr);
+}
+
+void FlutterWindow::StopTrayTurn() {
+  if (GetHandle() != nullptr) KillTimer(GetHandle(), kTrayTurnTimer);
+  for (HICON frame : tray_frames_) DestroyIcon(frame);
+  tray_frames_.clear();
+  tray_frame_ = 0;
+}
+
+HICON FlutterWindow::CurrentTrayIcon() const {
+  if (!tray_frames_.empty()) return tray_frames_[tray_frame_ % tray_frames_.size()];
+  return tray_icon_;
 }
 
 void FlutterWindow::AddTrayIcon() {
@@ -250,7 +320,8 @@ void FlutterWindow::AddTrayIcon() {
   data.uID = kTrayId;
   data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
   data.uCallbackMessage = kTrayMessage;
-  data.hIcon = tray_icon_ != nullptr ? tray_icon_ : LoadIcon(nullptr, IDI_APPLICATION);
+  HICON icon = CurrentTrayIcon();
+  data.hIcon = icon != nullptr ? icon : LoadIcon(nullptr, IDI_APPLICATION);
   wcsncpy_s(data.szTip, tray_tooltip_.c_str(), _TRUNCATE);
   if (tray_added_) {
     if (Shell_NotifyIconW(NIM_MODIFY, &data)) return;
@@ -303,6 +374,39 @@ void FlutterWindow::ReportVisible(bool visible) {
   tray_channel_->InvokeMethod("visible", std::make_unique<flutter::EncodableValue>(visible));
 }
 
+void FlutterWindow::SetWindowSeen(bool seen) {
+  ReportVisible(seen);
+  window_seen_ = seen;
+  ApplyOverlay();
+}
+
+void FlutterWindow::ApplyOverlay() {
+  HWND hwnd = GetHandle();
+  if (hwnd == nullptr || !taskbar_button_ready_) return;
+  const std::wstring mark = window_seen_ ? std::wstring() : overlay_mark_;
+  const std::wstring want = mark.empty() ? std::wstring() : mark + L"\n" + overlay_label_;
+  if (want == overlay_shown_) return;
+  if (taskbar_ == nullptr) {
+    ITaskbarList3* list = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&list)))) return;
+    if (FAILED(list->HrInit())) {
+      list->Release();
+      return;
+    }
+    taskbar_ = list;
+  }
+  HICON icon = nullptr;
+  if (!mark.empty()) {
+    icon = LoadSmallIcon(OverlayIconPath(mark));
+    if (icon == nullptr) return;
+  }
+  // The description is what a screen reader says for the overlay.
+  const HRESULT hr = taskbar_->SetOverlayIcon(hwnd, icon, icon != nullptr ? overlay_label_.c_str() : nullptr);
+  // The taskbar keeps its own copy of the icon.
+  if (icon != nullptr) DestroyIcon(icon);
+  if (SUCCEEDED(hr)) overlay_shown_ = want;
+}
+
 void FlutterWindow::RestoreWindow() {
   HWND hwnd = GetHandle();
   if (hwnd == nullptr) return;
@@ -328,7 +432,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == taskbar_created_ && taskbar_created_ != 0) {
     // Explorer restarted: the tray icon is gone.
     tray_added_ = false;
-    if (!tray_state_.empty()) AddTrayIcon();
+    if (!tray_mark_.empty()) AddTrayIcon();
+    return 0;
+  }
+  if (message == taskbar_button_created_ && taskbar_button_created_ != 0) {
+    // A new taskbar button (first show, Explorer restarted) has no overlay.
+    taskbar_button_ready_ = true;
+    overlay_shown_.clear();
+    ApplyOverlay();
     return 0;
   }
   if (message == show_window_ && show_window_ != 0) {
@@ -350,7 +461,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_SETTINGCHANGE:
       // The taskbar turned light or dark: the tray icon follows it.
       if (lparam != 0 && wcscmp(reinterpret_cast<const wchar_t*>(lparam), L"ImmersiveColorSet") == 0 &&
-          !tray_state_.empty() && TaskbarIsLight() != tray_light_ && LoadTrayIcon(tray_state_)) {
+          !tray_mark_.empty() && TaskbarIsLight() != tray_light_ && LoadTrayIcon(tray_mark_)) {
+        AddTrayIcon();
+      }
+      // Animations turned on or off: the working arc turns or stands still.
+      if (wparam == SPI_SETCLIENTAREAANIMATION && !tray_mark_.empty()) {
+        RefreshTrayTurn();
         AddTrayIcon();
       }
       break;
@@ -367,13 +483,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_SHOWWINDOW:
       // Hidden in the tray or shown again (Flutter's own lifecycle does not
       // see ShowWindow on the top-level window).
-      ReportVisible(wparam != 0 && !IsIconic(hwnd));
+      SetWindowSeen(wparam != 0 && !IsIconic(hwnd));
       break;
     case WM_SIZE:
       if (wparam == SIZE_MINIMIZED) {
-        ReportVisible(false);
+        SetWindowSeen(false);
       } else if (wparam == SIZE_RESTORED || wparam == SIZE_MAXIMIZED) {
-        ReportVisible(IsWindowVisible(hwnd) != 0);
+        SetWindowSeen(IsWindowVisible(hwnd) != 0);
       }
       break;
     case WM_GETMINMAXINFO: {
@@ -397,6 +513,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (wparam == kRevealTimer) {
         KillTimer(hwnd, kRevealTimer);
         if (!tray_added_) RestoreWindow();
+        return 0;
+      }
+      if (wparam == kTrayTurnTimer) {
+        // The next frame of the turning arc.
+        if (tray_frames_.empty()) {
+          KillTimer(hwnd, kTrayTurnTimer);
+        } else {
+          tray_frame_ = (tray_frame_ + 1) % tray_frames_.size();
+          AddTrayIcon();
+        }
         return 0;
       }
       break;

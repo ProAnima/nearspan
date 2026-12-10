@@ -27,5 +27,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/tray/
+    # Taskbar overlays while the window is out of sight (flutter_window.cpp).
+    - assets/tray/overlay/
     # Licences of the network core's modules (core/cmd/nearspan-licenses).
     - assets/licenses/
