@@ -1,4 +1,4 @@
-"""Takes the Nearspan icons from ProAnima Brand and draws the tray icons.
+"""Takes the Nearspan icons from ProAnima Brand and draws the turning tray arc.
 
     python packaging/windows/assets/make_assets.py [path to proanima-brand] [--preview sheet.png]
 
@@ -12,12 +12,23 @@ colours; nothing here is drawn by hand. The script:
 - writes the in-app mark app/assets/brand/mark.png at 40 px and 2x/3x;
 - copies the Android adaptive icon (icons/platform/nearspan/android) and
   writes the legacy launcher PNGs and the notification icon;
-- draws the Windows tray icons app/assets/tray/{on,connecting,blocked,off}.ico
-  (and -light.ico for a light taskbar) from the geometry of
-  icons/products/nearspan-mono.svg, following the brand rule for tray icons:
-  a one-colour mark, the state as a dot of 40 % of the size in the
-  bottom-right corner (pa-success, pa-warning, pa-critical) and no dot when
-  the VPN is off.
+- copies the Windows tray icons the brand draws for the product
+  (icons/platform/nearspan/tray/<state>-{dark,light}.ico) to
+  app/assets/tray/<state>.ico and <state>-light.ico (for a light taskbar),
+  for the states the app shows: live, working, error and offline. They
+  follow the brand rule sys-state: a one-colour mark and, in the
+  bottom-right corner, a state mark of 40 % of the size cut out of it,
+  whose shape carries the meaning (dot, arc, cross, ring);
+- draws the working arc turning, from the brand's own tray picture
+  (icons/products/tray/nearspan/working-{dark,light}.svg): TURN_FRAMES
+  frames app/assets/tray/working-<n>.ico and working-<n>-light.ico, a
+  turn in the brand's working period (motion.core_states.working); the
+  runner cycles them while the VPN connects;
+- copies the taskbar overlays of the brand rule sys-overlay
+  (icons/status/overlay/<state>.ico) to app/assets/tray/overlay/.
+
+The app picks the state (app/lib/core/tray.dart), the runner shows the
+files (app/windows/runner/flutter_window.cpp).
 
 Needs Python 3.10+ and Pillow.
 """
@@ -38,18 +49,17 @@ APP = ROOT / "app"
 ANDROID_RES = APP / "android" / "app" / "src" / "main" / "res"
 
 PRODUCT = "nearspan"
-TRAY_SIZES = [16, 20, 24, 32, 40, 48, 64]
 SUPERSAMPLE = 16
 
-# Tray state -> the brand's state colour of the dot, None for no dot.
-# The brand's "working" core state has no colour of its own, so connecting
-# takes pa-warning, the one the tray rule names for a state in between.
-TRAY_STATES = {
-    "on": "success",
-    "connecting": "warning",
-    "blocked": "critical",
-    "off": None,
-}
+# The brand's tray states the app shows (TrayMark in app/lib/core/tray.dart).
+TRAY_MARKS = ["live", "working", "error", "offline"]
+# The taskbar overlays the app sets while its window is out of sight.
+OVERLAY_MARKS = ["working", "error"]
+# Frames of one turn of the working arc; the runner shows each for
+# period / TURN_FRAMES (kTrayTurnFrames in flutter_window.cpp).
+TURN_FRAMES = 8
+# The taskbar themes of the brand's tray icons and the suffix of their files here.
+TRAY_THEMES = [("dark", ""), ("light", "-light")]
 
 # Legacy launcher icons for Android 7.x (no adaptive icons there).
 LEGACY_MIPMAPS = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
@@ -134,37 +144,101 @@ def offset_miter(poly, dist):
     return out
 
 
+SVG_NS = "http://www.w3.org/2000/svg"
+
+
+def stroked_shapes(parent, svg_path):
+    """The stroked outlines and discs directly under parent, and the colours
+    they are painted in: ([(polygon, width)], [(cx, cy, r)], {colour})."""
+    strokes, discs, colours = [], [], set()
+    for el in parent:
+        tag = el.tag.removeprefix(f"{{{SVG_NS}}}")
+        if tag == "path":
+            if el.get("fill", "black") != "none":
+                raise ValueError(f"filled paths are not supported in the mark ({svg_path})")
+            if el.get("stroke-linejoin", "miter") != "miter":
+                raise ValueError(f"only miter joins are supported in the mark ({svg_path})")
+            width = float(el.get("stroke-width"))
+            for poly in parse_path(el.get("d")):
+                strokes.append((poly, width))
+            colours.add(el.get("stroke"))
+        elif tag == "circle":
+            discs.append((float(el.get("cx")), float(el.get("cy")), float(el.get("r"))))
+            colours.add(el.get("fill"))
+        else:
+            raise ValueError(f"unexpected <{tag}> in the mark of {svg_path}")
+    if not strokes:
+        raise ValueError(f"no outlines in the mark of {svg_path}")
+    return strokes, discs, colours
+
+
+def view_box_of(root):
+    return tuple(float(v) for v in root.get("viewBox").split())
+
+
 def read_mono_mark(svg_path):
     """The shapes of the one-colour mark: (viewBox, stroked outlines, discs)."""
     root = ET.parse(svg_path).getroot()
-    ns = {"svg": "http://www.w3.org/2000/svg"}
-    view_box = tuple(float(v) for v in root.get("viewBox").split())
-    strokes, discs = [], []
-    for path in root.findall("svg:path", ns):
-        if path.get("fill", "black") != "none":
-            raise ValueError("filled paths are not supported in the tray mark")
-        if path.get("stroke-linejoin", "miter") != "miter":
-            raise ValueError("only miter joins are supported in the tray mark")
-        width = float(path.get("stroke-width"))
-        for poly in parse_path(path.get("d")):
-            strokes.append((poly, width))
-    for circle in root.findall("svg:circle", ns):
-        discs.append((float(circle.get("cx")), float(circle.get("cy")), float(circle.get("r"))))
-    unknown = [c.tag for c in root if c.tag not in (f"{{{ns['svg']}}}path", f"{{{ns['svg']}}}circle")]
-    if unknown or not strokes:
-        raise ValueError(f"unexpected mark structure in {svg_path}: {unknown}")
-    return view_box, strokes, discs
+    strokes, discs, _ = stroked_shapes(root, svg_path)
+    return view_box_of(root), strokes, discs
+
+
+def read_working_tray(svg_path):
+    """The brand's tray picture of the working state, as build-raster draws
+    it: the mark (one colour) with a circle cut out of its bottom-right
+    corner, and the state's arc in that circle. Returns the mark's geometry
+    and colour, the cut circle (cx, cy, r) and the arc (cx, cy, r, width,
+    start angle, span, colour); angles in degrees, clockwise from 3 o'clock."""
+    root = ET.parse(svg_path).getroot()
+    ns = {"svg": SVG_NS}
+    view_box = view_box_of(root)
+    cut = root.findall("svg:defs/svg:mask/svg:circle", ns)
+    group = root.findall("svg:g", ns)
+    arc = root.findall("svg:path", ns)
+    if len(cut) != 1 or cut[0].get("fill") != "#000" or len(group) != 1 or len(arc) != 1 or len(root) != 3:
+        raise ValueError(f"unexpected tray picture structure in {svg_path}")
+    cut = tuple(float(cut[0].get(a)) for a in ("cx", "cy", "r"))
+    strokes, discs, colours = stroked_shapes(group[0], svg_path)
+    if len(colours) != 1:
+        raise ValueError(f"the mark of {svg_path} is not one colour: {colours}")
+
+    # "M x0 y0 A r r 0 large sweep x1 y1": a circular arc about the cut's centre.
+    arc = arc[0]
+    tokens = re.findall(r"[MA]|-?\d*\.?\d+", arc.get("d"))
+    if len(tokens) != 11 or tokens[0] != "M" or tokens[3] != "A" or tokens[4] != tokens[5]:
+        raise ValueError(f"the state mark of {svg_path} is not a circular arc: {arc.get('d')}")
+    x0, y0, r, _, _, large, sweep, x1, y1 = (float(t) for t in tokens[1:3] + tokens[4:])
+    cx, cy = cut[0], cut[1]
+    for x, y in [(x0, y0), (x1, y1)]:
+        if abs(math.hypot(x - cx, y - cy) - r) > 1e-6 * r:
+            raise ValueError(f"the arc of {svg_path} is not centred in the state mark's place")
+    start = math.degrees(math.atan2(y0 - cy, x0 - cx))
+    span = (math.degrees(math.atan2(y1 - cy, x1 - cx)) - start) % 360
+    if not sweep:  # drawn anticlockwise: the same arc, from its other end
+        start, span = start - (360 - span), 360 - span
+    if (span > 180) != bool(large):
+        raise ValueError(f"unexpected arc flags in {svg_path}")
+    width = float(arc.get("stroke-width"))
+    return {
+        "mark": ((view_box, strokes, discs), hex_rgb(colours.pop())),
+        "cut": cut,
+        "arc": (cx, cy, r, width, start, span, hex_rgb(arc.get("stroke"))),
+    }
+
+
+def view_transform(view_box, big):
+    """The scale and the mapping of viewBox points onto a big x big canvas."""
+    vx, vy, vw, vh = view_box
+    k = big / max(vw, vh)
+    ox, oy = (big - vw * k) / 2, (big - vh * k) / 2
+    return k, lambda pt: (ox + (pt[0] - vx) * k, oy + (pt[1] - vy) * k)
 
 
 def mark_mask(geometry, size, scale):
     """Coverage mask of the mark at size x size, drawn scale times larger."""
-    (vx, vy, vw, vh), strokes, discs = geometry
+    view_box, strokes, discs = geometry
     big = size * scale
-    k = big / max(vw, vh)
-    ox, oy = (big - vw * k) / 2, (big - vh * k) / 2
-
-    def tr(pt):
-        return (ox + (pt[0] - vx) * k, oy + (pt[1] - vy) * k)
+    k, tr = view_transform(view_box, big)
 
     mask = Image.new("L", (big, big), 0)
     for poly, width in strokes:
@@ -183,25 +257,30 @@ def mark_mask(geometry, size, scale):
 # ---------------------------------------------------------------- tray
 
 
-def tray_frame(geometry, size, mark_rgb, dot_rgb):
-    """One frame of a tray icon. The mark keeps one colour; the state is a dot
-    of 40 % of the size in the bottom-right corner, and the mark is cut back
-    around it by a pixel per 16 px so the two do not merge."""
+def working_frame(picture, size, turn):
+    """One frame of the turning working icon: the brand's picture with the
+    arc turned clockwise by turn degrees about the centre of the state mark."""
     s = SUPERSAMPLE
     big = size * s
+    (geometry, mark_rgb) = picture["mark"]
+    k, tr = view_transform(geometry[0], big)
     mark = mark_mask(geometry, size, s)
-    dot = Image.new("L", (big, big), 0)
-    if dot_rgb is not None:
-        x0 = y0 = big - 0.4 * big
-        gap = max(1.0, size / 16) * s
-        hole = Image.new("L", (big, big), 0)
-        ImageDraw.Draw(hole).ellipse((x0 - gap, y0 - gap, big + gap, big + gap), fill=255)
-        mark = ImageChops.subtract(mark, hole)
-        ImageDraw.Draw(dot).ellipse((x0, y0, big, big), fill=255)
+    hole = Image.new("L", (big, big), 0)
+    (x, y), r = tr(picture["cut"][:2]), picture["cut"][2] * k
+    ImageDraw.Draw(hole).ellipse((x - r, y - r, x + r, y + r), fill=255)
+    mark = ImageChops.subtract(mark, hole)
+
+    cx, cy, r, width, start, span, arc_rgb = picture["arc"]
+    (x, y), outer, inner = tr((cx, cy)), (r + width / 2) * k, (r - width / 2) * k
+    arc = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(arc)
+    # A sector minus the inner disc: an arc with butt ends, as the SVG strokes it.
+    draw.pieslice((x - outer, y - outer, x + outer, y + outer), start + turn, start + turn + span, fill=255)
+    draw.ellipse((x - inner, y - inner, x + inner, y + inner), fill=0)
+
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     img.alpha_composite(solid(mark_rgb, mark.reduce(s)))
-    if dot_rgb is not None:
-        img.alpha_composite(solid(dot_rgb, dot.reduce(s)))
+    img.alpha_composite(solid(arc_rgb, arc.reduce(s)))
     return img
 
 
@@ -211,36 +290,57 @@ def solid(rgb, mask):
     return layer
 
 
+def ico_frames(path, sizes):
+    """The images of an .ico, smallest first, one per size in sizes."""
+    with Image.open(path) as ico:
+        have = ico.info.get("sizes", set())
+        missing = [s for s in sizes if (s, s) not in have]
+        if missing:
+            raise ValueError(f"{path} has no {missing} px images")
+        return [ico.ico.getimage((s, s)).convert("RGBA") for s in sizes]
+
+
 def tray_icons(brand, tokens):
-    """<state>.ico for a dark taskbar and <state>-light.ico for a light one;
-    the runner picks by the Windows mode (flutter_window.cpp). The mark takes
-    pa-ink of the theme, as the brand draws it on the product icon; off dims it
-    to pa-dim, the brand's colour for what is switched off; the dot takes the
-    theme's status colour."""
-    geometry = read_mono_mark(brand / "icons" / "products" / f"{PRODUCT}-mono.svg")
+    """The tray icons and taskbar overlays in app/assets/tray. <mark>.ico is
+    for a dark taskbar and <mark>-light.ico for a light one; the runner
+    picks by the Windows mode (flutter_window.cpp). The folder holds only
+    what this script writes. Returns the frames for the preview sheet."""
+    sizes = tokens["status"]["tray"]["windows_px"]
+    period = tokens["motion"]["core_states"]["working"]["period"]
+    if period % TURN_FRAMES:
+        sys.exit(f"the working period {period} ms does not split into {TURN_FRAMES} frames")
+    icons = brand / "icons" / "platform" / PRODUCT / "tray"
+    pictures = brand / "icons" / "products" / "tray" / PRODUCT
+    overlays = brand / "icons" / "status" / "overlay"
     folder = APP / "assets" / "tray"
-    folder.mkdir(parents=True, exist_ok=True)
+    for old in list(folder.glob("*.ico")) + list(folder.glob("overlay/*.ico")):
+        old.unlink()
+    (folder / "overlay").mkdir(parents=True, exist_ok=True)
+
     sheets = {}
-    for theme, suffix in [("dark", ""), ("light", "-light")]:
-        colours = tokens[theme]
-        frames_by_state = {}
-        for name, token in TRAY_STATES.items():
-            dot = hex_rgb(colours[token]) if token else None
-            mark = hex_rgb(colours["ink"] if token else colours["dim"])
-            frames = [tray_frame(geometry, s, mark, dot) for s in TRAY_SIZES]
-            frames[-1].save(folder / f"{name}{suffix}.ico", sizes=[(s, s) for s in TRAY_SIZES],
+    for theme, suffix in TRAY_THEMES:
+        frames_by_name = {}
+        for mark in TRAY_MARKS:
+            shutil.copyfile(icons / f"{mark}-{theme}.ico", folder / f"{mark}{suffix}.ico")
+            frames_by_name[mark] = ico_frames(folder / f"{mark}{suffix}.ico", sizes)
+        picture = read_working_tray(pictures / f"working-{theme}.svg")
+        for n in range(TURN_FRAMES):
+            frames = [working_frame(picture, s, 360 * n / TURN_FRAMES) for s in sizes]
+            frames[-1].save(folder / f"working-{n}{suffix}.ico", sizes=[(s, s) for s in sizes],
                             append_images=frames[:-1])
-            frames_by_state[name] = frames
-        sheets[theme] = frames_by_state
-    return sheets
+            frames_by_name[f"working-{n}"] = frames
+        sheets[theme] = frames_by_name
+    for mark in OVERLAY_MARKS:
+        shutil.copyfile(overlays / f"{mark}.ico", folder / "overlay" / f"{mark}.ico")
+    return sizes, sheets
 
 
-def tray_preview(sheets, out):
+def tray_preview(sizes, sheets, out):
     """Every tray frame on the taskbar it is drawn for, at 1x and enlarged 4x
     without smoothing, for a visual check (not shipped)."""
     pad, zoom = 8, 4
-    width = sum(s + s * zoom + 2 * pad for s in TRAY_SIZES) + pad
-    row = max(TRAY_SIZES) * zoom + pad
+    width = sum(s + s * zoom + 2 * pad for s in sizes) + pad
+    row = max(sizes) * zoom + pad
     rows = sum(len(states) for states in sheets.values())
     sheet = Image.new("RGB", (width, row * rows + pad), (255, 255, 255))
     y = pad // 2
@@ -249,7 +349,7 @@ def tray_preview(sheets, out):
         for frames in states.values():
             sheet.paste(Image.new("RGB", (width, row), taskbar), (0, y))
             x = pad
-            for s, frame in zip(TRAY_SIZES, frames):
+            for s, frame in zip(sizes, frames):
                 tile = Image.new("RGBA", frame.size, taskbar + (255,))
                 tile.alpha_composite(frame)
                 tile = tile.convert("RGB")
@@ -385,9 +485,9 @@ def main():
     copy_windows(platform)
     in_app_mark(platform)
     android(brand, platform, tokens["meta"]["version"])
-    sheets = tray_icons(brand, tokens)
+    sizes, sheets = tray_icons(brand, tokens)
     if opts.preview:
-        tray_preview(sheets, opts.preview)
+        tray_preview(sizes, sheets, opts.preview)
     print(f"assets written from ProAnima Brand {tokens['meta']['version']}")
 
 

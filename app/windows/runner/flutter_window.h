@@ -6,6 +6,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 
 #include <memory>
 #include <string>
@@ -50,10 +51,23 @@ class FlutterWindow : public Win32Window {
   void HandleTrayCall(const flutter::MethodCall<flutter::EncodableValue>& call,
                       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void UpdateTray(const flutter::EncodableMap& args);
-  // Loads the icon of |state| drawn for the taskbar's current theme; keeps
-  // the old one if the file cannot be read.
-  bool LoadTrayIcon(const std::wstring& state);
+  // Loads the icon of the brand state |mark| (live, working, error,
+  // offline) drawn for the taskbar's current theme; keeps the old one if
+  // the file cannot be read.
+  bool LoadTrayIcon(const std::wstring& mark);
+  // While the mark is "working" and Windows animates, turns the arc: loads
+  // the frames and starts the timer; otherwise stops it and drops them.
+  void RefreshTrayTurn();
+  void StopTrayTurn();
+  // The icon to show now: the current frame of the turn, or the still one.
+  HICON CurrentTrayIcon() const;
   void AddTrayIcon();
+  // The window can be seen (not hidden in the tray, not minimised) or not:
+  // tells the app and puts the taskbar overlay on or off.
+  void SetWindowSeen(bool seen);
+  // Sets the taskbar overlay the app asked for while the window is out of
+  // sight, and clears it otherwise (ProAnima Brand, sys-overlay).
+  void ApplyOverlay();
   void RemoveTrayIcon();
   void ShowTrayMenu();
   void RestoreWindow();
@@ -88,14 +102,31 @@ class FlutterWindow : public Win32Window {
   void ApplyFrame();
   bool reported_visible_ = true;
   bool tray_added_ = false;
-  std::wstring tray_state_;
+  // The brand state mark on the tray icon; empty before the app sent one.
+  std::wstring tray_mark_;
   // The loaded icon is the one for a light taskbar (a dark mark).
   bool tray_light_ = false;
   std::wstring tray_tooltip_;
   HICON tray_icon_ = nullptr;
+  // The frames of the turning arc while connecting, and the one shown.
+  std::vector<HICON> tray_frames_;
+  size_t tray_frame_ = 0;
   std::vector<TrayItem> tray_menu_;
   UINT taskbar_created_ = 0;
   UINT show_window_ = 0;
+
+  // The taskbar overlay the app asks for while the window is out of sight
+  // (empty for none) and what a screen reader says for it.
+  std::wstring overlay_mark_;
+  std::wstring overlay_label_;
+  // What the taskbar button carries now ("mark\nlabel", empty for none).
+  std::wstring overlay_shown_;
+  // The window is visible and not minimised.
+  bool window_seen_ = true;
+  // Explorer made the taskbar button: only then does SetOverlayIcon work.
+  UINT taskbar_button_created_ = 0;
+  bool taskbar_button_ready_ = false;
+  ITaskbarList3* taskbar_ = nullptr;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

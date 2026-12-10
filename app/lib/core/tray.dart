@@ -10,19 +10,53 @@ import 'app_state.dart';
 import 'locale_controller.dart';
 import 'models.dart';
 
-/// The tray icon's colour: what the VPN is doing at a glance.
+/// The brand's state marks on the tray icon and the taskbar button
+/// (ProAnima Brand, rule `sys-state`): a mark in the bottom-right corner
+/// whose shape carries the meaning, the colour only supports it. The names
+/// are the brand's and name the icon files in `assets/tray/`
+/// (packaging/windows/assets/make_assets.py).
+enum TrayMark {
+  /// A dot in pa-success: running.
+  live,
+
+  /// An arc in the product accent, turning once per 1400 ms: working.
+  working,
+
+  /// A cross in pa-critical: not working, and it will not pass by itself.
+  error,
+
+  /// A ring in pa-dim: switched off or no network.
+  offline,
+}
+
+/// What the VPN is doing at a glance, and the mark that shows it.
 enum TrayState {
   /// Connected, traffic goes through the VPN.
-  on,
+  on(TrayMark.live),
 
   /// Wanted but not up yet: starting, retrying, every route down.
-  connecting,
+  connecting(TrayMark.working),
 
   /// The kill switch holds the internet closed, or the core is not running.
-  blocked,
+  blocked(TrayMark.error),
 
-  /// The VPN is off (the private network may still run).
-  off,
+  /// The VPN is off (the private network may still run). The brand's ring
+  /// for "switched off", not a bare mark: whether the VPN protects the
+  /// computer is what the tray is there to show (`sys-state-when`).
+  off(TrayMark.offline);
+
+  const TrayState(this.mark);
+
+  /// The mark on the tray icon.
+  final TrayMark mark;
+
+  /// The overlay on the taskbar button while the window is minimised or
+  /// hidden (rule `sys-overlay`): only for a state that needs to be seen,
+  /// an error or no connection while one is wanted; null for none.
+  TrayMark? get overlay => switch (this) {
+    blocked || connecting => mark,
+    on || off => null,
+  };
 }
 
 TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
@@ -36,7 +70,7 @@ TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
 }
 
 /// Keeps the Windows tray icon (drawn by the runner, see flutter_window.cpp)
-/// in step with the app state: colour, tooltip and menu.
+/// in step with the app state: mark, taskbar overlay, tooltip and menu.
 class TrayController {
   TrayController(this.state, this.locale, {MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('nearspan/tray');
@@ -105,6 +139,10 @@ class TrayController {
     final active = st?.active == true;
     return {
       'state': tray.name,
+      'mark': tray.mark.name,
+      // Empty for no overlay; the label is what a screen reader says for it.
+      'overlay': tray.overlay?.name ?? '',
+      'overlayLabel': '${l.appTitle}: $headline',
       'tooltip': tooltip,
       'items': [
         {'id': 100, 'label': headline, 'enabled': false},
