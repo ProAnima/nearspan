@@ -2889,6 +2889,30 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Можно также написать студии на {email}.'**
   String feedbackFallback(String email);
+
+  /// Android 13+: before the system asks for notifications, the first time the person connects (ProAnima Brand sys-ntf-permission)
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомление, пока VPN включён'**
+  String get notifyAskTitle;
+
+  /// No description provided for @notifyAskBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока Nearspan защищает соединение, Android показывает его уведомление: по нему видно, что VPN работает, и из него открывается приложение. Без разрешения всё работает так же, только без уведомления. Nearspan спрашивает об этом один раз.'**
+  String get notifyAskBody;
+
+  /// No description provided for @notifyAskContinue.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get notifyAskContinue;
+
+  /// No description provided for @notifyAskSkip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без уведомления'**
+  String get notifyAskSkip;
 }
 
 class _AppLocalizationsDelegate

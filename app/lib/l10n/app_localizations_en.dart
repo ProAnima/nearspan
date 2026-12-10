@@ -1649,4 +1649,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String feedbackFallback(String email) {
     return 'You can also write to the studio at $email.';
   }
+
+  @override
+  String get notifyAskTitle => 'A notification while the VPN is on';
+
+  @override
+  String get notifyAskBody =>
+      'While Nearspan protects the connection, Android shows its notification: it tells you the VPN is on and opens the app. Without permission everything works the same, only with no notification. Nearspan asks about this once.';
+
+  @override
+  String get notifyAskContinue => 'Continue';
+
+  @override
+  String get notifyAskSkip => 'No notification';
 }

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 )
 
 const (
@@ -53,17 +54,59 @@ func Arch() string {
 // counts installs and places them in a partial rollout by it. Nothing about
 // the device is in it.
 func InstallID(dir string) string {
-	path := filepath.Join(dir, "install-id")
+	path := filepath.Join(dir, installIDFile)
 	if data, err := os.ReadFile(path); err == nil {
 		if id := strings.TrimSpace(string(data)); len(id) == 36 {
 			return id
 		}
 	}
+	id, _ := writeNewInstallID(dir)
+	return id
+}
+
+const installIDFile = "install-id"
+
+// writeNewInstallID makes a new random id (a version 4 UUID) and keeps it
+// in dir. The id is good even when it could not be written.
+func writeNewInstallID(dir string) (string, error) {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	b[6] = b[6]&0x0f | 0x40 // version 4
 	b[8] = b[8]&0x3f | 0x80 // RFC 4122 variant
 	id := fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
-	_ = os.WriteFile(path, []byte(id+"\n"), 0o600)
-	return id
+	return id, os.WriteFile(filepath.Join(dir, installIDFile), []byte(id+"\n"), 0o600)
+}
+
+// InstallIDs holds the install id of a running core: the usage statistics
+// and the update checks read it on every request, and turning the
+// statistics off replaces it (Renew). Safe for concurrent use.
+type InstallIDs struct {
+	dir string
+	mu  sync.Mutex
+	id  string
+}
+
+// LoadInstallID reads the install id kept in dir, making one if there is
+// none yet (see InstallID).
+func LoadInstallID(dir string) *InstallIDs {
+	return &InstallIDs{dir: dir, id: InstallID(dir)}
+}
+
+// Get returns the current install id.
+func (i *InstallIDs) Get() string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.id
+}
+
+// Renew replaces the install id with a new random one and keeps it, so
+// that the events sent before cannot be tied to those sent after (ProAnima
+// Brand rule stat-switch: the person turned the statistics off). The new
+// id is in use even when it could not be written; the error says so.
+func (i *InstallIDs) Renew() error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	id, err := writeNewInstallID(i.dir)
+	i.id = id
+	return err
 }

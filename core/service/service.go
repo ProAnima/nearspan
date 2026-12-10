@@ -87,6 +87,10 @@ type Options struct {
 	// while it does. Called from the supervisor on every change, and again
 	// every few seconds. nil: unused.
 	OnHold func(hold bool)
+	// OnStatsOff is called once the saved settings turn the usage
+	// statistics off (StatsOn from true to false); the daemon gives the
+	// install a new id there (ProAnima Brand rule stat-switch). nil: unused.
+	OnStatsOff func()
 }
 
 // DefaultRetryBackoff: quick first retries (network still coming up after
@@ -482,6 +486,11 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 	if prev.ServerReportsOn() && !next.ServerReportsOn() {
 		// Off stops the reports at once and erases what was not sent.
 		s.disableReports()
+	}
+	if prev.StatsOn() && !next.StatsOn() && s.opts.OnStatsOff != nil {
+		// Statistics off: the events sent later (should they be turned on
+		// again) must not be tied to the earlier ones.
+		s.opts.OnStatsOff()
 	}
 	s.onUpdateSettings(prev.UpdateChannel, next.UpdateChannel)
 	if networkChanged {

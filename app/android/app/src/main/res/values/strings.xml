@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Nearspan</string>
     <string name="notification_running">Protection and the private network are running</string>
+    <!-- The channel names of ProAnima Brand (sys-ntf-channels): the VPN's
+         ongoing notification belongs to "ongoing work". -->
+    <string name="channel_ongoing">Ongoing work</string>
 </resources>
