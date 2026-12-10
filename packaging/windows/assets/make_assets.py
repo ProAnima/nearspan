@@ -10,8 +10,8 @@ colours; nothing here is drawn by hand. The script:
   app/windows/runner/resources/app_icon.ico, and png/nearspan-512.png to
   nearspan-512.png (the installer tile);
 - writes the in-app mark app/assets/brand/mark.png at 40 px and 2x/3x;
-- copies the Android adaptive icon (icons/platform/nearspan/android) and
-  writes the legacy launcher PNGs and the notification icon;
+- copies the Android adaptive icon and notification icon
+  (icons/platform/nearspan/android) and writes the legacy launcher PNGs;
 - draws the Windows tray icons app/assets/tray/{on,connecting,blocked,off}.ico
   (and -light.ico for a light taskbar) from the geometry of
   icons/products/nearspan-mono.svg, following the brand rule for tray icons:
@@ -285,9 +285,10 @@ def in_app_mark(platform):
             master.resize((px, px), Image.LANCZOS).save(folder / "mark.png", optimize=True)
 
 
-def android(brand, platform, brand_version):
-    """The adaptive icon (Android 8+) as the brand generates it, the legacy
-    PNGs for Android 7, and the notification icon from the one-colour mark."""
+def android(platform):
+    """The adaptive icon (Android 8+) and the notification icon as the brand
+    generates them (rule sys-ntf-icon: drawable/ic_stat_notify.xml, a white
+    silhouette of the mark), and the legacy PNGs for Android 7."""
     src = platform / "android"
     for rel in [
         "mipmap-anydpi-v26/ic_launcher.xml",
@@ -295,6 +296,7 @@ def android(brand, platform, brand_version):
         "values/ic_launcher_background.xml",
         "drawable/ic_launcher_foreground.xml",
         "drawable/ic_launcher_monochrome.xml",
+        "drawable/ic_stat_notify.xml",
     ]:
         text = (src / rel).read_text(encoding="utf-8")
         if "NaN" in text:
@@ -307,7 +309,6 @@ def android(brand, platform, brand_version):
         folder = ANDROID_RES / f"mipmap-{density}"
         folder.mkdir(parents=True, exist_ok=True)
         master.resize((px, px), Image.LANCZOS).save(folder / "ic_launcher.png", optimize=True)
-    notification_icon(brand, brand_version)
 
 
 # The brand's build-raster.mjs scales the adaptive icon's glyph to fit 97 % of
@@ -338,40 +339,6 @@ def fix_safe_zone_scale(text):
     )
 
 
-def notification_icon(brand, brand_version):
-    """White-on-transparent vector of the one-colour mark for the status bar.
-    The mark's viewBox becomes the 24 dp viewport; the shapes are copied."""
-    svg = brand / "icons" / "products" / f"{PRODUCT}-mono.svg"
-    (vx, vy, vw, vh), strokes, discs = read_mono_mark(svg)
-    root = ET.parse(svg).getroot()
-    ns = {"svg": "http://www.w3.org/2000/svg"}
-    parts = []
-    for path in root.findall("svg:path", ns):
-        parts.append(
-            f'        <path android:pathData="{path.get("d")}" android:strokeColor="#FFFFFFFF"'
-            f' android:strokeWidth="{path.get("stroke-width")}" android:strokeLineJoin="miter"'
-            f' android:strokeMiterLimit="{path.get("stroke-miterlimit", "4")}" android:strokeLineCap="butt" />'
-        )
-    for cx, cy, r in discs:
-        parts.append(
-            f'        <path android:pathData="M {cx - r:g} {cy:g} A {r:g} {r:g} 0 1 0 {cx + r:g} {cy:g}'
-            f' A {r:g} {r:g} 0 1 0 {cx - r:g} {cy:g} Z" android:fillColor="#FFFFFFFF" />'
-        )
-    body = "\n".join(parts)
-    text = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- Notification icon: the one-colour Nearspan mark ({PRODUCT}-mono.svg, ProAnima Brand {brand_version}).
-     Written by packaging/windows/assets/make_assets.py; do not edit. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="{vw:g}" android:viewportHeight="{vh:g}">
-    <group android:translateX="{-vx:g}" android:translateY="{-vy:g}">
-{body}
-    </group>
-</vector>
-"""
-    (ANDROID_RES / "drawable" / "ic_stat_nearspan.xml").write_text(text, encoding="utf-8", newline="\n")
-
-
 def main():
     args = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     args.add_argument("brand", nargs="?", type=Path, default=ROOT.parent / "proanima-brand")
@@ -384,7 +351,7 @@ def main():
         sys.exit(f"no brand icons at {platform}")
     copy_windows(platform)
     in_app_mark(platform)
-    android(brand, platform, tokens["meta"]["version"])
+    android(platform)
     sheets = tray_icons(brand, tokens)
     if opts.preview:
         tray_preview(sheets, opts.preview)

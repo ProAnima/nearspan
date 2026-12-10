@@ -17,7 +17,22 @@ import 'theme/tokens.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/theme.dart';
 import 'ui/feedback.dart' show appScreenKey;
+import 'ui/notification_prompt.dart';
 import 'ui/shell.dart';
+
+/// The app's navigator: a dialog shown from outside the widget tree (the
+/// notification question before a connect) opens on it.
+final _navigator = GlobalKey<NavigatorState>();
+
+/// Android, before a connect: the VPN permission (the system's dialog,
+/// once), then, the first time, the question about notifications; the VPN
+/// starts whatever the answer to that.
+Future<bool> _beforeConnectOnAndroid() async {
+  if (!await AndroidBridge.prepareVpn()) return false;
+  final context = _navigator.currentContext;
+  if (context != null && context.mounted) await askNotificationsOnce(context);
+  return true;
+}
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +45,7 @@ Future<void> main(List<String> args) async {
     locale = LocaleController(File('$stateDir/ui.json'));
     state = AppState(
       CoreClient(base: Uri.parse('http://127.0.0.1:47321'), tokenFile: File('$stateDir/api.token')),
-      beforeConnect: AndroidBridge.prepareVpn,
+      beforeConnect: _beforeConnectOnAndroid,
     );
   } else {
     locale = LocaleController.forUser();
@@ -117,6 +132,7 @@ class _NearspanAppState extends State<NearspanApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: Listenable.merge([state, locale]),
       builder: (context, _) => MaterialApp(
+        navigatorKey: _navigator,
         title: 'Nearspan',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),

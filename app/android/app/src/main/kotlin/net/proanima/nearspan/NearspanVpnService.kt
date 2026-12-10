@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -43,6 +44,9 @@ class NearspanVpnService : VpnService() {
     @Volatile
     private var built = 0
     private val main = Handler(Looper.getMainLooper())
+
+    /** The ongoing notification is up (main thread). */
+    private var inForeground = false
     private val prefs by lazy { getSharedPreferences("vpn", Context.MODE_PRIVATE) }
 
     /**
@@ -92,6 +96,7 @@ class NearspanVpnService : VpnService() {
 
     /** Leaves the foreground and stops (main thread). */
     fun shutDown() {
+        inForeground = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -194,25 +199,63 @@ class NearspanVpnService : VpnService() {
     )
 
     private fun startInForeground() {
-        val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW)
-                    .apply { setShowBadge(false) },
-            )
-        }
-        val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_nearspan)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.notification_running))
-            .setContentIntent(openAppIntent())
-            .setOngoing(true)
-            .build()
+        val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        inForeground = true
+    }
+
+    /**
+     * The system switched between light and dark (or the language): the
+     * notification takes the accent and the words for it.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Not once the service left the foreground: the notification would
+        // come back on its own and stay.
+        if (!inForeground) return
+        runCatching {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        }
+    }
+
+    /**
+     * The ongoing notification, as ProAnima Brand has it: the brand's small
+     * icon (sys-ntf-icon), tinted with the product accent of the system's
+     * light or dark mode (R.color.pa_accent), in the "ongoing work" channel
+     * of low importance and no sound (sys-ntf-channels).
+     */
+    private fun buildNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // The channel keeps its first id, "nearspan": a new id would
+            // leave the old channel behind in the system settings, along
+            // with whatever the person set for it. Its name follows the
+            // brand and the language; created again, only the name changes.
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_LOW)
+                    .apply {
+                        setShowBadge(false)
+                        setSound(null, null)
+                        enableVibration(false)
+                    },
+            )
+            Notification.Builder(this, CHANNEL)
+        } else {
+            // Android 7: no channels; the priority stands for the importance.
+            @Suppress("DEPRECATION")
+            Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
+        }
+        return builder
+            .setSmallIcon(R.drawable.ic_stat_notify)
+            .setColor(getColor(R.color.pa_accent))
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.notification_running))
+            .setContentIntent(openAppIntent())
+            .setOngoing(true)
+            .build()
     }
 
     private companion object {

@@ -1659,4 +1659,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String feedbackFallback(String email) {
     return 'Можно также написать студии на $email.';
   }
+
+  @override
+  String get notifyAskTitle => 'Уведомление, пока VPN включён';
+
+  @override
+  String get notifyAskBody =>
+      'Пока Nearspan защищает соединение, Android показывает его уведомление: по нему видно, что VPN работает, и из него открывается приложение. Без разрешения всё работает так же, только без уведомления. Nearspan спрашивает об этом один раз.';
+
+  @override
+  String get notifyAskContinue => 'Продолжить';
+
+  @override
+  String get notifyAskSkip => 'Без уведомления';
 }

@@ -212,6 +212,28 @@ func TestBuiltInKeyParses(t *testing.T) {
 	}
 }
 
+// Turning the statistics off gives the install a new id (ProAnima Brand
+// rule stat-switch): it replaces the old one at once, is kept for the next
+// start, and is not the old one.
+func TestInstallIDRenews(t *testing.T) {
+	dir := t.TempDir()
+	ids := LoadInstallID(dir)
+	old := ids.Get()
+	if old != InstallID(dir) {
+		t.Fatalf("loaded %q, kept %q", old, InstallID(dir))
+	}
+	if err := ids.Renew(); err != nil {
+		t.Fatal(err)
+	}
+	renewed := ids.Get()
+	if renewed == old || len(renewed) != 36 || renewed[14] != '4' {
+		t.Fatalf("a new v4 UUID: old %q, new %q", old, renewed)
+	}
+	if kept := LoadInstallID(dir).Get(); kept != renewed {
+		t.Fatalf("after a restart %q, want the renewed %q", kept, renewed)
+	}
+}
+
 func TestInstallIDIsStable(t *testing.T) {
 	dir := t.TempDir()
 	a, b := InstallID(dir), InstallID(dir)

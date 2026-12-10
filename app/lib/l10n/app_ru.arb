@@ -1003,5 +1003,12 @@
         "type": "String"
       }
     }
-  }
+  },
+  "notifyAskTitle": "Уведомление, пока VPN включён",
+  "@notifyAskTitle": {
+    "description": "Android 13+: before the system asks for notifications, the first time the person connects (ProAnima Brand sys-ntf-permission)"
+  },
+  "notifyAskBody": "Пока Nearspan защищает соединение, Android показывает его уведомление: по нему видно, что VPN работает, и из него открывается приложение. Без разрешения всё работает так же, только без уведомления. Nearspan спрашивает об этом один раз.",
+  "notifyAskContinue": "Продолжить",
+  "notifyAskSkip": "Без уведомления"
 }
