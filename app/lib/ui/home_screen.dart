@@ -9,6 +9,7 @@ import '../core/rule_input.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'motion.dart';
 import 'onboarding_screen.dart';
 import 'tour.dart';
 
@@ -100,18 +101,30 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
         ],
-        _wrap([
-          _StatusCard(state: state, openSettings: openSettings, anchors: anchors),
-          TourAnchor(
-            anchors: anchors,
-            id: 'routes',
-            child: _RoutesCard(state: state, openSettings: openSettings),
-          ),
-        ], minWidth: 340),
+        // The rows rise in one after another when the screen opens; keys keep
+        // them from rising again when a banner above comes or goes.
+        Reveal(
+          key: const ValueKey('home-main'),
+          child: _wrap([
+            _StatusCard(state: state, openSettings: openSettings, anchors: anchors),
+            TourAnchor(
+              anchors: anchors,
+              id: 'routes',
+              child: _RoutesCard(state: state, openSettings: openSettings),
+            ),
+          ], minWidth: 340),
+        ),
         const SizedBox(height: Pa.gap),
-        _Stats(state: state),
+        Reveal(key: const ValueKey('home-stats'), order: 2, child: _Stats(state: state)),
         const SizedBox(height: Pa.gap),
-        _wrap([_QuickAdd(state: state), _RecentEvents(state: state, openActivity: openActivity)], minWidth: 340),
+        Reveal(
+          key: const ValueKey('home-more'),
+          order: 4,
+          child: _wrap([
+            _QuickAdd(state: state),
+            _RecentEvents(state: state, openActivity: openActivity),
+          ], minWidth: 340),
+        ),
       ],
     );
   }
@@ -823,8 +836,9 @@ class _Stats extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(color: Pa.muted, fontSize: 13)),
           const SizedBox(height: 2),
-          Text(
-            formatBytes(l, bytes),
+          RunningNumber(
+            value: bytes,
+            format: (v) => formatBytes(l, v),
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: color),
           ),
           Text(l.statWindow, style: TextStyle(color: Pa.muted, fontSize: 12)),
