@@ -15,7 +15,7 @@ CoreStatus status({bool connected = true, bool wanted = false, String mode = 'pr
     CoreStatus.fromJson({...statusJson(connected: connected, wanted: wanted, mode: mode), 'blocking': blocking});
 
 void main() {
-  test('the tray colour follows the VPN', () {
+  test('the tray state follows the VPN', () {
     expect(trayStateFor(status(), coreDown: false), TrayState.on);
     expect(trayStateFor(status(mode: 'reserve'), coreDown: false), TrayState.on);
     expect(trayStateFor(status(mode: 'reconnecting'), coreDown: false), TrayState.connecting);
@@ -24,6 +24,41 @@ void main() {
     expect(trayStateFor(status(connected: false), coreDown: false), TrayState.off);
     expect(trayStateFor(null, coreDown: false), TrayState.off);
     expect(trayStateFor(status(), coreDown: true), TrayState.blocked);
+  });
+
+  test('each state takes the brand mark of its meaning', () {
+    // ProAnima Brand, sys-state: the shape carries the meaning.
+    expect({for (final s in TrayState.values) s: s.mark}, {
+      TrayState.on: TrayMark.live,
+      TrayState.connecting: TrayMark.working,
+      TrayState.blocked: TrayMark.error,
+      TrayState.off: TrayMark.offline,
+    });
+    // sys-overlay: only an error and no connection while one is wanted.
+    expect({for (final s in TrayState.values) s: s.overlay}, {
+      TrayState.on: null,
+      TrayState.connecting: TrayMark.working,
+      TrayState.blocked: TrayMark.error,
+      TrayState.off: null,
+    });
+  });
+
+  test('every mark and overlay has its icons', () {
+    for (final mark in TrayMark.values) {
+      for (final theme in ['', '-light']) {
+        expect(File('assets/tray/${mark.name}$theme.ico').existsSync(), true, reason: '${mark.name}$theme.ico');
+      }
+    }
+    // The turning arc: kTrayTurnFrames in windows/runner/flutter_window.cpp.
+    for (var n = 0; n < 8; n++) {
+      for (final theme in ['', '-light']) {
+        expect(File('assets/tray/working-$n$theme.ico').existsSync(), true, reason: 'working-$n$theme.ico');
+      }
+    }
+    for (final s in TrayState.values) {
+      final overlay = s.overlay;
+      if (overlay != null) expect(File('assets/tray/overlay/${overlay.name}.ico').existsSync(), true);
+    }
   });
 
   test('the tray menu speaks the app language and toggles the VPN', () {
@@ -37,6 +72,8 @@ void main() {
 
     var d = tray.describe(DateTime.now());
     expect(d['state'], 'on');
+    expect(d['mark'], 'live');
+    expect(d['overlay'], '');
     expect((d['tooltip'] as String).length, lessThanOrEqualTo(127));
     expect(d['tooltip'], startsWith('Nearspan\n'));
     final items = (d['items'] as List).cast<Map<String, Object>>();
@@ -45,11 +82,18 @@ void main() {
     state.status = status(connected: false);
     d = tray.describe(DateTime.now());
     expect(d['state'], 'off');
+    expect(d['mark'], 'offline');
+    expect(d['overlay'], '');
     expect((d['items'] as List).cast<Map<String, Object>>().map((i) => i['label']), contains('Подключить'));
 
     state.error = 'core-not-running';
     d = tray.describe(DateTime.now());
     expect(d['state'], 'blocked');
+    expect(d['mark'], 'error');
+    expect(d['overlay'], 'error');
+    // The screen reader names the overlay as the menu's first line does.
+    expect(d['overlayLabel'], startsWith('Nearspan: '));
+    expect(d['overlayLabel'], endsWith((d['items'] as List).cast<Map<String, Object>>().first['label'] as String));
     final toggle = (d['items'] as List).cast<Map<String, Object>>().firstWhere((i) => i['id'] == 1);
     expect(toggle['enabled'], false, reason: 'nothing to toggle without the core');
   });
