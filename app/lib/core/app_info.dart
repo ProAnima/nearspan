@@ -25,6 +25,10 @@ const appCopyrightYear = 2026;
 /// The copyright line of ProAnima Brand (`name.copyright`): no personal names.
 const appCopyright = '© $appCopyrightYear ProAnima Studio';
 
+/// The studio's address (ProAnima Brand, `name.contact`): where to write
+/// when the feedback form cannot be sent (`fb-result`).
+const appContact = 'info@proanima.net';
+
 /// SPDX identifier of the licence this program is distributed under.
 const appLicence = 'GPL-3.0-or-later';
 

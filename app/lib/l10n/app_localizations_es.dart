@@ -1623,4 +1623,47 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get errNotProxy =>
       'Esta ruta no se puede editar como proxy. Elimínala y añádela de nuevo.';
+
+  @override
+  String get feedbackTitle => 'Comentarios';
+
+  @override
+  String get feedbackMessage => 'Qué ocurrió o qué se podría mejorar';
+
+  @override
+  String get feedbackEmail => 'Dirección para responder, opcional';
+
+  @override
+  String get feedbackScreenshot => 'Adjuntar una captura de pantalla';
+
+  @override
+  String get feedbackLog => 'Adjuntar el registro';
+
+  @override
+  String get feedbackMeta =>
+      'El mensaje se envía con la versión, el sistema, el idioma y el nombre de la pantalla.';
+
+  @override
+  String get feedbackSend => 'Enviar';
+
+  @override
+  String feedbackSent(String id) {
+    return 'Mensaje enviado. Referencia: $id.';
+  }
+
+  @override
+  String get feedbackFailed =>
+      'No se pudo enviar. Su texto se ha guardado, inténtelo de nuevo.';
+
+  @override
+  String get feedbackLogCleaned =>
+      'Antes se quitan del registro los nombres del equipo y del usuario, las direcciones y su carpeta de usuario.';
+
+  @override
+  String get feedbackEmailInvalid => 'Esto no parece una dirección de correo';
+
+  @override
+  String feedbackFallback(String email) {
+    return 'También puede escribir al estudio a $email.';
+  }
 }

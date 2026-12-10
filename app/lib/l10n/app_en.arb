@@ -454,5 +454,17 @@
   "routeTcpOnlyBadge": "TCP only",
   "routeTcpOnlyBody": "This route carries TCP only: while it is in use, apps get an immediate refusal for UDP (QUIC, calls) and switch to TCP.",
   "routeTcpOnlySocks": "If the proxy's server supports UDP, press “Check the exit”: Nearspan will ask it again.",
-  "errNotProxy": "This route can't be edited as a proxy. Remove it and add it again."
+  "errNotProxy": "This route can't be edited as a proxy. Remove it and add it again.",
+  "feedbackTitle": "Feedback",
+  "feedbackMessage": "What happened or what could be better",
+  "feedbackEmail": "Reply address, optional",
+  "feedbackScreenshot": "Attach a screenshot",
+  "feedbackLog": "Attach the log",
+  "feedbackMeta": "The message is sent with the version, system, language and screen name.",
+  "feedbackSend": "Send",
+  "feedbackSent": "Message sent. Reference: {id}.",
+  "feedbackFailed": "Could not send. Your text is saved, try again.",
+  "feedbackLogCleaned": "Computer and user names, addresses and your user folder are removed from the log first.",
+  "feedbackEmailInvalid": "This does not look like a mail address",
+  "feedbackFallback": "You can also write to the studio at {email}."
 }

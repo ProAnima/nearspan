@@ -451,5 +451,17 @@
   "routeTcpOnlyBadge": "TCP のみ",
   "routeTcpOnlyBody": "このルートは TCP だけを運びます。使用中は、アプリの UDP（QUIC、通話）はすぐに拒否され、TCP に切り替わります。",
   "routeTcpOnlySocks": "プロキシのサーバーが UDP に対応している場合は「出口を確認」を押してください。Nearspan がもう一度確かめます。",
-  "errNotProxy": "このルートはプロキシとして編集できません。削除して追加し直してください。"
+  "errNotProxy": "このルートはプロキシとして編集できません。削除して追加し直してください。",
+  "feedbackTitle": "フィードバック",
+  "feedbackMessage": "起きたこと、または改善できること",
+  "feedbackEmail": "返信先アドレス（任意）",
+  "feedbackScreenshot": "スクリーンショットを添付",
+  "feedbackLog": "ログを添付",
+  "feedbackMeta": "メッセージと一緒に、バージョン、システム、言語、画面名が送信されます。",
+  "feedbackSend": "送信",
+  "feedbackSent": "メッセージを送信しました。受付番号：{id}。",
+  "feedbackFailed": "送信できませんでした。テキストは保存されています。もう一度お試しください。",
+  "feedbackLogCleaned": "ログからは、コンピューター名とユーザー名、アドレス、ユーザーフォルダーを事前に取り除きます。",
+  "feedbackEmailInvalid": "メールアドレスの形式ではありません",
+  "feedbackFallback": "{email} 宛てにスタジオへ直接ご連絡いただくこともできます。"
 }

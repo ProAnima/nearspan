@@ -451,5 +451,17 @@
   "routeTcpOnlyBadge": "solo TCP",
   "routeTcpOnlyBody": "Esta ruta solo transporta TCP: mientras está en uso, las aplicaciones reciben al instante un rechazo de UDP (QUIC, llamadas) y pasan a TCP.",
   "routeTcpOnlySocks": "Si el servidor del proxy admite UDP, pulsa «Comprobar la salida»: Nearspan se lo preguntará de nuevo.",
-  "errNotProxy": "Esta ruta no se puede editar como proxy. Elimínala y añádela de nuevo."
+  "errNotProxy": "Esta ruta no se puede editar como proxy. Elimínala y añádela de nuevo.",
+  "feedbackTitle": "Comentarios",
+  "feedbackMessage": "Qué ocurrió o qué se podría mejorar",
+  "feedbackEmail": "Dirección para responder, opcional",
+  "feedbackScreenshot": "Adjuntar una captura de pantalla",
+  "feedbackLog": "Adjuntar el registro",
+  "feedbackMeta": "El mensaje se envía con la versión, el sistema, el idioma y el nombre de la pantalla.",
+  "feedbackSend": "Enviar",
+  "feedbackSent": "Mensaje enviado. Referencia: {id}.",
+  "feedbackFailed": "No se pudo enviar. Su texto se ha guardado, inténtelo de nuevo.",
+  "feedbackLogCleaned": "Antes se quitan del registro los nombres del equipo y del usuario, las direcciones y su carpeta de usuario.",
+  "feedbackEmailInvalid": "Esto no parece una dirección de correo",
+  "feedbackFallback": "También puede escribir al estudio a {email}."
 }

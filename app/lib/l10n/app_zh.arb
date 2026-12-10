@@ -451,5 +451,17 @@
   "routeTcpOnlyBadge": "仅 TCP",
   "routeTcpOnlyBody": "这条线路只传输 TCP：使用它时，应用的 UDP（QUIC、通话）会立即被拒绝，并改用 TCP。",
   "routeTcpOnlySocks": "如果代理服务器支持 UDP，请点击“检查出口”：Nearspan 会再询问一次。",
-  "errNotProxy": "这条线路不能作为代理修改。请删除后重新添加。"
+  "errNotProxy": "这条线路不能作为代理修改。请删除后重新添加。",
+  "feedbackTitle": "反馈",
+  "feedbackMessage": "发生了什么，或有哪些可以改进",
+  "feedbackEmail": "回复地址（可选）",
+  "feedbackScreenshot": "附加屏幕截图",
+  "feedbackLog": "附加运行日志",
+  "feedbackMeta": "消息会附带版本、系统、语言和界面名称。",
+  "feedbackSend": "发送",
+  "feedbackSent": "消息已发送。编号：{id}。",
+  "feedbackFailed": "发送失败。文本已保存，请重试。",
+  "feedbackLogCleaned": "日志中的计算机名、用户名、地址和用户文件夹会事先移除。",
+  "feedbackEmailInvalid": "这看起来不像邮箱地址",
+  "feedbackFallback": "也可以发邮件给工作室：{email}。"
 }

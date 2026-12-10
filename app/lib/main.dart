@@ -16,6 +16,7 @@ import 'core/window_frame.dart';
 import 'theme/tokens.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/theme.dart';
+import 'ui/feedback.dart' show appScreenKey;
 import 'ui/shell.dart';
 
 Future<void> main(List<String> args) async {
@@ -134,6 +135,8 @@ class _NearspanAppState extends State<NearspanApp> with WidgetsBindingObserver {
           }
           return const Locale('en');
         },
+        // The window as "Attach a screenshot" of the feedback form takes it.
+        builder: (context, child) => RepaintBoundary(key: appScreenKey, child: child),
         home: Shell(state: state, locale: locale),
       ),
     );

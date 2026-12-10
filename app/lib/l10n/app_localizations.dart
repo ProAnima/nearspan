@@ -2817,6 +2817,78 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Этот маршрут нельзя изменить как прокси. Удалите его и добавьте заново.'**
   String get errNotProxy;
+
+  /// No description provided for @feedbackTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обратная связь'**
+  String get feedbackTitle;
+
+  /// No description provided for @feedbackMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что случилось или что стоит улучшить'**
+  String get feedbackMessage;
+
+  /// No description provided for @feedbackEmail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес для ответа, необязательно'**
+  String get feedbackEmail;
+
+  /// No description provided for @feedbackScreenshot.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложить снимок экрана'**
+  String get feedbackScreenshot;
+
+  /// No description provided for @feedbackLog.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложить журнал работы'**
+  String get feedbackLog;
+
+  /// No description provided for @feedbackMeta.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вместе с сообщением уйдут версия, система, язык и название экрана.'**
+  String get feedbackMeta;
+
+  /// No description provided for @feedbackSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить'**
+  String get feedbackSend;
+
+  /// No description provided for @feedbackSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение отправлено. Номер обращения: {id}.'**
+  String feedbackSent(String id);
+
+  /// No description provided for @feedbackFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось отправить. Текст сохранён, попробуйте ещё раз.'**
+  String get feedbackFailed;
+
+  /// No description provided for @feedbackLogCleaned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Из журнала заранее убраны имя компьютера и пользователя, адреса и папка пользователя.'**
+  String get feedbackLogCleaned;
+
+  /// No description provided for @feedbackEmailInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это не похоже на адрес почты'**
+  String get feedbackEmailInvalid;
+
+  /// No description provided for @feedbackFallback.
+  ///
+  /// In ru, this message translates to:
+  /// **'Можно также написать студии на {email}.'**
+  String feedbackFallback(String email);
 }
 
 class _AppLocalizationsDelegate

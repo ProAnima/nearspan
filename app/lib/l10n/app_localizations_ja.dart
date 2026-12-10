@@ -1561,4 +1561,45 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get errNotProxy => 'このルートはプロキシとして編集できません。削除して追加し直してください。';
+
+  @override
+  String get feedbackTitle => 'フィードバック';
+
+  @override
+  String get feedbackMessage => '起きたこと、または改善できること';
+
+  @override
+  String get feedbackEmail => '返信先アドレス（任意）';
+
+  @override
+  String get feedbackScreenshot => 'スクリーンショットを添付';
+
+  @override
+  String get feedbackLog => 'ログを添付';
+
+  @override
+  String get feedbackMeta => 'メッセージと一緒に、バージョン、システム、言語、画面名が送信されます。';
+
+  @override
+  String get feedbackSend => '送信';
+
+  @override
+  String feedbackSent(String id) {
+    return 'メッセージを送信しました。受付番号：$id。';
+  }
+
+  @override
+  String get feedbackFailed => '送信できませんでした。テキストは保存されています。もう一度お試しください。';
+
+  @override
+  String get feedbackLogCleaned =>
+      'ログからは、コンピューター名とユーザー名、アドレス、ユーザーフォルダーを事前に取り除きます。';
+
+  @override
+  String get feedbackEmailInvalid => 'メールアドレスの形式ではありません';
+
+  @override
+  String feedbackFallback(String email) {
+    return '$email 宛てにスタジオへ直接ご連絡いただくこともできます。';
+  }
 }

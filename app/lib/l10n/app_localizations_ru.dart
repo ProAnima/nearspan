@@ -1616,4 +1616,47 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get errNotProxy =>
       'Этот маршрут нельзя изменить как прокси. Удалите его и добавьте заново.';
+
+  @override
+  String get feedbackTitle => 'Обратная связь';
+
+  @override
+  String get feedbackMessage => 'Что случилось или что стоит улучшить';
+
+  @override
+  String get feedbackEmail => 'Адрес для ответа, необязательно';
+
+  @override
+  String get feedbackScreenshot => 'Приложить снимок экрана';
+
+  @override
+  String get feedbackLog => 'Приложить журнал работы';
+
+  @override
+  String get feedbackMeta =>
+      'Вместе с сообщением уйдут версия, система, язык и название экрана.';
+
+  @override
+  String get feedbackSend => 'Отправить';
+
+  @override
+  String feedbackSent(String id) {
+    return 'Сообщение отправлено. Номер обращения: $id.';
+  }
+
+  @override
+  String get feedbackFailed =>
+      'Не удалось отправить. Текст сохранён, попробуйте ещё раз.';
+
+  @override
+  String get feedbackLogCleaned =>
+      'Из журнала заранее убраны имя компьютера и пользователя, адреса и папка пользователя.';
+
+  @override
+  String get feedbackEmailInvalid => 'Это не похоже на адрес почты';
+
+  @override
+  String feedbackFallback(String email) {
+    return 'Можно также написать студии на $email.';
+  }
 }

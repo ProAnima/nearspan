@@ -10,6 +10,7 @@ import '../core/app_state.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'feedback.dart';
 import 'network_setup.dart' show openInBrowser;
 
 /// One component and the texts that state its terms.
@@ -145,6 +146,12 @@ class AboutCard extends StatelessWidget {
                 onPressed: () => open(const LicencesPage()),
                 icon: const Icon(Icons.description_outlined, size: 18),
                 label: Text(l.aboutLicences),
+              ),
+              OutlinedButton.icon(
+                key: const Key('about-feedback'),
+                onPressed: () => openFeedback(context, state, screen: 'settings'),
+                icon: const Icon(Icons.feedback_outlined, size: 18),
+                label: Text(l.feedbackTitle),
               ),
               OutlinedButton.icon(
                 onPressed: () async {
