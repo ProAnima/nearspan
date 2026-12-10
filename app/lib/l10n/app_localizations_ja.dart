@@ -1602,4 +1602,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String feedbackFallback(String email) {
     return '$email 宛てにスタジオへ直接ご連絡いただくこともできます。';
   }
+
+  @override
+  String get notifyAskTitle => 'VPN 接続中の通知';
+
+  @override
+  String get notifyAskBody =>
+      'Nearspan が接続を保護している間、Android に通知が表示されます。VPN がオンであることがわかり、タップするとアプリが開きます。許可しなくても動作は変わらず、通知が表示されないだけです。確認は一度だけです。';
+
+  @override
+  String get notifyAskContinue => '続ける';
+
+  @override
+  String get notifyAskSkip => '通知なしで続ける';
 }

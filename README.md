@@ -147,7 +147,7 @@ What leaves the device, and to whom:
 | What | To whom | When | Turned off by |
 | --- | --- | --- | --- |
 | Update checks: the version, the system, the architecture, the update channel and a random install ID | ProAnima Hub | Two minutes after start, then every six hours | Not a setting; development builds do not check |
-| Anonymous statistics: the same random install ID, version, system, architecture and channel, with the events "launch", "heartbeat" (every five minutes while the core runs) and "updated" | ProAnima Hub | Only if you said yes: off until you answer the question at the first start | Settings → "Privacy" → "Send usage statistics" |
+| Anonymous statistics: the same random install ID, version, system, architecture and channel, with the events "launch", "heartbeat" (every five minutes while the core runs) and "updated" | ProAnima Hub | Only if you said yes: off until you answer the question at the first start | Settings → "Privacy" → "Send usage statistics"; turning it off also gives the installation a new random ID |
 | Route reports: for each of the relay's routes, how many checks answered and failed, latency, failure classes and time in use; your own routes only as one anonymous total. No site addresses, names, error texts or traffic volumes | Only the relay that issued the device's settings | Only when that relay asks for them, in windows of 5 to 60 minutes | Settings → "Privacy" → "Send connection health to the server"; turning it off also deletes reports not yet sent |
 | Enrolment and settings requests, with the device's token | Your relay | When you add the device and when settings are refreshed | Leave the relay |
 

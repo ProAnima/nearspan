@@ -62,7 +62,10 @@ func Run(ctx context.Context, o Options) error {
 	}
 	keepCrashes(filepath.Join(o.StateDir, CrashLog))
 	var svc *service.Service
-	installID := update.InstallID(o.StateDir)
+	// The statistics and the update checks send the same install id
+	// (ProAnima Brand rule stat-updates); turning the statistics off
+	// replaces it (stat-switch).
+	installID := update.LoadInstallID(o.StateDir)
 	settings := func() contract.LocalSettings {
 		if svc == nil {
 			return contract.LocalSettings{}
@@ -74,7 +77,7 @@ func Run(ctx context.Context, o Options) error {
 		Hub: update.HubURL, Project: update.Project, Current: version.Version,
 		Target: update.Target(), Arch: update.Arch(), Platform: update.PlatformName(),
 		Dir:       filepath.Join(o.StateDir, "updates"),
-		PublicKey: update.PublicKey, InstallID: func() string { return installID }, Channel: channel,
+		PublicKey: update.PublicKey, InstallID: installID.Get, Channel: channel,
 	})
 	if err != nil {
 		return err
@@ -89,6 +92,11 @@ func Run(ctx context.Context, o Options) error {
 		Updater:       updater,
 		InstallUpdate: installerFor(o.Platform, o.StateDir),
 		OnHold:        o.OnHold,
+		OnStatsOff: func() {
+			if err := installID.Renew(); err != nil {
+				log.Printf("stats: the new install id is not saved: %v", err)
+			}
+		},
 	})
 	if err != nil {
 		return err
@@ -138,7 +146,7 @@ func Run(ctx context.Context, o Options) error {
 		stats := &update.Stats{
 			Hub: update.HubURL, Project: update.Project, Version: version.Version,
 			Target: update.Target(), Arch: update.Arch(),
-			InstallID: func() string { return installID }, Channel: channel,
+			InstallID: installID.Get, Channel: channel,
 			Enabled:          func() bool { return settings().StatsOn() },
 			JustUpdatedEvent: updated,
 		}

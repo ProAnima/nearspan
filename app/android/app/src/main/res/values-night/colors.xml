@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The product accent of ProAnima Brand in the dark mode (see values). -->
+    <color name="pa_accent">#43D9FF</color>
+</resources>

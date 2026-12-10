@@ -1,9 +1,12 @@
 package net.proanima.nearspan
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +22,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var pendingVpn: MethodChannel.Result? = null
     private var pendingExport: MethodChannel.Result? = null
+    private var pendingNotifications: MethodChannel.Result? = null
     private var exportFiles: List<Map<String, String>> = emptyList()
     private val main = Handler(Looper.getMainLooper())
 
@@ -94,6 +98,15 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                // Notifications (ProAnima Brand, sys-ntf-permission): asked
+                // once, when the VPN first starts, after the app explained why.
+                "notifications" -> result.success(notificationState())
+                "requestNotifications" -> requestNotifications(result)
+                "declineNotifications" -> {
+                    markNotificationsAsked()
+                    result.success(null)
+                }
+
                 "openRdp" -> result.success(openRdp(call.argument<String>("address") ?: ""))
                 // Apps with a launcher icon, for "apps outside the VPN".
                 "installedApps" -> Thread {
@@ -165,6 +178,48 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val notificationPrefs by lazy { getSharedPreferences("notifications", MODE_PRIVATE) }
+
+    private fun notificationsAllowed(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * "granted" (also below Android 13, where no one asks), "ask" while the
+     * app has not asked yet, "off" once it has and the answer was no: the
+     * app does not ask again, the person can turn them on in the system's
+     * settings.
+     */
+    private fun notificationState(): String = when {
+        notificationsAllowed() -> "granted"
+        notificationPrefs.getBoolean(PREF_ASKED, false) -> "off"
+        else -> "ask"
+    }
+
+    private fun markNotificationsAsked() {
+        notificationPrefs.edit().putBoolean(PREF_ASKED, true).apply()
+    }
+
+    /** The system's question; answers true when notifications are allowed. */
+    private fun requestNotifications(result: MethodChannel.Result) {
+        markNotificationsAsked()
+        if (notificationsAllowed()) {
+            result.success(true)
+            return
+        }
+        pendingNotifications?.success(false)
+        pendingNotifications = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            pendingNotifications?.success(notificationsAllowed())
+            pendingNotifications = null
+        }
+    }
+
     /**
      * Creates each file in the chosen folder. The provider gives a name that
      * is taken a suffix of its own: no file there is replaced.
@@ -210,6 +265,8 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val REQUEST_VPN = 1001
         const val REQUEST_EXPORT = 1002
+        const val REQUEST_NOTIFICATIONS = 1003
+        const val PREF_ASKED = "asked"
         const val MAX_LINK_LENGTH = 8192
         const val RDP_PACKAGE = "com.microsoft.rdc.androidx"
     }

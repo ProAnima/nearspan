@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The product accent of ProAnima Brand (rule sys-ntf-icon: setColor) in
+         the light mode; values-night holds the dark one. The notification
+         shade follows the system's theme, so each mode takes the accent the
+         brand made to read on it. -->
+    <color name="pa_accent">#117991</color>
+</resources>

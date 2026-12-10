@@ -466,5 +466,9 @@
   "feedbackFailed": "Could not send. Your text is saved, try again.",
   "feedbackLogCleaned": "Computer and user names, addresses and your user folder are removed from the log first.",
   "feedbackEmailInvalid": "This does not look like a mail address",
-  "feedbackFallback": "You can also write to the studio at {email}."
+  "feedbackFallback": "You can also write to the studio at {email}.",
+  "notifyAskTitle": "A notification while the VPN is on",
+  "notifyAskBody": "While Nearspan protects the connection, Android shows its notification: it tells you the VPN is on and opens the app. Without permission everything works the same, only with no notification. Nearspan asks about this once.",
+  "notifyAskContinue": "Continue",
+  "notifyAskSkip": "No notification"
 }

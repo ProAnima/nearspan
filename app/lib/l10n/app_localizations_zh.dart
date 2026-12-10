@@ -1570,4 +1570,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String feedbackFallback(String email) {
     return '也可以发邮件给工作室：$email。';
   }
+
+  @override
+  String get notifyAskTitle => 'VPN 开启时的通知';
+
+  @override
+  String get notifyAskBody =>
+      'Nearspan 保护连接期间，Android 会显示它的通知：表明 VPN 已开启，点按即可打开应用。不授予权限也一样正常工作，只是没有通知。Nearspan 只会询问一次。';
+
+  @override
+  String get notifyAskContinue => '继续';
+
+  @override
+  String get notifyAskSkip => '不要通知';
 }
