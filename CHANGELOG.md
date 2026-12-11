@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
 - **Light theme and a second palette.** Settings has a new "Appearance" section: the theme follows the system or is dark or light, in two ProAnima palettes, Graphite (the default, called "Frost" in light mode) and ProAnima, each shown as a small preview. The window frame on Windows and the system bars on Android follow the theme.
 - **Statistics only with your consent.** Nearspan sends no usage statistics until you answer one question, asked once as the last step of the first start (and once on devices set up before): "Send statistics" or "Do not send", side by side. The statistics and connection-health switches moved to a new "Privacy" section, which also says what update checks send.
 - **A clearer home screen.** A new connect button: a ring in the colour of the state around a disc with the power mark, filled and glowing when protected, with a running arc while connecting. The home screen fits a 1280 x 800 window without scrolling: past four working routes the rest wait behind "Show all routes", and routes that do not answer are folded.
