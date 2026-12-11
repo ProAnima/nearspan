@@ -390,15 +390,12 @@ def android(platform):
     generates them (rule sys-ntf-icon: drawable/ic_stat_notify.xml, a white
     silhouette of the mark), and the legacy PNGs for Android 7."""
     src = platform / "android"
-    for rel in [
-        "mipmap-anydpi-v26/ic_launcher.xml",
-        "mipmap-anydpi-v26/ic_launcher_round.xml",
-        "values/ic_launcher_background.xml",
-        "drawable/ic_launcher_foreground.xml",
-        "drawable/ic_launcher_monochrome.xml",
-        "drawable/ic_stat_notify.xml",
-    ]:
-        text = (src / rel).read_text(encoding="utf-8")
+    # Every file the brand makes for Android, not a list of names here: the
+    # adaptive icon refers to drawables by name, and a newer brand may add one
+    # (the background became a drawable of its own).
+    for path in sorted(src.rglob("*.xml")):
+        rel = path.relative_to(src).as_posix()
+        text = path.read_text(encoding="utf-8")
         if "NaN" in text:
             text = fix_safe_zone_scale(text)
         dst = ANDROID_RES / rel
