@@ -1674,4 +1674,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String speedFailed(String error) {
     return '无法测试线路：$error';
   }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '已用 $used，共 $total';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '已用 $used';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return '$date 到期';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return '已于 $date 到期';
+  }
 }

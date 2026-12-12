@@ -493,5 +493,9 @@
   "speedPinned": "{route} पिन किया गया",
   "speedNoAnswer": "जवाब नहीं",
   "speedNeedsVpn": "VPN चालू होने पर मापा जाता है",
-  "speedFailed": "रूट जाँचे नहीं जा सके: {error}"
+  "speedFailed": "रूट जाँचे नहीं जा सके: {error}",
+  "subscriptionUsedOf": "{total} में से {used} इस्तेमाल",
+  "subscriptionUsed": "{used} इस्तेमाल",
+  "subscriptionExpires": "{date} को समाप्त",
+  "subscriptionExpired": "{date} को समाप्त हो गई"
 }

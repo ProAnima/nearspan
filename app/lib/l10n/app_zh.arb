@@ -493,5 +493,9 @@
   "speedPinned": "已固定 {route}",
   "speedNoAnswer": "无响应",
   "speedNeedsVpn": "需开启 VPN 后测量",
-  "speedFailed": "无法测试线路：{error}"
+  "speedFailed": "无法测试线路：{error}",
+  "subscriptionUsedOf": "已用 {used}，共 {total}",
+  "subscriptionUsed": "已用 {used}",
+  "subscriptionExpires": "{date} 到期",
+  "subscriptionExpired": "已于 {date} 到期"
 }

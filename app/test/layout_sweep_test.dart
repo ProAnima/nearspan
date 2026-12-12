@@ -81,6 +81,14 @@ AppState _crowded() {
     {'kind': 'ip', 'value': '2001:0db8:85a3:0000:0000:8a2e:0370:7334/64', 'action': 'block'},
     {'kind': 'app', 'value': 'com.example.android.application.with.a.long.package.name', 'action': 'direct'},];
   settings['subscriptions'] = <dynamic>[...(settings['subscriptions'] as List), {
+    // Traffic and an end near: the bar and the warning line.
+    'url': 'https://another-long-provider-name.example.com/api/v1/client/subscribe?token=0123456789',
+    'updated_at': 1795000000,
+    'upload': 123456789012,
+    'download': 987654321098,
+    'total': 1099511627776,
+    'expire': DateTime.now().add(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000,
+  }, {
     'url': 'https://a-very-long-subscription-host-name.example-provider.net/sub/0123456789abcdef',
     'error': 'Get "https://a-very-long-subscription-host-name.example-provider.net/sub": context deadline exceeded',
   }];

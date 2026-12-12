@@ -1765,4 +1765,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String speedFailed(String error) {
     return 'Не удалось проверить маршруты: $error';
   }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return 'Израсходовано $used из $total';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return 'Израсходовано $used';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'действует до $date';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return 'закончилась $date';
+  }
 }

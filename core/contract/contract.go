@@ -673,6 +673,18 @@ type Subscription struct {
 	URL       string `json:"url"`
 	UpdatedAt int64  `json:"updated_at,omitempty"`
 	Error     string `json:"error,omitempty"`
+	SubscriptionUsage
+}
+
+// SubscriptionUsage is what a provider says of a subscription in its
+// "subscription-userinfo" header: the traffic used (bytes up and down), the
+// plan's total and when it ends (Unix time). Zero is "not said"; a fetch
+// that says nothing of it clears it.
+type SubscriptionUsage struct {
+	Upload   int64 `json:"upload,omitempty"`
+	Download int64 `json:"download,omitempty"`
+	Total    int64 `json:"total,omitempty"`
+	Expire   int64 `json:"expire,omitempty"`
 }
 
 var extraIDPattern = regexp.MustCompile(`^[us]-[0-9a-f]{10}$`)

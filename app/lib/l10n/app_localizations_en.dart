@@ -1756,4 +1756,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String speedFailed(String error) {
     return 'Could not test the routes: $error';
   }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$used of $total used';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used used';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'expires on $date';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return 'expired on $date';
+  }
 }
