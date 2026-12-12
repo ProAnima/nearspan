@@ -29,6 +29,8 @@
 //	                              "password", "name", "services"}}: a proxy by its fields
 //	POST   /v1/routes/known       {"input": "..."}: {"kind": "routes|subscription|", "known": true}, what
 //	                              the text holds and whether it is all stored; nothing is added or kept
+//	PUT    /v1/mode               {"mode": "rules|global|direct"}: the quick mode of this session (not stored)
+//	PUT    /v1/wifi               {"ssid": "Home"}: the Wi-Fi network the device is on ("" none; Android)
 //	POST   /v1/routes/speedtest   {"results": [{"id", "latency_ms", "error", "method": "vpn|request|tcp"}]}:
 //	                              every route of the ladder measured, also with the VPN off; nothing changes
 //	PUT    /v1/routes/custom/{id}        {"services": true, "direct": false}: what the route is for
@@ -69,6 +71,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
@@ -105,6 +108,8 @@ type Core interface {
 	AddRoutesReport(ctx context.Context, input string) (service.AddReport, error)
 	InputKind(input string) (kind string, known bool)
 	SpeedTest(ctx context.Context) ([]service.RouteSpeed, error)
+	SetMode(ctx context.Context, mode configgen.Mode) error
+	SetWiFi(ssid string)
 	AddProxy(ctx context.Context, in service.ProxyInput) (service.AddReport, error)
 	EditProxy(ctx context.Context, id string, in service.ProxyInput) error
 	SetRouteUse(ctx context.Context, id string, services, direct bool) error
@@ -442,6 +447,39 @@ func Handler(core Core, token string) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"added": report.Added, "services": report.Services, "service_ids": ids, "status": core.Status(),
 		})
+	})
+	mux.HandleFunc("PUT /v1/mode", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Mode string `json:"mode"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		mode := configgen.Mode(body.Mode)
+		if body.Mode == "rules" {
+			mode = configgen.ModeRules
+		}
+		if body.Mode == "" || !mode.Valid() {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown mode", "code": "unknown_mode"})
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+		defer cancel()
+		if err := core.SetMode(ctx, mode); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	})
+	mux.HandleFunc("PUT /v1/wifi", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			SSID string `json:"ssid"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		core.SetWiFi(body.SSID)
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /v1/routes/speedtest", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)

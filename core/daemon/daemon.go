@@ -24,6 +24,7 @@ import (
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
 	"github.com/ProAnima/nearspan/core/version"
+	"github.com/ProAnima/nearspan/core/wifi"
 )
 
 // Options configure one core instance.
@@ -94,6 +95,7 @@ func Run(ctx context.Context, o Options) error {
 		BaseContext:   o.BaseContext,
 		DeviceName:    o.DeviceName,
 		KillSwitch:    killswitch.ForPlatform(o.Platform),
+		WiFi:          wifi.ForPlatform(o.Platform),
 		Updater:       updater,
 		InstallUpdate: installerFor(o.Platform, o.StateDir),
 		OnHold:        o.OnHold,

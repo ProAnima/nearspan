@@ -47,6 +47,9 @@ class NearspanVpnService : VpnService() {
 
     /** The ongoing notification is up (main thread). */
     private var inForeground = false
+
+    /** The trusted network the VPN is off on, "" otherwise (main thread). */
+    private var trusted = ""
     private val prefs by lazy { getSharedPreferences("vpn", Context.MODE_PRIVATE) }
 
     /**
@@ -65,6 +68,7 @@ class NearspanVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        current = this
         startInForeground()
         CoreBridge.attach(this)
         lockdown = prefs.getBoolean(PREF_LOCKDOWN, false)
@@ -102,6 +106,7 @@ class NearspanVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        if (current === this) current = null
         runCatching { unregisterReceiver(appInstalled) }
         main.removeCallbacksAndMessages(null)
         CoreBridge.detach(this)
@@ -209,6 +214,19 @@ class NearspanVpnService : VpnService() {
     }
 
     /**
+     * The VPN is off on a trusted Wi-Fi network (the service stays, so the
+     * VPN can come back on the next network): the notification says so
+     * instead of "running". Main thread.
+     */
+    fun showTrusted(name: String) {
+        if (name == trusted || !inForeground) return
+        trusted = name
+        runCatching {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        }
+    }
+
+    /**
      * The system switched between light and dark (or the language): the
      * notification takes the accent and the words for it.
      */
@@ -252,17 +270,24 @@ class NearspanVpnService : VpnService() {
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(getColor(R.color.pa_accent))
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.notification_running))
+            .setContentText(
+                if (trusted.isEmpty()) getString(R.string.notification_running) else getString(R.string.notification_trusted, trusted),
+            )
             .setContentIntent(openAppIntent())
             .setOngoing(true)
             .build()
     }
 
-    private companion object {
-        const val PREF_LOCKDOWN = "lockdown"
-        const val LOCKDOWN_CHECK_MS = 1500L
-        const val LOCKDOWN_RECHECK_MS = 30_000L
-        const val CHANNEL = "nearspan"
-        const val NOTIFICATION_ID = 1
+    companion object {
+        /** The running service, for the notification's words (main thread). */
+        @Volatile
+        var current: NearspanVpnService? = null
+            private set
+
+        private const val PREF_LOCKDOWN = "lockdown"
+        private const val LOCKDOWN_CHECK_MS = 1500L
+        private const val LOCKDOWN_RECHECK_MS = 30_000L
+        private const val CHANNEL = "nearspan"
+        private const val NOTIFICATION_ID = 1
     }
 }

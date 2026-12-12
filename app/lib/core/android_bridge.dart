@@ -61,6 +61,16 @@ class AndroidBridge {
   static Future<String?> scanQr({required String hint, required String denied}) =>
       _channel.invokeMethod<String>('scanQr', {'hint': hint, 'denied': denied});
 
+  /// The location permission, which Android needs to name the Wi-Fi network
+  /// (trusted networks): 'always', 'granted' (while the app is in use) or
+  /// 'denied'.
+  static Future<String> location() async => await _channel.invokeMethod<String>('location') ?? 'denied';
+
+  /// Asks for it (the system's dialogs), then for "all the time"; answers
+  /// the state as [location] does.
+  static Future<String> requestLocation() async =>
+      await _channel.invokeMethod<String>('requestLocation') ?? 'denied';
+
   /// Installed apps with a launcher icon, by name: (package, label).
   static Future<List<({String package, String label})>> installedApps() async {
     final raw = await _channel.invokeMethod<List<Object?>>('installedApps') ?? const [];

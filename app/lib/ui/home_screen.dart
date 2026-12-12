@@ -236,6 +236,10 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
           ),
+          if (state.status?.canConnect == true) ...[
+            const SizedBox(height: 10),
+            _QuickMode(state: state),
+          ],
           if (state.status != null && !state.status!.canConnect && !connected) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -1158,6 +1162,99 @@ class _UpdateBanner extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The quick mode of this session: the rules (the default), everything
+/// through the VPN, or everything direct but the private network. Turning
+/// the VPN off brings the rules back.
+class _QuickMode extends StatelessWidget {
+  const _QuickMode({required this.state});
+  final AppState state;
+
+  static IconData _icon(String mode) => switch (mode) {
+    'global' => Icons.vpn_lock_rounded,
+    'direct' => Icons.public_rounded,
+    _ => Icons.call_split_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final mode = state.status?.quickMode ?? 'rules';
+    String title(String m) => switch (m) {
+      'global' => l.modeGlobal,
+      'direct' => l.modeDirect,
+      _ => l.modeRules,
+    };
+    String body(String m) => switch (m) {
+      'global' => l.modeGlobalBody,
+      'direct' => l.modeDirectBody,
+      _ => l.modeRulesBody,
+    };
+    return PopupMenuButton<String>(
+      key: const Key('quick-mode'),
+      tooltip: l.modeTitle,
+      color: Pa.popover,
+      enabled: !state.busy,
+      initialValue: mode,
+      onSelected: (m) {
+        if (m != mode) state.setQuickMode(m);
+      },
+      itemBuilder: (_) => [
+        for (final m in const ['rules', 'global', 'direct'])
+          PopupMenuItem(
+            key: Key('quick-mode-$m'),
+            value: m,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(_icon(m), size: 18, color: m == mode ? Pa.accent : Pa.muted),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title(m), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(body(m), style: TextStyle(color: Pa.muted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: mode == 'rules' ? Pa.well : Pa.accentSurface,
+          border: Border.all(color: mode == 'rules' ? Pa.line : Pa.accent),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_icon(mode), size: 16, color: mode == 'rules' ? Pa.muted : Pa.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                l.modeShown(title(mode)),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Pa.text2, fontSize: 13),
+              ),
+            ),
+            Icon(Icons.expand_more_rounded, size: 16, color: Pa.muted),
+          ],
+        ),
       ),
     );
   }

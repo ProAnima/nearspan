@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_on">已受保护</string>
+    <string name="quick_off">已关闭</string>
+    <string name="quick_connecting">正在连接…</string>
+    <string name="quick_trusted">已关闭：受信任的网络 %1$s</string>
+    <string name="quick_unknown">打开 Nearspan</string>
+    <string name="quick_turn_on">开启</string>
+    <string name="quick_turn_off">关闭</string>
+    <string name="notification_trusted">在受信任的网络 %1$s 中 VPN 已关闭</string>
+    <string name="widget_description">VPN 状态和开关</string>
+</resources>

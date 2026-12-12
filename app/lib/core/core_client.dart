@@ -138,6 +138,11 @@ class CoreClient {
 
   Future<void> pin(String routeId) => _call('PUT', '/v1/routes/pin', body: {'route': routeId});
 
+  /// The quick mode of this session: 'rules', 'global' or 'direct'.
+  Future<CoreStatus> setMode(String mode) async => CoreStatus.fromJson(
+    await _call('PUT', '/v1/mode', body: {'mode': mode}, timeout: const Duration(seconds: 70)) as Map<String, dynamic>,
+  );
+
   Future<void> unpin() => _call('DELETE', '/v1/routes/pin');
 
   /// Joins a private network: relay, headscale (url + key), tailscale or

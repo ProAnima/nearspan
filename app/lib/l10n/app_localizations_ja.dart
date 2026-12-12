@@ -1725,4 +1725,82 @@ class AppLocalizationsJa extends AppLocalizations {
   String subscriptionExpired(String date) {
     return '$date に期限切れになりました';
   }
+
+  @override
+  String get modeTitle => 'このセッションのモード';
+
+  @override
+  String modeShown(String mode) {
+    return 'モード：$mode';
+  }
+
+  @override
+  String get modeRules => 'ルール';
+
+  @override
+  String get modeRulesBody => '例外とルールセットで VPN を通すものを決めます。';
+
+  @override
+  String get modeGlobal => 'すべて VPN 経由';
+
+  @override
+  String get modeGlobalBody =>
+      '例外とルールセットは VPN をオフにするまで保留されます。ローカルネットワークとプライベートネットワークはそのまま使えます。';
+
+  @override
+  String get modeDirect => 'すべて直接';
+
+  @override
+  String get modeDirectBody => 'プライベートネットワーク以外はすべて直接接続します。デバイスには引き続きつながります。';
+
+  @override
+  String stateTrustedSub(String network) {
+    return '信頼済みネットワーク：$network · 別のネットワークでは VPN が自動でオンになります';
+  }
+
+  @override
+  String get trustedTitle => '信頼済み Wi-Fi ネットワーク';
+
+  @override
+  String get trustedBody =>
+      'これらのネットワークでは VPN と kill switch が自動でオフになり、それ以外のネットワークでは再びオンになります。ボタンを押した操作は次にネットワークが変わるまで有効です。';
+
+  @override
+  String get trustedHint => 'ネットワーク名（例：Home）';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · 接続中';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return '現在のネットワークを追加：$network';
+  }
+
+  @override
+  String get trustedLocationTitle => '位置情報の許可';
+
+  @override
+  String get trustedLocationBody =>
+      'Android は位置情報の許可を持つアプリにだけ Wi-Fi ネットワーク名を伝えます。Nearspan は信頼済みネットワークを見分けるためにネットワーク名だけを読み取り、現在地は調べません。アプリを閉じていても動作させるには「常に許可」を選んでください。';
+
+  @override
+  String get trustedLocationDenied =>
+      '位置情報の許可がないと Android はネットワーク名を伝えないため、信頼済みネットワークは機能しません。システム設定で許可できます。';
+
+  @override
+  String get trustedLocationForeground =>
+      '位置情報はアプリを開いている間だけ許可されています。閉じているとネットワークの切り替えに気づけないことがあります。';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Wi-Fi ネットワーク名を読み取れませんでした：$error';
+  }
+
+  @override
+  String get trustedAddByName => '名前でネットワークを追加';
+
+  @override
+  String get trustedTooLong => 'Wi-Fi 名は 32 バイトまでです';
 }

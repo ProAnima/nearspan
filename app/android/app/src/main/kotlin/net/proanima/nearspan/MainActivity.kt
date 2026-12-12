@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private var pendingExport: MethodChannel.Result? = null
     private var pendingNotifications: MethodChannel.Result? = null
     private var pendingScan: MethodChannel.Result? = null
+    private var pendingLocation: MethodChannel.Result? = null
     private var exportFiles: List<Map<String, String>> = emptyList()
     private val main = Handler(Looper.getMainLooper())
 
@@ -162,6 +163,11 @@ class MainActivity : FlutterActivity() {
                         },
                     )
                 }
+                // Trusted Wi-Fi: Android names the network only to an app with
+                // the location permission. Asked when the person adds the
+                // first trusted network, after the app explained why.
+                "location" -> result.success(locationState())
+                "requestLocation" -> requestLocation(result)
                 "scanQr" -> {
                     pendingScan?.success(null)
                     pendingScan = result
@@ -246,8 +252,51 @@ class MainActivity : FlutterActivity() {
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
     }
 
+    /** 'always' (also in the background), 'granted' (while in use) or 'denied'. */
+    private fun locationState(): String = when {
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED -> "denied"
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED -> "granted"
+        else -> "always"
+    }
+
+    /**
+     * The location permission, then (Android 10+) "all the time", so the
+     * network's name comes while the app is closed too. Answers the state.
+     */
+    private fun requestLocation(result: MethodChannel.Result) {
+        pendingLocation?.success(locationState())
+        pendingLocation = result
+        val wanted = when (locationState()) {
+            "denied" -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            "granted" -> arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            else -> null
+        }
+        if (wanted == null) {
+            pendingLocation = null
+            result.success(locationState())
+            return
+        }
+        requestPermissions(wanted, REQUEST_LOCATION)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_LOCATION) {
+            val state = locationState()
+            if (state == "granted" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                permissions.contains(Manifest.permission.ACCESS_FINE_LOCATION)
+            ) {
+                // The second step: "all the time" (Android 11+ shows it as
+                // a page of the system's settings).
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), REQUEST_LOCATION)
+                CoreBridge.wifi?.restart()
+                return
+            }
+            if (state != "denied") CoreBridge.wifi?.restart()
+            pendingLocation?.success(state)
+            pendingLocation = null
+        }
         if (requestCode == REQUEST_NOTIFICATIONS) {
             pendingNotifications?.success(notificationsAllowed())
             pendingNotifications = null
@@ -301,6 +350,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_EXPORT = 1002
         const val REQUEST_NOTIFICATIONS = 1003
         const val REQUEST_SCAN = 1004
+        const val REQUEST_LOCATION = 1005
         const val PREF_ASKED = "asked"
         const val MAX_LINK_LENGTH = 8192
         const val RDP_PACKAGE = "com.microsoft.rdc.androidx"

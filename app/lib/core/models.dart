@@ -236,7 +236,23 @@ class CoreStatus {
       failOpen = j['fail_open'] == true,
       killSwitchError = _str(j['kill_switch_error']),
       canConnect = j['can_connect'] != false,
-      network = _str(j['network']).isEmpty ? 'relay' : _str(j['network']);
+      network = _str(j['network']).isEmpty ? 'relay' : _str(j['network']),
+      quickMode = _str(j['mode']).isEmpty ? 'rules' : _str(j['mode']),
+      wifi = _str(j['wifi']),
+      wifiError = _str(j['wifi_error']),
+      trustedNetwork = _str(j['trusted_network']);
+
+  /// The quick mode of this session: rules, global (everything through the
+  /// VPN) or direct (everything direct but the private network).
+  final String quickMode;
+
+  /// The Wi-Fi network the device is on, as the core knows it (only while
+  /// there are trusted networks); [wifiError] why it could not be read.
+  final String wifi;
+  final String wifiError;
+
+  /// The VPN is off because the device is on this trusted Wi-Fi network.
+  final String trustedNetwork;
 
   /// Enrolled with a Nearspan Relay (by code).
   final bool enrolled;
@@ -477,6 +493,7 @@ class LocalSettings {
     this.routeOrder = const [],
     this.folderSource = '',
     this.folders = const [],
+    this.trustedWifi = const [],
   });
 
   LocalSettings.fromJson(Map<String, dynamic> j)
@@ -501,7 +518,8 @@ class LocalSettings {
       serverReports = j['server_reports'] != false,
       routeOrder = ((j['route_order'] as List?) ?? const []).whereType<String>().toList(),
       folderSource = _str(j['folder_source']),
-      folders = _list(j['folders']).map(DeviceFolder.fromJson).toList();
+      folders = _list(j['folders']).map(DeviceFolder.fromJson).toList(),
+      trustedWifi = ((j['trusted_wifi'] as List?) ?? const []).whereType<String>().toList();
 
   final List<LocalRule> rules;
   final Map<String, bool> ruleSets;
@@ -543,6 +561,10 @@ class LocalSettings {
   /// This device's own device folders.
   final List<DeviceFolder> folders;
 
+  /// Wi-Fi networks where the VPN is not needed: on one of them it turns
+  /// off, on any other network on.
+  final List<String> trustedWifi;
+
   LocalSettings copyWith({
     List<LocalRule>? rules,
     Map<String, bool>? ruleSets,
@@ -557,6 +579,7 @@ class LocalSettings {
     List<String>? routeOrder,
     String? folderSource,
     List<DeviceFolder>? folders,
+    List<String>? trustedWifi,
   }) => LocalSettings(
     rules: rules ?? this.rules,
     ruleSets: ruleSets ?? this.ruleSets,
@@ -574,6 +597,7 @@ class LocalSettings {
     routeOrder: routeOrder ?? this.routeOrder,
     folderSource: folderSource ?? this.folderSource,
     folders: folders ?? this.folders,
+    trustedWifi: trustedWifi ?? this.trustedWifi,
   );
 
   /// The user's routes and subscriptions are left out on purpose: the core
@@ -594,6 +618,7 @@ class LocalSettings {
     'route_order': routeOrder,
     'folder_source': folderSource,
     'folders': folders.map((f) => f.toJson()).toList(),
+    'trusted_wifi': trustedWifi,
   };
 }
 

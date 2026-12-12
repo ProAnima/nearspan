@@ -3093,6 +3093,132 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'закончилась {date}'**
   String subscriptionExpired(String date);
+
+  /// No description provided for @modeTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим на этот сеанс'**
+  String get modeTitle;
+
+  /// No description provided for @modeShown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Режим: {mode}'**
+  String modeShown(String mode);
+
+  /// No description provided for @modeRules.
+  ///
+  /// In ru, this message translates to:
+  /// **'по правилам'**
+  String get modeRules;
+
+  /// No description provided for @modeRulesBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключения и наборы правил решают, что идёт через VPN.'**
+  String get modeRulesBody;
+
+  /// No description provided for @modeGlobal.
+  ///
+  /// In ru, this message translates to:
+  /// **'всё через VPN'**
+  String get modeGlobal;
+
+  /// No description provided for @modeGlobalBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключения и наборы отложены до выключения VPN. Локальная и частная сеть работают как прежде.'**
+  String get modeGlobalBody;
+
+  /// No description provided for @modeDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'всё напрямую'**
+  String get modeDirect;
+
+  /// No description provided for @modeDirectBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Весь трафик идёт напрямую, кроме частной сети: устройства остаются на связи.'**
+  String get modeDirectBody;
+
+  /// No description provided for @stateTrustedSub.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доверенная сеть: {network} · в другой сети VPN включится сам'**
+  String stateTrustedSub(String network);
+
+  /// No description provided for @trustedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доверенные сети Wi-Fi'**
+  String get trustedTitle;
+
+  /// No description provided for @trustedBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этих сетях VPN выключается сам, а вместе с ним и kill switch; в любой другой сети он снова включается. Ваше нажатие кнопки действует до следующей смены сети.'**
+  String get trustedBody;
+
+  /// No description provided for @trustedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Имя сети, например Home'**
+  String get trustedHint;
+
+  /// No description provided for @trustedHere.
+  ///
+  /// In ru, this message translates to:
+  /// **'{network} · вы здесь'**
+  String trustedHere(String network);
+
+  /// No description provided for @trustedAddCurrent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить текущую сеть: {network}'**
+  String trustedAddCurrent(String network);
+
+  /// No description provided for @trustedLocationTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешение на геопозицию'**
+  String get trustedLocationTitle;
+
+  /// No description provided for @trustedLocationBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Android сообщает имя сети Wi-Fi только приложениям с разрешением на геопозицию. Nearspan читает лишь имя сети, чтобы узнать доверенную, и не определяет, где вы находитесь. Чтобы это работало и при закрытом приложении, выберите «Разрешить в любом режиме».'**
+  String get trustedLocationBody;
+
+  /// No description provided for @trustedLocationDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без разрешения на геопозицию Android не сообщает имя сети, и доверенные сети не работают. Разрешение можно дать в настройках системы.'**
+  String get trustedLocationDenied;
+
+  /// No description provided for @trustedLocationForeground.
+  ///
+  /// In ru, this message translates to:
+  /// **'Геопозиция разрешена только при открытом приложении: когда оно закрыто, смена сети может остаться незамеченной.'**
+  String get trustedLocationForeground;
+
+  /// No description provided for @trustedReadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось узнать имя сети Wi-Fi: {error}'**
+  String trustedReadFailed(String error);
+
+  /// No description provided for @trustedAddByName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить сеть по имени'**
+  String get trustedAddByName;
+
+  /// No description provided for @trustedTooLong.
+  ///
+  /// In ru, this message translates to:
+  /// **'Имя сети Wi-Fi не длиннее 32 байт'**
+  String get trustedTooLong;
 }
 
 class _AppLocalizationsDelegate

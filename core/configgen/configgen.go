@@ -106,7 +106,27 @@ type Input struct {
 	// StartRoute is the route new connections use until the failover
 	// controller has checked them all (the one that worked last).
 	StartRoute string
+	// Mode is the quick mode of this session (ModeRules by default).
+	Mode Mode
 }
+
+// Mode is how the VPN routes traffic for one session, chosen on the home
+// screen; it is not stored, and the next session starts with the rules.
+type Mode string
+
+const (
+	// ModeRules: the user's rules and rule sets decide (the default).
+	ModeRules Mode = ""
+	// ModeGlobal: everything through the VPN; rules and sets are set aside.
+	// The local network and the private network stay as they are.
+	ModeGlobal Mode = "global"
+	// ModeDirect: everything goes straight out, but the private network,
+	// which stays reachable (the VPN's interface keeps carrying it).
+	ModeDirect Mode = "direct"
+)
+
+// Valid reports whether m is one of the modes.
+func (m Mode) Valid() bool { return m == ModeRules || m == ModeGlobal || m == ModeDirect }
 
 // Build renders the sing-box configuration as JSON.
 func Build(in Input) ([]byte, error) {
@@ -407,7 +427,8 @@ func buildTun(in Input) object {
 // for an app that stays in the VPN (a "through the VPN" or "block" rule or
 // set ahead of a "direct" one). Nothing is left out without a direct entry.
 func ExcludedPackages(in Input) []string {
-	if in.Platform != Android {
+	// Everything through the VPN: no app is left out either.
+	if in.Platform != Android || in.Mode == ModeGlobal {
 		return nil
 	}
 	var out []string
@@ -528,7 +549,10 @@ func buildDNS(in Input) object {
 		servers = append(servers, object{"type": "tailscale", "tag": TagDNSMesh, "endpoint": TagMesh, "accept_search_domain": true})
 		rules = append(rules, object{"domain_suffix": []string{base}, "server": TagDNSMesh})
 	}
-	direct, block, proxy := domainsByAction(in)
+	var direct, block, proxy []string
+	if in.Mode == ModeRules {
+		direct, block, proxy = domainsByAction(in)
+	}
 	if len(block) > 0 {
 		rules = append(rules, object{"domain_suffix": block, "action": "reject"})
 	}
@@ -542,9 +566,14 @@ func buildDNS(in Input) object {
 		// answer and no query leaves through the tunnel for it.
 		rules = append(rules, object{"domain_suffix": direct, "server": TagDNSDirect})
 	}
+	final := TagDNSRemote
+	if in.Mode == ModeDirect {
+		// Nothing goes through the VPN: names resolve where they are used.
+		final = TagDNSDirect
+	}
 	dns := object{
 		"servers": servers,
-		"final":   TagDNSRemote,
+		"final":   final,
 		// Apps get IPv4 addresses only. The tunnel has an IPv6 address, so
 		// with AAAA answers browsers connect over IPv6, and a route whose
 		// server has no IPv6 of its own fails every such connection: a VLESS
@@ -606,7 +635,12 @@ func buildRoute(in Input) (object, error) {
 		rules = append(rules, object{"ip_cidr": MeshPrefixes, "outbound": TagMesh})
 	}
 	targets := routeTargets(in)
-	for i, r := range in.Local.Rules {
+	// The quick modes set the rules and the sets aside for the session.
+	local, sets := in.Local.Rules, in.Server.RuleSets
+	if in.Mode != ModeRules {
+		local, sets = nil, nil
+	}
+	for i, r := range local {
 		match := object{}
 		switch r.Kind {
 		case contract.KindDomain:
@@ -630,7 +664,7 @@ func buildRoute(in Input) (object, error) {
 		}
 		rules = append(rules, withAction(match, r.Action))
 	}
-	for _, s := range in.Server.RuleSets {
+	for _, s := range sets {
 		if !in.Local.RuleSetEnabled(s) {
 			continue
 		}
@@ -660,9 +694,13 @@ func buildRoute(in Input) (object, error) {
 	}
 	rules = append(rules, object{"ip_is_private": true, "outbound": TagDirect})
 
+	final := TagProxy
+	if in.Mode == ModeDirect {
+		final = TagDirect
+	}
 	route := object{
 		"rules":                   rules,
-		"final":                   TagProxy,
+		"final":                   final,
 		"auto_detect_interface":   true,
 		"default_domain_resolver": TagDNSDirect,
 	}

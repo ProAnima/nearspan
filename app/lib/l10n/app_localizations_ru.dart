@@ -1785,4 +1785,84 @@ class AppLocalizationsRu extends AppLocalizations {
   String subscriptionExpired(String date) {
     return 'закончилась $date';
   }
+
+  @override
+  String get modeTitle => 'Режим на этот сеанс';
+
+  @override
+  String modeShown(String mode) {
+    return 'Режим: $mode';
+  }
+
+  @override
+  String get modeRules => 'по правилам';
+
+  @override
+  String get modeRulesBody =>
+      'Исключения и наборы правил решают, что идёт через VPN.';
+
+  @override
+  String get modeGlobal => 'всё через VPN';
+
+  @override
+  String get modeGlobalBody =>
+      'Исключения и наборы отложены до выключения VPN. Локальная и частная сеть работают как прежде.';
+
+  @override
+  String get modeDirect => 'всё напрямую';
+
+  @override
+  String get modeDirectBody =>
+      'Весь трафик идёт напрямую, кроме частной сети: устройства остаются на связи.';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'Доверенная сеть: $network · в другой сети VPN включится сам';
+  }
+
+  @override
+  String get trustedTitle => 'Доверенные сети Wi-Fi';
+
+  @override
+  String get trustedBody =>
+      'В этих сетях VPN выключается сам, а вместе с ним и kill switch; в любой другой сети он снова включается. Ваше нажатие кнопки действует до следующей смены сети.';
+
+  @override
+  String get trustedHint => 'Имя сети, например Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · вы здесь';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'Добавить текущую сеть: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'Разрешение на геопозицию';
+
+  @override
+  String get trustedLocationBody =>
+      'Android сообщает имя сети Wi-Fi только приложениям с разрешением на геопозицию. Nearspan читает лишь имя сети, чтобы узнать доверенную, и не определяет, где вы находитесь. Чтобы это работало и при закрытом приложении, выберите «Разрешить в любом режиме».';
+
+  @override
+  String get trustedLocationDenied =>
+      'Без разрешения на геопозицию Android не сообщает имя сети, и доверенные сети не работают. Разрешение можно дать в настройках системы.';
+
+  @override
+  String get trustedLocationForeground =>
+      'Геопозиция разрешена только при открытом приложении: когда оно закрыто, смена сети может остаться незамеченной.';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Не удалось узнать имя сети Wi-Fi: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'Добавить сеть по имени';
+
+  @override
+  String get trustedTooLong => 'Имя сети Wi-Fi не длиннее 32 байт';
 }

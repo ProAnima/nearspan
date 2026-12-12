@@ -1776,4 +1776,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String subscriptionExpired(String date) {
     return 'expired on $date';
   }
+
+  @override
+  String get modeTitle => 'Mode for this session';
+
+  @override
+  String modeShown(String mode) {
+    return 'Mode: $mode';
+  }
+
+  @override
+  String get modeRules => 'rules';
+
+  @override
+  String get modeRulesBody =>
+      'Exceptions and rule sets decide what goes through the VPN.';
+
+  @override
+  String get modeGlobal => 'all through the VPN';
+
+  @override
+  String get modeGlobalBody =>
+      'Exceptions and rule sets wait until the VPN is turned off. The local and the private network work as before.';
+
+  @override
+  String get modeDirect => 'all direct';
+
+  @override
+  String get modeDirectBody =>
+      'All traffic goes direct except the private network: your devices stay reachable.';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'Trusted network: $network · the VPN turns on by itself on another network';
+  }
+
+  @override
+  String get trustedTitle => 'Trusted Wi-Fi networks';
+
+  @override
+  String get trustedBody =>
+      'On these networks the VPN turns off by itself, and the kill switch with it; on any other network it turns on again. A press of the button holds until the network changes.';
+
+  @override
+  String get trustedHint => 'Network name, such as Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · you are here';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'Add the current network: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'Location permission';
+
+  @override
+  String get trustedLocationBody =>
+      'Android tells the name of the Wi-Fi network only to apps with the location permission. Nearspan reads only the network\'s name, to recognise a trusted one, and does not find out where you are. For this to work while the app is closed too, choose \"Allow all the time\".';
+
+  @override
+  String get trustedLocationDenied =>
+      'Without the location permission Android does not tell the network\'s name, and trusted networks do not work. You can allow it in the system settings.';
+
+  @override
+  String get trustedLocationForeground =>
+      'Location is allowed only while the app is open: when it is closed, a change of network may go unnoticed.';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Could not read the Wi-Fi network\'s name: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'Add a network by name';
+
+  @override
+  String get trustedTooLong => 'A Wi-Fi name is at most 32 bytes long';
 }
