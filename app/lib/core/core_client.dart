@@ -209,6 +209,14 @@ class CoreClient {
   Future<AddReport> addRoutesReport(String input) async =>
       _addReport(await _call('POST', '/v1/routes/custom', body: {'input': input}));
 
+  /// What [input] holds - 'routes', 'subscription' or '' - and whether all
+  /// of it is stored already. Nothing is added: the app asks before it
+  /// offers a link from the clipboard or a QR code.
+  Future<({String kind, bool known})> inputKind(String input) async {
+    final j = await _call('POST', '/v1/routes/known', body: {'input': input}) as Map<String, dynamic>;
+    return (kind: '${j['kind'] ?? ''}', known: j['known'] == true);
+  }
+
   /// Adds a plain proxy by the fields of its form: nothing is packed into a
   /// link, so the password may hold any characters. [services] keeps it for
   /// chosen services; otherwise all traffic may leave through it.

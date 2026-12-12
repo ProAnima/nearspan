@@ -13,9 +13,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
+import 'package:nearspan/core/link_offer.dart';
 import 'package:nearspan/core/locale_controller.dart';
 import 'package:nearspan/core/models.dart';
 import 'package:nearspan/main.dart';
+import 'package:nearspan/ui/qr_scan.dart';
 
 import 'fixtures.dart';
 import 'real_fonts.dart';
@@ -180,6 +182,15 @@ final _homeStates = <String, AppState Function()>{
   },
   'revoked': () => fakeState()..enrollment = EnrollmentInfo.fromJson({'device_id': 'dev_0123456789abcdef', 'revoked': true}),
   'core not running': () => fakeState()..error = 'core-not-running',
+  'clipboard offers a subscription': () => fakeState()
+    ..clipboardOffer = (
+      kind: OfferKind.subscription,
+      text: 'https://a-very-long-subscription-host-name.example-provider.net/sub/0123456789abcdef',
+      host: 'a-very-long-subscription-host-name.example-provider.net',
+      enroll: null,
+    ),
+  'clipboard offers a relay': () => fakeState()
+    ..clipboardOffer = (kind: OfferKind.enroll, text: 'nearspan://enroll', host: 'relay.example.com', enroll: null),
   'no routes yet': () {
     final s = _withStatus({'connected': false, 'can_connect': false, 'network': 'tailscale', 'routes': []}, enrolled: false);
     s.enrollment = const EnrollmentInfo.none();
@@ -257,6 +268,9 @@ class _Sweep {
 
 void main() {
   setUpAll(loadRealFonts);
+  // The scan buttons are laid out as on a phone.
+  setUpAll(() => debugCanScanQr = true);
+  tearDownAll(() => debugCanScanQr = null);
 
   for (final lang in _languages) {
     for (final scale in _scales) {

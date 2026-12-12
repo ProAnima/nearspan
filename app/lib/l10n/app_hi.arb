@@ -474,5 +474,16 @@
   "notifyAskTitle": "VPN चालू रहने पर सूचना",
   "notifyAskBody": "जब तक Nearspan कनेक्शन को सुरक्षित रखता है, Android उसकी सूचना दिखाता है: इससे पता चलता है कि VPN चालू है, और इसे टैप करके ऐप खुलता है। अनुमति के बिना भी सब कुछ वैसे ही चलता है, बस सूचना नहीं दिखती। Nearspan यह केवल एक बार पूछता है।",
   "notifyAskContinue": "जारी रखें",
-  "notifyAskSkip": "सूचना के बिना"
+  "notifyAskSkip": "सूचना के बिना",
+  "clipboardOfferTitle": "क्लिपबोर्ड से जोड़ें?",
+  "clipboardOfferRoutes": "क्लिपबोर्ड में सर्वर {host} का लिंक है।",
+  "clipboardOfferSubscription": "क्लिपबोर्ड में {host} की सदस्यता है।",
+  "clipboardOfferEnroll": "क्लिपबोर्ड में रिले {host} से जुड़ने का लिंक है।",
+  "clipboardOfferDismiss": "अभी नहीं",
+  "clipboardOfferOpen": "खोलें",
+  "scanQr": "QR कोड स्कैन करें",
+  "scanQrHint": "कैमरे को QR कोड की ओर करें",
+  "scanQrDenied": "कोड पढ़ने के लिए Nearspan को कैमरा चाहिए। सिस्टम सेटिंग में इसकी अनुमति दें।",
+  "scanNotALink": "इस कोड में सर्वर का लिंक, सदस्यता या रिले का लिंक नहीं है।",
+  "scanAlreadyAdded": "यह पहले से जोड़ा हुआ है।"
 }

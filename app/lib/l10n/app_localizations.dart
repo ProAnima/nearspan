@@ -2955,6 +2955,72 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Без уведомления'**
   String get notifyAskSkip;
+
+  /// No description provided for @clipboardOfferTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить из буфера обмена?'**
+  String get clipboardOfferTitle;
+
+  /// No description provided for @clipboardOfferRoutes.
+  ///
+  /// In ru, this message translates to:
+  /// **'В буфере обмена ссылка на сервер {host}.'**
+  String clipboardOfferRoutes(String host);
+
+  /// No description provided for @clipboardOfferSubscription.
+  ///
+  /// In ru, this message translates to:
+  /// **'В буфере обмена подписка {host}.'**
+  String clipboardOfferSubscription(String host);
+
+  /// No description provided for @clipboardOfferEnroll.
+  ///
+  /// In ru, this message translates to:
+  /// **'В буфере обмена ссылка для подключения к релею {host}.'**
+  String clipboardOfferEnroll(String host);
+
+  /// No description provided for @clipboardOfferDismiss.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не сейчас'**
+  String get clipboardOfferDismiss;
+
+  /// No description provided for @clipboardOfferOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть'**
+  String get clipboardOfferOpen;
+
+  /// No description provided for @scanQr.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сканировать QR-код'**
+  String get scanQr;
+
+  /// No description provided for @scanQrHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наведите камеру на QR-код'**
+  String get scanQrHint;
+
+  /// No description provided for @scanQrDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы прочитать код, Nearspan нужна камера. Разрешите её в настройках системы.'**
+  String get scanQrDenied;
+
+  /// No description provided for @scanNotALink.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этом коде нет ссылки на сервер, подписки или ссылки на релей.'**
+  String get scanNotALink;
+
+  /// No description provided for @scanAlreadyAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это уже добавлено.'**
+  String get scanAlreadyAdded;
 }
 
 class _AppLocalizationsDelegate

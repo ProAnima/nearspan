@@ -1685,4 +1685,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'No notification';
+
+  @override
+  String get clipboardOfferTitle => 'Add from the clipboard?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'The clipboard holds a link to the server $host.';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'The clipboard holds a subscription from $host.';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'The clipboard holds a link to connect to the relay $host.';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'Not now';
+
+  @override
+  String get clipboardOfferOpen => 'Open';
+
+  @override
+  String get scanQr => 'Scan a QR code';
+
+  @override
+  String get scanQrHint => 'Point the camera at the QR code';
+
+  @override
+  String get scanQrDenied =>
+      'Nearspan needs the camera to read the code. Allow it in the system settings.';
+
+  @override
+  String get scanNotALink =>
+      'This code holds no server link, subscription or relay link.';
+
+  @override
+  String get scanAlreadyAdded => 'This is added already.';
 }

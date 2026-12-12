@@ -11,6 +11,7 @@ import 'core/android_bridge.dart';
 import 'core/app_state.dart';
 import 'core/core_client.dart';
 import 'core/link_channel.dart';
+import 'core/link_offer.dart';
 import 'core/locale_controller.dart';
 import 'core/tray.dart';
 import 'core/window_frame.dart';
@@ -77,10 +78,16 @@ Future<void> main(List<String> args) async {
     state = AppState(
       CoreClient(base: Uri.parse('http://127.0.0.1:47321'), tokenFile: File('$stateDir/api.token')),
       beforeConnect: _beforeConnectOnAndroid,
+      offers: ClipboardOffers.besides(File('$stateDir/ui.json')),
     );
   } else {
     locale = LocaleController.forUser();
-    state = AppState(CoreClient.fromEnvironment());
+    final env = Platform.environment;
+    final sep = Platform.pathSeparator;
+    state = AppState(
+      CoreClient.fromEnvironment(),
+      offers: ClipboardOffers.besides(File('${env['APPDATA'] ?? env['HOME'] ?? '.'}${sep}Nearspan${sep}ui.json')),
+    );
   }
   await locale.load();
   // Started in the tray at sign-in: no window to feed until it is opened.

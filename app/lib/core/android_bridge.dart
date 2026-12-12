@@ -50,6 +50,17 @@ class AndroidBridge {
     },
   );
 
+  /// When the clipboard's content was set (ClipDescription's timestamp), or
+  /// null when it holds nothing: the app reads the clipboard only when this
+  /// changed, so Android does not report a read on every return to the app.
+  static Future<int?> clipStamp() => _channel.invokeMethod<int>('clipStamp');
+
+  /// Opens the camera to read a QR code (QrScanActivity); the text it held,
+  /// or null when the person closed it or the camera was not allowed. The
+  /// texts are the screen's words in the app's language.
+  static Future<String?> scanQr({required String hint, required String denied}) =>
+      _channel.invokeMethod<String>('scanQr', {'hint': hint, 'denied': denied});
+
   /// Installed apps with a launcher icon, by name: (package, label).
   static Future<List<({String package, String label})>> installedApps() async {
     final raw = await _channel.invokeMethod<List<Object?>>('installedApps') ?? const [];

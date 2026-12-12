@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Updates: the app hands a verified APK to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- QR codes of servers and relays: asked when the person opens the
+         scanner, used only while it is open (QrScanActivity). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- No backup: the state holds this device's keys and tokens, and a
          restored copy would clone the device on another phone. -->
     <application
@@ -53,6 +57,12 @@
               android:name="flutter_deeplinking_enabled"
               android:value="false" />
         </activity>
+        <!-- Reads one QR code and hands its text back to MainActivity. -->
+        <activity
+            android:name=".QrScanActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <!-- The VPN interface for the core: the VPN and the private network. -->
         <service
             android:name=".NearspanVpnService"

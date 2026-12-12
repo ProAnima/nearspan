@@ -477,5 +477,16 @@
   "notifyAskTitle": "A notification while the VPN is on",
   "notifyAskBody": "While Nearspan protects the connection, Android shows its notification: it tells you the VPN is on and opens the app. Without permission everything works the same, only with no notification. Nearspan asks about this once.",
   "notifyAskContinue": "Continue",
-  "notifyAskSkip": "No notification"
+  "notifyAskSkip": "No notification",
+  "clipboardOfferTitle": "Add from the clipboard?",
+  "clipboardOfferRoutes": "The clipboard holds a link to the server {host}.",
+  "clipboardOfferSubscription": "The clipboard holds a subscription from {host}.",
+  "clipboardOfferEnroll": "The clipboard holds a link to connect to the relay {host}.",
+  "clipboardOfferDismiss": "Not now",
+  "clipboardOfferOpen": "Open",
+  "scanQr": "Scan a QR code",
+  "scanQrHint": "Point the camera at the QR code",
+  "scanQrDenied": "Nearspan needs the camera to read the code. Allow it in the system settings.",
+  "scanNotALink": "This code holds no server link, subscription or relay link.",
+  "scanAlreadyAdded": "This is added already."
 }

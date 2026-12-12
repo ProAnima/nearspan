@@ -1022,5 +1022,19 @@
   },
   "notifyAskBody": "Пока Nearspan защищает соединение, Android показывает его уведомление: по нему видно, что VPN работает, и из него открывается приложение. Без разрешения всё работает так же, только без уведомления. Nearspan спрашивает об этом один раз.",
   "notifyAskContinue": "Продолжить",
-  "notifyAskSkip": "Без уведомления"
+  "notifyAskSkip": "Без уведомления",
+  "clipboardOfferTitle": "Добавить из буфера обмена?",
+  "clipboardOfferRoutes": "В буфере обмена ссылка на сервер {host}.",
+  "@clipboardOfferRoutes": {"placeholders": {"host": {"type": "String"}}},
+  "clipboardOfferSubscription": "В буфере обмена подписка {host}.",
+  "@clipboardOfferSubscription": {"placeholders": {"host": {"type": "String"}}},
+  "clipboardOfferEnroll": "В буфере обмена ссылка для подключения к релею {host}.",
+  "@clipboardOfferEnroll": {"placeholders": {"host": {"type": "String"}}},
+  "clipboardOfferDismiss": "Не сейчас",
+  "clipboardOfferOpen": "Открыть",
+  "scanQr": "Сканировать QR-код",
+  "scanQrHint": "Наведите камеру на QR-код",
+  "scanQrDenied": "Чтобы прочитать код, Nearspan нужна камера. Разрешите её в настройках системы.",
+  "scanNotALink": "В этом коде нет ссылки на сервер, подписки или ссылки на релей.",
+  "scanAlreadyAdded": "Это уже добавлено."
 }

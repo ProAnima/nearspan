@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private var pendingVpn: MethodChannel.Result? = null
     private var pendingExport: MethodChannel.Result? = null
     private var pendingNotifications: MethodChannel.Result? = null
+    private var pendingScan: MethodChannel.Result? = null
     private var exportFiles: List<Map<String, String>> = emptyList()
     private val main = Handler(Looper.getMainLooper())
 
@@ -146,6 +147,30 @@ class MainActivity : FlutterActivity() {
                         result.error("export", e.message, null)
                     }
                 }
+                // When the clipboard was last set, without reading it: the
+                // app reads it only when this changed (Android shows a notice
+                // on every read).
+                "clipStamp" -> {
+                    val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+                    val description = if (clipboard.hasPrimaryClip()) clipboard.primaryClipDescription else null
+                    result.success(
+                        when {
+                            description == null -> null
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> description.timestamp
+                            // Android 7: no timestamp; the app reads it each time.
+                            else -> System.nanoTime()
+                        },
+                    )
+                }
+                "scanQr" -> {
+                    pendingScan?.success(null)
+                    pendingScan = result
+                    val scan = Intent(this, QrScanActivity::class.java)
+                        .putExtra(QrScanActivity.EXTRA_HINT, call.argument<String>("hint") ?: "")
+                        .putExtra(QrScanActivity.EXTRA_DENIED, call.argument<String>("denied") ?: "")
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(scan, REQUEST_SCAN)
+                }
                 "installUpdate" -> try {
                     result.success(UpdateInstaller.install(this, call.argument<String>("path") ?: ""))
                 } catch (e: Exception) {
@@ -160,6 +185,10 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SCAN) {
+            pendingScan?.success(if (resultCode == RESULT_OK) data?.getStringExtra(QrScanActivity.EXTRA_TEXT) else null)
+            pendingScan = null
+        }
         if (requestCode == REQUEST_VPN) {
             pendingVpn?.success(resultCode == RESULT_OK)
             pendingVpn = null
@@ -271,6 +300,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_VPN = 1001
         const val REQUEST_EXPORT = 1002
         const val REQUEST_NOTIFICATIONS = 1003
+        const val REQUEST_SCAN = 1004
         const val PREF_ASKED = "asked"
         const val MAX_LINK_LENGTH = 8192
         const val RDP_PACKAGE = "com.microsoft.rdc.androidx"

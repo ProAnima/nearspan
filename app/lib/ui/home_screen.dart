@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
 import '../core/models.dart';
 import '../core/rule_input.dart';
@@ -11,6 +12,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'motion.dart';
 import 'onboarding_screen.dart';
+import 'qr_scan.dart' show openConnectStep;
 import 'tour.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -63,6 +65,10 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: Pa.headerGap),
         if (state.error == 'core-not-running') ...[const CoreUnavailable(), const SizedBox(height: 20)],
         if (state.update.ready) ...[_UpdateBanner(state: state), const SizedBox(height: Pa.gap)],
+        if (state.clipboardOffer != null) ...[
+          _ClipboardBanner(state: state, locale: locale),
+          const SizedBox(height: Pa.gap),
+        ],
         if (state.enrollment.revoked) ...[
           PaCard(
             color: Pa.criticalSurface,
@@ -1063,6 +1069,90 @@ class _UpdateBanner extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// "Add from clipboard?": a link the app found on the clipboard when it came
+/// to the front. Nothing is added until the person taps Add; a relay's link
+/// opens the connect step instead.
+class _ClipboardBanner extends StatelessWidget {
+  const _ClipboardBanner({required this.state, required this.locale});
+  final AppState state;
+  final LocaleController locale;
+
+  Future<void> _accept(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final offer = state.clipboardOffer;
+    if (offer == null) return;
+    if (offer.kind == OfferKind.enroll) {
+      state.dismissClipboardOffer();
+      await openConnectStep(context, state, locale, offer);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await state.acceptClipboardOffer();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          added == null
+              ? errorText(l, state.errorCode, state.actionError)
+              : state.lastAddedServices > 0
+              ? l.proxyAddedForServices
+              : l.customRoutesAdded(added),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final offer = state.clipboardOffer!;
+    final body = switch (offer.kind) {
+      OfferKind.routes => l.clipboardOfferRoutes(offer.host),
+      OfferKind.subscription => l.clipboardOfferSubscription(offer.host),
+      OfferKind.enroll => l.clipboardOfferEnroll(offer.host),
+    };
+    return PaCard(
+      key: const Key('clipboard-offer'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.content_paste_rounded, color: Pa.info, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.clipboardOfferTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(body, style: TextStyle(color: Pa.text2, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              TextButton(onPressed: state.dismissClipboardOffer, child: Text(l.clipboardOfferDismiss)),
+              FilledButton(
+                key: const Key('clipboard-offer-add'),
+                onPressed: state.busy ? null : () => _accept(context),
+                child: Text(offer.kind == OfferKind.enroll ? l.clipboardOfferOpen : l.add),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
