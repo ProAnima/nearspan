@@ -17,7 +17,7 @@ func BuildMesh(in Input) ([]byte, error) {
 	if err := in.Server.Validate(); err != nil {
 		return nil, err
 	}
-	if in.Platform != Windows && in.Platform != Android {
+	if !supported(in.Platform) {
 		return nil, fmt.Errorf("configgen: unsupported platform %q", in.Platform)
 	}
 	if in.StateDir == "" {
@@ -54,9 +54,10 @@ func BuildMesh(in Input) ([]byte, error) {
 		"outbounds": append(routes, meshPath(in, routes)),
 		"route":     route,
 	}
-	if in.Platform == Android {
-		// Android has no system interface for the mesh: one VpnService tunnel
-		// that carries the mesh ranges only, the rest of the phone untouched.
+	if MeshInVPN(in.Platform) {
+		// Android and Apple have no system interface for the mesh: one tunnel
+		// (VpnService, packet tunnel) that carries the mesh ranges only, the
+		// rest of the device untouched.
 		tun := object{
 			"type":          "tun",
 			"tag":           TagTun,
@@ -76,6 +77,9 @@ func BuildMesh(in Input) ([]byte, error) {
 			object{"ip_cidr": MeshPrefixes, "outbound": TagMesh},
 		}
 		route["rules"] = rules
+		if in.Platform == IOS {
+			cfg["services"] = iosServices()
+		}
 		if base := in.Server.Mesh.BaseDomain; base != "" {
 			dns["servers"] = append(servers,
 				object{"type": "tailscale", "tag": TagDNSMesh, "endpoint": TagMesh, "accept_search_domain": true})

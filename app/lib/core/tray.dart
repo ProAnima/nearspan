@@ -85,7 +85,8 @@ class TrayController {
   static const _idQuit = 3;
   static const _idUpdate = 4;
 
-  static bool get supported => Platform.isWindows;
+  /// Windows' tray icon and macOS' menu bar item (app/apple/App/StatusItem.swift).
+  static bool get supported => Platform.isWindows || Platform.isMacOS;
 
   void start() {
     if (!supported) return;
