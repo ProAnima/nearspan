@@ -58,7 +58,10 @@ type Options struct {
 	// BuildMesh renders the private-network-only config; nil uses
 	// configgen.BuildMesh.
 	BuildMesh BuildFunc
-	Now       func() time.Time
+	// BuildProbe renders the routes-only config of the speed test while the
+	// VPN is off; nil uses configgen.BuildProbe.
+	BuildProbe BuildFunc
+	Now        func() time.Time
 	// ProbeTargets overrides the server's probe URLs (tests only).
 	ProbeTargets []string
 	// RDP manages "Allow connections to this PC"; nil picks the platform default.

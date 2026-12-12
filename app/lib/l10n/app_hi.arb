@@ -485,5 +485,13 @@
   "scanQrHint": "कैमरे को QR कोड की ओर करें",
   "scanQrDenied": "कोड पढ़ने के लिए Nearspan को कैमरा चाहिए। सिस्टम सेटिंग में इसकी अनुमति दें।",
   "scanNotALink": "इस कोड में सर्वर का लिंक, सदस्यता या रिले का लिंक नहीं है।",
-  "scanAlreadyAdded": "यह पहले से जोड़ा हुआ है।"
+  "scanAlreadyAdded": "यह पहले से जोड़ा हुआ है।",
+  "speedTest": "रूट की गति जाँचें",
+  "speedSortBySpeed": "पहले सबसे तेज़",
+  "speedSortByOrder": "प्राथमिकता से",
+  "speedUseFastest": "सबसे तेज़ चुनें: {route}",
+  "speedPinned": "{route} पिन किया गया",
+  "speedNoAnswer": "जवाब नहीं",
+  "speedNeedsVpn": "VPN चालू होने पर मापा जाता है",
+  "speedFailed": "रूट जाँचे नहीं जा सके: {error}"
 }

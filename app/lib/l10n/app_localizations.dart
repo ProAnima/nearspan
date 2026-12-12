@@ -3021,6 +3021,54 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Это уже добавлено.'**
   String get scanAlreadyAdded;
+
+  /// No description provided for @speedTest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить скорость маршрутов'**
+  String get speedTest;
+
+  /// No description provided for @speedSortBySpeed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала быстрые'**
+  String get speedSortBySpeed;
+
+  /// No description provided for @speedSortByOrder.
+  ///
+  /// In ru, this message translates to:
+  /// **'По приоритету'**
+  String get speedSortByOrder;
+
+  /// No description provided for @speedUseFastest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать самый быстрый: {route}'**
+  String speedUseFastest(String route);
+
+  /// No description provided for @speedPinned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закреплён маршрут {route}'**
+  String speedPinned(String route);
+
+  /// No description provided for @speedNoAnswer.
+  ///
+  /// In ru, this message translates to:
+  /// **'не отвечает'**
+  String get speedNoAnswer;
+
+  /// No description provided for @speedNeedsVpn.
+  ///
+  /// In ru, this message translates to:
+  /// **'замеряется с включённым VPN'**
+  String get speedNeedsVpn;
+
+  /// No description provided for @speedFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить маршруты: {error}'**
+  String speedFailed(String error);
 }
 
 class _AppLocalizationsDelegate

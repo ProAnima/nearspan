@@ -209,6 +209,13 @@ class CoreClient {
   Future<AddReport> addRoutesReport(String input) async =>
       _addReport(await _call('POST', '/v1/routes/custom', body: {'input': input}));
 
+  /// Measures every route of the ladder, also with the VPN off (the core
+  /// waits up to six seconds for each, all at once).
+  Future<List<RouteSpeed>> speedTest() async {
+    final j = await _call('POST', '/v1/routes/speedtest', timeout: const Duration(seconds: 40)) as Map<String, dynamic>;
+    return ((j['results'] as List?) ?? const []).whereType<Map<String, dynamic>>().map(RouteSpeed.fromJson).toList();
+  }
+
   /// What [input] holds - 'routes', 'subscription' or '' - and whether all
   /// of it is stored already. Nothing is added: the app asks before it
   /// offers a link from the clipboard or a QR code.

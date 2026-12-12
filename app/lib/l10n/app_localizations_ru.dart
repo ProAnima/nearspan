@@ -1735,4 +1735,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scanAlreadyAdded => 'Это уже добавлено.';
+
+  @override
+  String get speedTest => 'Проверить скорость маршрутов';
+
+  @override
+  String get speedSortBySpeed => 'Сначала быстрые';
+
+  @override
+  String get speedSortByOrder => 'По приоритету';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'Выбрать самый быстрый: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return 'Закреплён маршрут $route';
+  }
+
+  @override
+  String get speedNoAnswer => 'не отвечает';
+
+  @override
+  String get speedNeedsVpn => 'замеряется с включённым VPN';
+
+  @override
+  String speedFailed(String error) {
+    return 'Не удалось проверить маршруты: $error';
+  }
 }

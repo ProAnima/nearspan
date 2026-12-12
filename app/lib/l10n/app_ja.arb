@@ -485,5 +485,13 @@
   "scanQrHint": "カメラを QR コードに向けてください",
   "scanQrDenied": "コードを読み取るには Nearspan にカメラが必要です。システム設定で許可してください。",
   "scanNotALink": "このコードにはサーバーのリンク、サブスクリプション、リレーのリンクがありません。",
-  "scanAlreadyAdded": "これは追加済みです。"
+  "scanAlreadyAdded": "これは追加済みです。",
+  "speedTest": "経路の速度をテスト",
+  "speedSortBySpeed": "速い順",
+  "speedSortByOrder": "優先順",
+  "speedUseFastest": "最速を使う：{route}",
+  "speedPinned": "{route} を固定しました",
+  "speedNoAnswer": "応答なし",
+  "speedNeedsVpn": "VPN オンで測定",
+  "speedFailed": "経路をテストできませんでした：{error}"
 }

@@ -182,6 +182,19 @@ final _homeStates = <String, AppState Function()>{
   },
   'revoked': () => fakeState()..enrollment = EnrollmentInfo.fromJson({'device_id': 'dev_0123456789abcdef', 'revoked': true}),
   'core not running': () => fakeState()..error = 'core-not-running',
+  'speed tested': () => fakeState(mode: 'primary')
+    ..status = CoreStatus.fromJson(statusJson(mode: 'primary', connected: false))
+    ..sortBySpeed = true
+    ..speeds = {
+      for (final j in [
+        {'id': 'vless-main', 'latency_ms': 1234, 'method': 'request'},
+        {'id': 'vless-ingress', 'error': 'context deadline exceeded', 'method': 'request'},
+        {'id': 'hy2-main', 'error': 'measured with the VPN on', 'method': 'tcp'},
+        {'id': 'trojan-main', 'latency_ms': 48, 'method': 'request'},
+      ])
+        j['id'] as String: RouteSpeed.fromJson(j),
+    },
+  'speed test failed': () => fakeState()..speedError = 'core-timeout',
   'clipboard offers a subscription': () => fakeState()
     ..clipboardOffer = (
       kind: OfferKind.subscription,

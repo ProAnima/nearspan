@@ -861,3 +861,26 @@ class EnrollCode {
   final String server;
   final String link;
 }
+
+/// One route's result of a speed test (POST /v1/routes/speedtest): its
+/// latency, or why it has none. [method] says how it was measured: 'vpn'
+/// through the running VPN, 'request' through the route with the VPN off,
+/// 'tcp' as the time to reach its server.
+class RouteSpeed {
+  RouteSpeed.fromJson(Map<String, dynamic> j)
+    : id = _str(j['id']),
+      latencyMs = _int(j['latency_ms']),
+      error = _str(j['error']),
+      method = _str(j['method']);
+
+  final String id;
+  final int latencyMs;
+  final String error;
+  final String method;
+
+  bool get ok => error.isEmpty && latencyMs > 0;
+
+  /// A route over UDP that a TCP connection cannot time (the core's
+  /// ErrSpeedNeedsVPN).
+  bool get needsVpn => error == 'measured with the VPN on';
+}

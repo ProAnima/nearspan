@@ -1726,4 +1726,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanAlreadyAdded => 'This is added already.';
+
+  @override
+  String get speedTest => 'Test the routes\' speed';
+
+  @override
+  String get speedSortBySpeed => 'Fastest first';
+
+  @override
+  String get speedSortByOrder => 'By priority';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'Use the fastest: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route is pinned';
+  }
+
+  @override
+  String get speedNoAnswer => 'no answer';
+
+  @override
+  String get speedNeedsVpn => 'measured with the VPN on';
+
+  @override
+  String speedFailed(String error) {
+    return 'Could not test the routes: $error';
+  }
 }

@@ -600,6 +600,63 @@ class AppState extends ChangeNotifier {
     }
   }, home: true);
 
+  /// The last speed test, by route.
+  Map<String, RouteSpeed> speeds = const {};
+
+  /// A speed test is under way.
+  bool speedTesting = false;
+
+  /// Why the last speed test failed, with its code; null when it worked.
+  String? speedError;
+  String speedErrorCode = '';
+
+  /// The routes card lists the routes by their speed instead of priority.
+  bool sortBySpeed = false;
+
+  /// Measures every route ([CoreClient.speedTest]). Not a [_run] action: it
+  /// changes nothing, and the other controls stay usable meanwhile.
+  Future<void> runSpeedTest() async {
+    if (speedTesting) return;
+    speedTesting = true;
+    speedError = null;
+    speedErrorCode = '';
+    _notify();
+    try {
+      speeds = {for (final r in await core.speedTest()) r.id: r};
+    } on CoreException catch (e) {
+      speedError = e.message;
+      speedErrorCode = e.code;
+    } on Object catch (e) {
+      speedError = '$e';
+    } finally {
+      speedTesting = false;
+      _notify();
+    }
+  }
+
+  void setSortBySpeed(bool on) {
+    sortBySpeed = on;
+    _notify();
+  }
+
+  /// The route of the ladder that answered fastest in the last speed test,
+  /// or null.
+  String? get fastestRoute {
+    final ladder = {for (final r in status?.routes ?? const <RouteInfo>[]) r.id};
+    RouteSpeed? best;
+    for (final r in speeds.values) {
+      if (!r.ok || !ladder.contains(r.id)) continue;
+      if (best == null || r.latencyMs < best.latencyMs) best = r;
+    }
+    return best?.id;
+  }
+
+  /// Pins the fastest route, as a tap on it on the home screen does.
+  Future<void> useFastest() async {
+    final id = fastestRoute;
+    if (id != null) await pin(id);
+  }
+
   /// One click: RDP, NLA, service, mesh-only firewall, ping, and remote
   /// sign-in for this account. True when the checklist came back green.
   Future<bool> setupRdp() async {
