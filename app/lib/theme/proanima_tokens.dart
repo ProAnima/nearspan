@@ -1,7 +1,7 @@
 // Copied unchanged from ProAnima Brand, dist/flutter/proanima_tokens.dart
 // (https://github.com/ProAnima/proanima-brand). Not edited in this repository:
 // a colour changes in the brand first, then the file is copied again.
-// ProAnima Brand 2.12.1 — generated. Do not edit.
+// ProAnima Brand 2.13.6 — generated. Do not edit.
 import 'package:flutter/animation.dart';
 
 class ProAnimaDark {
@@ -82,6 +82,7 @@ class ProAnimaProduct {
   static const focusnook = ProAnimaProduct('FocusNook', Color(0xFF6EADFE), Color(0xFF316FBB));
   static const animadrop = ProAnimaProduct('AnimaDrop', Color(0xFF4DDCDC), Color(0xFF027B7C));
   static const animaplay = ProAnimaProduct('AnimaPlay', Color(0xFFE8BF3A), Color(0xFF866B01));
+  static const tendstory = ProAnimaProduct('Tendstory', Color(0xFFF17BC9), Color(0xFFB34290));
   static const kodeksGateway = ProAnimaProduct('Kodeks AI Gateway', Color(0xFFA193FC), Color(0xFF6F5FC2));
   static const uvcsMcp = ProAnimaProduct('UVCS MCP', Color(0xFF43D9FF), Color(0xFF117991));
   static const nearspan = ProAnimaProduct('Nearspan', Color(0xFF43D9FF), Color(0xFF117991));
@@ -199,9 +200,12 @@ class ProAnimaStandard {
   static const routeLicenceRevocations = '/v1/{project}/licence/revocations';
   static const routeWebEvents = '/v1/{project}/web-events';
   static const routeContact = '/v1/{project}/contact';
+  static const routePaywall = '/v1/{project}/paywall';
+  static const routeBillingClaim = '/v1/{project}/billing/claim';
   /// key: {ru, en}
   static const strings = {
     'settings.language.system': {'ru': 'Как в системе', 'en': 'Same as system'},
+    'settings.title': {'ru': 'Настройки', 'en': 'Settings'},
     'settings.theme.system': {'ru': 'Как в системе', 'en': 'Same as system'},
     'settings.theme.dark': {'ru': 'Тёмная', 'en': 'Dark'},
     'settings.theme.light': {'ru': 'Светлая', 'en': 'Light'},
@@ -236,6 +240,10 @@ class ProAnimaStandard {
     'feedback.send': {'ru': 'Отправить', 'en': 'Send'},
     'feedback.sent': {'ru': 'Сообщение отправлено. Номер обращения: {id}.', 'en': 'Message sent. Reference: {id}.'},
     'feedback.failed': {'ru': 'Не удалось отправить. Текст сохранён, попробуйте ещё раз.', 'en': 'Could not send. Your text is saved, try again.'},
+    'feedback.rate_limited': {'ru': 'Слишком много обращений подряд. Попробуйте через несколько минут.', 'en': 'Too many messages in a row. Try again in a few minutes.'},
+    'feedback.too_large': {'ru': 'Вложения слишком большие. Уберите снимок или журнал и отправьте ещё раз.', 'en': 'The attachments are too large. Remove the screenshot or the log and send again.'},
+    'feedback.email_invalid': {'ru': 'Проверьте адрес для ответа или оставьте поле пустым.', 'en': 'Check the reply address or leave the field empty.'},
+    'feedback.fallback': {'ru': 'Можно написать и на почту: {email}', 'en': 'You can also write to {email}'},
     'crash.title': {'ru': 'Приложение {product} закрылось из-за ошибки', 'en': '{product} closed because of an error'},
     'crash.body': {'ru': 'Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.', 'en': 'A report helps fix it. You can see what is in it before sending.'},
     'crash.show': {'ru': 'Показать отчёт', 'en': 'Show the report'},
@@ -250,6 +258,11 @@ class ProAnimaStandard {
     'licence.restore': {'ru': 'Восстановить покупку', 'en': 'Restore purchase'},
     'licence.have_key': {'ru': 'У меня есть ключ', 'en': 'I have a key'},
     'action.not_now': {'ru': 'Не сейчас', 'en': 'Not now'},
+    'action.close': {'ru': 'Закрыть', 'en': 'Close'},
+    'dialog.unsaved.title': {'ru': 'Закрыть без сохранения?', 'en': 'Close without saving?'},
+    'dialog.unsaved.body': {'ru': 'То, что вы ввели в этом окне, пропадёт.', 'en': 'What you entered in this window will be lost.'},
+    'dialog.unsaved.keep': {'ru': 'Продолжить ввод', 'en': 'Keep editing'},
+    'dialog.unsaved.discard': {'ru': 'Закрыть без сохранения', 'en': 'Close without saving'},
     'settings.section.general': {'ru': 'Общие', 'en': 'General'},
     'settings.section.appearance': {'ru': 'Внешний вид', 'en': 'Appearance'},
     'settings.section.product': {'ru': 'Разделы продукта', 'en': 'Product sections'},

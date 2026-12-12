@@ -4,6 +4,7 @@ import '../core/android_bridge.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 
 /// How the app reaches the system's notification permission; tests pass
 /// their own.
@@ -39,8 +40,9 @@ Future<void> askNotificationsOnce(
 }) async {
   try {
     if (await access.state() != 'ask' || !context.mounted) return;
-    final go = await showDialog<bool>(context: context, builder: (_) => const NotificationPrompt());
-    // Closed without an answer (Back, a tap outside) counts as no.
+    final go = await showPaDialog<bool>(context: context, builder: (_) => const NotificationPrompt());
+    // Closed without an answer (Back, Esc) counts as no. A tap outside does
+    // nothing (brand rule dlg-outside).
     if (go == true) {
       await access.request();
     } else {

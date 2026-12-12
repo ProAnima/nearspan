@@ -97,13 +97,18 @@ void main() {
     expect((fake.requests, fake.declines, done[0]), (0, 1, 2));
   });
 
-  testWidgets('closing the explanation counts as no', (tester) async {
+  testWidgets('a tap outside keeps the explanation; closing it with Esc counts as no', (tester) async {
     final fake = FakeAccess('ask');
     final done = await pumpAsker(tester, fake);
     await tester.tap(find.text('connect'));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(4, 4)); // outside the dialog
     await tester.pumpAndSettle();
+    expect(find.byType(NotificationPrompt), findsOneWidget);
+    expect((fake.requests, fake.declines, done[0]), (0, 0, 0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationPrompt), findsNothing);
     expect((fake.requests, fake.declines, done[0]), (0, 1, 1));
   });
 

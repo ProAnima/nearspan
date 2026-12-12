@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_state.dart';
 import '../core/locale_controller.dart';
 import '../core/models.dart';
+import 'dialogs.dart';
 import 'network_setup.dart';
 import 'onboarding_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -450,7 +451,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
               r.label,
               _useText(l, r),
               badge: _tcpOnly(r) ? l.routeTcpOnlyBadge : null,
-              onUse: () => showDialog<void>(
+              onUse: () => showPaDialog<void>(
                 context: context,
                 builder: (_) => _RouteUseDialog(state: state, routeId: r.id, label: r.label),
               ),
@@ -592,7 +593,7 @@ class _RouteUseDialog extends StatelessWidget {
         final exit = state.exits[routeId];
         final exitError = state.exitErrors[routeId];
         final asking = state.exitsAsked.contains(routeId);
-        final failed = state.error != null && state.errorCode == 'last_route';
+        final failed = state.actionError != null && state.errorCode == 'last_route';
         return AlertDialog(
           backgroundColor: Pa.card,
           title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),

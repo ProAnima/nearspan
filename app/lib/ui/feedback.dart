@@ -11,6 +11,7 @@ import '../core/feedback.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 
 /// The boundary around the app's window ([NearspanApp] puts it there): what
 /// "Attach a screenshot" takes. Only the app's own window, never the screen.
@@ -350,7 +351,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
   }
 
   /// The log exactly as it would go.
-  void _showLog(BuildContext context, AppLocalizations l, String log) => showDialog<void>(
+  void _showLog(BuildContext context, AppLocalizations l, String log) => showPaDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(l.feedbackLog),

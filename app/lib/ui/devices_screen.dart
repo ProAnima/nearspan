@@ -11,6 +11,7 @@ import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 import 'network_setup.dart';
 import 'onboarding_screen.dart';
 
@@ -133,7 +134,9 @@ class _ThisPcState extends State<_ThisPc> {
     final ok = await state.setupRdp();
     if (!mounted) return;
     setState(
-      () => _message = state.error != null ? errorText(l, state.errorCode, state.error) : (ok ? l.rdpDone : null),
+      () => _message = state.actionError != null
+          ? errorText(l, state.errorCode, state.actionError)
+          : (ok ? l.rdpDone : null),
     );
   }
 
@@ -151,7 +154,7 @@ class _ThisPcState extends State<_ThisPc> {
       if (rdp.user.isNotEmpty) (l.rdpCheckUser(rdp.user), rdp.userAllowed),
       (l.rdpCheckListening, rdp.listening),
     ];
-    final failed = state.errorCode == 'needs_admin' || (_message != null && state.error != null);
+    final failed = state.errorCode == 'needs_admin' || (_message != null && state.actionError != null);
     return PaCard(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -289,27 +292,33 @@ class _DeviceListState extends State<_DeviceList> {
   AppState get state => widget.state;
   bool get _local => state.mesh.folderSource != 'relay';
 
-  Future<String?> _askName(String title, [String initial = '']) {
+  Future<String?> _askName(String title, [String initial = '']) async {
     final l = AppLocalizations.of(context);
     final c = TextEditingController(text: initial);
-    return showDialog<String>(
+    final name = await showPaDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Pa.card,
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLength: 64,
-          decoration: InputDecoration(labelText: l.folderName),
-          onSubmitted: (v) => Navigator.of(context).pop(v),
+      builder: (context) => UnsavedGuard(
+        dirty: () => c.text != initial,
+        child: AlertDialog(
+          backgroundColor: Pa.card,
+          title: Text(title),
+          content: TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: 64,
+            decoration: InputDecoration(labelText: l.folderName),
+            onSubmitted: (v) => Navigator.of(context).pop(v),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.back)),
+            FilledButton(onPressed: () => Navigator.of(context).pop(c.text), child: Text(l.save)),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.back)),
-          FilledButton(onPressed: () => Navigator.of(context).pop(c.text), child: Text(l.save)),
-        ],
       ),
     );
+    // After the closing animation, which still shows the field.
+    Future<void>.delayed(const Duration(seconds: 1), c.dispose);
+    return name;
   }
 
   List<DeviceFolder> get _ownFolders => [for (final f in state.settings.folders) DeviceFolder(f.name, [...f.devices])];
@@ -742,7 +751,7 @@ Future<void> showAddDeviceDialog(BuildContext context, AppState state) async {
   final l = AppLocalizations.of(context);
   final code = await state.issueCode();
   if (!context.mounted) return;
-  await showDialog<void>(
+  await showPaDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Pa.card,
@@ -755,7 +764,7 @@ Future<void> showAddDeviceDialog(BuildContext context, AppState state) async {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (code == null)
-              Text(errorText(l, state.errorCode, state.error), style: TextStyle(color: Pa.critical))
+              Text(errorText(l, state.errorCode, state.actionError), style: TextStyle(color: Pa.critical))
             else ...[
               Text(l.addDeviceBody, style: TextStyle(color: Pa.text2)),
               const SizedBox(height: 18),
@@ -882,6 +891,9 @@ Future<void> _phoneRdpSheet(BuildContext context, String name, String address, S
   final l = AppLocalizations.of(context);
   await showModalBottomSheet<void>(
     context: context,
+    // A tap above the sheet does nothing (brand rule dlg-outside); Back and
+    // a drag down close it: it holds nothing typed.
+    isDismissible: false,
     backgroundColor: Pa.card,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Pa.radiusCard))),

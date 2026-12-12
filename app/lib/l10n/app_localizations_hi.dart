@@ -110,6 +110,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get routeUnpin => 'ऑटो पर लौटें';
 
   @override
+  String get routeSwitchHint => 'इस रूट पर जाएँ';
+
+  @override
   String latencyMs(int ms) {
     return '$ms मि.से.';
   }
@@ -750,6 +753,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get close => 'बंद करें';
 
   @override
+  String get dialogUnsavedTitle => 'सहेजे बिना बंद करें?';
+
+  @override
+  String get dialogUnsavedBody => 'इस विंडो में आपने जो लिखा है, वह मिट जाएगा।';
+
+  @override
+  String get dialogUnsavedKeep => 'लिखना जारी रखें';
+
+  @override
+  String get dialogUnsavedDiscard => 'सहेजे बिना बंद करें';
+
+  @override
   String get refreshConfig => 'सर्वर से सेटिंग्स अपडेट करें';
 
   @override
@@ -955,6 +970,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String stateBlockingSub(int seconds) {
     return 'VPN लौटने तक इंटरनेट बंद · $seconds सेकंड में फिर कोशिश';
   }
+
+  @override
+  String get stateHeldSub =>
+      'Kill switch ने इंटरनेट रोक रखा है · खोलने के लिए \"डिस्कनेक्ट करें\" दबाएँ';
 
   @override
   String killSwitchFailed(String error) {
@@ -1364,6 +1383,9 @@ class AppLocalizationsHi extends AppLocalizations {
       'जुड़ने के लिए यही एकमात्र रूट है: इसे केवल चुनी हुई सेवाओं के लिए नहीं रखा जा सकता।';
 
   @override
+  String get errBusy => 'प्रतीक्षा करें: पिछली कार्रवाई अभी पूरी नहीं हुई है।';
+
+  @override
   String get ruleRouteAuto => 'VPN का रूट (अपने-आप)';
 
   @override
@@ -1413,7 +1435,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tourRoutesPoints =>
-      'क्रम बदलने के लिए नंबर खींचें\nरूट के मेनू से उसे पिन करें\nअपने प्रॉक्सी और सदस्यताएँ सेटिंग्स में जोड़ें';
+      'किसी रूट पर टैप करें, ऐप उसी पर चला जाएगा; \"ऑटो पर लौटें\" उसके मेनू में है\nक्रम बदलने के लिए नंबर खींचें\nअपने प्रॉक्सी और सदस्यताएँ सेटिंग्स में जोड़ें';
 
   @override
   String get tourDevicesBody =>
@@ -1437,7 +1459,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tourSettingsPoints =>
-      'भाषा, थीम और पैलेट\nआपके अपने रूट: लिंक, सदस्यता या QR कोड\nअपडेट, निजी नेटवर्क और यह परिचय दोबारा';
+      'भाषा, थीम और पैलेट\nलिंक या सदस्यता से अपने रूट जोड़ें, QR कोड से साझा करें\nअपडेट, निजी नेटवर्क और यह परिचय दोबारा';
 
   @override
   String get tourDoneTitle => 'अब शुरू कर सकते हैं';

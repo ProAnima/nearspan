@@ -32,7 +32,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   Future<void> _rule(LocalRule rule, String message) async {
     await widget.state.addRule(rule);
-    if (mounted) setState(() => _toast = widget.state.error ?? message);
+    if (!mounted) return;
+    final state = widget.state;
+    final failed = state.actionError;
+    setState(() => _toast = failed != null ? errorText(AppLocalizations.of(context), state.errorCode, failed) : message);
   }
 
   @override

@@ -110,6 +110,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeUnpin => '自動に戻す';
 
   @override
+  String get routeSwitchHint => 'このルートに切り替える';
+
+  @override
   String latencyMs(int ms) {
     return '$ms ミリ秒';
   }
@@ -734,6 +737,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get close => '閉じる';
 
   @override
+  String get dialogUnsavedTitle => '保存せずに閉じますか？';
+
+  @override
+  String get dialogUnsavedBody => 'このウィンドウに入力した内容は失われます。';
+
+  @override
+  String get dialogUnsavedKeep => '編集を続ける';
+
+  @override
+  String get dialogUnsavedDiscard => '保存せずに閉じる';
+
+  @override
   String get refreshConfig => 'サーバーから設定を更新';
 
   @override
@@ -932,6 +947,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String stateBlockingSub(int seconds) {
     return 'VPN が戻るまでインターネットを遮断中 · $seconds 秒後に再試行';
   }
+
+  @override
+  String get stateHeldSub => 'Kill switch がインターネットを遮断中 · 「切断」を押すと解除されます';
 
   @override
   String killSwitchFailed(String error) {
@@ -1326,6 +1344,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get errLastRoute => '接続に使える唯一のルートです。選んだサービス専用にはできません。';
 
   @override
+  String get errBusy => 'お待ちください。前の操作がまだ終わっていません。';
+
+  @override
   String get ruleRouteAuto => 'VPN のルート（自動）';
 
   @override
@@ -1374,7 +1395,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tourRoutesPoints =>
-      '番号をドラッグして順番を変更\nルートのメニューから固定できます\n自分のプロキシやサブスクリプションは設定で追加';
+      'ルートをタップするとそのルートに切り替わります。「自動に戻す」はメニューにあります\n番号をドラッグして順番を変更\n自分のプロキシやサブスクリプションは設定で追加';
 
   @override
   String get tourDevicesBody => 'パソコンとスマートフォンが、どこにあっても 1 つのプライベート ネットワークに入ります。';
@@ -1396,7 +1417,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tourSettingsPoints =>
-      '言語、テーマ、パレット\n自分のルート：リンク、サブスクリプション、QR コード\n更新、プライベート ネットワーク、この案内をもう一度';
+      '言語、テーマ、パレット\nリンクやサブスクリプションから自分のルートを追加し、QR コードで共有\n更新、プライベート ネットワーク、この案内をもう一度';
 
   @override
   String get tourDoneTitle => '準備ができました';

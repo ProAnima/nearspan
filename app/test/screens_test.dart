@@ -56,6 +56,19 @@ class FakeCore extends CoreClient {
   @override
   Future<EnrollCode> issueCode() async => EnrollCode.fromJson(issueAnswer);
 
+  /// Routes asked to be pinned, in order; an empty id is "back to auto".
+  final pins = <String>[];
+  CoreException? pinFails;
+
+  @override
+  Future<void> pin(String routeId) async {
+    if (pinFails != null) throw pinFails!;
+    pins.add(routeId);
+  }
+
+  @override
+  Future<void> unpin() async => pins.add('');
+
   @override
   Future<ShareInfo> share({String id = '', String subscription = ''}) async {
     shared.add(id.isNotEmpty ? id : subscription);
@@ -541,12 +554,51 @@ void main() {
   testWidgets('the connect button spins for its own press only', (tester) async {
     final state = fakeState()..busy = true;
     await pumpApp(tester, state, 'en', desktop);
-    expect(find.byIcon(Icons.shield_rounded), findsWidgets, reason: 'another action is busy: no spinner on the button');
+    expect(find.byIcon(Icons.verified_user_rounded), findsWidgets, reason: 'another action is busy: no spinner on the button');
     expect(find.byKey(const ValueKey('connect-busy')), findsNothing);
     state.toggling = true;
     state.notifyListeners();
     await tester.pump();
     expect(find.byKey(const ValueKey('connect-busy')), findsOneWidget);
+  });
+
+  testWidgets('a press on a route switches to it', (tester) async {
+    final state = fakeState(); // reserve: Hysteria2 (3rd) is in use
+    final core = state.core as FakeCore;
+    await pumpApp(tester, state, 'en', desktop);
+    // The route in use: nothing to switch to.
+    await tester.tap(find.byKey(const ValueKey('route-row-3')));
+    await afterAction(tester);
+    expect(core.pins, isEmpty);
+    // A refused switch says so on the home screen, and stays after a refresh.
+    core.pinFails = CoreException('no such route');
+    await tester.tap(find.byKey(const ValueKey('route-row-4'))); // Trojan
+    await afterAction(tester);
+    expect(find.byKey(const ValueKey('home-error')), findsOneWidget);
+    // A refresh that went well clears the poll's error, not this one.
+    state.error = null;
+    state.notifyListeners();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('home-error')), findsOneWidget);
+    core.pinFails = null;
+    await tester.tap(find.byKey(const ValueKey('route-row-4')));
+    await afterAction(tester);
+    expect(core.pins, ['trojan-main']);
+    expect(find.byKey(const ValueKey('home-error')), findsNothing);
+    // Pinned to the route in use: a press on it has nothing to do.
+    state.status = CoreStatus.fromJson(statusJson(mode: 'pinned'));
+    state.notifyListeners();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const ValueKey('route-row-1'))); // VLESS, active and pinned
+    await afterAction(tester);
+    expect(core.pins, ['trojan-main']);
+    // The VPN off: nothing to switch.
+    state.status = CoreStatus.fromJson(statusJson(connected: false));
+    state.notifyListeners();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const ValueKey('route-row-4')));
+    await afterAction(tester);
+    expect(core.pins, ['trojan-main']);
   });
 
   testWidgets('VPN off with the private network on says RDP still works', (tester) async {
@@ -774,5 +826,17 @@ void main() {
     await pumpApp(tester, fakeState(), 'en', desktop);
     expect(find.text('Protected · backup'), findsOneWidget);
     expect(find.textContaining('Hysteria2'), findsWidgets);
+  });
+
+  testWidgets('held with nothing to retry says how to open the internet', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson({
+      ...statusJson(connected: false, wanted: true),
+      'blocking': true,
+      'can_connect': false,
+    });
+    await pumpApp(tester, state, 'en', desktop);
+    expect(find.text('Internet held by the kill switch · press Disconnect to open it'), findsOneWidget);
+    expect(find.textContaining('retrying in'), findsNothing);
   });
 }

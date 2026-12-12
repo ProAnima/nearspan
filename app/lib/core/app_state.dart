@@ -51,7 +51,19 @@ class AppState extends ChangeNotifier {
   final Map<String, PathInfo> paths = {};
 
   /// 'core-not-running' or a message from the core; null when all is well.
+  /// Every refresh sets it anew: a screen that asks how its own action went
+  /// reads [actionError] instead.
   String? error;
+
+  /// How the last action went: its message when it failed ('busy' when it
+  /// was refused because another one was under way), null when it worked.
+  /// Refreshes do not touch it.
+  String? actionError;
+
+  /// The last failure of the connect button or of a press on a route, shown
+  /// on the home screen until such an action works.
+  String? homeError;
+  String homeErrorCode = '';
 
   /// Machine code of the last failed action (invalid_code, revoked, ...).
   String errorCode = '';
@@ -180,8 +192,20 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> _run(Future<void> Function() action, {bool toggle = false}) async {
-    if (toggle ? toggling : busy) return;
+  Future<void> _run(Future<void> Function() action, {bool toggle = false, bool home = false}) async {
+    home = home || toggle;
+    if (toggle ? toggling : busy) {
+      // Refused, not done: the screen that asked must not report success.
+      error = actionError = 'busy';
+      errorCode = 'busy';
+      errorEntry = '';
+      if (home) {
+        homeError = 'busy';
+        homeErrorCode = 'busy';
+      }
+      _notify();
+      return;
+    }
     if (toggle) {
       toggling = true;
     } else {
@@ -216,6 +240,11 @@ class AppState extends ChangeNotifier {
       } else {
         errorCode = '';
         errorEntry = '';
+      }
+      actionError = failed;
+      if (home) {
+        homeError = failed;
+        homeErrorCode = failedCode;
       }
       _notify();
     }
@@ -552,7 +581,7 @@ class AppState extends ChangeNotifier {
     } else {
       await core.pin(routeId);
     }
-  });
+  }, home: true);
 
   /// One click: RDP, NLA, service, mesh-only firewall, ping, and remote
   /// sign-in for this account. True when the checklist came back green.
@@ -560,7 +589,7 @@ class AppState extends ChangeNotifier {
     await _run(() async {
       rdp = await core.rdpAction('allow', user: windowsAccount);
     });
-    return error == null && rdp.complete;
+    return actionError == null && rdp.complete;
   }
 
   Future<void> disableRdp() => _run(() async {
@@ -618,7 +647,7 @@ class AppState extends ChangeNotifier {
       // The answer was lost (a timeout) but the core finished enrolling:
       // a retry with the same code would only say "expired".
       ok = true;
-      error = null;
+      error = actionError = null;
       errorCode = '';
       _notify();
     }
