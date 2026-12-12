@@ -15,7 +15,8 @@ EnrollInput parseEnrollInput(String raw) {
   final input = raw.trim();
   if (input.contains('://')) {
     final uri = Uri.tryParse(input);
-    if (uri != null) {
+    // A pasted link with a broken %-escape: read it as plain text below.
+    if (uri != null && _queryReadable(uri)) {
       final fragment = _fragmentAll(uri.fragment);
       final code = uri.queryParameters['code'] ?? fragment['code']?.first ?? '';
       var server = normalizeServer(uri.queryParameters['server'] ?? fragment['server']?.first ?? '') ?? '';
@@ -32,6 +33,20 @@ EnrollInput parseEnrollInput(String raw) {
     return (code: _code(input.substring(0, at)), server: server, via: const <String>[]);
   }
   return (code: _code(input), server: '', via: const <String>[]);
+}
+
+/// Whether the link's query and fragment decode: Uri throws on a bad
+/// %-escape only when they are read.
+bool _queryReadable(Uri uri) {
+  try {
+    uri.queryParametersAll;
+    _fragmentAll(uri.fragment);
+    return true;
+  } on FormatException {
+    return false;
+  } on ArgumentError {
+    return false;
+  }
 }
 
 /// True when [input] names both a server and a key (a link or "KEY@host"):

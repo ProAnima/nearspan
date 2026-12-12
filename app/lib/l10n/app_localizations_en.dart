@@ -110,6 +110,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeUnpin => 'Back to auto';
 
   @override
+  String get routeSwitchHint => 'Switch to this route';
+
+  @override
   String latencyMs(int ms) {
     return '$ms ms';
   }
@@ -752,6 +755,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
+  String get dialogUnsavedTitle => 'Close without saving?';
+
+  @override
+  String get dialogUnsavedBody =>
+      'What you entered in this window will be lost.';
+
+  @override
+  String get dialogUnsavedKeep => 'Keep editing';
+
+  @override
+  String get dialogUnsavedDiscard => 'Close without saving';
+
+  @override
   String get refreshConfig => 'Update settings from the server';
 
   @override
@@ -956,6 +972,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String stateBlockingSub(int seconds) {
     return 'Internet held until the VPN is back · retrying in $seconds s';
   }
+
+  @override
+  String get stateHeldSub =>
+      'Internet held by the kill switch · press Disconnect to open it';
 
   @override
   String killSwitchFailed(String error) {
@@ -1363,6 +1383,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This is the only route to connect through: it cannot be kept for chosen services only.';
 
   @override
+  String get errBusy => 'Wait: the previous action has not finished yet.';
+
+  @override
   String get ruleRouteAuto => 'The VPN\'s route (auto)';
 
   @override
@@ -1412,7 +1435,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourRoutesPoints =>
-      'drag a number to change the order\npin a route from its menu\nadd your own proxies and subscriptions in Settings';
+      'tap a route to switch to it; \"Back to auto\" is in its menu\ndrag a number to change the order\nadd your own proxies and subscriptions in Settings';
 
   @override
   String get tourDevicesBody =>
@@ -1436,7 +1459,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourSettingsPoints =>
-      'language, theme and palette\nyour own routes: a link, a subscription or a QR code\nupdates, the private network and this tour again';
+      'language, theme and palette\nyour own routes from a link or a subscription, shared by a QR code\nupdates, the private network and this tour again';
 
   @override
   String get tourDoneTitle => 'Ready to go';

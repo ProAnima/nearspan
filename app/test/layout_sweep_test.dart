@@ -167,6 +167,9 @@ final _homeStates = <String, AppState Function()>{
     'blocking': true,
     'next_retry_at': DateTime.now().toUtc().add(const Duration(seconds: 25)).toIso8601String(),
   }),
+  // The relay revoked this device and nothing else is left: the kill switch
+  // holds the internet until the user turns the VPN off.
+  'held after revoke': () => _withStatus({'connected': false, 'wanted': true, 'blocking': true, 'can_connect': false}),
   'primary': () => fakeState(mode: 'primary'),
   'pinned': () => fakeState(mode: 'pinned'),
   'reconnecting': () => fakeState(mode: 'reconnecting'),

@@ -5,6 +5,7 @@ import '../core/app_state.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
+import 'dialogs.dart';
 
 /// The user's text scale (1.0 = 100 %), within the range the layouts are
 /// checked for (test/layout_sweep_test.dart goes up to 200 %).
@@ -347,7 +348,11 @@ StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool 
     final wait = st.nextRetryAt == null ? 0 : st.nextRetryAt!.difference(now).inSeconds.clamp(0, 3600);
     return StateLook(
       l.stateRetrying,
-      st.blocking
+      // Nothing to retry through (the relay revoked this device): the kill
+      // switch holds the internet until the user turns the VPN off.
+      st.blocking && !st.canConnect
+          ? l.stateHeldSub
+          : st.blocking
           ? l.stateBlockingSub(wait)
           : (st.meshOnly ? l.stateRetryingMeshSub(wait) : l.stateRetryingSub(wait)),
       Pa.info,
@@ -496,6 +501,7 @@ String errorText(AppLocalizations l, String code, String? message) => switch (co
   'route_invalid' => l.errRouteInvalid(message ?? ''),
   'routes_limit' => l.errRoutesLimit,
   'last_route' => l.errLastRoute,
+  'busy' => l.errBusy,
   _ => message == 'core-not-running' ? l.coreNotRunningTitle : l.errGeneric(message ?? ''),
 };
 
@@ -503,7 +509,7 @@ String errorText(AppLocalizations l, String code, String? message) => switch (co
 /// routes stay), then does it.
 Future<void> confirmLeaveRelay(BuildContext context, AppState state) async {
   final l = AppLocalizations.of(context);
-  final ok = await showDialog<bool>(
+  final ok = await showPaDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Pa.card,

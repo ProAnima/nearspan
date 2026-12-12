@@ -346,7 +346,14 @@ class CoreClient {
     final req = await _http.openUrl('GET', base.resolve('/v1/debug/log?lines=$lines'));
     req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
     final resp = await req.close().timeout(const Duration(seconds: 20));
-    return resp.transform(utf8.decoder).join();
+    // The core cuts its logs by bytes: a letter split at the start of the
+    // tail must not lose the whole log.
+    final text = await resp.transform(const Utf8Decoder(allowMalformed: true)).join();
+    if (resp.statusCode != HttpStatus.ok) {
+      if (resp.statusCode == HttpStatus.unauthorized) _token = null; // read again next time
+      throw CoreException('core answered ${resp.statusCode}', status: resp.statusCode);
+    }
+    return text;
   }
 
   void close() => _http.close(force: true);

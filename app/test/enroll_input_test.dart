@@ -75,6 +75,13 @@ void main() {
     expect(carriesBoth(p), isFalse);
   });
 
+  test('a link with a broken %-escape does not throw', () {
+    for (final link in ['https://relay.example.com/?code=%FF', 'nearspan://enroll?code=AB%2', 'https://x.y/#code=%E0%A4']) {
+      expect(() => parseEnrollInput(link), returnsNormally, reason: link);
+      expect(carriesBoth(parseEnrollInput(link)), isFalse, reason: link);
+    }
+  });
+
   test('a bare host is not a key with a server', () {
     expect(carriesBoth(parseEnrollInput('relay.example.com')), isFalse);
     expect(carriesBoth(parseEnrollInput('https://relay.example.com/')), isFalse);

@@ -8,14 +8,22 @@ import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
 
-/// Opens a web page in the system browser (Tailscale's sign-in).
+/// Opens a web page in the system browser (Tailscale's sign-in). The address
+/// comes from the network's control server, so only a web address is opened:
+/// on Windows a file or share path would be run, not shown.
 Future<void> openInBrowser(String url) async {
-  if (url.isEmpty) return;
+  if (!isWebAddress(url)) return;
   if (Platform.isWindows) {
     await Process.start('rundll32', ['url.dll,FileProtocolHandler', url], mode: ProcessStartMode.detached);
   } else if (Platform.isAndroid) {
     await AndroidBridge.openUrl(url);
   }
+}
+
+/// An absolute http or https address with a host.
+bool isWebAddress(String url) {
+  final uri = Uri.tryParse(url.trim());
+  return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
 }
 
 /// Chooses and joins the private network: the relay's, an own Headscale

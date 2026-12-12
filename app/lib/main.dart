@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 
+import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
+import 'package:flutter/services.dart' show PlatformException, SystemChrome, SystemUiOverlayStyle;
 
 import 'core/android_bridge.dart';
 import 'core/app_state.dart';
@@ -36,6 +37,29 @@ Future<bool> _beforeConnectOnAndroid() async {
   return true;
 }
 
+/// Android: starts the core inside the app and returns its state folder. If
+/// the core does not start (its port taken by another copy, a full disk),
+/// the app still opens, shows that the core is not running and tries again
+/// every few seconds: a blank screen would tell nobody anything.
+Future<String> _startCoreOnAndroid() async {
+  try {
+    return await AndroidBridge.start();
+  } on PlatformException catch (e) {
+    debugPrint('nearspan: the core did not start: ${e.message}');
+    Timer.periodic(const Duration(seconds: 5), (timer) async {
+      try {
+        await AndroidBridge.start();
+        timer.cancel();
+      } on PlatformException {
+        // Still not running; the next tick tries again.
+      }
+    });
+    final dir = e.details;
+    if (dir is String && dir.isNotEmpty) return dir;
+    rethrow;
+  }
+}
+
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final AppState state;
@@ -43,7 +67,7 @@ Future<void> main(List<String> args) async {
   if (Platform.isAndroid) {
     // The core runs inside the app; its token and the UI settings live in
     // the app's private files.
-    final stateDir = await AndroidBridge.start();
+    final stateDir = await _startCoreOnAndroid();
     locale = LocaleController(File('$stateDir/ui.json'));
     state = AppState(
       CoreClient(base: Uri.parse('http://127.0.0.1:47321'), tokenFile: File('$stateDir/api.token')),

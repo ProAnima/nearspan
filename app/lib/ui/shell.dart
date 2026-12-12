@@ -13,6 +13,7 @@ import '../theme/tokens.dart';
 import 'activity_screen.dart';
 import 'common.dart';
 import 'consent.dart';
+import 'dialogs.dart';
 import 'motion.dart';
 import 'devices_screen.dart';
 import 'exceptions_screen.dart';
@@ -94,7 +95,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       case LinkAction.alreadyEnrolled:
         state.links.take();
         final server = serverHost(state.enrollment.panelBase);
-        showDialog<void>(
+        showPaDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
             key: const Key('link-enrolled'),

@@ -87,9 +87,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return links.take();
   }
 
+  bool _wasBusy = false;
+  bool _wasDown = false;
+
   void _linkArrived() {
     final link = _takeLink();
     if (link != null && mounted) setState(() => _fillFromLink(link));
+    // Opened as a page of its own (connect to another relay, a link), this
+    // screen is outside the app's rebuilds: the Connect button and the
+    // core-not-running notice follow the state from here.
+    final busy = widget.state.busy;
+    final down = widget.state.error == 'core-not-running';
+    if ((busy != _wasBusy || down != _wasDown) && mounted) {
+      setState(() {
+        _wasBusy = busy;
+        _wasDown = down;
+      });
+    }
   }
 
   /// The key step with the link's server, key and ingress addresses.

@@ -117,7 +117,6 @@ FlutterWindow::FlutterWindow(const flutter::DartProject& project, bool start_hid
 FlutterWindow::~FlutterWindow() {
   StopTrayTurn();
   if (tray_icon_ != nullptr) DestroyIcon(tray_icon_);
-  if (taskbar_ != nullptr) taskbar_->Release();
 }
 
 bool FlutterWindow::OnCreate() {
@@ -177,6 +176,12 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   StopTrayTurn();
   RemoveTrayIcon();
+  // Released while COM is still initialized: wWinMain calls CoUninitialize
+  // before this object is destroyed.
+  if (taskbar_ != nullptr) {
+    taskbar_->Release();
+    taskbar_ = nullptr;
+  }
   tray_channel_ = nullptr;
   links_channel_ = nullptr;
   if (flutter_controller_) {

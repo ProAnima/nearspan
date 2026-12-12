@@ -292,6 +292,12 @@ abstract class AppLocalizations {
   /// **'Вернуть авто'**
   String get routeUnpin;
 
+  /// No description provided for @routeSwitchHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переключиться на этот маршрут'**
+  String get routeSwitchHint;
+
   /// No description provided for @latencyMs.
   ///
   /// In ru, this message translates to:
@@ -1348,6 +1354,30 @@ abstract class AppLocalizations {
   /// **'Закрыть'**
   String get close;
 
+  /// The brand's shared dialog.unsaved.* strings: asked when a window with unsaved input is closed by Esc, Back or its close arrow (rule dlg-keep).
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть без сохранения?'**
+  String get dialogUnsavedTitle;
+
+  /// No description provided for @dialogUnsavedBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'То, что вы ввели в этом окне, пропадёт.'**
+  String get dialogUnsavedBody;
+
+  /// No description provided for @dialogUnsavedKeep.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить ввод'**
+  String get dialogUnsavedKeep;
+
+  /// No description provided for @dialogUnsavedDiscard.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закрыть без сохранения'**
+  String get dialogUnsavedDiscard;
+
   /// No description provided for @refreshConfig.
   ///
   /// In ru, this message translates to:
@@ -1689,6 +1719,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Интернет закрыт до подключения VPN · повтор через {seconds} с'**
   String stateBlockingSub(int seconds);
+
+  /// The VPN is wanted but has nothing to connect through (the relay revoked this device); the kill switch keeps the internet closed until the user turns the VPN off.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интернет закрыт защитой · нажмите «Отключить», чтобы открыть его'**
+  String get stateHeldSub;
 
   /// No description provided for @killSwitchFailed.
   ///
@@ -2386,6 +2422,12 @@ abstract class AppLocalizations {
   /// **'Это единственный маршрут для подключения: его нельзя оставить только для выбранных сервисов.'**
   String get errLastRoute;
 
+  /// An action was refused because another one is still under way.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подождите: предыдущее действие ещё не закончилось.'**
+  String get errBusy;
+
   /// No description provided for @ruleRouteAuto.
   ///
   /// In ru, this message translates to:
@@ -2461,7 +2503,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourConnectPoints.
   ///
   /// In ru, this message translates to:
-  /// **'зелёное кольцо: защищено, трафик идёт основным маршрутом\nжёлтое: основной не отвечает, работает запасной\nсинее с бегущей дугой: идёт подключение'**
+  /// **'зелёное кольцо: защищено, трафик идёт основным маршрутом\nжёлтое: основной не отвечает, работает запасной\nголубое с бегущей дугой: идёт подключение'**
   String get tourConnectPoints;
 
   /// No description provided for @tourRoutesBody.
@@ -2473,7 +2515,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRoutesPoints.
   ///
   /// In ru, this message translates to:
-  /// **'перетащите номер, чтобы поменять порядок\nв меню маршрута его можно закрепить\nсвои прокси и подписки добавляются в настройках'**
+  /// **'нажмите на маршрут, чтобы переключиться на него; «Вернуть авто» — в его меню\nперетащите номер, чтобы поменять порядок\nсвои прокси и подписки добавляются в настройках'**
   String get tourRoutesPoints;
 
   /// No description provided for @tourDevicesBody.
@@ -2509,7 +2551,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourSettingsPoints.
   ///
   /// In ru, this message translates to:
-  /// **'язык, тема и палитра оформления\nсвои маршруты: ссылка, подписка или QR-код\nобновления, частная сеть и это знакомство заново'**
+  /// **'язык, тема и палитра оформления\nсвои маршруты по ссылке или подписке; поделиться ими можно QR-кодом\nобновления, частная сеть и это знакомство заново'**
   String get tourSettingsPoints;
 
   /// No description provided for @tourDoneTitle.

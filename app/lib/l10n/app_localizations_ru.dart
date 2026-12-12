@@ -110,6 +110,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get routeUnpin => 'Вернуть авто';
 
   @override
+  String get routeSwitchHint => 'Переключиться на этот маршрут';
+
+  @override
   String latencyMs(int ms) {
     return '$ms мс';
   }
@@ -755,6 +758,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get close => 'Закрыть';
 
   @override
+  String get dialogUnsavedTitle => 'Закрыть без сохранения?';
+
+  @override
+  String get dialogUnsavedBody => 'То, что вы ввели в этом окне, пропадёт.';
+
+  @override
+  String get dialogUnsavedKeep => 'Продолжить ввод';
+
+  @override
+  String get dialogUnsavedDiscard => 'Закрыть без сохранения';
+
+  @override
   String get refreshConfig => 'Обновить настройки с сервера';
 
   @override
@@ -962,6 +977,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String stateBlockingSub(int seconds) {
     return 'Интернет закрыт до подключения VPN · повтор через $seconds с';
   }
+
+  @override
+  String get stateHeldSub =>
+      'Интернет закрыт защитой · нажмите «Отключить», чтобы открыть его';
 
   @override
   String killSwitchFailed(String error) {
@@ -1371,6 +1390,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Это единственный маршрут для подключения: его нельзя оставить только для выбранных сервисов.';
 
   @override
+  String get errBusy => 'Подождите: предыдущее действие ещё не закончилось.';
+
+  @override
   String get ruleRouteAuto => 'Маршрут VPN (авто)';
 
   @override
@@ -1412,7 +1434,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourConnectPoints =>
-      'зелёное кольцо: защищено, трафик идёт основным маршрутом\nжёлтое: основной не отвечает, работает запасной\nсинее с бегущей дугой: идёт подключение';
+      'зелёное кольцо: защищено, трафик идёт основным маршрутом\nжёлтое: основной не отвечает, работает запасной\nголубое с бегущей дугой: идёт подключение';
 
   @override
   String get tourRoutesBody =>
@@ -1420,7 +1442,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourRoutesPoints =>
-      'перетащите номер, чтобы поменять порядок\nв меню маршрута его можно закрепить\nсвои прокси и подписки добавляются в настройках';
+      'нажмите на маршрут, чтобы переключиться на него; «Вернуть авто» — в его меню\nперетащите номер, чтобы поменять порядок\nсвои прокси и подписки добавляются в настройках';
 
   @override
   String get tourDevicesBody =>
@@ -1444,7 +1466,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourSettingsPoints =>
-      'язык, тема и палитра оформления\nсвои маршруты: ссылка, подписка или QR-код\nобновления, частная сеть и это знакомство заново';
+      'язык, тема и палитра оформления\nсвои маршруты по ссылке или подписке; поделиться ими можно QR-кодом\nобновления, частная сеть и это знакомство заново';
 
   @override
   String get tourDoneTitle => 'Можно начинать';

@@ -110,6 +110,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get routeUnpin => '恢复自动';
 
   @override
+  String get routeSwitchHint => '切换到此线路';
+
+  @override
   String latencyMs(int ms) {
     return '$ms 毫秒';
   }
@@ -723,6 +726,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get close => '关闭';
 
   @override
+  String get dialogUnsavedTitle => '不保存就关闭吗？';
+
+  @override
+  String get dialogUnsavedBody => '您在此窗口中输入的内容将会丢失。';
+
+  @override
+  String get dialogUnsavedKeep => '继续编辑';
+
+  @override
+  String get dialogUnsavedDiscard => '不保存并关闭';
+
+  @override
   String get refreshConfig => '从服务器更新设置';
 
   @override
@@ -919,6 +934,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String stateBlockingSub(int seconds) {
     return '在 VPN 恢复前已阻止上网 · $seconds 秒后重试';
   }
+
+  @override
+  String get stateHeldSub => 'Kill switch 已阻止上网 · 点击“断开”即可恢复';
 
   @override
   String killSwitchFailed(String error) {
@@ -1304,6 +1322,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errLastRoute => '这是唯一可用的连接线路：不能只留给所选服务。';
 
   @override
+  String get errBusy => '请稍候：上一个操作尚未完成。';
+
+  @override
   String get ruleRouteAuto => 'VPN 线路（自动）';
 
   @override
@@ -1350,7 +1371,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourRoutesBody => '通往服务器的线路有好几条。Nearspan 会检查它们，当前线路无响应时自动切换到下一条。';
 
   @override
-  String get tourRoutesPoints => '拖动编号即可调整顺序\n可在线路菜单中固定该线路\n自己的代理和订阅在设置中添加';
+  String get tourRoutesPoints =>
+      '点按一条线路即可切换到它；“恢复自动”在其菜单中\n拖动编号即可调整顺序\n自己的代理和订阅在设置中添加';
 
   @override
   String get tourDevicesBody => '你的电脑和手机同处一个私有网络，无论身在何处。';
@@ -1371,7 +1393,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tourSettingsPoints =>
-      '语言、主题和配色\n自己的线路：链接、订阅或二维码\n更新、私有网络，以及再次查看本介绍';
+      '语言、主题和配色\n通过链接或订阅添加自己的线路，并可用二维码分享\n更新、私有网络，以及再次查看本介绍';
 
   @override
   String get tourDoneTitle => '可以开始了';

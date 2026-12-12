@@ -10,6 +10,7 @@ import '../core/rule_input.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 import 'rule_sets.dart';
 
 class ExceptionsScreen extends StatefulWidget {
@@ -28,11 +29,20 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   /// VPN's own route).
   String _route = '';
   String? _feedback;
+  bool _failed = false;
+  String _fedText = '';
 
   @override
   void initState() {
     super.initState();
-    _ctrl.addListener(() => setState(() => _feedback = null));
+    // What was recognised follows the text; the message goes once the text
+    // changes: not on a cursor move, and not when the field is cleared after
+    // a rule was added.
+    _ctrl.addListener(() {
+      if (_ctrl.text == _fedText) return;
+      _fedText = _ctrl.text;
+      setState(() => _feedback = null);
+    });
   }
 
   @override
@@ -66,12 +76,17 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     ];
     await widget.state.addRules(rules);
     if (!mounted) return;
-    final err = widget.state.error;
+    final err = widget.state.actionError;
     final action = actionStyle(l, _action).label.toLowerCase();
+    if (err == null) {
+      _fedText = '';
+      _ctrl.clear();
+    }
     setState(() {
-      _feedback =
-          err ?? (rules.length == 1 ? l.ruleAdded(rules.single.value, action) : l.rulesAdded(rules.length, action));
-      if (err == null) _ctrl.clear();
+      _failed = err != null;
+      _feedback = err != null
+          ? errorText(l, widget.state.errorCode, err)
+          : (rules.length == 1 ? l.ruleAdded(rules.single.value, action) : l.rulesAdded(rules.length, action));
     });
   }
 
@@ -162,7 +177,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
               ),
               if (_feedback != null) ...[
                 const SizedBox(height: 10),
-                Text(_feedback!, style: TextStyle(color: state.error == null ? Pa.success : Pa.critical, fontSize: 14)),
+                Text(_feedback!, style: TextStyle(color: _failed ? Pa.critical : Pa.success, fontSize: 14)),
               ],
             ],
           ),
@@ -286,7 +301,7 @@ class _AppBypassCard extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
-              onPressed: () => showDialog<void>(
+              onPressed: () => showPaDialog<void>(
                 context: context,
                 builder: (_) => _AppPicker(state: state),
               ),

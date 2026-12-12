@@ -81,7 +81,9 @@ class MainActivity : FlutterActivity() {
                     main.post {
                         outcome.fold(
                             { result.success(CoreBridge.stateDir(this)) },
-                            { result.error("core", it.message, null) },
+                            // The folder still goes back: the app opens and
+                            // shows that the core is not running.
+                            { result.error("core", it.message, CoreBridge.stateDir(this)) },
                         )
                     }
                 }.start()
@@ -122,8 +124,11 @@ class MainActivity : FlutterActivity() {
                     runOnUiThread { result.success(apps) }
                 }.start()
                 "openUrl" -> {
-                    runCatching {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url") ?: "")))
+                    // Web pages only: the sign-in address comes from the
+                    // network's control server.
+                    val uri = Uri.parse(call.argument<String>("url") ?: "")
+                    if ((uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrEmpty()) {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                     }
                     result.success(null)
                 }

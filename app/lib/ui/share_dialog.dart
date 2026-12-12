@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 
 /// Shows the share link of an own route ([routeId]) or of a subscription
 /// ([subscription]) with its QR code. The core builds both (the link holds
@@ -18,7 +19,7 @@ Future<void> showShareDialog(
   required String name,
   String routeId = '',
   String subscription = '',
-}) => showDialog<void>(
+}) => showPaDialog<void>(
   context: context,
   builder: (_) => ShareDialog(state: state, name: name, routeId: routeId, subscription: subscription),
 );

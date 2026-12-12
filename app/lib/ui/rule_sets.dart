@@ -6,6 +6,7 @@ import '../core/rule_set_files.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 
 /// Words for a refused rule set: the core's codes (core/contract
 /// rulesets.go) and the app's own for files it could not read.
@@ -106,7 +107,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
 
   Future<bool> _confirmReplace(List<ImportedSet> updated) async {
     final l = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await showPaDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Pa.card,
@@ -141,7 +142,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
 
   Future<void> _showSkipped(RuleSetImportReport report) {
     final l = AppLocalizations.of(context);
-    return showDialog<void>(
+    return showPaDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Pa.card,
@@ -211,7 +212,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
 
   Future<void> _delete(RuleSetInfo s) async {
     final l = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await showPaDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Pa.card,
@@ -480,7 +481,7 @@ Future<bool> showRuleSetEditor(BuildContext context, AppState state, {RuleSetInf
         ).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => editor.asPage())) ??
         false;
   }
-  return await showDialog<bool>(context: context, builder: (_) => editor) ?? false;
+  return await showPaDialog<bool>(context: context, builder: (_) => editor) ?? false;
 }
 
 /// An own set's name, action (and route, for "through the VPN") and its
@@ -516,6 +517,15 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
 
   bool get _editing => widget.set != null;
 
+  /// The entries as loaded (none for a new set), to tell typed input from none.
+  String _loadedEntries = '';
+
+  bool _dirty() =>
+      _name.text != (widget.set?.label ?? '') ||
+      _action != (widget.set?.action ?? RuleAction.direct) ||
+      _route != (widget.set?.route ?? '') ||
+      (!_loading && _entries.text != _loadedEntries);
+
   @override
   void initState() {
     super.initState();
@@ -534,7 +544,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
       if (set == null) {
         _error = setErrorText(AppLocalizations.of(context), widget.state.errorCode, message: widget.state.error);
       } else {
-        _entries.text = setText(set);
+        _entries.text = _loadedEntries = setText(set);
       }
     });
   }
@@ -592,7 +602,9 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(dirty: _dirty, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final l = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: widget.state,

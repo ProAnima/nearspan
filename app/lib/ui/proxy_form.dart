@@ -9,11 +9,12 @@ import '../core/proxy_input.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 
 /// Opens the proxy form: a new proxy, or [route] to change (a route whose
 /// [ExtraRoute.proxy] the core sent). True when the core took it.
 Future<bool> showProxyForm(BuildContext context, AppState state, {ExtraRoute? route}) async =>
-    await showDialog<bool>(
+    await showPaDialog<bool>(
       context: context,
       builder: (_) => ProxyFormDialog(state: state, route: route),
     ) ??
@@ -49,6 +50,19 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
 
   bool get _editing => widget.route != null;
 
+  /// What the form held when it opened, to tell typed input from none.
+  late final List<Object> _initial;
+
+  List<Object> get _fields => [_type, _host.text, _port.text, _login.text, _password.text, _name.text, _services];
+
+  bool _dirty() {
+    final now = _fields;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _initial[i]) return true;
+    }
+    return false;
+  }
+
   /// The name the user gave the route; a route named after its address has
   /// none (the core names it after the new address when that changes).
   static String _ownName(ExtraRoute? route) {
@@ -62,6 +76,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
   void initState() {
     super.initState();
     _lastHost = _host.text;
+    _initial = _fields;
   }
 
   @override
@@ -160,7 +175,9 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(dirty: _dirty, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final l = AppLocalizations.of(context);
     final keepsPassword = _editing && (widget.route!.proxy?.hasPassword ?? false);
     return ListenableBuilder(

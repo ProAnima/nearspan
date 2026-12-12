@@ -110,6 +110,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routeUnpin => 'Volver a auto';
 
   @override
+  String get routeSwitchHint => 'Cambiar a esta ruta';
+
+  @override
   String latencyMs(int ms) {
     return '$ms ms';
   }
@@ -756,6 +759,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get close => 'Cerrar';
 
   @override
+  String get dialogUnsavedTitle => '¿Cerrar sin guardar?';
+
+  @override
+  String get dialogUnsavedBody =>
+      'Lo que ha escrito en esta ventana se perderá.';
+
+  @override
+  String get dialogUnsavedKeep => 'Seguir editando';
+
+  @override
+  String get dialogUnsavedDiscard => 'Cerrar sin guardar';
+
+  @override
   String get refreshConfig => 'Actualizar ajustes desde el servidor';
 
   @override
@@ -964,6 +980,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String stateBlockingSub(int seconds) {
     return 'Internet bloqueado hasta que vuelva la VPN · reintento en $seconds s';
   }
+
+  @override
+  String get stateHeldSub =>
+      'Internet bloqueado por el kill switch · pulse Desconectar para abrirlo';
 
   @override
   String killSwitchFailed(String error) {
@@ -1375,6 +1395,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Es la única ruta para conectarse: no puede quedar solo para los servicios elegidos.';
 
   @override
+  String get errBusy => 'Espere: la acción anterior aún no ha terminado.';
+
+  @override
   String get ruleRouteAuto => 'Ruta de la VPN (auto)';
 
   @override
@@ -1424,7 +1447,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourRoutesPoints =>
-      'arrastra un número para cambiar el orden\nfija una ruta desde su menú\nañade tus propios proxies y suscripciones en Ajustes';
+      'toca una ruta para cambiar a ella; «Volver a auto» está en su menú\narrastra un número para cambiar el orden\nañade tus propios proxies y suscripciones en Ajustes';
 
   @override
   String get tourDevicesBody =>
@@ -1448,7 +1471,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourSettingsPoints =>
-      'idioma, tema y paleta\ntus propias rutas: un enlace, una suscripción o un código QR\nactualizaciones, la red privada y este recorrido de nuevo';
+      'idioma, tema y paleta\ntus propias rutas desde un enlace o una suscripción, que puedes compartir con un código QR\nactualizaciones, la red privada y este recorrido de nuevo';
 
   @override
   String get tourDoneTitle => 'Todo listo para empezar';

@@ -245,6 +245,18 @@ class _StatusCard extends StatelessWidget {
               style: TextStyle(color: Pa.critical, fontSize: 13),
             ),
           ],
+          // What came of the last press of the button or on a route, when it
+          // failed (no VPN permission, no route, a refused pin): the refresh
+          // every two seconds does not wipe it.
+          if (state.homeError != null && state.error != 'core-not-running') ...[
+            const SizedBox(height: 12),
+            Text(
+              errorText(l, state.homeErrorCode, state.homeError),
+              key: const ValueKey('home-error'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Pa.critical, fontSize: 13),
+            ),
+          ],
           if ((state.status?.killSwitchError ?? '').isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -419,7 +431,9 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
                                           child: CircularProgressIndicator(color: accent, strokeWidth: 2.5),
                                         )
                                       : Icon(
-                                          on ? Icons.shield_rounded : Icons.power_settings_new_rounded,
+                                          // A shield with a check: protected,
+                                          // not an empty shape.
+                                          on ? Icons.verified_user_rounded : Icons.power_settings_new_rounded,
                                           key: ValueKey(on),
                                           size: 52,
                                           color: on ? accent : (widget.enabled ? Pa.text : Pa.off),
@@ -725,16 +739,47 @@ class _RouteRow extends StatelessWidget {
     // Phones: the status joins the second line, so the route name keeps the
     // whole width instead of being cut to "VLESS · N…".
     final compact = layoutWidth(context) < 600;
+    // A press on the row switches to this route: it is pinned, as "Pin" in
+    // its menu does. Nothing to do on the route already in use, nor while
+    // the VPN is off, for a route measured as down or one the core cannot
+    // build: a stray press must not take the connection somewhere that does
+    // not work (its menu can still pin it).
+    final canSwitch = connected && error.isEmpty && !active && s?.health != Health.down;
     return AnimatedContainer(
       duration: Pa.motion,
       curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.fromLTRB(12, 4, 2, 4),
       decoration: BoxDecoration(
         color: active ? Pa.successSurface : Pa.well,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: active ? Pa.successBorder : Pa.line),
       ),
-      child: Row(
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: ValueKey('route-row-$index'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: canSwitch ? onPin : null,
+          child: Semantics(
+            hint: canSwitch ? l.routeSwitchHint : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 2, 4),
+              child: _row(context, l, word, color, detail, compact),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    AppLocalizations l,
+    String word,
+    Color color,
+    String detail,
+    bool compact,
+  ) =>
+      Row(
         children: [
           _DragNumber(index: index, dragId: dragId, label: label, hint: dragHint),
           const SizedBox(width: 14),
@@ -803,9 +848,7 @@ class _RouteRow extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
+      );
 }
 
 class _Stats extends StatelessWidget {
@@ -877,9 +920,12 @@ class _QuickAddState extends State<_QuickAdd> {
     if (detected == null) return;
     await widget.state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
     if (!mounted) return;
+    final state = widget.state;
     setState(() {
-      _done = widget.state.error ?? l.ruleAdded(detected.value, l.actionDirect.toLowerCase());
-      if (widget.state.error == null) _ctrl.clear();
+      _done = state.actionError != null
+          ? errorText(l, state.errorCode, state.actionError)
+          : l.ruleAdded(detected.value, l.actionDirect.toLowerCase());
+      if (state.actionError == null) _ctrl.clear();
     });
   }
 
