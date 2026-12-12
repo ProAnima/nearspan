@@ -1694,4 +1694,80 @@ class AppLocalizationsZh extends AppLocalizations {
   String subscriptionExpired(String date) {
     return '已于 $date 到期';
   }
+
+  @override
+  String get modeTitle => '本次会话的模式';
+
+  @override
+  String modeShown(String mode) {
+    return '模式：$mode';
+  }
+
+  @override
+  String get modeRules => '按规则';
+
+  @override
+  String get modeRulesBody => '由例外和规则集决定哪些流量走 VPN。';
+
+  @override
+  String get modeGlobal => '全部走 VPN';
+
+  @override
+  String get modeGlobalBody => '例外和规则集暂停，直到关闭 VPN。本地网络和私有网络照常工作。';
+
+  @override
+  String get modeDirect => '全部直连';
+
+  @override
+  String get modeDirectBody => '除私有网络外，所有流量直连：您的设备仍可互相访问。';
+
+  @override
+  String stateTrustedSub(String network) {
+    return '受信任的网络：$network · 在其他网络中 VPN 会自动开启';
+  }
+
+  @override
+  String get trustedTitle => '受信任的 Wi-Fi 网络';
+
+  @override
+  String get trustedBody =>
+      '在这些网络中 VPN 会自动关闭，kill switch 也随之关闭；在其他任何网络中会重新开启。手动按下按钮的选择会保持到下一次网络切换。';
+
+  @override
+  String get trustedHint => '网络名称，例如 Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · 当前所在';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return '添加当前网络：$network';
+  }
+
+  @override
+  String get trustedLocationTitle => '位置信息权限';
+
+  @override
+  String get trustedLocationBody =>
+      'Android 只向拥有位置信息权限的应用提供 Wi-Fi 网络名称。Nearspan 只读取网络名称来识别受信任的网络，不会获取您的位置。要在应用关闭时也能使用，请选择“始终允许”。';
+
+  @override
+  String get trustedLocationDenied =>
+      '没有位置信息权限，Android 不会提供网络名称，受信任的网络将无法使用。您可以在系统设置中允许。';
+
+  @override
+  String get trustedLocationForeground => '仅在应用打开时允许使用位置信息：应用关闭时，网络切换可能不会被察觉。';
+
+  @override
+  String trustedReadFailed(String error) {
+    return '无法读取 Wi-Fi 网络名称：$error';
+  }
+
+  @override
+  String get trustedAddByName => '按名称添加网络';
+
+  @override
+  String get trustedTooLong => 'Wi-Fi 名称最长 32 字节';
 }

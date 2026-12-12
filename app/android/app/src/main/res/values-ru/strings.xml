@@ -2,4 +2,13 @@
 <resources>
     <string name="notification_running">Защита и частная сеть работают</string>
     <string name="channel_ongoing">Идёт работа</string>
+    <string name="quick_on">Защита включена</string>
+    <string name="quick_off">Выключено</string>
+    <string name="quick_connecting">Подключение…</string>
+    <string name="quick_trusted">Выключено: доверенная сеть %1$s</string>
+    <string name="quick_unknown">Откройте Nearspan</string>
+    <string name="quick_turn_on">Включить</string>
+    <string name="quick_turn_off">Выключить</string>
+    <string name="notification_trusted">VPN выключен в доверенной сети %1$s</string>
+    <string name="widget_description">Состояние VPN и переключатель</string>
 </resources>

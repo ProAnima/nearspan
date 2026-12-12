@@ -364,6 +364,10 @@ StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool 
     // Nothing to connect through yet (only a private network so far).
     return StateLook(l.stateOff, l.noRoutesHint, Pa.off, Colors.transparent);
   }
+  if (st != null && !st.connected && st.trustedNetwork.isNotEmpty) {
+    // Turned off by the trusted Wi-Fi: say why, and that it comes back.
+    return StateLook(l.stateOff, l.stateTrustedSub(st.trustedNetwork), Pa.off, Colors.transparent);
+  }
   if (st == null || !st.connected) {
     // VPN off, private network on: say that RDP still works.
     return StateLook(l.stateOff, st?.meshOnly == true ? l.stateOffMeshSub : l.stateOffSub, Pa.off, Colors.transparent);

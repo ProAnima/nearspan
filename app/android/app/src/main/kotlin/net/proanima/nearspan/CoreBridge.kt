@@ -36,6 +36,10 @@ object CoreBridge : Platform {
     private var held = true
     private var monitor: NetworkMonitor? = null
 
+    /** Reports the Wi-Fi network to the core (trusted networks). */
+    var wifi: WifiWatcher? = null
+        private set
+
     private val main = Handler(Looper.getMainLooper())
 
     /**
@@ -57,6 +61,7 @@ object CoreBridge : Platform {
         if (!Mobile.running()) {
             Mobile.start(stateDir(app), deviceName(), this)
         }
+        if (wifi == null) wifi = WifiWatcher(app).also { it.start() }
     }
 
     /** "Samsung Galaxy S23" -> "samsung-galaxy-s23": a readable mesh name. */
@@ -119,6 +124,9 @@ object CoreBridge : Platform {
 
     override fun hold(hold: Boolean) {
         synchronized(lock) { held = hold }
+        // Said on every change and every few seconds: the tile and the
+        // widget follow the core's state.
+        QuickControls.changed(app)
         main.removeCallbacks(stopIdle)
         // A short grace: a restart closes the interface and opens it again.
         if (!hold) main.postDelayed(stopIdle, IDLE_GRACE_MS)

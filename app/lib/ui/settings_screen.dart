@@ -18,6 +18,7 @@ import 'common.dart';
 import 'proxy_form.dart';
 import 'qr_scan.dart';
 import 'share_dialog.dart';
+import 'trusted_wifi.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state, required this.locale, this.startTour});
@@ -91,6 +92,8 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: Pa.gap),
+        TrustedWifiCard(state: state),
         const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(

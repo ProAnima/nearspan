@@ -97,7 +97,15 @@ AppState _crowded() {
     {'name': 'Дом', 'devices': <String>[]},
   ];
   settings['folder_source'] = 'local';
+  settings['trusted_wifi'] = ['Home', 'Офис на третьем этаже 5G', 'Очень длинное имя сети Wi-Fi 32б'];
   s.settings = LocalSettings.fromJson(settings);
+  // The device is on a network that is not on the list, and the name of
+  // another could not be read once.
+  s.status = CoreStatus.fromJson({
+    ...status,
+    'wifi': 'Кафе у дома, гостевая сеть 2.4',
+    'wifi_error': 'WlanQueryInterface: Access is denied.',
+  });
   final mesh = meshJson();
   mesh['devices'] = <dynamic>[...(mesh['devices'] as List), 
     {
@@ -190,6 +198,12 @@ final _homeStates = <String, AppState Function()>{
   },
   'revoked': () => fakeState()..enrollment = EnrollmentInfo.fromJson({'device_id': 'dev_0123456789abcdef', 'revoked': true}),
   'core not running': () => fakeState()..error = 'core-not-running',
+  'off on a trusted network': () => _withStatus({
+    'connected': false,
+    'trusted_network': 'Очень длинное имя сети Wi-Fi 32б',
+    'wifi': 'Очень длинное имя сети Wi-Fi 32б',
+  }),
+  'everything direct': () => _withStatus({'mode': 'direct'}),
   'speed tested': () => fakeState(mode: 'primary')
     ..status = CoreStatus.fromJson(statusJson(mode: 'primary', connected: false))
     ..sortBySpeed = true

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_on">Protegido</string>
+    <string name="quick_off">Desactivado</string>
+    <string name="quick_connecting">Conectando…</string>
+    <string name="quick_trusted">Desactivado: red de confianza %1$s</string>
+    <string name="quick_unknown">Abra Nearspan</string>
+    <string name="quick_turn_on">Activar</string>
+    <string name="quick_turn_off">Desactivar</string>
+    <string name="notification_trusted">La VPN está desactivada en la red de confianza %1$s</string>
+    <string name="widget_description">El estado de la VPN y un interruptor</string>
+</resources>

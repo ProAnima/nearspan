@@ -430,6 +430,16 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
+  /// The quick mode of this session (CoreClient.setMode).
+  Future<void> setQuickMode(String mode) => _run(() async {
+    status = await core.setMode(mode);
+  }, home: true);
+
+  /// The trusted Wi-Fi networks, in the order the user added them.
+  Future<void> setTrustedWifi(List<String> names) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(trustedWifi: names));
+  });
+
   Future<void> setKillSwitch(bool on) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(killSwitch: on));
   });

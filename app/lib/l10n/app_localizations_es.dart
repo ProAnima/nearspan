@@ -1793,4 +1793,84 @@ class AppLocalizationsEs extends AppLocalizations {
   String subscriptionExpired(String date) {
     return 'venció el $date';
   }
+
+  @override
+  String get modeTitle => 'Modo para esta sesión';
+
+  @override
+  String modeShown(String mode) {
+    return 'Modo: $mode';
+  }
+
+  @override
+  String get modeRules => 'reglas';
+
+  @override
+  String get modeRulesBody =>
+      'Las excepciones y los conjuntos de reglas deciden qué pasa por la VPN.';
+
+  @override
+  String get modeGlobal => 'todo por la VPN';
+
+  @override
+  String get modeGlobalBody =>
+      'Las excepciones y los conjuntos esperan hasta que se apague la VPN. La red local y la privada funcionan como antes.';
+
+  @override
+  String get modeDirect => 'todo directo';
+
+  @override
+  String get modeDirectBody =>
+      'Todo el tráfico va directo excepto la red privada: sus dispositivos siguen accesibles.';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'Red de confianza: $network · la VPN se activa sola en otra red';
+  }
+
+  @override
+  String get trustedTitle => 'Redes Wi-Fi de confianza';
+
+  @override
+  String get trustedBody =>
+      'En estas redes la VPN se apaga sola, y con ella el kill switch; en cualquier otra red se vuelve a activar. Pulsar el botón vale hasta el siguiente cambio de red.';
+
+  @override
+  String get trustedHint => 'Nombre de la red, por ejemplo Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · está aquí';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'Añadir la red actual: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'Permiso de ubicación';
+
+  @override
+  String get trustedLocationBody =>
+      'Android solo da el nombre de la red Wi-Fi a las apps con permiso de ubicación. Nearspan solo lee el nombre de la red para reconocer una de confianza y no averigua dónde está. Para que funcione también con la app cerrada, elija «Permitir todo el tiempo».';
+
+  @override
+  String get trustedLocationDenied =>
+      'Sin el permiso de ubicación Android no da el nombre de la red y las redes de confianza no funcionan. Puede permitirlo en los ajustes del sistema.';
+
+  @override
+  String get trustedLocationForeground =>
+      'La ubicación solo está permitida con la app abierta: cuando está cerrada, un cambio de red puede pasar desapercibido.';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'No se pudo leer el nombre de la red Wi-Fi: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'Añadir una red por nombre';
+
+  @override
+  String get trustedTooLong => 'Un nombre de Wi-Fi tiene como máximo 32 bytes';
 }

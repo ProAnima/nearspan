@@ -1779,4 +1779,84 @@ class AppLocalizationsHi extends AppLocalizations {
   String subscriptionExpired(String date) {
     return '$date को समाप्त हो गई';
   }
+
+  @override
+  String get modeTitle => 'इस सत्र का मोड';
+
+  @override
+  String modeShown(String mode) {
+    return 'मोड: $mode';
+  }
+
+  @override
+  String get modeRules => 'नियम';
+
+  @override
+  String get modeRulesBody =>
+      'अपवाद और नियम सेट तय करते हैं कि क्या VPN से जाए।';
+
+  @override
+  String get modeGlobal => 'सब VPN से';
+
+  @override
+  String get modeGlobalBody =>
+      'VPN बंद होने तक अपवाद और नियम सेट रुके रहते हैं। लोकल और निजी नेटवर्क पहले जैसे चलते हैं।';
+
+  @override
+  String get modeDirect => 'सब सीधे';
+
+  @override
+  String get modeDirectBody =>
+      'निजी नेटवर्क को छोड़ सारा ट्रैफ़िक सीधे जाता है: आपके डिवाइस जुड़े रहते हैं।';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'भरोसेमंद नेटवर्क: $network · दूसरे नेटवर्क पर VPN अपने आप चालू होगा';
+  }
+
+  @override
+  String get trustedTitle => 'भरोसेमंद Wi-Fi नेटवर्क';
+
+  @override
+  String get trustedBody =>
+      'इन नेटवर्क पर VPN अपने आप बंद होता है, और उसके साथ kill switch भी; किसी दूसरे नेटवर्क पर वह फिर चालू होता है। बटन दबाने का असर अगली बार नेटवर्क बदलने तक रहता है।';
+
+  @override
+  String get trustedHint => 'नेटवर्क का नाम, जैसे Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · आप यहीं हैं';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'मौजूदा नेटवर्क जोड़ें: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'लोकेशन की अनुमति';
+
+  @override
+  String get trustedLocationBody =>
+      'Android Wi-Fi नेटवर्क का नाम सिर्फ़ लोकेशन अनुमति वाले ऐप को बताता है। Nearspan भरोसेमंद नेटवर्क पहचानने के लिए सिर्फ़ नेटवर्क का नाम पढ़ता है, आपकी जगह नहीं जानता। ऐप बंद होने पर भी काम करे, इसके लिए «हमेशा अनुमति दें» चुनें।';
+
+  @override
+  String get trustedLocationDenied =>
+      'लोकेशन अनुमति के बिना Android नेटवर्क का नाम नहीं बताता, और भरोसेमंद नेटवर्क काम नहीं करते। आप सिस्टम सेटिंग में अनुमति दे सकते हैं।';
+
+  @override
+  String get trustedLocationForeground =>
+      'लोकेशन सिर्फ़ ऐप खुला होने पर अनुमत है: ऐप बंद होने पर नेटवर्क बदलना पता नहीं भी चल सकता।';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Wi-Fi नेटवर्क का नाम पढ़ा नहीं जा सका: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'नाम से नेटवर्क जोड़ें';
+
+  @override
+  String get trustedTooLong => 'Wi-Fi का नाम 32 बाइट से लंबा नहीं होता';
 }
