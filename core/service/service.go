@@ -37,6 +37,12 @@ const (
 	meshKeyFile  = "mesh-auth.key"
 	meshStateDir = "mesh"
 	maxEvents    = 500
+
+	// wantFile is there while the user wants the VPN on (Windows): a core
+	// that crashed or was stopped for an update comes back connected, and
+	// the kill switch, whose filters left with the old process, closes the
+	// internet again at once instead of leaving it open until someone looks.
+	wantFile = "vpn-wanted"
 )
 
 // BuildFunc renders the sing-box config; tests replace it.
@@ -799,7 +805,11 @@ func (s *Service) applyKillSwitch() {
 	s.ksMu.Lock()
 	defer s.ksMu.Unlock()
 	s.mu.Lock()
-	on := s.want.Load() && s.local.KillSwitch && s.canConnectLocked()
+	// With nothing to connect through the blocker comes off (the user
+	// removed the last route), except after the relay revoked this device:
+	// the user did not choose that, so the internet stays held until they
+	// turn the VPN off themselves.
+	on := s.want.Load() && s.local.KillSwitch && (s.canConnectLocked() || s.relayRevoked.Load())
 	var ifaces []string
 	if on && s.engine != nil {
 		ifaces = append(ifaces, configgen.TunName(s.tunSlot))
@@ -991,6 +1001,7 @@ func (s *Service) Start(ctx context.Context) error {
 	s.vpnRevoked = false
 	s.mu.Unlock()
 	s.want.Store(true)
+	s.rememberWant(true)
 	s.applyKillSwitch()
 	// The intent is checked again inside the operation: an Off pressed
 	// while this Start waited for its turn (another start or stop under
@@ -1020,6 +1031,7 @@ func (s *Service) Stop() error {
 	// An old start failure means nothing once the user turned the VPN off.
 	s.lastError = ""
 	s.mu.Unlock()
+	s.rememberWant(false)
 	s.applyKillSwitch()
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -1048,8 +1060,35 @@ func (s *Service) VPNRevoked() error {
 	return s.Stop()
 }
 
+// rememberWant keeps the user's intent on disk (see wantFile). Windows only:
+// on Android the system owns the VPN's life (its always-on setting), and a
+// process it killed must not bring the VPN back the next time the app opens.
+func (s *Service) rememberWant(on bool) {
+	if s.opts.Platform != configgen.Windows {
+		return
+	}
+	var err error
+	if on {
+		err = writeFile(s.path(wantFile), []byte("on\n"))
+	} else if err = os.Remove(s.path(wantFile)); errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	if err != nil {
+		log.Printf("service: remembering that the VPN is %s: %v", map[bool]string{true: "on", false: "off"}[on], err)
+	}
+}
+
+// wantedBefore: the VPN was on when the last core stopped (see wantFile).
+func (s *Service) wantedBefore() bool {
+	if s.opts.Platform != configgen.Windows {
+		return false
+	}
+	_, err := os.Stat(s.path(wantFile))
+	return err == nil
+}
+
 // Shutdown stops everything when the core exits; unlike Stop it keeps the
-// user's intent, so the next start reconnects.
+// user's intent (in memory and in wantFile), so the next start reconnects.
 func (s *Service) Shutdown() error {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -1224,7 +1263,7 @@ func (s *Service) pokeSupervisor() {
 // with backoff, forever. It returns when ctx ends.
 func (s *Service) RunSupervisor(ctx context.Context) {
 	s.mu.Lock()
-	auto := s.local.AutoConnect && s.canConnectLocked()
+	auto := (s.local.AutoConnect || s.wantedBefore()) && s.canConnectLocked()
 	s.mu.Unlock()
 	if auto {
 		s.want.Store(true)
@@ -1691,8 +1730,23 @@ func (s *Service) CloseBuiltinRDP(ctx context.Context) error { return s.opts.RDP
 // writeFile replaces a file atomically with owner-only permissions.
 func writeFile(path string, data []byte) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
 		return err
+	}
+	_, werr := f.Write(data)
+	// On the disk before the rename: a power cut right after a save must not
+	// leave a settings file of zeros that stops the core at its next start.
+	serr := f.Sync()
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = serr
+	}
+	if werr != nil {
+		_ = os.Remove(tmp)
+		return werr
 	}
 	return os.Rename(tmp, path)
 }

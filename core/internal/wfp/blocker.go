@@ -88,7 +88,14 @@ func registerBaseObjects(session uintptr) (*baseObjects, error) {
 
 // Enable installs (or replaces) the blocker. The new filters go in before
 // the old session closes, so there is no moment without them.
-func Enable(interfaces []uint64, permit []netip.Prefix) error {
+//
+// Weights, highest first (the first match decides): this process 15,
+// loopback 14, the VPN adapters 13 and the DNS servers in dnsPermit 13, any
+// other DNS (port 53) blocked at 12, the permitted ranges, DHCP and NDP 11,
+// everything else blocked at 0. DNS sits above the permitted ranges: the
+// router is on the local network, and Windows would otherwise send every
+// name an app looks up to it (and so to the ISP) while the VPN is down.
+func Enable(interfaces []uint64, permit []netip.Prefix, dnsPermit []netip.Addr) error {
 	mu.Lock()
 	defer mu.Unlock()
 	session, err := createWfpSession()
@@ -103,26 +110,29 @@ func Enable(interfaces []uint64, permit []netip.Prefix) error {
 		if err = permitWireGuardService(session, bo, 15); err != nil {
 			return err
 		}
-		if err = permitLoopback(session, bo, 13); err != nil {
+		if err = permitLoopback(session, bo, 14); err != nil {
 			return err
 		}
 		for _, luid := range interfaces {
-			if err = permitTunInterface(session, bo, 12, luid); err != nil {
+			if err = permitTunInterface(session, bo, 13, luid); err != nil {
 				return err
 			}
+		}
+		if err = blockDNS(dnsPermit, session, bo, 13, 12); err != nil {
+			return err
 		}
 		for _, p := range permit {
-			if err = permitRemotePrefix(session, bo, 12, p); err != nil {
+			if err = permitRemotePrefix(session, bo, 11, p); err != nil {
 				return err
 			}
 		}
-		if err = permitDHCPIPv4(session, bo, 12); err != nil {
+		if err = permitDHCPIPv4(session, bo, 11); err != nil {
 			return err
 		}
-		if err = permitDHCPIPv6(session, bo, 12); err != nil {
+		if err = permitDHCPIPv6(session, bo, 11); err != nil {
 			return err
 		}
-		if err = permitNdp(session, bo, 12); err != nil {
+		if err = permitNdp(session, bo, 11); err != nil {
 			return err
 		}
 		return blockAll(session, bo, 0)

@@ -77,6 +77,12 @@ func installService() error {
 	if out, err := exec.Command("icacls", state, "/setowner", "*S-1-5-32-544", "/T", "/C").CombinedOutput(); err != nil {
 		return fmt.Errorf("take ownership of %s: %v: %s", state, err, out)
 	}
+	// A folder a user made before the install may carry their own explicit
+	// entries, which /grant:r below would leave in place: drop every explicit
+	// entry first, in the folder and in everything under it.
+	if out, err := exec.Command("icacls", state, "/reset", "/T", "/C").CombinedOutput(); err != nil {
+		return fmt.Errorf("reset the rights of %s: %v: %s", state, err, out)
+	}
 	if out, err := exec.Command("icacls", state, "/inheritance:r", "/grant:r",
 		"*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F").CombinedOutput(); err != nil {
 		return fmt.Errorf("protect state directory: %v: %s", err, out)

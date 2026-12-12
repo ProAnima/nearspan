@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -78,9 +79,17 @@ type version struct {
 	pre  string
 }
 
+// versionShape is SemVer: the hub's version names a file in the update
+// folder, so nothing else (a path separator, "..") may pass.
+var versionShape = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+
 func parseVersion(s string) (version, error) {
 	var v version
-	core, pre, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(s), "v"), "-")
+	s = strings.TrimSpace(s)
+	if !versionShape.MatchString(s) {
+		return v, fmt.Errorf("update: %q is not a version", s)
+	}
+	core, pre, _ := strings.Cut(strings.TrimPrefix(s, "v"), "-")
 	core, _, _ = strings.Cut(core, "+")
 	parts := strings.Split(core, ".")
 	if len(parts) != 3 {

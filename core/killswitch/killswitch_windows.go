@@ -26,7 +26,7 @@ func platformFunc() Func {
 			}
 			luids = append(luids, uint64(luid))
 		}
-		if err := wfp.Enable(luids, Permitted()); err != nil {
+		if err := wfp.Enable(luids, Permitted(), PermittedDNS()); err != nil {
 			return fmt.Errorf("kill switch: %w", err)
 		}
 		return nil

@@ -161,6 +161,10 @@ type Snapshot struct {
 // Controller implements the T2 failover policy. It is safe for concurrent
 // use; Act must not be called concurrently with itself.
 type Controller struct {
+	// switchMu orders the switches: a pin and an automatic choice whose
+	// probes were under way when the pin came never interleave, so the
+	// automatic one can see the pin and stand down. Taken before mu.
+	switchMu  sync.Mutex
 	mu        sync.Mutex
 	policy    Policy
 	prober    Prober
@@ -356,6 +360,8 @@ func (c *Controller) Pin(now time.Time, routeID string) error {
 	if idx < 0 {
 		return fmt.Errorf("failover: unknown route %q", routeID)
 	}
+	c.switchMu.Lock()
+	defer c.switchMu.Unlock()
 	if err := c.switcher.Switch(routeID); err != nil {
 		return err
 	}
@@ -373,6 +379,15 @@ func (c *Controller) Pin(now time.Time, routeID string) error {
 
 // keepPin re-applies a pinned route after a reselect request.
 func (c *Controller) keepPin(now time.Time, idx int) {
+	c.switchMu.Lock()
+	defer c.switchMu.Unlock()
+	c.mu.Lock()
+	still := c.pinned == idx
+	c.mu.Unlock()
+	if !still {
+		// Unpinned or pinned elsewhere meanwhile: that choice stands.
+		return
+	}
 	if err := c.switcher.Switch(c.routes[idx].id); err != nil {
 		return
 	}
@@ -532,8 +547,18 @@ func (c *Controller) selectBest(ctx context.Context, now time.Time, skip int, re
 	c.enterReconnecting(now)
 }
 
-// activate switches to idx; false if the switch itself failed.
+// activate switches to idx; false if the switch itself failed. A route the
+// user pinned while the probes behind this choice were under way stands:
+// nothing is switched, and true tells the caller that the choice is made.
 func (c *Controller) activate(now time.Time, idx int, reason string) bool {
+	c.switchMu.Lock()
+	defer c.switchMu.Unlock()
+	c.mu.Lock()
+	pinned := c.pinned >= 0
+	c.mu.Unlock()
+	if pinned {
+		return true
+	}
 	if err := c.switcher.Switch(c.routes[idx].id); err != nil {
 		c.mu.Lock()
 		c.routes[idx].health = HealthDown
@@ -567,6 +592,11 @@ func (c *Controller) activate(now time.Time, idx int, reason string) bool {
 func (c *Controller) enterReconnecting(now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.pinned >= 0 {
+		// Pinned while nothing answered: the pinned route stays in use, as
+		// a pinned route always does.
+		return
+	}
 	if c.mode != ModeReconnecting {
 		c.emit(Event{At: now, Kind: EventAllDown, From: c.activeID(), Reason: "no route answers"})
 	}

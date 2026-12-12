@@ -244,10 +244,20 @@ func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
 		// routes (if any) carry on.
 		s.mu.Lock()
 		connected, ready := s.engine != nil, s.canConnectLocked()
+		hold := s.local.KillSwitch && s.opts.KillSwitch != nil
 		s.mu.Unlock()
 		switch {
 		case connected && ready:
 			_ = s.Reconnect(ctx)
+		case !ready && hold && s.want.Load():
+			// Nothing left to go through, but the user did not turn the VPN
+			// off: the tunnel goes, the kill switch keeps the internet closed
+			// (a 401 is not the user's choice, and it may be a fault) until
+			// they press Disconnect or connect this device again.
+			s.opMu.Lock()
+			s.stopVPNOp()
+			s.opMu.Unlock()
+			s.applyKillSwitch()
 		case !ready:
 			_ = s.Stop()
 		}
@@ -318,14 +328,16 @@ func (s *Service) RunRefresher(ctx context.Context) {
 		s.enroll.mu.Lock()
 		enrolled, revoked := s.enroll.device != nil, s.enroll.revoked
 		s.enroll.mu.Unlock()
-		if enrolled && !revoked {
-			s.guard("refresh", func() {
-				rctx, cancel := context.WithTimeout(ctx, time.Minute)
-				defer cancel()
+		s.guard("refresh", func() {
+			rctx, cancel := context.WithTimeout(ctx, time.Minute)
+			defer cancel()
+			if enrolled && !revoked {
 				_, _ = s.RefreshConfig(rctx)
-				_ = s.RefreshSubscriptions(rctx)
-			})
-		}
+			}
+			// The user's own subscriptions are kept fresh with or without a
+			// relay: a device that only has a subscription is a supported setup.
+			_ = s.RefreshSubscriptions(rctx)
+		})
 		if !timer.Stop() {
 			select {
 			case <-timer.C:

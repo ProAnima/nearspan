@@ -84,8 +84,10 @@ zh-Hans = "正在停止运行中的 Nearspan…"
 ja = "実行中の Nearspan を停止しています…"
 hi = "चल रहा Nearspan रोका जा रहा है…"
 
+# A silent update must not bring back a desktop shortcut the user removed.
 [[toggle]]
 id = "desktop"
+silent = "keep"
 
 # The Run value belongs to one user. A silent update is started by the service as SYSTEM
 # and must not touch it; a silent first install turns it on for the account that runs it.

@@ -33,6 +33,11 @@ func TestNewer(t *testing.T) {
 		{"v0.1.2", "0.1.1", true},
 		{"0.1.2", "dev", false},
 		{"junk", "0.1.0", false},
+		{"0.1.2+build.7", "0.1.1", true},
+		// The version names a file in the update folder: no paths.
+		{`9.9.9-a\..\..\..\x`, "0.1.0", false},
+		{"9.9.9-a/../../x", "0.1.0", false},
+		{"9.9.9-", "0.1.0", false},
 	}
 	for _, c := range cases {
 		if got := Newer(c.a, c.b); got != c.want {

@@ -27,6 +27,10 @@ const (
 	StateError       State = "error"       // the last check or download failed
 )
 
+// maxDownload caps a release file (a release is well under 200 MB): a hub
+// or file host that sends more must not fill the disk.
+const maxDownload = 512 << 20
+
 // Status is what the UI shows.
 type Status struct {
 	Current   string    `json:"current"`
@@ -265,6 +269,12 @@ func (u *Updater) download(ctx context.Context, m *Manifest, p *Platform) error 
 	}
 	name := filepath.Base(fileName(p.URL))
 	final := filepath.Join(u.opts.Dir, m.Version+"-"+name)
+	// The hub names the file: it must stay a plain file in the update folder
+	// (the core writes and later runs it with the service's rights).
+	if _, err := parseVersion(m.Version); err != nil || name == "." || name == ".." ||
+		filepath.Dir(final) != filepath.Clean(u.opts.Dir) {
+		return fmt.Errorf("update: the hub named the file %q: not a plain file name", m.Version+"-"+name)
+	}
 	if ok, _ := u.verifyFile(final, sig); ok {
 		u.ready(m, final)
 		return nil
@@ -290,14 +300,22 @@ func (u *Updater) download(ctx context.Context, m *Manifest, p *Platform) error 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("update: download answered %s", resp.Status)
 	}
+	if resp.ContentLength > maxDownload {
+		return fmt.Errorf("update: the file is %d bytes, more than a release can be", resp.ContentLength)
+	}
 	tmp := final + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {
 		return err
 	}
-	reader := minisign.NewReader(&progress{r: resp.Body, u: u, total: resp.ContentLength})
-	_, copyErr := io.Copy(f, reader)
+	// One byte over the cap is read to tell "too big" from "exactly the cap".
+	body := io.LimitReader(resp.Body, maxDownload+1)
+	reader := minisign.NewReader(&progress{r: body, u: u, total: resp.ContentLength})
+	n, copyErr := io.Copy(f, reader)
 	closeErr := f.Close()
+	if copyErr == nil && n > maxDownload {
+		copyErr = fmt.Errorf("the file is more than %d bytes", maxDownload)
+	}
 	if copyErr != nil || closeErr != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("update: download: %w", errors.Join(copyErr, closeErr))
