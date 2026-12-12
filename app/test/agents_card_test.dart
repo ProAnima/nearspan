@@ -1,0 +1,97 @@
+import 'dart:convert';
+
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nearspan/l10n/app_localizations.dart';
+import 'package:nearspan/theme/theme.dart';
+import 'package:nearspan/ui/agents_card.dart';
+
+import 'screens_test.dart' show desktop, languages, phone, settle;
+
+const corePath = r'C:\Program Files\Nearspan\nearspan-core.exe';
+
+/// Shows the "AI agents" card alone, in the app's theme and the given language.
+Future<void> openAgents(WidgetTester tester, String lang, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      key: UniqueKey(),
+      theme: buildTheme(),
+      locale: Locale(lang),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: AgentsCard(corePath: corePath)),
+      ),
+    ),
+  );
+  await settle(tester);
+}
+
+void main() {
+  test('the Claude Desktop config is valid JSON naming the core and its arguments', () {
+    final readOnly = jsonDecode(claudeDesktopConfig(corePath, allowChanges: false)) as Map<String, dynamic>;
+    final server = readOnly['mcpServers']['nearspan'] as Map<String, dynamic>;
+    expect(server['command'], corePath);
+    expect(server['args'], ['mcp']);
+    final changes = jsonDecode(claudeDesktopConfig(corePath, allowChanges: true)) as Map<String, dynamic>;
+    expect(changes['mcpServers']['nearspan']['args'], ['mcp', '--allow-changes']);
+  });
+
+  test('the Claude Code command quotes the path', () {
+    expect(
+      claudeCodeCommand(corePath, allowChanges: false),
+      r'claude mcp add nearspan --scope user -- "C:\Program Files\Nearspan\nearspan-core.exe" mcp',
+    );
+    expect(claudeCodeCommand(corePath, allowChanges: true), endsWith(' mcp --allow-changes'));
+  });
+
+  testWidgets('read only by default; the switch adds --allow-changes; Copy copies what is shown', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await openAgents(tester, 'en', desktop);
+    expect(find.text('AI agents'), findsOneWidget);
+    expect(find.textContaining('--allow-changes'), findsNothing);
+    expect(find.text(claudeCodeCommand(corePath, allowChanges: false)), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('agents-allow-changes')));
+    await settle(tester);
+    expect(find.text(claudeDesktopConfig(corePath, allowChanges: true)), findsOneWidget);
+    expect(find.text(claudeCodeCommand(corePath, allowChanges: true)), findsOneWidget);
+
+    await tester.tap(find.descendant(of: find.byKey(const Key('agents-code')), matching: find.byType(IconButton)));
+    await settle(tester);
+    expect(copied, claudeCodeCommand(corePath, allowChanges: true));
+    expect(find.text('Copied'), findsOneWidget);
+
+    await tester.tap(find.descendant(of: find.byKey(const Key('agents-desktop')), matching: find.byType(IconButton)));
+    await settle(tester);
+    expect(copied, claudeDesktopConfig(corePath, allowChanges: true));
+  });
+
+  testWidgets('fits in every language on a phone and a desktop', (tester) async {
+    for (final lang in languages) {
+      for (final size in [phone, desktop]) {
+        await openAgents(tester, lang, size);
+        expect(tester.takeException(), isNull, reason: '$lang $size');
+        final l = lookupAppLocalizations(Locale(lang));
+        expect(find.text(l.agentsTitle), findsOneWidget, reason: lang);
+        expect(find.text(l.agentsAllowChanges), findsOneWidget, reason: lang);
+      }
+    }
+  });
+}
