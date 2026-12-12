@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'motion.dart';
 import 'network_setup.dart';
+import 'qr_scan.dart';
 
 /// First start (T3): language → how to connect (a relay's server address
 /// and connection key, an own server or only a private network) → that
@@ -202,6 +203,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static void _setField(TextEditingController field, String text) =>
       field.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
 
+  /// A relay's QR code fills both fields, as a pasted link does.
+  void _scannedKey(String text) {
+    final input = parseEnrollInput(text);
+    if (!carriesBoth(input)) {
+      setState(() => _error = AppLocalizations.of(context).scanNotALink);
+      return;
+    }
+    _error = null;
+    _pasted(text);
+  }
+
+  /// A server's QR code (a link or a subscription) is added at once: the
+  /// person pointed the camera at it to add it.
+  Future<void> _scannedServer(String text) async {
+    _link.text = text;
+    await _addServer();
+  }
+
   Future<void> _addServer() async {
     final l = AppLocalizations.of(context);
     final added = await widget.state.addRoutes(_link.text);
@@ -377,6 +396,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
       decoration: InputDecoration(labelText: l.serverField, alignLabelWithHint: true),
     ),
+    if (canScanQr) ...[
+      const SizedBox(height: 10),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ScanQrButton(enabled: !widget.state.busy, onScanned: _scannedServer),
+      ),
+    ],
     if (_error != null) ...[
       const SizedBox(height: 10),
       Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
@@ -440,6 +466,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       onChanged: _codeChanged,
       onSubmitted: (_) => widget.state.busy ? null : _enroll(),
     ),
+    if (canScanQr) ...[
+      const SizedBox(height: 10),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ScanQrButton(enabled: !widget.state.busy, onScanned: _scannedKey),
+      ),
+    ],
     if (_error != null) ...[
       const SizedBox(height: 10),
       Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),

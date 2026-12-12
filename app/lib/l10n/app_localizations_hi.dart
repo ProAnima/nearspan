@@ -1688,4 +1688,45 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'सूचना के बिना';
+
+  @override
+  String get clipboardOfferTitle => 'क्लिपबोर्ड से जोड़ें?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'क्लिपबोर्ड में सर्वर $host का लिंक है।';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'क्लिपबोर्ड में $host की सदस्यता है।';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'क्लिपबोर्ड में रिले $host से जुड़ने का लिंक है।';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'अभी नहीं';
+
+  @override
+  String get clipboardOfferOpen => 'खोलें';
+
+  @override
+  String get scanQr => 'QR कोड स्कैन करें';
+
+  @override
+  String get scanQrHint => 'कैमरे को QR कोड की ओर करें';
+
+  @override
+  String get scanQrDenied =>
+      'कोड पढ़ने के लिए Nearspan को कैमरा चाहिए। सिस्टम सेटिंग में इसकी अनुमति दें।';
+
+  @override
+  String get scanNotALink =>
+      'इस कोड में सर्वर का लिंक, सदस्यता या रिले का लिंक नहीं है।';
+
+  @override
+  String get scanAlreadyAdded => 'यह पहले से जोड़ा हुआ है।';
 }

@@ -1636,4 +1636,43 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notifyAskSkip => '通知なしで続ける';
+
+  @override
+  String get clipboardOfferTitle => 'クリップボードから追加しますか？';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'クリップボードにサーバー $host へのリンクがあります。';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'クリップボードに $host のサブスクリプションがあります。';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'クリップボードにリレー $host への接続リンクがあります。';
+  }
+
+  @override
+  String get clipboardOfferDismiss => '今はしない';
+
+  @override
+  String get clipboardOfferOpen => '開く';
+
+  @override
+  String get scanQr => 'QR コードを読み取る';
+
+  @override
+  String get scanQrHint => 'カメラを QR コードに向けてください';
+
+  @override
+  String get scanQrDenied => 'コードを読み取るには Nearspan にカメラが必要です。システム設定で許可してください。';
+
+  @override
+  String get scanNotALink => 'このコードにはサーバーのリンク、サブスクリプション、リレーのリンクがありません。';
+
+  @override
+  String get scanAlreadyAdded => 'これは追加済みです。';
 }

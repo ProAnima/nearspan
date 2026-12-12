@@ -64,6 +64,12 @@ func extraRoute(prefix, source string, e links.Entry) (contract.ExtraRoute, erro
 	if err := checkOutbound(e.Outbound); err != nil {
 		return contract.ExtraRoute{}, errors.New(scrub(err.Error(), e.Outbound))
 	}
+	return routeShape(prefix, source, e)
+}
+
+// routeShape is the stored form of an entry, unchecked: its link, its
+// outbound when it came from a config, and its id.
+func routeShape(prefix, source string, e links.Entry) (contract.ExtraRoute, error) {
 	r := contract.ExtraRoute{Label: e.Label, Link: e.Link, Source: source}
 	key := []string{e.Link}
 	if e.Config {
@@ -89,14 +95,71 @@ func (s *Service) AddRoutes(ctx context.Context, input string) (int, error) {
 	return report.Added, err
 }
 
+// What text the user pasted or scanned holds (InputKind).
+const (
+	InputRoutes       = "routes"
+	InputSubscription = "subscription"
+)
+
+// maxKindInput bounds the text InputKind reads: a QR code or a clipboard
+// holds far less, and nothing larger is offered.
+const maxKindInput = 64 << 10
+
+// subscriptionURL reads input as AddRoutes does: an http(s) URL alone is a
+// subscription, unless it is a proxy's address.
+func subscriptionURL(input string) (*url.URL, bool) {
+	u, err := url.Parse(input)
+	ok := err == nil && (u.Scheme == "https" || u.Scheme == "http") &&
+		!strings.ContainsAny(input, "\n ") && !links.IsProxyURL(input)
+	return u, ok
+}
+
+// InputKind says what text holds without adding anything: a subscription
+// (InputSubscription), routes (InputRoutes: share links, a config, a proxy)
+// or nothing this app reads (""), and whether all of it is stored already.
+// The app asks before it offers what it found on the clipboard or in a QR
+// code: nothing is fetched, built, kept or logged here.
+func (s *Service) InputKind(input string) (kind string, known bool) {
+	input = strings.TrimSpace(input)
+	if input == "" || len(input) > maxKindInput {
+		return "", false
+	}
+	settings := s.Settings()
+	if u, ok := subscriptionURL(input); ok {
+		if u.Scheme != "https" {
+			// Refused when added: nothing to offer.
+			return "", false
+		}
+		for _, sub := range settings.Subscriptions {
+			if sub.URL == input {
+				return InputSubscription, true
+			}
+		}
+		return InputSubscription, false
+	}
+	entries, _ := links.Import(input)
+	if len(entries) == 0 {
+		return "", false
+	}
+	known = true
+	for _, e := range entries {
+		r, err := routeShape("u-", "", e)
+		if err != nil || !slices.ContainsFunc(settings.ExtraRoutes, func(old contract.ExtraRoute) bool {
+			return old.Source == r.Source && old.Link == r.Link && string(old.Outbound) == string(r.Outbound)
+		}) {
+			known = false
+			break
+		}
+	}
+	return InputRoutes, known
+}
+
 // AddRoutesReport is AddRoutes that also says what the routes were added
 // as: a plain proxy (http://, socks5://) is kept for chosen services when
 // there is another route to connect through (proxyForServices).
 func (s *Service) AddRoutesReport(ctx context.Context, input string) (AddReport, error) {
 	input = strings.TrimSpace(input)
-	// An http(s) URL is a subscription, unless it is a proxy's address.
-	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") &&
-		!strings.ContainsAny(input, "\n ") && !links.IsProxyURL(input) {
+	if u, ok := subscriptionURL(input); ok {
 		if u.Scheme != "https" {
 			return AddReport{}, errors.New("subscriptions must use https")
 		}

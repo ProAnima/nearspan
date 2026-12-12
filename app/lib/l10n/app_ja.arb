@@ -474,5 +474,16 @@
   "notifyAskTitle": "VPN 接続中の通知",
   "notifyAskBody": "Nearspan が接続を保護している間、Android に通知が表示されます。VPN がオンであることがわかり、タップするとアプリが開きます。許可しなくても動作は変わらず、通知が表示されないだけです。確認は一度だけです。",
   "notifyAskContinue": "続ける",
-  "notifyAskSkip": "通知なしで続ける"
+  "notifyAskSkip": "通知なしで続ける",
+  "clipboardOfferTitle": "クリップボードから追加しますか？",
+  "clipboardOfferRoutes": "クリップボードにサーバー {host} へのリンクがあります。",
+  "clipboardOfferSubscription": "クリップボードに {host} のサブスクリプションがあります。",
+  "clipboardOfferEnroll": "クリップボードにリレー {host} への接続リンクがあります。",
+  "clipboardOfferDismiss": "今はしない",
+  "clipboardOfferOpen": "開く",
+  "scanQr": "QR コードを読み取る",
+  "scanQrHint": "カメラを QR コードに向けてください",
+  "scanQrDenied": "コードを読み取るには Nearspan にカメラが必要です。システム設定で許可してください。",
+  "scanNotALink": "このコードにはサーバーのリンク、サブスクリプション、リレーのリンクがありません。",
+  "scanAlreadyAdded": "これは追加済みです。"
 }

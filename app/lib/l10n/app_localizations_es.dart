@@ -1702,4 +1702,45 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'Sin notificación';
+
+  @override
+  String get clipboardOfferTitle => '¿Añadir desde el portapapeles?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'El portapapeles contiene un enlace al servidor $host.';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'El portapapeles contiene una suscripción de $host.';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'El portapapeles contiene un enlace para conectarse al relé $host.';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'Ahora no';
+
+  @override
+  String get clipboardOfferOpen => 'Abrir';
+
+  @override
+  String get scanQr => 'Escanear un código QR';
+
+  @override
+  String get scanQrHint => 'Apunte la cámara al código QR';
+
+  @override
+  String get scanQrDenied =>
+      'Nearspan necesita la cámara para leer el código. Permítala en los ajustes del sistema.';
+
+  @override
+  String get scanNotALink =>
+      'Este código no contiene un enlace de servidor, una suscripción ni un enlace de relé.';
+
+  @override
+  String get scanAlreadyAdded => 'Esto ya está añadido.';
 }

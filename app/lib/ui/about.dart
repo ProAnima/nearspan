@@ -75,9 +75,28 @@ Future<List<LicenceItem>> _appLicences() async {
   return [for (final n in names) LicenceItem(name: n, texts: byPackage[n]!)];
 }
 
+/// The Android libraries of the app (the QR scanner's CameraX and ZXing),
+/// in the same shape as [_coreNotices]; they are only in the Android build.
+const _androidNotices = 'assets/licenses/android.json';
+
 Future<LicenceSet> loadLicences() async {
   final core = parseCoreNotices(await rootBundle.loadString(_coreNotices));
-  return LicenceSet(product: core.product, core: core.core, app: await _appLicences());
+  final app = await _appLicences();
+  if (Platform.isAndroid) {
+    final j = jsonDecode(await rootBundle.loadString(_androidNotices)) as Map<String, dynamic>;
+    final texts = [for (final t in j['texts'] as List) t as String];
+    for (final m in (j['modules'] as List).cast<Map<String, dynamic>>()) {
+      app.add(
+        LicenceItem(
+          name: m['name'] as String,
+          version: (m['version'] as String?) ?? '',
+          texts: [for (final f in m['files'] as List) texts[(f as Map<String, dynamic>)['text'] as int]],
+        ),
+      );
+    }
+    app.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+  return LicenceSet(product: core.product, core: core.core, app: app);
 }
 
 /// About: what this is, which version, who made it, under which terms, and

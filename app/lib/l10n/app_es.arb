@@ -474,5 +474,16 @@
   "notifyAskTitle": "Una notificación mientras la VPN está activa",
   "notifyAskBody": "Mientras Nearspan protege la conexión, Android muestra su notificación: indica que la VPN está activa y abre la aplicación. Sin el permiso todo funciona igual, solo que sin notificación. Nearspan lo pregunta una sola vez.",
   "notifyAskContinue": "Continuar",
-  "notifyAskSkip": "Sin notificación"
+  "notifyAskSkip": "Sin notificación",
+  "clipboardOfferTitle": "¿Añadir desde el portapapeles?",
+  "clipboardOfferRoutes": "El portapapeles contiene un enlace al servidor {host}.",
+  "clipboardOfferSubscription": "El portapapeles contiene una suscripción de {host}.",
+  "clipboardOfferEnroll": "El portapapeles contiene un enlace para conectarse al relé {host}.",
+  "clipboardOfferDismiss": "Ahora no",
+  "clipboardOfferOpen": "Abrir",
+  "scanQr": "Escanear un código QR",
+  "scanQrHint": "Apunte la cámara al código QR",
+  "scanQrDenied": "Nearspan necesita la cámara para leer el código. Permítala en los ajustes del sistema.",
+  "scanNotALink": "Este código no contiene un enlace de servidor, una suscripción ni un enlace de relé.",
+  "scanAlreadyAdded": "Esto ya está añadido."
 }

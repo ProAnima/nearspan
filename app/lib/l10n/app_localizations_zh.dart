@@ -1605,4 +1605,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notifyAskSkip => '不要通知';
+
+  @override
+  String get clipboardOfferTitle => '从剪贴板添加？';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return '剪贴板中有服务器 $host 的链接。';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return '剪贴板中有来自 $host 的订阅。';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return '剪贴板中有连接中继 $host 的链接。';
+  }
+
+  @override
+  String get clipboardOfferDismiss => '暂不';
+
+  @override
+  String get clipboardOfferOpen => '打开';
+
+  @override
+  String get scanQr => '扫描二维码';
+
+  @override
+  String get scanQrHint => '将相机对准二维码';
+
+  @override
+  String get scanQrDenied => 'Nearspan 需要相机来读取二维码。请在系统设置中允许。';
+
+  @override
+  String get scanNotALink => '此二维码中没有服务器链接、订阅或中继链接。';
+
+  @override
+  String get scanAlreadyAdded => '已经添加过了。';
 }

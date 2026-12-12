@@ -1,0 +1,216 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nearspan/core/app_state.dart';
+import 'package:nearspan/core/autostart.dart';
+import 'package:nearspan/core/core_client.dart';
+import 'package:nearspan/core/link_offer.dart';
+import 'package:nearspan/core/models.dart';
+import 'package:nearspan/ui/qr_scan.dart';
+
+import 'fixtures.dart';
+import 'screens_test.dart' show FakeCore, pumpApp, settle, afterAction;
+
+const _vless =
+    'vless://11111111-1111-4111-8111-111111111111@203.0.113.5:443?security=reality&sni=ya.ru&pbk=k&sid=ab#Mine';
+
+/// A core that says what a text is from [kinds] and records what it was
+/// asked and what was added.
+class _OfferCore extends FakeCore {
+  final kinds = <String, ({String kind, bool known})>{};
+  final asked = <String>[];
+  final added = <String>[];
+
+  @override
+  Future<({String kind, bool known})> inputKind(String input) async {
+    asked.add(input);
+    return kinds[input] ?? (kind: '', known: false);
+  }
+
+  @override
+  Future<AddReport> addRoutesReport(String input) async {
+    added.add(input);
+    return (added: 1, services: 0, serviceIds: const <String>[]);
+  }
+}
+
+AppState _state(_OfferCore core, {bool enrolled = true, ClipboardOffers? offers}) {
+  final s = AppState(core, autostart: const NoAutostart(), windowsAccount: r'PC\me', offers: offers);
+  s.status = CoreStatus.fromJson(statusJson(enrolled: enrolled));
+  s.settings = LocalSettings.fromJson(settingsJson());
+  s.settingsLoaded = true;
+  s.enrollment = enrolled
+      ? EnrollmentInfo.fromJson({'panel_base': 'https://relay.example.com', 'device_id': 'dev_1'})
+      : const EnrollmentInfo.none();
+  return s;
+}
+
+void main() {
+  group('what looks like a link', () {
+    test('only links of schemes the core reads, never other text', () {
+      expect(looksLikeLinks(_vless), isTrue);
+      expect(looksLikeLinks('  $_vless\n\ntrojan://p@example.com:443#B\n'), isTrue);
+      expect(looksLikeLinks('https://sub.example.net/s/abc'), isTrue);
+      expect(looksLikeLinks('socks5://user:pass@203.0.113.9:1080'), isTrue);
+      for (final text in [
+        '',
+        'hello',
+        'my password 123',
+        '203.0.113.5:443',
+        'host:port:login:password',
+        'mailto:someone@example.com',
+        'file:///etc/passwd',
+        'javascript://alert(1)',
+        'https://a.example.com\nhttps://b.example.com',
+        'vless://x\nhello',
+        'vless://${'a' * maxOfferLength}',
+      ]) {
+        expect(looksLikeLinks(text), isFalse, reason: text.length > 60 ? text.substring(0, 60) : text);
+      }
+    });
+
+    test("a relay's link names its server and key", () {
+      final link = enrollOffer('nearspan://enroll?server=relay.example.com&code=ABCD-EFGH&via=203.0.113.7:443');
+      expect(link?.server, 'https://relay.example.com');
+      expect(link?.code, 'ABCD-EFGH');
+      expect(link?.via, ['203.0.113.7:443']);
+      expect(enrollOffer('https://relay.example.com/?code=ABCD-EFGH')?.code, 'ABCD-EFGH');
+      expect(enrollOffer('https://sub.example.net/s/abc'), isNull);
+      expect(enrollOffer('nearspan://other?code=X'), isNull);
+      expect(enrollOffer('ABCD-EFGH'), isNull);
+    });
+
+    test('only the host is shown, never the secret', () {
+      expect(offerHost(_vless), '203.0.113.5');
+      expect(offerHost('https://sub.example.net/s/abc'), 'sub.example.net');
+      expect(offerHost('vmess://eyJhZGQiOiIxLjIuMy40In0='), 'vmess');
+    });
+  });
+
+  group('the clipboard', () {
+    test('a new link is offered once, and nothing is added without a tap', () async {
+      final core = _OfferCore()..kinds[_vless] = (kind: 'routes', known: false);
+      final s = _state(core);
+      await s.offerFromClipboard(_vless);
+      expect(s.clipboardOffer?.kind, OfferKind.routes);
+      expect(s.clipboardOffer?.host, '203.0.113.5');
+      expect(core.added, isEmpty);
+
+      s.dismissClipboardOffer();
+      await s.offerFromClipboard('  $_vless  ');
+      expect(s.clipboardOffer, isNull, reason: 'the same text is not offered twice');
+      expect(core.asked, hasLength(1));
+    });
+
+    test('what is stored already, and text that is no link, are not offered', () async {
+      final core = _OfferCore()..kinds[_vless] = (kind: 'routes', known: true);
+      final s = _state(core);
+      await s.offerFromClipboard(_vless);
+      await s.offerFromClipboard('my bank password');
+      await s.offerFromClipboard('203.0.113.5:8080');
+      expect(s.clipboardOffer, isNull);
+      // The password and the address never reached the core.
+      expect(core.asked, [_vless]);
+    });
+
+    test('Add adds the offered routes', () async {
+      const sub = 'https://new.example.org/sub';
+      final core = _OfferCore()..kinds[sub] = (kind: 'subscription', known: false);
+      final s = _state(core);
+      await s.offerFromClipboard(sub);
+      expect(s.clipboardOffer?.kind, OfferKind.subscription);
+      final n = await s.acceptClipboardOffer();
+      expect(n, 1);
+      expect(core.added, [sub]);
+      expect(s.clipboardOffer, isNull);
+    });
+
+    test("a relay's link is offered only to a device that is not connected to one", () async {
+      const link = 'nearspan://enroll?server=relay.example.com&code=ABCD-EFGH';
+      final enrolled = _state(_OfferCore());
+      await enrolled.offerFromClipboard(link);
+      expect(enrolled.clipboardOffer, isNull);
+
+      final fresh = _state(_OfferCore(), enrolled: false);
+      await fresh.offerFromClipboard(link);
+      expect(fresh.clipboardOffer?.kind, OfferKind.enroll);
+      expect(fresh.clipboardOffer?.enroll?.code, 'ABCD-EFGH');
+      // Not added here: the connect step opens and the person presses Connect.
+      expect(await fresh.acceptClipboardOffer(), isNull);
+    });
+
+    test('offered texts are remembered across starts, by hash only', () async {
+      final dir = await Directory.systemTemp.createTemp('pa-offers');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/clipboard.json');
+      final core = _OfferCore()..kinds[_vless] = (kind: 'routes', known: false);
+      await _state(core, offers: ClipboardOffers(file)).offerFromClipboard(_vless);
+      final saved = await file.readAsString();
+      expect(saved, isNot(contains('vless')));
+      expect(saved, isNot(contains('203.0.113.5')));
+
+      final again = _state(core, offers: ClipboardOffers(file));
+      await again.offerFromClipboard(_vless);
+      expect(again.clipboardOffer, isNull);
+    });
+  });
+
+  group('screens', () {
+    testWidgets('home offers a link from the clipboard and adds it on a tap', (tester) async {
+      final core = _OfferCore();
+      final s = _state(core);
+      s.clipboardOffer = (kind: OfferKind.routes, text: _vless, host: '203.0.113.5', enroll: null);
+      await pumpApp(tester, s, 'en', const Size(1264, 900));
+      expect(find.text('Add from the clipboard?'), findsOneWidget);
+      expect(find.textContaining('203.0.113.5'), findsOneWidget);
+      expect(find.textContaining('11111111'), findsNothing, reason: 'the secret is never shown');
+      await tester.tap(find.byKey(const Key('clipboard-offer-add')));
+      await afterAction(tester);
+      expect(core.added, [_vless]);
+      expect(find.byKey(const Key('clipboard-offer')), findsNothing);
+    });
+
+    testWidgets('a scanned code is added where own routes are added', (tester) async {
+      debugCanScanQr = true;
+      debugScanQr = () async => _vless;
+      addTearDown(() {
+        debugCanScanQr = null;
+        debugScanQr = null;
+      });
+      final core = _OfferCore()..kinds[_vless] = (kind: 'routes', known: false);
+      final s = _state(core);
+      await pumpApp(tester, s, 'en', const Size(1264, 900));
+      await tester.tap(find.byIcon(Icons.tune_rounded).first);
+      await settle(tester);
+      final scan = find.byKey(const Key('scan-qr'));
+      await tester.dragUntilVisible(scan, find.byType(ListView).last, const Offset(0, -300));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(scan);
+      await afterAction(tester);
+      expect(core.added, [_vless]);
+    });
+
+    testWidgets('a scanned code that is no link is said, not sent', (tester) async {
+      debugCanScanQr = true;
+      debugScanQr = () async => 'WIFI:S:Home;T:WPA;P:secret;;';
+      addTearDown(() {
+        debugCanScanQr = null;
+        debugScanQr = null;
+      });
+      final core = _OfferCore();
+      final s = _state(core);
+      await pumpApp(tester, s, 'en', const Size(1264, 900));
+      await tester.tap(find.byIcon(Icons.tune_rounded).first);
+      await settle(tester);
+      final scan = find.byKey(const Key('scan-qr'));
+      await tester.dragUntilVisible(scan, find.byType(ListView).last, const Offset(0, -300));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(scan);
+      await afterAction(tester);
+      expect(core.asked, isEmpty);
+      expect(core.added, isEmpty);
+      expect(find.textContaining('This code holds no server link'), findsOneWidget);
+    });
+  });
+}

@@ -1694,4 +1694,45 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'Без уведомления';
+
+  @override
+  String get clipboardOfferTitle => 'Добавить из буфера обмена?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'В буфере обмена ссылка на сервер $host.';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'В буфере обмена подписка $host.';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'В буфере обмена ссылка для подключения к релею $host.';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'Не сейчас';
+
+  @override
+  String get clipboardOfferOpen => 'Открыть';
+
+  @override
+  String get scanQr => 'Сканировать QR-код';
+
+  @override
+  String get scanQrHint => 'Наведите камеру на QR-код';
+
+  @override
+  String get scanQrDenied =>
+      'Чтобы прочитать код, Nearspan нужна камера. Разрешите её в настройках системы.';
+
+  @override
+  String get scanNotALink =>
+      'В этом коде нет ссылки на сервер, подписки или ссылки на релей.';
+
+  @override
+  String get scanAlreadyAdded => 'Это уже добавлено.';
 }

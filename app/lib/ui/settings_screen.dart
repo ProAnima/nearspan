@@ -15,6 +15,7 @@ import 'about.dart';
 import 'appearance.dart';
 import 'common.dart';
 import 'proxy_form.dart';
+import 'qr_scan.dart';
 import 'share_dialog.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -103,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Pa.gap),
-        _CustomRoutesCard(state: state),
+        _CustomRoutesCard(state: state, locale: locale),
         const SizedBox(height: Pa.gap),
         _EnrollmentCard(state: state, locale: locale),
         const SizedBox(height: Pa.gap),
@@ -290,8 +291,9 @@ class _SwitchRow extends StatelessWidget {
 /// The user's own routes and subscriptions: tried after ours, for example
 /// when only whitelisted servers get through.
 class _CustomRoutesCard extends StatefulWidget {
-  const _CustomRoutesCard({required this.state});
+  const _CustomRoutesCard({required this.state, required this.locale});
   final AppState state;
+  final LocaleController locale;
 
   @override
   State<_CustomRoutesCard> createState() => _CustomRoutesCardState();
@@ -314,6 +316,28 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   void dispose() {
     _ctrl.dispose();
     super.dispose();
+  }
+
+  /// A scanned QR code: routes and a subscription are added as if pasted,
+  /// a relay's link opens the connect step.
+  Future<void> _scanned(String text) async {
+    final message = await handleScanned(
+      context,
+      widget.state,
+      widget.locale,
+      text,
+      add: (text) async {
+        _ctrl.text = text;
+        await _add();
+      },
+    );
+    if (message == null || !mounted) return;
+    setState(() {
+      _failed = false;
+      _nothingDone = true;
+      _forServices = const [];
+      _message = message;
+    });
   }
 
   Future<void> _add() async {
@@ -418,10 +442,17 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: state.busy ? null : _addProxy,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(l.proxyAdd),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: state.busy ? null : _addProxy,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l.proxyAdd),
+                ),
+                if (canScanQr) ScanQrButton(enabled: !state.busy, onScanned: _scanned),
+              ],
             ),
           ),
           if (_message != null) ...[
