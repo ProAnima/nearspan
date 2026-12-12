@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/panel"
 )
 
 // blockerSpy records what the service asks of the kill switch.
@@ -147,6 +150,97 @@ func TestKillSwitchErrorIsReportedAndRetried(t *testing.T) {
 	spy.fail.Store(false)
 	spy.waitLast(t, "true "+configgen.TunName(0))
 	waitStatus(t, r.svc, "error cleared", func(st Status) bool { return st.KillSwitchError == "" })
+}
+
+// A core that stops with the VPN on (a crash, the installer stopping the
+// service for an update) comes back connected, with the internet closed
+// again at once, also with auto-connect off; one stopped with the VPN off
+// stays off.
+func TestTheVPNComesBackAfterTheCoreRestarts(t *testing.T) {
+	spy := &blockerSpy{}
+	r := newLiveRigWith(t, nil, func(o *Options) { o.KillSwitch = spy.apply })
+	manual := r.svc.Settings()
+	manual.AutoConnect = false
+	if err := r.svc.UpdateSettings(context.Background(), manual); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := r.svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, r.svc, "VPN up", func(st Status) bool { return st.Connected })
+	_ = r.svc.Shutdown() // the process ends; Windows drops the WFP filters with it
+
+	restart := func() *Service {
+		t.Helper()
+		next, err := New(r.svc.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = next.Shutdown() })
+		go next.RunSupervisor(ctx)
+		return next
+	}
+	again := restart()
+	waitStatus(t, again, "reconnected after the restart", func(st Status) bool { return st.Connected && st.Wanted })
+	_, slot := again.running()
+	spy.waitLast(t, "true "+configgen.TunName(slot))
+
+	// Turned off by the user: the next start leaves it off.
+	if err := again.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	_ = again.Shutdown()
+	third := restart()
+	time.Sleep(500 * time.Millisecond)
+	if st := third.Status(); st.Wanted || st.Connected {
+		t.Fatalf("off before the restart, off after it: %+v", st)
+	}
+}
+
+// A relay that revokes this device takes its routes away, but not the
+// user's choice: with the kill switch on and nothing else to go through, the
+// internet stays held (a 401 may also be the panel's fault) until the user
+// turns the VPN off.
+func TestRevokedRelayKeepsTheInternetHeld(t *testing.T) {
+	spy := &blockerSpy{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	r := newLiveRigWith(t, nil, func(o *Options) {
+		o.KillSwitch = spy.apply
+		o.Panel = func(string, panel.Endpoints) (*panel.Client, error) {
+			return &panel.Client{Bases: []string{srv.URL}, HTTP: srv.Client()}, nil
+		}
+	})
+	r.svc.enroll.mu.Lock()
+	r.svc.enroll.device = &deviceState{PanelBase: srv.URL, ID: "dev_0000000000000001", Name: "pc", Token: "t"}
+	r.svc.enroll.mu.Unlock()
+	ctx := context.Background()
+	if err := r.svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, r.svc, "VPN up", func(st Status) bool { return st.Connected })
+
+	if _, err := r.svc.RefreshConfig(ctx); !errors.Is(err, panel.ErrRevoked) {
+		t.Fatalf("the panel revoked the device: %v", err)
+	}
+	waitStatus(t, r.svc, "held", func(st Status) bool {
+		return !st.Connected && st.Wanted && st.Blocking && !st.CanConnect
+	})
+	if spy.last() != "true " {
+		t.Fatalf("the tunnel is gone and everything else is blocked: %v", spy.calls)
+	}
+
+	// Disconnect is the user's choice: the internet opens.
+	if err := r.svc.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if st := r.svc.Status(); st.Wanted || st.Blocking || spy.last() != "false " {
+		t.Fatalf("after Disconnect nothing is held: %+v %v", st, spy.calls)
+	}
 }
 
 func TestTunBusyOnlyOnWindows(t *testing.T) {

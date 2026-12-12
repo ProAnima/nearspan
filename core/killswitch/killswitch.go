@@ -33,6 +33,14 @@ func Permitted() []netip.Prefix {
 	return out
 }
 
+// PermittedDNS are the only DNS servers (port 53) reachable outside the VPN
+// adapter while the blocker is on: the private network's own resolver
+// (MagicDNS), so device names keep working with the VPN down. Any other DNS,
+// the router's included, would carry every name looked up to the ISP.
+func PermittedDNS() []netip.Addr {
+	return []netip.Addr{netip.MustParseAddr("100.100.100.100"), netip.MustParseAddr("fd7a:115c:a1e0::53")}
+}
+
 // ForPlatform returns the platform's blocker, or nil where there is none
 // (Android: the system's "Block connections without VPN" does this).
 func ForPlatform(p configgen.Platform) Func {
