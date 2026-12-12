@@ -1714,6 +1714,48 @@ abstract class AppLocalizations {
   /// **'Скопировано'**
   String get copied;
 
+  /// No description provided for @agentsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'ИИ-агенты'**
+  String get agentsTitle;
+
+  /// No description provided for @agentsBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Claude Desktop, Claude Code и другие MCP-клиенты могут смотреть на VPN этого компьютера: состояние, маршруты, журнал соединений, устройства и исключения. Включить или выключить VPN и увидеть секреты маршрутов они не могут.'**
+  String get agentsBody;
+
+  /// No description provided for @agentsAllowChanges.
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешить агентам менять настройки'**
+  String get agentsAllowChanges;
+
+  /// No description provided for @agentsAllowChangesBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закреплять маршрут, добавлять и убирать исключения, включать и выключать наборы правил. Выключено: агенты только смотрят.'**
+  String get agentsAllowChangesBody;
+
+  /// No description provided for @agentsDesktopHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Claude Desktop: Settings → Developer → Edit Config, вставьте это и перезапустите Claude Desktop.'**
+  String get agentsDesktopHint;
+
+  /// No description provided for @agentsCodeHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Claude Code: выполните это в PowerShell.'**
+  String get agentsCodeHint;
+
+  /// No description provided for @agentsCopy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать'**
+  String get agentsCopy;
+
   /// No description provided for @stateBlockingSub.
   ///
   /// In ru, this message translates to:

@@ -944,6 +944,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get copied => 'コピーしました';
 
   @override
+  String get agentsTitle => 'AI エージェント';
+
+  @override
+  String get agentsBody =>
+      'Claude Desktop、Claude Code などの MCP クライアントは、このコンピューターの VPN の状態、ルート、接続ログ、デバイス、例外を見ることができます。VPN をオン・オフしたり、ルートの秘密情報を見たりすることはできません。';
+
+  @override
+  String get agentsAllowChanges => 'エージェントに設定の変更を許可';
+
+  @override
+  String get agentsAllowChangesBody =>
+      'ルートの固定、例外の追加と削除、ルール セットのオン・オフ。オフのときは、エージェントは見るだけです。';
+
+  @override
+  String get agentsDesktopHint =>
+      'Claude Desktop：Settings → Developer → Edit Config に以下を追加し、Claude Desktop を再起動します。';
+
+  @override
+  String get agentsCodeHint => 'Claude Code：PowerShell で次を実行します。';
+
+  @override
+  String get agentsCopy => 'コピー';
+
+  @override
   String stateBlockingSub(int seconds) {
     return 'VPN が戻るまでインターネットを遮断中 · $seconds 秒後に再試行';
   }
