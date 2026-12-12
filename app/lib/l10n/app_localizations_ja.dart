@@ -1675,4 +1675,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get scanAlreadyAdded => 'これは追加済みです。';
+
+  @override
+  String get speedTest => '経路の速度をテスト';
+
+  @override
+  String get speedSortBySpeed => '速い順';
+
+  @override
+  String get speedSortByOrder => '優先順';
+
+  @override
+  String speedUseFastest(String route) {
+    return '最速を使う：$route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route を固定しました';
+  }
+
+  @override
+  String get speedNoAnswer => '応答なし';
+
+  @override
+  String get speedNeedsVpn => 'VPN オンで測定';
+
+  @override
+  String speedFailed(String error) {
+    return '経路をテストできませんでした：$error';
+  }
 }

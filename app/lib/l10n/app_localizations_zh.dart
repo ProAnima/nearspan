@@ -1644,4 +1644,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scanAlreadyAdded => '已经添加过了。';
+
+  @override
+  String get speedTest => '测试线路速度';
+
+  @override
+  String get speedSortBySpeed => '最快的在前';
+
+  @override
+  String get speedSortByOrder => '按优先级';
+
+  @override
+  String speedUseFastest(String route) {
+    return '使用最快的：$route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '已固定 $route';
+  }
+
+  @override
+  String get speedNoAnswer => '无响应';
+
+  @override
+  String get speedNeedsVpn => '需开启 VPN 后测量';
+
+  @override
+  String speedFailed(String error) {
+    return '无法测试线路：$error';
+  }
 }

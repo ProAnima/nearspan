@@ -485,5 +485,13 @@
   "scanQrHint": "Apunte la cámara al código QR",
   "scanQrDenied": "Nearspan necesita la cámara para leer el código. Permítala en los ajustes del sistema.",
   "scanNotALink": "Este código no contiene un enlace de servidor, una suscripción ni un enlace de relé.",
-  "scanAlreadyAdded": "Esto ya está añadido."
+  "scanAlreadyAdded": "Esto ya está añadido.",
+  "speedTest": "Probar la velocidad de las rutas",
+  "speedSortBySpeed": "Las más rápidas primero",
+  "speedSortByOrder": "Por prioridad",
+  "speedUseFastest": "Usar la más rápida: {route}",
+  "speedPinned": "{route} queda fijada",
+  "speedNoAnswer": "sin respuesta",
+  "speedNeedsVpn": "se mide con la VPN activada",
+  "speedFailed": "No se pudieron probar las rutas: {error}"
 }

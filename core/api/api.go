@@ -29,6 +29,8 @@
 //	                              "password", "name", "services"}}: a proxy by its fields
 //	POST   /v1/routes/known       {"input": "..."}: {"kind": "routes|subscription|", "known": true}, what
 //	                              the text holds and whether it is all stored; nothing is added or kept
+//	POST   /v1/routes/speedtest   {"results": [{"id", "latency_ms", "error", "method": "vpn|request|tcp"}]}:
+//	                              every route of the ladder measured, also with the VPN off; nothing changes
 //	PUT    /v1/routes/custom/{id}        {"services": true, "direct": false}: what the route is for
 //	PUT    /v1/routes/custom/{id}/proxy  the same "proxy" fields: edit a proxy (an empty password keeps it)
 //	DELETE /v1/routes/custom/{id}
@@ -102,6 +104,7 @@ type Core interface {
 	IssueCode(ctx context.Context) (*panel.Code, error)
 	AddRoutesReport(ctx context.Context, input string) (service.AddReport, error)
 	InputKind(input string) (kind string, known bool)
+	SpeedTest(ctx context.Context) ([]service.RouteSpeed, error)
 	AddProxy(ctx context.Context, in service.ProxyInput) (service.AddReport, error)
 	EditProxy(ctx context.Context, id string, in service.ProxyInput) error
 	SetRouteUse(ctx context.Context, id string, services, direct bool) error
@@ -439,6 +442,20 @@ func Handler(core Core, token string) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"added": report.Added, "services": report.Services, "service_ids": ids, "status": core.Status(),
 		})
+	})
+	mux.HandleFunc("POST /v1/routes/speedtest", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		results, err := core.SpeedTest(ctx)
+		if errors.Is(err, service.ErrNoRoutes) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "no_routes"})
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"results": results})
 	})
 	mux.HandleFunc("POST /v1/routes/known", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {

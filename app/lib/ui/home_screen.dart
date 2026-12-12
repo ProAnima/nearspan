@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -542,11 +543,24 @@ class _RoutesCardState extends State<_RoutesCard> {
         children: [
           SectionTitle(
             l.routesTitle,
-            trailing: Text(
-              pinned ? l.routesPinnedHint : l.routesAuto,
-              style: TextStyle(color: Pa.muted, fontSize: 12),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Wraps on a narrow phone with a large font, beside the button.
+                Flexible(
+                  child: Text(
+                    pinned ? l.routesPinnedHint : l.routesAuto,
+                    style: TextStyle(color: Pa.muted, fontSize: 12),
+                  ),
+                ),
+                if ((st?.routes ?? const []).isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  _SpeedButton(state: state),
+                ],
+              ],
             ),
           ),
+          if (state.speeds.isNotEmpty || state.speedError != null) _speedBar(context, l, st),
           const SizedBox(height: 10),
           if ((st?.routes ?? const []).isEmpty)
             // No relay and no own server yet.
@@ -572,6 +586,56 @@ class _RoutesCardState extends State<_RoutesCard> {
     );
   }
 
+  /// What the last speed test came to: its failure, or the order to list
+  /// the routes in and "use the fastest" (it pins that route, as a tap on
+  /// it does).
+  Widget _speedBar(BuildContext context, AppLocalizations l, CoreStatus? st) {
+    final error = state.speedError;
+    if (error != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          l.speedFailed(errorText(l, state.speedErrorCode, error)),
+          style: TextStyle(color: Pa.critical, fontSize: 12.5),
+        ),
+      );
+    }
+    final fastest = state.fastestRoute;
+    final name = (st?.routes ?? const <RouteInfo>[]).where((r) => r.id == fastest).firstOrNull?.label ?? '';
+    final pinnedTo = st?.failover.mode == Mode.pinned ? st?.failover.active : state.settings.pinnedRoute;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 0,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton.icon(
+            key: const Key('speed-sort'),
+            onPressed: () => state.setSortBySpeed(!state.sortBySpeed),
+            icon: Icon(state.sortBySpeed ? Icons.format_list_numbered_rounded : Icons.sort_rounded, size: 17),
+            label: Text(state.sortBySpeed ? l.speedSortByOrder : l.speedSortBySpeed),
+          ),
+          if (fastest != null && fastest != pinnedTo)
+            TextButton.icon(
+              key: const Key('speed-use-fastest'),
+              onPressed: state.busy
+                  ? null
+                  : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await state.useFastest();
+                      if (state.homeError == null) {
+                        messenger.showSnackBar(SnackBar(content: Text(l.speedPinned(name))));
+                      }
+                    },
+              icon: const Icon(Icons.bolt_rounded, size: 17),
+              label: Text(l.speedUseFastest(name), overflow: TextOverflow.ellipsis),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Working routes first, in the user's priority (drag the number to move
   /// one); routes that do not answer sink below, keeping their place in the
   /// priority for when they come back.
@@ -587,6 +651,17 @@ class _RoutesCardState extends State<_RoutesCard> {
     bool down(RouteInfo r) => st?.connected == true && statuses[r.id]?.health == Health.down;
     final up = [for (final r in routes) if (!down(r)) r];
     final sunk = [for (final r in routes) if (down(r)) r];
+    // By the last speed test, fastest first, those without an answer last;
+    // the priority is not touched, and the numbers are not dragged then.
+    final bySpeed = state.sortBySpeed && state.speeds.isNotEmpty;
+    if (bySpeed) {
+      int rank(RouteInfo r) {
+        final speed = state.speeds[r.id];
+        return speed != null && speed.ok ? speed.latencyMs : 1 << 30;
+      }
+
+      mergeSort(up, compare: (a, b) => rank(a).compareTo(rank(b)));
+    }
     Widget row(RouteInfo r, {bool draggable = false}) => _RouteRow(
       index: index[r.id] ?? 0,
       label: r.label,
@@ -594,6 +669,7 @@ class _RoutesCardState extends State<_RoutesCard> {
       protocol: r.protocol,
       error: r.error,
       status: statuses[r.id],
+      speed: state.speeds[r.id],
       connected: st?.connected == true,
       reconnecting: st?.failover.mode == Mode.reconnecting,
       onPin: () => state.pin(r.id),
@@ -651,7 +727,7 @@ class _RoutesCardState extends State<_RoutesCard> {
               borderRadius: BorderRadius.circular(17),
               border: Border.all(color: candidates.isEmpty ? Colors.transparent : Pa.accent, width: 1.5),
             ),
-            child: row(r, draggable: up.length > 1),
+            child: row(r, draggable: up.length > 1 && !bySpeed),
           ),
         ),
       ],
@@ -700,6 +776,7 @@ class _RouteRow extends StatelessWidget {
     this.dragId,
     this.dragHint = '',
     required this.status,
+    this.speed,
     required this.connected,
     required this.reconnecting,
     required this.onPin,
@@ -718,6 +795,9 @@ class _RouteRow extends StatelessWidget {
   final String? dragId;
   final String dragHint;
   final RouteStatus? status;
+
+  /// What the last speed test measured for this route.
+  final RouteSpeed? speed;
   final bool connected;
   final bool reconnecting;
   final VoidCallback onPin;
@@ -740,7 +820,16 @@ class _RouteRow extends StatelessWidget {
         : s.health == Health.up
         ? (l.routeReady, Pa.text2)
         : (l.routeChecking, Pa.info);
-    final detail = connected && s != null && s.health == Health.up && s.latencyMs > 0 ? l.latencyMs(s.latencyMs) : '';
+    final measured = speed;
+    final detail = measured != null
+        ? (measured.ok
+              ? l.latencyMs(measured.latencyMs)
+              : measured.needsVpn
+              ? l.speedNeedsVpn
+              : l.speedNoAnswer)
+        : connected && s != null && s.health == Health.up && s.latencyMs > 0
+        ? l.latencyMs(s.latencyMs)
+        : '';
     final active = s?.active == true && connected;
     // Phones: the status joins the second line, so the route name keeps the
     // whole width instead of being cut to "VLESS · N…".
@@ -1070,6 +1159,27 @@ class _UpdateBanner extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Tests every route's speed (also with the VPN off); spins while it runs.
+class _SpeedButton extends StatelessWidget {
+  const _SpeedButton({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return IconButton(
+      key: const Key('speed-test'),
+      tooltip: l.speedTest,
+      onPressed: state.speedTesting ? null : state.runSpeedTest,
+      style: IconButton.styleFrom(minimumSize: const Size(30, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      padding: const EdgeInsets.all(4),
+      icon: state.speedTesting
+          ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Pa.accent))
+          : Icon(Icons.speed_rounded, size: 18, color: Pa.muted),
     );
   }
 }

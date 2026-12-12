@@ -1036,5 +1036,16 @@
   "scanQrHint": "Наведите камеру на QR-код",
   "scanQrDenied": "Чтобы прочитать код, Nearspan нужна камера. Разрешите её в настройках системы.",
   "scanNotALink": "В этом коде нет ссылки на сервер, подписки или ссылки на релей.",
-  "scanAlreadyAdded": "Это уже добавлено."
+  "scanAlreadyAdded": "Это уже добавлено.",
+  "speedTest": "Проверить скорость маршрутов",
+  "speedSortBySpeed": "Сначала быстрые",
+  "speedSortByOrder": "По приоритету",
+  "speedUseFastest": "Выбрать самый быстрый: {route}",
+  "@speedUseFastest": {"placeholders": {"route": {"type": "String"}}},
+  "speedPinned": "Закреплён маршрут {route}",
+  "@speedPinned": {"placeholders": {"route": {"type": "String"}}},
+  "speedNoAnswer": "не отвечает",
+  "speedNeedsVpn": "замеряется с включённым VPN",
+  "speedFailed": "Не удалось проверить маршруты: {error}",
+  "@speedFailed": {"placeholders": {"error": {"type": "String"}}}
 }

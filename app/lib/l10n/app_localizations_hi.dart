@@ -1729,4 +1729,34 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get scanAlreadyAdded => 'यह पहले से जोड़ा हुआ है।';
+
+  @override
+  String get speedTest => 'रूट की गति जाँचें';
+
+  @override
+  String get speedSortBySpeed => 'पहले सबसे तेज़';
+
+  @override
+  String get speedSortByOrder => 'प्राथमिकता से';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'सबसे तेज़ चुनें: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route पिन किया गया';
+  }
+
+  @override
+  String get speedNoAnswer => 'जवाब नहीं';
+
+  @override
+  String get speedNeedsVpn => 'VPN चालू होने पर मापा जाता है';
+
+  @override
+  String speedFailed(String error) {
+    return 'रूट जाँचे नहीं जा सके: $error';
+  }
 }
