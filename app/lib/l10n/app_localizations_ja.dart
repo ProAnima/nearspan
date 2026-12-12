@@ -1705,4 +1705,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String speedFailed(String error) {
     return '経路をテストできませんでした：$error';
   }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$total 中 $used 使用';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used 使用';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return '$date に期限切れ';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return '$date に期限切れになりました';
+  }
 }

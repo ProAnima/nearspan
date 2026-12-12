@@ -493,5 +493,9 @@
   "speedPinned": "{route} を固定しました",
   "speedNoAnswer": "応答なし",
   "speedNeedsVpn": "VPN オンで測定",
-  "speedFailed": "経路をテストできませんでした：{error}"
+  "speedFailed": "経路をテストできませんでした：{error}",
+  "subscriptionUsedOf": "{total} 中 {used} 使用",
+  "subscriptionUsed": "{used} 使用",
+  "subscriptionExpires": "{date} に期限切れ",
+  "subscriptionExpired": "{date} に期限切れになりました"
 }

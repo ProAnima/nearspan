@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -525,6 +526,58 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       onShare: () => showShareDialog(context, widget.state, name: host, subscription: sub.url),
       onRemove: () => widget.state.removeSubscription(sub.url),
       failed: sub.error.isNotEmpty,
+      extra: _usage(context, l, sub),
+    );
+  }
+
+  /// What the provider said of the plan: traffic used of the total with a
+  /// bar, and when it ends; in the warning colour near the end, critical
+  /// once it is over. Nothing when the provider said nothing.
+  Widget? _usage(BuildContext context, AppLocalizations l, Subscription sub) {
+    final share = sub.usedShare;
+    final expire = sub.expire;
+    if (share == null && sub.used == 0 && expire == null) return null;
+    final now = DateTime.now();
+    final color = sub.ended(now)
+        ? Pa.critical
+        : sub.nearEnd(now)
+        ? Pa.warning
+        : Pa.muted;
+    final traffic = sub.total > 0
+        ? l.subscriptionUsedOf(formatBytes(l, sub.used), formatBytes(l, sub.total))
+        : sub.used > 0
+        ? l.subscriptionUsed(formatBytes(l, sub.used))
+        : null;
+    final date = expire == null ? null : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(expire);
+    final when = date == null
+        ? null
+        : expire!.isAfter(now)
+        ? l.subscriptionExpires(date)
+        : l.subscriptionExpired(date);
+    return Padding(
+      key: ValueKey('usage-${sub.url}'),
+      padding: const EdgeInsets.only(top: 4, right: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (share != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: share,
+                minHeight: 5,
+                backgroundColor: Pa.trackOff,
+                color: color == Pa.muted ? Pa.accent : color,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+          Text(
+            [?traffic, ?when].join(' · '),
+            style: TextStyle(color: color, fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 
@@ -538,6 +591,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     VoidCallback? onEdit,
     String? badge,
     bool failed = false,
+    Widget? extra,
   }) =>
       Container(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -557,6 +611,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
                   ),
                   if (detail != null)
                     Text(detail, style: TextStyle(color: failed ? Pa.critical : Pa.muted, fontSize: 12)),
+                  ?extra,
                   if (badge != null)
                     Container(
                       margin: const EdgeInsets.only(top: 3),

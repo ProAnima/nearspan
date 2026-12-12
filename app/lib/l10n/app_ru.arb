@@ -1047,5 +1047,13 @@
   "speedNoAnswer": "не отвечает",
   "speedNeedsVpn": "замеряется с включённым VPN",
   "speedFailed": "Не удалось проверить маршруты: {error}",
-  "@speedFailed": {"placeholders": {"error": {"type": "String"}}}
+  "@speedFailed": {"placeholders": {"error": {"type": "String"}}},
+  "subscriptionUsedOf": "Израсходовано {used} из {total}",
+  "@subscriptionUsedOf": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "subscriptionUsed": "Израсходовано {used}",
+  "@subscriptionUsed": {"placeholders": {"used": {"type": "String"}}},
+  "subscriptionExpires": "действует до {date}",
+  "@subscriptionExpires": {"placeholders": {"date": {"type": "String"}}},
+  "subscriptionExpired": "закончилась {date}",
+  "@subscriptionExpired": {"placeholders": {"date": {"type": "String"}}}
 }

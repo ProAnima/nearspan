@@ -496,5 +496,9 @@
   "speedPinned": "{route} is pinned",
   "speedNoAnswer": "no answer",
   "speedNeedsVpn": "measured with the VPN on",
-  "speedFailed": "Could not test the routes: {error}"
+  "speedFailed": "Could not test the routes: {error}",
+  "subscriptionUsedOf": "{used} of {total} used",
+  "subscriptionUsed": "{used} used",
+  "subscriptionExpires": "expires on {date}",
+  "subscriptionExpired": "expired on {date}"
 }

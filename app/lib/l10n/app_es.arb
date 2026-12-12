@@ -493,5 +493,9 @@
   "speedPinned": "{route} queda fijada",
   "speedNoAnswer": "sin respuesta",
   "speedNeedsVpn": "se mide con la VPN activada",
-  "speedFailed": "No se pudieron probar las rutas: {error}"
+  "speedFailed": "No se pudieron probar las rutas: {error}",
+  "subscriptionUsedOf": "{used} de {total} usados",
+  "subscriptionUsed": "{used} usados",
+  "subscriptionExpires": "vence el {date}",
+  "subscriptionExpired": "venció el {date}"
 }

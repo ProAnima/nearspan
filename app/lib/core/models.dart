@@ -428,10 +428,35 @@ class Subscription {
   Subscription.fromJson(Map<String, dynamic> j)
     : url = _str(j['url']),
       updatedAt = _int(j['updated_at']) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_int(j['updated_at']) * 1000),
-      error = _str(j['error']);
+      error = _str(j['error']),
+      upload = _int(j['upload']),
+      download = _int(j['download']),
+      total = _int(j['total']),
+      expire = _int(j['expire']) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_int(j['expire']) * 1000);
   final String url;
   final DateTime? updatedAt;
   final String error;
+
+  /// Traffic as the provider reported it at the last update (bytes); 0 when
+  /// it did not say.
+  final int upload;
+  final int download;
+  final int total;
+
+  /// When the plan ends, if the provider said.
+  final DateTime? expire;
+
+  int get used => upload + download;
+
+  /// The share of the plan used, 0..1; null without a total.
+  double? get usedShare => total > 0 ? (used / total).clamp(0.0, 1.0) : null;
+
+  /// Near its end: nine tenths of the traffic used, or a week or less left.
+  bool nearEnd(DateTime now) =>
+      (usedShare ?? 0) >= 0.9 || (expire != null && expire!.difference(now) <= const Duration(days: 7));
+
+  /// Out of traffic or past its end.
+  bool ended(DateTime now) => (total > 0 && used >= total) || (expire != null && !expire!.isAfter(now));
 }
 
 class LocalSettings {

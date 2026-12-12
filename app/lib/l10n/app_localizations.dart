@@ -3069,6 +3069,30 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось проверить маршруты: {error}'**
   String speedFailed(String error);
+
+  /// No description provided for @subscriptionUsedOf.
+  ///
+  /// In ru, this message translates to:
+  /// **'Израсходовано {used} из {total}'**
+  String subscriptionUsedOf(String used, String total);
+
+  /// No description provided for @subscriptionUsed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Израсходовано {used}'**
+  String subscriptionUsed(String used);
+
+  /// No description provided for @subscriptionExpires.
+  ///
+  /// In ru, this message translates to:
+  /// **'действует до {date}'**
+  String subscriptionExpires(String date);
+
+  /// No description provided for @subscriptionExpired.
+  ///
+  /// In ru, this message translates to:
+  /// **'закончилась {date}'**
+  String subscriptionExpired(String date);
 }
 
 class _AppLocalizationsDelegate

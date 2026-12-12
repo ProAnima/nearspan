@@ -1759,4 +1759,24 @@ class AppLocalizationsHi extends AppLocalizations {
   String speedFailed(String error) {
     return 'रूट जाँचे नहीं जा सके: $error';
   }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$total में से $used इस्तेमाल';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used इस्तेमाल';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return '$date को समाप्त';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return '$date को समाप्त हो गई';
+  }
 }
