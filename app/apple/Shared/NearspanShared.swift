@@ -1,0 +1,98 @@
+import Foundation
+
+#if os(iOS)
+import UIKit
+#endif
+
+/// What the app and its packet tunnel share (docs/apple.md): the names of
+/// the extension and of the App Group, the folder of the core's state, and
+/// the name the device takes in the private network.
+enum NearspanShared {
+  /// The packet tunnel: an app extension on iOS, a system extension on macOS.
+  static let tunnelBundle = "net.proanima.nearspan.tunnel"
+
+  /// The local API of the core, the same port as on Windows and Android.
+  static let apiPort: UInt16 = 47321
+
+  /// The App Group, from Info.plist (NearspanAppGroup): "group.net.proanima.nearspan"
+  /// on iOS, "<team id>.net.proanima.nearspan" on macOS, where the team id
+  /// comes in front ($(TeamIdentifierPrefix), empty in an unsigned build).
+  static var appGroup: String {
+    (Bundle.main.object(forInfoDictionaryKey: "NearspanAppGroup") as? String) ?? "group.net.proanima.nearspan"
+  }
+
+  /// The core's state (settings, keys, the API token): the App Group
+  /// container, which the app and the extension both reach. Outside a
+  /// group (a build without one) the app's own Application Support.
+  static func stateDir() -> String {
+    if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
+      return group.appendingPathComponent("state", isDirectory: true).path
+    }
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? URL(fileURLWithPath: NSTemporaryDirectory())
+    return support.appendingPathComponent("Nearspan/state", isDirectory: true).path
+  }
+
+  /// "MacBook Pro of Anna" -> "macbook-pro-of-anna": a readable name in the
+  /// private network, as on Android. iOS gives apps no device name of the
+  /// person's own, so an iPhone is named by its model ("iphone15-2").
+  static func deviceName() -> String {
+    #if os(iOS)
+    var info = utsname()
+    uname(&info)
+    let machine = withUnsafeBytes(of: &info.machine) { raw in
+      String(decoding: raw.prefix(while: { $0 != 0 }), as: UTF8.self)
+    }
+    let full = machine.isEmpty ? UIDevice.current.model : machine
+    return slug(full, fallback: "iphone")
+    #else
+    return slug(Host.current().localizedName ?? "", fallback: "mac")
+    #endif
+  }
+
+  static func slug(_ name: String, fallback: String) -> String {
+    let lower = name.lowercased()
+    var out = ""
+    var dash = false
+    for scalar in lower.unicodeScalars {
+      let ok = (scalar >= "a" && scalar <= "z") || (scalar >= "0" && scalar <= "9")
+      if ok {
+        out.unicodeScalars.append(scalar)
+        dash = false
+      } else if !dash && !out.isEmpty {
+        out.append("-")
+        dash = true
+      }
+    }
+    while out.hasSuffix("-") { out.removeLast() }
+    out = String(out.prefix(40))
+    while out.hasSuffix("-") { out.removeLast() }
+    return out.isEmpty ? fallback : out
+  }
+
+  /// Whether something answers on the API's port (the core in the app or
+  /// in the extension).
+  static func apiAnswers() -> Bool {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    if fd < 0 { return false }
+    defer { close(fd) }
+    var addr = sockaddr_in()
+    addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    addr.sin_family = sa_family_t(AF_INET)
+    addr.sin_port = apiPort.bigEndian
+    addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+    let result = withUnsafePointer(to: &addr) { pointer in
+      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+        connect(fd, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+      }
+    }
+    return result == 0
+  }
+}
+
+/// An error with a message the app shows or logs.
+struct NearspanError: LocalizedError {
+  let message: String
+  init(_ message: String) { self.message = message }
+  var errorDescription: String? { message }
+}

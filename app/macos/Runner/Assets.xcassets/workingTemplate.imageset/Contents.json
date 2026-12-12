@@ -1,0 +1,21 @@
+{
+  "images": [
+    {
+      "filename": "workingTemplate.png",
+      "idiom": "mac",
+      "scale": "1x"
+    },
+    {
+      "filename": "workingTemplate@2x.png",
+      "idiom": "mac",
+      "scale": "2x"
+    }
+  ],
+  "info": {
+    "author": "make_assets.py",
+    "version": 1
+  },
+  "properties": {
+    "template-rendering-intent": "template"
+  }
+}

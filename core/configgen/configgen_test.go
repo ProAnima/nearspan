@@ -276,7 +276,7 @@ func TestBuildRejectsBadInput(t *testing.T) {
 	if _, err := Build(in); err == nil {
 		t.Fatal("invalid local rule must fail")
 	}
-	in = input(t, "ios")
+	in = input(t, "plan9")
 	if _, err := Build(in); err == nil {
 		t.Fatal("unsupported platform must fail")
 	}

@@ -133,8 +133,9 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 | --- | --- | --- |
 | Windows 10 and 11 (x64) | available | `Nearspan-Setup-<version>.exe` |
 | Android 7.0 and later | available | `Nearspan-<version>.apk` |
+| macOS 12 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
+| iOS 15 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
 | Linux | planned | |
-| iOS | planned | |
 
 <p align="center">
   <img src="docs/images/android.png" alt="The Nearspan home screen on Android" width="320">
@@ -163,6 +164,8 @@ You need Go (the version in `core/go.mod`) and Flutter (stable, the version in `
 .\packaging\windows\build.ps1   # the core, the app and build\Nearspan-Setup-<version>.exe
 .\packaging\android\build.ps1   # the core as an AAR with gomobile, and build\Nearspan-<version>.apk
 ```
+
+iOS and macOS build on a Mac: [docs/apple.md](docs/apple.md#building).
 
 <details>
 <summary>The Windows installer, versions and third-party licences</summary>

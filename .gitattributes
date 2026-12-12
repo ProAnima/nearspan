@@ -28,6 +28,16 @@ go.sum text eol=lf
 *.dart text eol=lf
 *.arb text eol=lf
 *.ps1 text eol=crlf
+# Apple projects and sources are read on macOS.
+*.swift text eol=lf
+*.pbxproj text eol=lf
+*.plist text eol=lf
+*.entitlements text eol=lf
+*.xcconfig text eol=lf
+*.xcscheme text eol=lf
+*.xcworkspacedata text eol=lf
+*.storyboard text eol=lf
+*.xib text eol=lf
 # Vendored upstream code: keep bytes exactly as published.
 core/third_party/tailscale/** -text
 core/third_party/amneziawg-go/** -text

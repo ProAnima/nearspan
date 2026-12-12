@@ -20,7 +20,7 @@ import (
 // platformWrapper adapts Platform to sing-box, like libbox does for the
 // official client, with only what Nearspan needs: the VPN interface,
 // socket protection, the default-network monitor, interfaces and app
-// owners for package rules.
+// owners for package rules (the last two on Android only).
 type platformWrapper struct {
 	p              Platform
 	networkManager adapter.NetworkManager
@@ -90,9 +90,12 @@ func (w *platformWrapper) OpenInterface(options *tun.Options, _ option.TunPlatfo
 	if options.InterfaceMonitor != nil {
 		options.InterfaceMonitor.RegisterMyInterface(name)
 	}
-	// The app detaches the descriptor and hands it over: the core owns it,
-	// and closing the engine closes the VPN interface.
-	options.FileDescriptor = int(fd)
+	// Android: the core owns the descriptor; Apple: a copy (ownTunnel).
+	own, err := ownTunnel(fd)
+	if err != nil {
+		return nil, err
+	}
+	options.FileDescriptor = own
 	addrs := make([]netip.Addr, 0, len(options.Inet4Address)+len(options.Inet6Address))
 	for _, p := range append(append([]netip.Prefix{}, options.Inet4Address...), options.Inet6Address...) {
 		addrs = append(addrs, p.Addr())
@@ -117,7 +120,7 @@ func (w *platformWrapper) CreateDefaultInterfaceMonitor(l logger.Logger) tun.Def
 	return &defaultMonitor{w: w, logger: l}
 }
 
-func (w *platformWrapper) UsePlatformNetworkInterfaces() bool { return true }
+func (w *platformWrapper) UsePlatformNetworkInterfaces() bool { return platformInterfaces }
 
 // jsonInterface is one entry of Platform.InterfacesJSON.
 type jsonInterface struct {
@@ -222,7 +225,7 @@ func linkFlags(raw uint32) net.Flags {
 	return f
 }
 
-func (w *platformWrapper) UnderNetworkExtension() bool              { return false }
+func (w *platformWrapper) UnderNetworkExtension() bool              { return networkExtension.Load() }
 func (w *platformWrapper) NetworkExtensionIncludeAllNetworks() bool { return false }
 func (w *platformWrapper) ClearDNSCache()                           {}
 func (w *platformWrapper) RequestPermissionForWIFIState() error     { return nil }
@@ -231,7 +234,7 @@ func (w *platformWrapper) ReadWIFIState(context.Context) adapter.WIFIState {
 	return adapter.WIFIState{}
 }
 
-func (w *platformWrapper) UsePlatformConnectionOwnerFinder() bool { return true }
+func (w *platformWrapper) UsePlatformConnectionOwnerFinder() bool { return platformOwners }
 
 func (w *platformWrapper) FindConnectionOwner(r *adapter.FindConnectionOwnerRequest) (*adapter.ConnectionOwner, error) {
 	pkg, err := w.p.FindOwnerPackage(r.IpProtocol, r.SourceAddress, r.SourcePort, r.DestinationAddress, r.DestinationPort)
