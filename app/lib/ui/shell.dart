@@ -78,7 +78,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (!state.settingsLoaded || state.status == null) return;
     try {
       int? stamp;
-      if (Platform.isAndroid) {
+      // Android reports every read, iOS 16+ asks "Allow Paste?": the
+      // clipboard is read only when its change count moved.
+      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
         stamp = await AndroidBridge.clipStamp();
         if (stamp == null || stamp == _clipStamp) return;
       }

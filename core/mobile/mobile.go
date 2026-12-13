@@ -1,7 +1,11 @@
 // Package mobile is nearspan-core for Android, bound with gomobile into an
-// AAR. The app's VpnService implements Platform; Start runs the same core as
-// on Windows (package daemon), so the Flutter UI talks to the same local API
-// on 127.0.0.1.
+// AAR, and for iOS and macOS, bound into an xcframework. The app's
+// VpnService (Android) or the Network Extension's packet tunnel provider
+// (Apple) implements Platform; Start runs the same core as on Windows
+// (package daemon), so the Flutter UI talks to the same local API on
+// 127.0.0.1. On iOS the app runs the core itself while the tunnel is off
+// and hands it to the extension for the tunnel; on macOS it runs only in
+// the system extension (docs/apple.md).
 //
 // Only gomobile-friendly types cross the boundary: strings, ints, bools and
 // interfaces with such methods.
@@ -13,7 +17,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
+	"sync/atomic"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing/service"
@@ -23,7 +29,9 @@ import (
 	coresvc "github.com/ProAnima/nearspan/core/service"
 )
 
-// Platform is implemented by the Android VpnService.
+// Platform is implemented by the Android VpnService and by the Apple
+// packet tunnel provider (and, on iOS, by the app while the tunnel is off:
+// it has no interface to give, a connect first hands the core over).
 type Platform interface {
 	// OpenTun builds the VPN interface (VpnService.Builder) from options
 	// and returns its file descriptor; the core takes ownership.
@@ -76,7 +84,32 @@ var (
 	stop    context.CancelFunc
 	stopped chan struct{}
 	core    *coresvc.Service
+	// logFile is core.log, opened by the first Start (the extension tries
+	// again and again while the app still holds the port).
+	logFile *os.File
+
+	// networkExtension: this process is a Network Extension (Apple).
+	networkExtension atomic.Bool
 )
+
+// SetNetworkExtension says that this process is Apple's packet tunnel
+// provider; call it before Start there. sing-box then sizes its tunnel for
+// a Network Extension, and on iOS, where the system kills an extension
+// that grows past about 50 MB, the Go runtime collects garbage early and
+// keeps under a soft limit of its own, and the core leaves out what a
+// tunnel does not need (daemon.Options.Small; docs/apple.md). Not by GOOS:
+// gomobile builds the macOS library for GOOS ios too, with the tag macos.
+func SetNetworkExtension(on bool) {
+	networkExtension.Store(on)
+	if on && platformKind == configgen.IOS {
+		debug.SetGCPercent(50)
+		debug.SetMemoryLimit(iosMemoryLimit)
+	}
+}
+
+// iosMemoryLimit is the Go runtime's soft limit in the iOS packet tunnel:
+// under the system's 50 MB, with room for what is not Go's heap.
+const iosMemoryLimit = 36 << 20
 
 // Start runs the core with its state in stateDir and returns once the local
 // API accepts connections. deviceName names the phone at enrollment
@@ -96,8 +129,11 @@ func Start(stateDir, deviceName string, platform Platform) error {
 	}
 	// Anything still relative resolves into the app's files, not "/".
 	_ = os.Chdir(stateDir)
-	if f, err := os.OpenFile(filepath.Join(stateDir, "core.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-		log.SetOutput(f)
+	if logFile == nil {
+		if f, err := os.OpenFile(filepath.Join(stateDir, "core.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+			logFile = f
+			log.SetOutput(f)
+		}
 	}
 	wrapper := &platformWrapper{p: platform}
 	base := service.ContextWith[adapter.PlatformInterface](context.Background(), wrapper)
@@ -110,11 +146,12 @@ func Start(stateDir, deviceName string, platform Platform) error {
 		err := daemon.Run(ctx, daemon.Options{
 			StateDir:    stateDir,
 			Listen:      DefaultListen,
-			Platform:    configgen.Android,
+			Platform:    platformKind,
 			BaseContext: base,
 			DeviceName:  deviceName,
 			Ready:       func(string) { ready <- nil },
 			OnHold:      platform.Hold,
+			Small:       networkExtension.Load() && platformKind == configgen.IOS,
 			// Under mu: Start holds it until the API is up.
 			Started: func(s *coresvc.Service) { core = s },
 		})

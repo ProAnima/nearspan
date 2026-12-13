@@ -48,7 +48,19 @@ type Platform string
 const (
 	Windows Platform = "windows"
 	Android Platform = "android"
+	// IOS and MacOS run the core in a Network Extension (a packet tunnel
+	// provider), which, like Android's VpnService, gives one tunnel for
+	// everything (docs/apple.md). They differ in memory: iOS kills a packet
+	// tunnel that grows past about 50 MB.
+	IOS   Platform = "ios"
+	MacOS Platform = "macos"
 )
+
+// supported reports whether Build and BuildMesh know the platform.
+func supported(p Platform) bool { return p == Windows || p == Android || IsApple(p) }
+
+// IsApple reports iOS and macOS, whose packet tunnels behave alike.
+func IsApple(p Platform) bool { return p == IOS || p == MacOS }
 
 // Tags used across the generated configuration and by the engine.
 const (
@@ -78,15 +90,16 @@ var MeshPrefixes = []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"}
 var TunAddress = []string{"172.29.214.1/30", "fdfe:dcba:2914::1/126"}
 
 // meshOn reports whether this VPN config carries a private network: on
-// Android (MeshInVPN) when the device has one.
+// Android and Apple (MeshInVPN) when the device has one.
 func meshOn(in Input) bool { return MeshInVPN(in.Platform) && in.Server.Mesh.ControlURL != "" }
 
 // MeshInVPN reports whether the VPN config carries the private network.
-// Android allows one VpnService, so the mesh lives inside it. On Windows the
+// Android allows one VpnService, and Apple one packet tunnel, so the mesh
+// lives inside it. On Windows the
 // mesh runs in its own engine (BuildMesh) and is never restarted when the VPN
 // connects or disconnects: stopping Tailscale while routes change can hang
 // in winipcfg, and RDP sessions should not drop on a VPN toggle anyway.
-func MeshInVPN(p Platform) bool { return p == Android }
+func MeshInVPN(p Platform) bool { return p == Android || IsApple(p) }
 
 // Input is everything the generator needs.
 type Input struct {
@@ -139,7 +152,7 @@ func Build(in Input) ([]byte, error) {
 	if err := in.Local.Validate(in.Server); err != nil {
 		return nil, err
 	}
-	if in.Platform != Windows && in.Platform != Android {
+	if !supported(in.Platform) {
 		return nil, fmt.Errorf("configgen: unsupported platform %q", in.Platform)
 	}
 	if in.StateDir == "" {
@@ -165,7 +178,20 @@ func Build(in Input) ([]byte, error) {
 		return nil, err
 	}
 	cfg["route"] = route
+	if in.Platform == IOS {
+		cfg["services"] = iosServices()
+	}
 	return json.MarshalIndent(cfg, "", "  ")
+}
+
+// iosServices keep the iOS packet tunnel under the memory the system allows
+// it (about 50 MB, then it kills the extension and the VPN with it):
+// sing-box's oom-killer closes connections before that, and inside a
+// Network Extension it takes that limit by itself (docs/apple.md). Not on
+// macOS, which has no such limit: the core there is built for GOOS ios as
+// well (gomobile), so the killer would take the iOS limit there too.
+func iosServices() []any {
+	return []any{object{"type": "oom-killer", "tag": "oom-killer"}}
 }
 
 type object = map[string]any
@@ -368,9 +394,10 @@ func toRoute(rules []any, match object, route string, noUDP bool) []any {
 // stack hands TCP to a socket of our own app, and the app is excluded from
 // its VPN (addDisallowedApplication), so the replies went out the real
 // network and every TCP connection into the tunnel (RDP too) hung, while UDP
-// (gvisor in "mixed") worked.
+// (gvisor in "mixed") worked. iOS and macOS take gvisor too: a Network
+// Extension's own sockets stay outside its tunnel in the same way.
 func TunStack(p Platform) string {
-	if p == Android {
+	if p == Android || IsApple(p) {
 		return "gvisor"
 	}
 	return "mixed"
@@ -652,10 +679,15 @@ func buildRoute(in Input) (object, error) {
 			}
 			match["ip_cidr"] = []string{p}
 		case contract.KindApp:
-			if in.Platform == Windows {
+			switch in.Platform {
+			case Windows:
 				match["process_name"] = []string{r.Value}
-			} else {
+			case Android:
 				match["package_name"] = []string{r.Value}
+			default:
+				// Apple tells a packet tunnel nothing about the app behind a
+				// connection: an app rule matches nothing there.
+				continue
 			}
 		}
 		if noUDP, ok := targets[r.RuleRoute()]; ok {

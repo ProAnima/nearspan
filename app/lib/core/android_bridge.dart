@@ -2,11 +2,23 @@ import 'package:flutter/services.dart';
 
 /// The Android side of the app (MainActivity / CoreBridge.kt): the core runs
 /// inside the app, the VPN interface comes from NearspanVpnService.
+///
+/// iOS and macOS answer on the same channel (app/apple/App/CoreHost.swift).
+/// On iOS the core runs in the app while the tunnel is off and in the
+/// packet tunnel extension while it is on; prepareVpn hands it over. On
+/// macOS it runs only in the system extension, and the token comes from
+/// there ([token]; docs/apple.md). The Android-only methods (installed
+/// apps, the APK installer, export to a folder) are not answered there.
 class AndroidBridge {
   static const _channel = MethodChannel('nearspan/core');
 
-  /// Starts the core if needed; returns its state directory (api.token).
+  /// Starts the core if needed; returns its state directory (api.token,
+  /// ui.json; on macOS ui.json only).
   static Future<String> start() async => await _channel.invokeMethod<String>('start') ?? '';
+
+  /// macOS: the API token of the core in the system extension, which keeps
+  /// its state where the app cannot read it.
+  static Future<String> token() async => await _channel.invokeMethod<String>('token') ?? '';
 
   /// Asks Android for VPN permission (the system dialog, once); true when
   /// granted.

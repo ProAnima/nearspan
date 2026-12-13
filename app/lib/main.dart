@@ -38,7 +38,9 @@ Future<bool> _beforeConnectOnAndroid() async {
   return true;
 }
 
-/// Android: starts the core inside the app and returns its state folder. If
+/// Android, iOS and macOS: starts the core inside the app (on iOS while the
+/// tunnel is off; on macOS in the system extension: docs/apple.md) and
+/// returns its state folder. If
 /// the core does not start (its port taken by another copy, a full disk),
 /// the app still opens, shows that the core is not running and tries again
 /// every few seconds: a blank screen would tell nobody anything.
@@ -70,14 +72,22 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final AppState state;
   final LocaleController locale;
-  if (Platform.isAndroid) {
-    // The core runs inside the app; its token and the UI settings live in
-    // the app's private files.
+  final coreInApp = Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+  if (coreInApp) {
+    // The core runs inside the app (on iOS, or in its packet tunnel; on
+    // macOS in the system extension, which hands the token over); its token
+    // and the UI settings live in the app's private files (the App Group on
+    // Apple).
     final stateDir = await _startCoreOnAndroid();
     locale = LocaleController(File('$stateDir/ui.json'));
     state = AppState(
-      CoreClient(base: Uri.parse('http://127.0.0.1:47321'), tokenFile: File('$stateDir/api.token')),
-      beforeConnect: _beforeConnectOnAndroid,
+      CoreClient(
+        base: Uri.parse('http://127.0.0.1:47321'),
+        tokenFile: File('$stateDir/api.token'),
+        tokenSource: Platform.isMacOS ? AndroidBridge.token : null,
+      ),
+      // Apple: the VPN configuration, then the core moves to the tunnel.
+      beforeConnect: Platform.isAndroid ? _beforeConnectOnAndroid : AndroidBridge.prepareVpn,
       offers: ClipboardOffers.besides(File('$stateDir/ui.json')),
     );
   } else {
@@ -94,8 +104,9 @@ Future<void> main(List<String> args) async {
   if (args.contains('--tray')) state.setVisible(false);
   state.start();
   // nearspan://enroll links from a relay's panel fill the connect step.
-  if (Platform.isAndroid || Platform.isWindows) LinkChannel.listen(state.openLink);
-  // Windows: the tray icon shows the VPN's state; the window can be closed.
+  if (coreInApp || Platform.isWindows) LinkChannel.listen(state.openLink);
+  // Windows and macOS: the tray icon (the menu bar item) shows the VPN's
+  // state; the window can be closed.
   TrayController(state, locale).start();
   runApp(NearspanApp(state: state, locale: locale));
 }

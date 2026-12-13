@@ -116,8 +116,9 @@ class AppState extends ChangeNotifier {
 
   /// The window is on screen (or not): hidden, nothing reads the traffic
   /// log, the devices or the settings, so they are not asked for every two
-  /// seconds. On Windows the tray still shows the state; on a phone nothing
-  /// does, and the polling stops until the app is opened again.
+  /// seconds. On Windows the tray (on macOS the menu bar item) still shows
+  /// the state; on a phone nothing does, and the polling stops until the app
+  /// is opened again.
   void setVisible(bool visible) {
     if (visible == _visible) return;
     _visible = visible;
@@ -132,7 +133,7 @@ class AppState extends ChangeNotifier {
   void _schedule() {
     _timer?.cancel();
     _timer = null;
-    if (_disposed || (!_visible && !Platform.isWindows)) return;
+    if (_disposed || (!_visible && !Platform.isWindows && !Platform.isMacOS)) return;
     _timer = Timer.periodic(_period, (_) => refresh());
   }
 
