@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/android_bridge.dart';
 import '../core/app_state.dart';
 import '../core/enroll_input.dart';
 import '../core/enroll_links.dart';
@@ -47,10 +48,63 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Opened: the clipboard is looked at once the state has loaded.
+    widget.state.addListener(_firstLook);
+  }
+
+  bool _looked = false;
+
+  void _firstLook() {
+    if (_looked || !widget.state.settingsLoaded) return;
+    _looked = true;
+    widget.state.removeListener(_firstLook);
+    final now = WidgetsBinding.instance.lifecycleState;
+    if (now == null || now == AppLifecycleState.resumed) _offerClipboard();
+  }
+
+  /// The clipboard's timestamp when it was last read (Android).
+  int? _clipStamp;
+
+  /// Reads the clipboard, only now that the app is in front, and lets the
+  /// state offer a link on it ("Add from clipboard?"). Android tells the
+  /// person of every read: the clipboard is read only when it changed.
+  ///
+  /// Android 10 and later give the clipboard only to the app with the
+  /// window's focus, which comes a moment after "resumed": a read that got
+  /// nothing is tried once more shortly, and the clip counts as read only
+  /// once its text came, so a clip is not lost to that moment.
+  Future<void> _offerClipboard({bool again = false}) async {
+    final state = widget.state;
+    if (!state.settingsLoaded || state.status == null) return;
+    try {
+      int? stamp;
+      // Android reports every read, iOS 16+ asks "Allow Paste?": the
+      // clipboard is read only when its change count moved.
+      if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
+        stamp = await AndroidBridge.clipStamp();
+        if (stamp == null || stamp == _clipStamp) return;
+      }
+      final data = await Clipboard.hasStrings() ? await Clipboard.getData(Clipboard.kTextPlain) : null;
+      final text = data?.text;
+      if (text == null) {
+        if (Platform.isAndroid && !again && mounted) {
+          Future<void>.delayed(const Duration(milliseconds: 600), () {
+            final now = WidgetsBinding.instance.lifecycleState;
+            if (mounted && (now == null || now == AppLifecycleState.resumed)) _offerClipboard(again: true);
+          });
+        }
+        return;
+      }
+      _clipStamp = stamp;
+      await state.offerFromClipboard(text);
+    } on Object {
+      // No clipboard to read here (a test, a locked screen): nothing to offer.
+    }
   }
 
   @override
   void dispose() {
+    widget.state.removeListener(_firstLook);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -61,6 +115,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// see that, and would report a hidden window that lost focus as visible.
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    // Back in front: a link copied meanwhile may be offered.
+    if (lifecycle == AppLifecycleState.resumed) _offerClipboard();
     if (Platform.isWindows) return;
     widget.state.setVisible(lifecycle == AppLifecycleState.resumed || lifecycle == AppLifecycleState.inactive);
   }

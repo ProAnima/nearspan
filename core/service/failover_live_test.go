@@ -93,7 +93,12 @@ func liveBuild(proxies map[string]*switchableProxy, fail *atomic.Int32) BuildFun
 			outbounds = append(outbounds, map[string]any{"type": "selector", "tag": configgen.GroupTag(id), "outbounds": ladder, "default": ladder[0]})
 		}
 		for _, id := range ids {
-			outbounds = append(outbounds, map[string]any{"type": "http", "tag": id, "server": "127.0.0.1", "server_port": proxies[id].port()})
+			// Routes added by a test (a subscription) share the first proxy.
+			p := proxies[id]
+			if p == nil {
+				p = proxies[ladder[0]]
+			}
+			outbounds = append(outbounds, map[string]any{"type": "http", "tag": id, "server": "127.0.0.1", "server_port": p.port()})
 		}
 		outbounds = append(outbounds, map[string]any{"type": "direct", "tag": "direct"})
 		// The user's direct domains: a change of them is a change of the

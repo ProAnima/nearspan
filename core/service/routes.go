@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +66,12 @@ func extraRoute(prefix, source string, e links.Entry) (contract.ExtraRoute, erro
 	if err := checkOutbound(e.Outbound); err != nil {
 		return contract.ExtraRoute{}, errors.New(scrub(err.Error(), e.Outbound))
 	}
+	return routeShape(prefix, source, e)
+}
+
+// routeShape is the stored form of an entry, unchecked: its link, its
+// outbound when it came from a config, and its id.
+func routeShape(prefix, source string, e links.Entry) (contract.ExtraRoute, error) {
 	r := contract.ExtraRoute{Label: e.Label, Link: e.Link, Source: source}
 	key := []string{e.Link}
 	if e.Config {
@@ -89,14 +97,71 @@ func (s *Service) AddRoutes(ctx context.Context, input string) (int, error) {
 	return report.Added, err
 }
 
+// What text the user pasted or scanned holds (InputKind).
+const (
+	InputRoutes       = "routes"
+	InputSubscription = "subscription"
+)
+
+// maxKindInput bounds the text InputKind reads: a QR code or a clipboard
+// holds far less, and nothing larger is offered.
+const maxKindInput = 64 << 10
+
+// subscriptionURL reads input as AddRoutes does: an http(s) URL alone is a
+// subscription, unless it is a proxy's address.
+func subscriptionURL(input string) (*url.URL, bool) {
+	u, err := url.Parse(input)
+	ok := err == nil && (u.Scheme == "https" || u.Scheme == "http") &&
+		!strings.ContainsAny(input, "\n ") && !links.IsProxyURL(input)
+	return u, ok
+}
+
+// InputKind says what text holds without adding anything: a subscription
+// (InputSubscription), routes (InputRoutes: share links, a config, a proxy)
+// or nothing this app reads (""), and whether all of it is stored already.
+// The app asks before it offers what it found on the clipboard or in a QR
+// code: nothing is fetched, built, kept or logged here.
+func (s *Service) InputKind(input string) (kind string, known bool) {
+	input = strings.TrimSpace(input)
+	if input == "" || len(input) > maxKindInput {
+		return "", false
+	}
+	settings := s.Settings()
+	if u, ok := subscriptionURL(input); ok {
+		if u.Scheme != "https" {
+			// Refused when added: nothing to offer.
+			return "", false
+		}
+		for _, sub := range settings.Subscriptions {
+			if sub.URL == input {
+				return InputSubscription, true
+			}
+		}
+		return InputSubscription, false
+	}
+	entries, _ := links.Import(input)
+	if len(entries) == 0 {
+		return "", false
+	}
+	known = true
+	for _, e := range entries {
+		r, err := routeShape("u-", "", e)
+		if err != nil || !slices.ContainsFunc(settings.ExtraRoutes, func(old contract.ExtraRoute) bool {
+			return old.Source == r.Source && old.Link == r.Link && string(old.Outbound) == string(r.Outbound)
+		}) {
+			known = false
+			break
+		}
+	}
+	return InputRoutes, known
+}
+
 // AddRoutesReport is AddRoutes that also says what the routes were added
 // as: a plain proxy (http://, socks5://) is kept for chosen services when
 // there is another route to connect through (proxyForServices).
 func (s *Service) AddRoutesReport(ctx context.Context, input string) (AddReport, error) {
 	input = strings.TrimSpace(input)
-	// An http(s) URL is a subscription, unless it is a proxy's address.
-	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") &&
-		!strings.ContainsAny(input, "\n ") && !links.IsProxyURL(input) {
+	if u, ok := subscriptionURL(input); ok {
 		if u.Scheme != "https" {
 			return AddReport{}, errors.New("subscriptions must use https")
 		}
@@ -190,7 +255,7 @@ func (s *Service) addSubscription(ctx context.Context, subURL string) (int, erro
 			return 0, s.RefreshSubscriptions(ctx)
 		}
 	}
-	routes, err := fetchSubscription(ctx, subURL)
+	routes, usage, err := fetchSubscription(ctx, subURL)
 	if err != nil {
 		return 0, err
 	}
@@ -216,7 +281,9 @@ func (s *Service) addSubscription(ctx context.Context, subURL string) (int, erro
 			return ErrRoutesLimit
 		}
 		take := routes[:min(len(routes), room)]
-		next.Subscriptions = append(next.Subscriptions, contract.Subscription{URL: subURL, UpdatedAt: s.opts.Now().Unix()})
+		next.Subscriptions = append(next.Subscriptions, contract.Subscription{
+			URL: subURL, UpdatedAt: s.opts.Now().Unix(), SubscriptionUsage: usage,
+		})
 		next.ExtraRoutes = append(next.ExtraRoutes, take...)
 		added = len(take)
 		return nil
@@ -225,27 +292,30 @@ func (s *Service) addSubscription(ctx context.Context, subURL string) (int, erro
 }
 
 // fetchSubscription downloads a subscription and reads its routes: share
-// links (plain or base64) or a whole config (sing-box, Xray, Clash).
-func fetchSubscription(ctx context.Context, subURL string) ([]contract.ExtraRoute, error) {
+// links (plain or base64) or a whole config (sing-box, Xray, Clash), and
+// what the provider says of its traffic and expiry.
+func fetchSubscription(ctx context.Context, subURL string) ([]contract.ExtraRoute, contract.SubscriptionUsage, error) {
+	var usage contract.SubscriptionUsage
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, subURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, usage, err
 	}
 	// Providers return plain share links to v2rayN-style clients.
 	req.Header.Set("User-Agent", "Nearspan/0.1 (v2rayN compatible)")
 	resp, err := subscriptionClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("subscription unreachable: %w", err)
+		return nil, usage, fmt.Errorf("subscription unreachable: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("subscription answered HTTP %d", resp.StatusCode)
+		return nil, usage, fmt.Errorf("subscription answered HTTP %d", resp.StatusCode)
 	}
+	usage = parseUserInfo(resp.Header.Get("Subscription-Userinfo"))
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
-		return nil, err
+		return nil, usage, err
 	}
 	// A link's id is a hash of its text, so it stays the same across
 	// refreshes.
@@ -269,10 +339,62 @@ func fetchSubscription(ctx context.Context, subURL string) ([]contract.ExtraRout
 		}
 	}
 	if len(out) == 0 {
-		return nil, routesError(firstErr)
+		return nil, usage, routesError(firstErr)
 	}
-	return out, nil
+	return out, usage, nil
 }
+
+// parseUserInfo reads the "subscription-userinfo" header providers send
+// ("upload=455727941; download=6174315083; total=1073741824000;
+// expire=1671815872"). It is the provider's text: only those four keys are
+// taken, as whole non-negative numbers (some send them as floats), and the
+// header is bounded; anything else is ignored. A value past what can be real
+// (more than maxUsageBytes, an expiry after the year 9999) is ignored too, so
+// the app can always turn it into a date and add the counters up.
+func parseUserInfo(header string) contract.SubscriptionUsage {
+	var u contract.SubscriptionUsage
+	if len(header) > 1024 {
+		return u
+	}
+	for _, part := range strings.Split(header, ";") {
+		key, value, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok {
+			continue
+		}
+		f, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil || math.IsNaN(f) || f < 0 {
+			continue
+		}
+		key = strings.ToLower(strings.TrimSpace(key))
+		limit := float64(maxUsageBytes)
+		if key == "expire" {
+			limit = maxUsageExpire
+		}
+		if f > limit {
+			continue
+		}
+		n := int64(f)
+		switch key {
+		case "upload":
+			u.Upload = n
+		case "download":
+			u.Download = n
+		case "total":
+			u.Total = n
+		case "expire":
+			u.Expire = n
+		}
+	}
+	return u
+}
+
+const (
+	// maxUsageBytes is 8 PiB, far past any plan; three of them still add up
+	// without overflow, also as a double in the app.
+	maxUsageBytes = 1 << 53
+	// maxUsageExpire is 9999-12-31 23:59:59 UTC in Unix seconds.
+	maxUsageExpire = 253402300799
+)
 
 // RefreshSubscriptions re-downloads every subscription; a failing one keeps
 // its previous routes and records the error.
@@ -289,12 +411,13 @@ func (s *Service) RefreshSubscriptions(ctx context.Context) error {
 	type result struct {
 		url   string
 		fresh []contract.ExtraRoute
+		usage contract.SubscriptionUsage
 		err   error
 	}
 	results := make([]result, 0, len(snapshot.Subscriptions))
 	var firstErr error
 	for _, sub := range snapshot.Subscriptions {
-		fresh, err := fetchSubscription(ctx, sub.URL)
+		fresh, usage, err := fetchSubscription(ctx, sub.URL)
 		if err != nil {
 			results = append(results, result{url: sub.URL, err: err})
 			if firstErr == nil {
@@ -322,7 +445,7 @@ func (s *Service) RefreshSubscriptions(ctx context.Context) error {
 			}
 		}
 		s.askAll(ctx, fresh, carries)
-		results = append(results, result{url: sub.URL, fresh: fresh})
+		results = append(results, result{url: sub.URL, fresh: fresh, usage: usage})
 	}
 
 	// merge puts what was fetched into the settings as they are now and
@@ -356,6 +479,7 @@ func (s *Service) RefreshSubscriptions(ctx context.Context) error {
 			}
 			next.ExtraRoutes = append(kept, fresh...)
 			next.Subscriptions[at].UpdatedAt, next.Subscriptions[at].Error = now, ""
+			next.Subscriptions[at].SubscriptionUsage = res.usage
 		}
 		return routesChanged
 	}

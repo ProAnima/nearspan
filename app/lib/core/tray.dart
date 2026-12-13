@@ -62,6 +62,9 @@ enum TrayState {
 TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
   if (coreDown) return TrayState.blocked;
   if (st == null) return TrayState.off;
+  // Paused on a trusted Wi-Fi, or all direct: not protected, and the ring
+  // says so (the tooltip says why).
+  if (st.trustedPause || st.allDirect) return TrayState.off;
   if (st.connected) {
     return st.failover.mode == Mode.reconnecting ? TrayState.connecting : TrayState.on;
   }
@@ -85,7 +88,8 @@ class TrayController {
   static const _idQuit = 3;
   static const _idUpdate = 4;
 
-  static bool get supported => Platform.isWindows;
+  /// Windows' tray icon and macOS' menu bar item (app/apple/App/StatusItem.swift).
+  static bool get supported => Platform.isWindows || Platform.isMacOS;
 
   void start() {
     if (!supported) return;

@@ -1,0 +1,100 @@
+name: Apple
+
+# Builds the iOS app (for the simulator) and the macOS app, both unsigned, so
+# a change that breaks them shows here. Nothing is signed, notarized or
+# uploaded yet; the steps for that are at the end of this file and in
+# docs/apple.md.
+
+on:
+  pull_request:
+    paths:
+      - app/**
+      - core/**
+      - packaging/apple/**
+      - .github/workflows/apple.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+  # The same Flutter as ci.yml.
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  build:
+    name: iOS and macOS (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Tools
+        run: |
+          xcodebuild -version
+          go version
+          flutter --version
+
+      # gomobile bind: one xcframework with the iOS device, iOS simulator and
+      # macOS slices, which both Xcode projects link.
+      - name: Core for iOS and macOS
+        run: bash packaging/apple/build-core.sh
+
+      - name: Dart packages
+        working-directory: app
+        run: flutter pub get
+
+      - name: iOS app and packet tunnel (simulator, unsigned)
+        working-directory: app
+        run: flutter build ios --simulator --no-codesign
+
+      # flutter build macos signs to run locally, and a system extension
+      # with its entitlements cannot be signed so; Xcode builds the project
+      # Flutter prepared, with signing off.
+      - name: macOS app and system extension (unsigned)
+        working-directory: app
+        run: |
+          flutter build macos --release --config-only
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/macos-xcode \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: What was built
+        working-directory: app
+        run: |
+          ls -la build/ios/iphonesimulator/Runner.app/PlugIns
+          app="build/macos-xcode/Build/Products/Release/Nearspan.app"
+          ls -la "$app/Contents/Library/SystemExtensions"
+          du -sh build/ios/iphonesimulator/Runner.app "$app"
+
+# TODO(apple-release), in this order, once the Apple Developer account
+# exists (docs/apple.md, "Signing and release"):
+#   1. Identifiers: net.proanima.nearspan, net.proanima.nearspan.tunnel; the
+#      App Group group.net.proanima.nearspan (iOS); the capabilities Network
+#      Extensions (packet tunnel; macOS: system extension) and App Groups.
+#   2. Secrets of a protected environment "apple-release": the Developer ID
+#      Application and Apple Distribution certificates (.p12, base64) and
+#      their password, the provisioning profiles, and an App Store Connect
+#      API key (key id, issuer id, .p8) for notarytool and uploads.
+#   3. A release job (on a tag, in that environment only): import the
+#      certificates into a temporary keychain, set DEVELOPMENT_TEAM, build
+#      signed (flutter build ipa --export-options-plist ...; xcodebuild
+#      archive for macOS with Developer ID), notarize the macOS app
+#      (xcrun notarytool submit --wait, then xcrun stapler staple), and
+#      upload the iOS build to TestFlight. Delete the keychain at the end.
+#   4. Upload the signed artifacts with an action pinned by commit hash.

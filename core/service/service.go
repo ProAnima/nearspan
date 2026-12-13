@@ -32,6 +32,7 @@ import (
 	"github.com/ProAnima/nearspan/core/rdp"
 	"github.com/ProAnima/nearspan/core/traffic"
 	"github.com/ProAnima/nearspan/core/update"
+	"github.com/ProAnima/nearspan/core/wifi"
 )
 
 const (
@@ -61,7 +62,10 @@ type Options struct {
 	// BuildMesh renders the private-network-only config; nil uses
 	// configgen.BuildMesh.
 	BuildMesh BuildFunc
-	Now       func() time.Time
+	// BuildProbe renders the routes-only config of the speed test while the
+	// VPN is off; nil uses configgen.BuildProbe.
+	BuildProbe BuildFunc
+	Now        func() time.Time
 	// ProbeTargets overrides the server's probe URLs (tests only).
 	ProbeTargets []string
 	// RDP manages "Allow connections to this PC"; nil picks the platform default.
@@ -78,6 +82,9 @@ type Options struct {
 	// RetryBackoff spaces connection attempts while the user wants to be
 	// connected but the tunnel is down; nil uses DefaultRetryBackoff.
 	RetryBackoff []time.Duration
+	// TrafficLog is how many connections the traffic log keeps; 0 keeps
+	// defaultTrafficLog (the iOS packet tunnel keeps fewer).
+	TrafficLog int
 	// KillSwitch blocks traffic outside the VPN while the user wants it on
 	// and the "kill switch" setting is on; nil where the platform has none.
 	KillSwitch killswitch.Func
@@ -96,6 +103,11 @@ type Options struct {
 	// while it does. Called from the supervisor on every change, and again
 	// every few seconds. nil: unused.
 	OnHold func(hold bool)
+	// WiFi names the Wi-Fi network the device is on (SSID "" for none) and
+	// how it was joined, for the trusted networks (trusted.go); asked every
+	// few seconds while there are any. nil where the platform reports it
+	// itself (Android: SetWiFi).
+	WiFi func() (wifi.Network, error)
 	// OnStatsOff is called once the saved settings turn the usage
 	// statistics off (StatsOn from true to false); the daemon gives the
 	// install a new id there (ProAnima Brand rule stat-switch). nil: unused.
@@ -105,6 +117,9 @@ type Options struct {
 // DefaultRetryBackoff: quick first retries (network still coming up after
 // boot or resume), then once a minute, forever.
 var DefaultRetryBackoff = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, 60 * time.Second}
+
+// defaultTrafficLog is how many connections the traffic log keeps.
+const defaultTrafficLog = 5000
 
 // Device is one machine of the private network as the UI lists it.
 type Device struct {
@@ -187,6 +202,22 @@ type Status struct {
 	// Network is the private network's kind (relay, headscale, tailscale,
 	// none).
 	Network string `json:"network"`
+	// Mode is the quick mode of this session: "rules", "global" (all
+	// through the VPN) or "direct" (all direct but the private network).
+	Mode string `json:"mode"`
+	// WiFi is the Wi-Fi network the device is on, as far as the core knows
+	// it (only while there are trusted networks); WiFiError why it could not
+	// be read.
+	WiFi      string `json:"wifi,omitempty"`
+	WiFiError string `json:"wifi_error,omitempty"`
+	// WiFiOpen: the device is on that network without a password, so it is
+	// not trusted even if it is on the list. WiFiLockdown: Android's
+	// always-on VPN blocks connections without it, so no network pauses it.
+	WiFiOpen     bool `json:"wifi_open,omitempty"`
+	WiFiLockdown bool `json:"wifi_lockdown,omitempty"`
+	// TrustedNetwork: the VPN is paused because the device is on this
+	// trusted Wi-Fi network (Wanted stays true: it comes back elsewhere).
+	TrustedNetwork string `json:"trusted_network,omitempty"`
 }
 
 // RuleSetInfo is a rule set with the device's on/off choice applied: one
@@ -330,6 +361,29 @@ type Service struct {
 	heldTicks int
 	// reports collects and sends route reports (reports.go).
 	reports reports
+
+	// mode is the quick mode of this session (trusted.go).
+	mode configgen.Mode
+	// The Wi-Fi network the device is on and its security (wifiSeen:
+	// reported at least once), why it could not be read, when it was last
+	// asked; wifiGone: Wi-Fi went away less than wifiBlip ago; wifiStale: it
+	// may have changed and was not read since; lockdown: Android's
+	// always-on VPN blocks connections without it. paused is the trusted
+	// network the VPN is paused on (trusted.go).
+	wifiSSID      string
+	wifiSec       wifi.Security
+	wifiSeen      bool
+	wifiErr       string
+	wifiPolled    time.Time
+	wifiGone      bool
+	wifiStale     bool
+	wifiBlipTimer *time.Timer
+	lockdown      bool
+	paused        string
+
+	// speedRun is the speed test under way (speedtest.go).
+	speedMu  sync.Mutex
+	speedRun *speedRun
 }
 
 // New loads saved state from opts.StateDir.
@@ -358,7 +412,10 @@ func New(opts Options) (*Service, error) {
 	if err := os.MkdirAll(filepath.Join(opts.StateDir, meshStateDir), 0o700); err != nil {
 		return nil, err
 	}
-	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(5000, 24*time.Hour, opts.Now)}
+	if opts.TrafficLog <= 0 {
+		opts.TrafficLog = defaultTrafficLog
+	}
+	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
 	s.enroll.kick = make(chan struct{}, 1)
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)
@@ -528,6 +585,9 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 		s.opts.OnStatsOff()
 	}
 	s.onUpdateSettings(prev.UpdateChannel, next.UpdateChannel)
+	if !slices.Equal(prev.TrustedWiFi, next.TrustedWiFi) {
+		defer s.trustedListChanged(prev.TrustedWiFi, next.TrustedWiFi)
+	}
 	if networkChanged {
 		// Another private network: the mesh-only engine restarts on it
 		// (the supervisor brings it back).
@@ -655,7 +715,9 @@ func (s *Service) connect(onlyIfWanted bool) error {
 // connectOp is connect for a caller that holds opMu.
 func (s *Service) connectOp(onlyIfWanted bool) error {
 	s.mu.Lock()
-	if s.engine != nil || (onlyIfWanted && !s.want.Load()) {
+	// Paused on a trusted Wi-Fi: wanted, but not started until the device
+	// leaves it (or the user presses Connect, which ends the pause).
+	if s.engine != nil || (onlyIfWanted && (!s.want.Load() || s.paused != "")) {
 		s.mu.Unlock()
 		return nil
 	}
@@ -711,6 +773,7 @@ func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.Lo
 	s.mu.Lock()
 	meshDir, meshKey := s.meshPathsLocked(local)
 	s.meshKeyPath = meshKey
+	mode := s.mode
 	s.mu.Unlock()
 	targets := server.Probe.Targets
 	if len(s.opts.ProbeTargets) > 0 {
@@ -720,7 +783,7 @@ func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.Lo
 		config, err := s.opts.Build(configgen.Input{
 			Server: server, Local: local, Platform: s.opts.Platform,
 			StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
-			TunSlot: slot, StartRoute: startRoute,
+			TunSlot: slot, StartRoute: startRoute, Mode: mode,
 		})
 		if err != nil {
 			return nil, err
@@ -898,8 +961,11 @@ func (s *Service) applyKillSwitch() {
 	// With nothing to connect through the blocker comes off (the user
 	// removed the last route), except after the relay revoked this device:
 	// the user did not choose that, so the internet stays held until they
-	// turn the VPN off themselves.
-	on := s.want.Load() && s.local.KillSwitch && (s.canConnectLocked() || s.relayRevoked.Load())
+	// turn the VPN off themselves. A pause on a trusted Wi-Fi lifts it, the
+	// relay's hold too, but only while the device is known to be on that
+	// network (pausedHereLocked): the user's own rule for it.
+	on := s.want.Load() && s.local.KillSwitch && (s.canConnectLocked() || s.relayRevoked.Load()) &&
+		!s.pausedHereLocked()
 	var ifaces []string
 	if on && s.engine != nil {
 		ifaces = append(ifaces, configgen.TunName(s.tunSlot))
@@ -1090,6 +1156,9 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	s.vpnRevoked = false
+	// The user's Connect wins over a trusted network's pause until the next
+	// real change of network.
+	s.endPauseLocked()
 	s.mu.Unlock()
 	s.want.Store(true)
 	s.syncWant()
@@ -1121,6 +1190,10 @@ func (s *Service) Stop() error {
 	s.meshRetry = time.Time{}
 	// An old start failure means nothing once the user turned the VPN off.
 	s.lastError = ""
+	// The session is over: the next one starts with the rules.
+	s.mode = configgen.ModeRules
+	// Off is off, also on a trusted network: not a pause any more.
+	s.endPauseLocked()
 	s.mu.Unlock()
 	s.syncWant()
 	s.applyKillSwitch()
@@ -1202,6 +1275,9 @@ func (s *Service) ForgetIntentUnlessAutoConnect() {
 // Shutdown stops everything when the core exits; unlike Stop it keeps the
 // user's intent (in memory and in wantFile), so the next start reconnects.
 func (s *Service) Shutdown() error {
+	s.mu.Lock()
+	s.stopBlipLocked()
+	s.mu.Unlock()
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 	s.stopVPNOp()
@@ -1390,17 +1466,25 @@ func (s *Service) RunSupervisor(ctx context.Context) {
 		case <-s.wakeSup:
 		}
 		s.guard("supervisor", s.reportHold)
+		s.guard("supervisor", s.pollWiFi)
 		s.guard("supervisor", func() {
 			s.noticeResume()
 			s.applyKillSwitch()
-			if !s.want.Load() {
-				// Off means off: an engine still running here (whatever
-				// left it) is stopped, unless an operation is under way.
+			s.mu.Lock()
+			paused := s.paused != ""
+			s.mu.Unlock()
+			if !s.want.Load() || paused {
+				// Off means off, and a pause on a trusted Wi-Fi keeps the
+				// VPN down: an engine still running here (whatever left
+				// it) is stopped, unless an operation is under way.
 				s.mu.Lock()
 				stray := s.engine != nil
 				s.mu.Unlock()
 				if stray && s.opMu.TryLock() {
-					if !s.want.Load() {
+					s.mu.Lock()
+					still := !s.want.Load() || s.paused != ""
+					s.mu.Unlock()
+					if still {
 						s.stopVPNOp()
 					}
 					s.opMu.Unlock()
@@ -1444,6 +1528,9 @@ func (s *Service) onDefaultInterface(name string) {
 	}
 	back := s.netIface == "" && name != ""
 	s.netIface = name
+	// Another way out: the Wi-Fi may be another one (trusted.go). Not under
+	// s.mu.
+	go s.networkMayHaveChanged()
 	if s.netTimer != nil {
 		s.netTimer.Stop()
 	}
@@ -1470,7 +1557,10 @@ func (s *Service) reportHold() {
 	}
 	s.mu.Lock()
 	hold := s.engine != nil || s.meshEng != nil || (s.want.Load() && s.canConnectLocked()) ||
-		(s.effLocked().Mesh.ControlURL != "" && s.meshWantedLocked())
+		(s.effLocked().Mesh.ControlURL != "" && s.meshWantedLocked()) ||
+		// Paused on a trusted Wi-Fi: Android keeps the app running, or
+		// nothing would bring the VPN back on the next network.
+		(s.paused != "" && s.opts.Platform == configgen.Android)
 	// Said again every few seconds: the platform also learns of tunnels on
 	// its own (it opens them), and a change it saw and the core did not
 	// report - a start that failed and was called off within one tick -
@@ -1526,6 +1616,11 @@ func (s *Service) noticeResume() {
 	s.mu.Unlock()
 	if resumed && eng != nil {
 		eng.ForgetProbes()
+	}
+	if resumed {
+		// Asleep at home, awake in a café: a trusted network's pause holds
+		// no longer than until the network is read again.
+		s.networkMayHaveChanged()
 	}
 	if resumed && ctrl != nil {
 		ctrl.CheckAt(now.Add(resumeSettle))
@@ -1763,6 +1858,16 @@ func (s *Service) Status() Status {
 	st.Device = eff.Device
 	st.CanConnect = s.canConnectLocked()
 	st.Network = s.local.NetworkKind(s.relayLocked() != nil)
+	st.Mode = string(s.mode)
+	if s.mode == configgen.ModeRules {
+		st.Mode = "rules"
+	}
+	if len(s.local.TrustedWiFi) > 0 {
+		st.WiFi, st.WiFiError = s.wifiSSID, s.wifiErr
+		st.WiFiOpen = s.wifiSSID != "" && s.wifiSec == wifi.SecurityOpen
+		st.WiFiLockdown = s.lockdown
+	}
+	st.TrustedNetwork = s.paused
 	st.Routes = s.routesLocked(eff)
 	st.ServiceRoutes = s.serviceRoutesLocked()
 	// The user's own sets (they work without a relay too), then the relay's.

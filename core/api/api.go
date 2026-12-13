@@ -27,6 +27,15 @@
 //	POST   /v1/routes/custom      {"input": "vless://... | a config (sing-box, Xray, Clash) | https://subscription"}
 //	                              or {"proxy": {"type": "socks5|http|https", "host", "port", "username",
 //	                              "password", "name", "services"}}: a proxy by its fields
+//	POST   /v1/routes/known       {"input": "..."}: {"kind": "routes|subscription|", "known": true}, what
+//	                              the text holds and whether it is all stored; nothing is added or kept
+//	PUT    /v1/mode               {"mode": "rules|global|direct"}: the quick mode of this session (not stored)
+//	PUT    /v1/wifi               {"ssid": "Home", "security": "open|secured|", "lockdown": false}: the Wi-Fi
+//	                              network the device is on ("" none; Android); 409 wifi_own_source where the
+//	                              core reads it itself (Windows)
+//	POST   /v1/routes/speedtest   {"results": [{"id", "latency_ms", "error", "method": "vpn|request|tcp"}]}:
+//	                              every route of the ladder measured, also with the VPN off; nothing changes;
+//	                              one test at a time (a second request gets its result), up to 6 s per 8 routes
 //	PUT    /v1/routes/custom/{id}        {"services": true, "direct": false}: what the route is for
 //	PUT    /v1/routes/custom/{id}/proxy  the same "proxy" fields: edit a proxy (an empty password keeps it)
 //	DELETE /v1/routes/custom/{id}
@@ -65,6 +74,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
@@ -73,6 +83,7 @@ import (
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/traffic"
 	"github.com/ProAnima/nearspan/core/update"
+	"github.com/ProAnima/nearspan/core/wifi"
 )
 
 // Core is the part of service.Service the API needs.
@@ -101,6 +112,10 @@ type Core interface {
 	RefreshConfig(ctx context.Context) (bool, error)
 	IssueCode(ctx context.Context) (*panel.Code, error)
 	AddRoutesReport(ctx context.Context, input string) (service.AddReport, error)
+	InputKind(input string) (kind string, known bool)
+	SpeedTest(ctx context.Context) ([]service.RouteSpeed, error)
+	SetMode(ctx context.Context, mode configgen.Mode) error
+	SetWiFi(r service.WiFiReport) error
 	AddProxy(ctx context.Context, in service.ProxyInput) (service.AddReport, error)
 	EditProxy(ctx context.Context, id string, in service.ProxyInput) error
 	SetRouteUse(ctx context.Context, id string, services, direct bool) error
@@ -488,6 +503,69 @@ func Handler(core Core, token string) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"added": report.Added, "services": report.Services, "service_ids": ids, "status": core.Status(),
 		})
+	})
+	mux.HandleFunc("PUT /v1/mode", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Mode string `json:"mode"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		mode := configgen.Mode(body.Mode)
+		if body.Mode == "rules" {
+			mode = configgen.ModeRules
+		}
+		if body.Mode == "" || !mode.Valid() {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown mode", "code": "unknown_mode"})
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+		defer cancel()
+		if err := core.SetMode(ctx, mode); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	})
+	mux.HandleFunc("PUT /v1/wifi", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			SSID     string `json:"ssid"`
+			Security string `json:"security"`
+			Lockdown bool   `json:"lockdown"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		err := core.SetWiFi(service.WiFiReport{SSID: body.SSID, Security: wifi.ParseSecurity(body.Security), Lockdown: body.Lockdown})
+		if errors.Is(err, service.ErrWiFiOwnSource) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "wifi_own_source"})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /v1/routes/speedtest", func(w http.ResponseWriter, r *http.Request) {
+		// The test bounds itself by the number of routes (SpeedDeadline);
+		// a second request while one runs gets the same result.
+		results, err := core.SpeedTest(r.Context())
+		if errors.Is(err, service.ErrNoRoutes) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "no_routes"})
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"results": results})
+	})
+	mux.HandleFunc("POST /v1/routes/known", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Input string `json:"input"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		kind, known := core.InputKind(body.Input)
+		writeJSON(w, http.StatusOK, map[string]any{"kind": kind, "known": known})
 	})
 	// A proxy's own fields: name, type, address, port, login, password. The
 	// route keeps its id and everything that names it.

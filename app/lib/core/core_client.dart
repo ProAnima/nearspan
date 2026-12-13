@@ -25,7 +25,7 @@ typedef AddReport = ({int added, int services, List<String> serviceIds});
 /// Talks to nearspan-core's local API (core/api). The token is re-read on
 /// every 401 because the core issues a fresh one on each start.
 class CoreClient {
-  CoreClient({required this.base, required this.tokenFile, this.fallbackTokenFile});
+  CoreClient({required this.base, required this.tokenFile, this.fallbackTokenFile, this.tokenSource});
 
   /// The installed Windows service keeps its state in %ProgramData%; a
   /// development core (`nearspan-core run`) in %LOCALAPPDATA%. Which one
@@ -56,10 +56,26 @@ class CoreClient {
 
   /// Where it is looked for when [tokenFile] is missing (a development core).
   final File? fallbackTokenFile;
+
+  /// Gives the token instead of the files (macOS: the core in the system
+  /// extension hands it to the app); an empty one or an error means the
+  /// core is not running.
+  final Future<String> Function()? tokenSource;
   final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 3);
   String? _token;
 
   Future<String> _readToken() async {
+    final source = tokenSource;
+    if (source != null) {
+      final String token;
+      try {
+        token = (await source()).trim();
+      } on Exception {
+        throw CoreException('core-not-running');
+      }
+      if (token.isEmpty) throw CoreException('core-not-running');
+      return token;
+    }
     for (final f in [tokenFile, ?fallbackTokenFile]) {
       try {
         return (await f.readAsString()).trim();
@@ -138,6 +154,11 @@ class CoreClient {
 
   Future<void> pin(String routeId) => _call('PUT', '/v1/routes/pin', body: {'route': routeId});
 
+  /// The quick mode of this session: 'rules', 'global' or 'direct'.
+  Future<CoreStatus> setMode(String mode) async => CoreStatus.fromJson(
+    await _call('PUT', '/v1/mode', body: {'mode': mode}, timeout: const Duration(seconds: 70)) as Map<String, dynamic>,
+  );
+
   Future<void> unpin() => _call('DELETE', '/v1/routes/pin');
 
   /// Joins a private network: relay, headscale (url + key), tailscale or
@@ -208,6 +229,26 @@ class CoreClient {
   /// all traffic instead ([setRouteUse]).
   Future<AddReport> addRoutesReport(String input) async =>
       _addReport(await _call('POST', '/v1/routes/custom', body: {'input': input}));
+
+  /// Measures every route of the ladder, also with the VPN off.
+  ///
+  /// The core takes up to 6 s for every 8 of the [routes] (SpeedDeadline);
+  /// this waits that long and a little more (for 64 routes when the number
+  /// is not known).
+  Future<List<RouteSpeed>> speedTest({int routes = 0}) async {
+    final batches = routes <= 0 ? 8 : (routes + 7) ~/ 8;
+    final timeout = Duration(seconds: 6 * batches + 15);
+    final j = await _call('POST', '/v1/routes/speedtest', timeout: timeout) as Map<String, dynamic>;
+    return ((j['results'] as List?) ?? const []).whereType<Map<String, dynamic>>().map(RouteSpeed.fromJson).toList();
+  }
+
+  /// What [input] holds - 'routes', 'subscription' or '' - and whether all
+  /// of it is stored already. Nothing is added: the app asks before it
+  /// offers a link from the clipboard or a QR code.
+  Future<({String kind, bool known})> inputKind(String input) async {
+    final j = await _call('POST', '/v1/routes/known', body: {'input': input}) as Map<String, dynamic>;
+    return (kind: '${j['kind'] ?? ''}', known: j['known'] == true);
+  }
 
   /// Adds a plain proxy by the fields of its form: nothing is packed into a
   /// link, so the password may hold any characters. [services] keeps it for

@@ -6,16 +6,28 @@ import 'package:flutter/foundation.dart';
 import 'autostart.dart';
 import 'android_bridge.dart';
 import 'core_client.dart';
+import 'enroll_input.dart';
 import 'enroll_links.dart';
 import 'feedback.dart';
+import 'link_offer.dart';
 import 'models.dart';
 
 /// Single source of truth for the UI. Polls the core and exposes actions.
 class AppState extends ChangeNotifier {
-  AppState(this.core, {Autostart? autostart, String? windowsAccount, this.beforeConnect, FeedbackClient? feedback})
-    : autostart = autostart ?? Autostart.forPlatform(),
-      windowsAccount = windowsAccount ?? currentWindowsAccount(),
-      feedback = feedback ?? FeedbackClient();
+  AppState(
+    this.core, {
+    Autostart? autostart,
+    String? windowsAccount,
+    this.beforeConnect,
+    FeedbackClient? feedback,
+    ClipboardOffers? offers,
+  }) : autostart = autostart ?? Autostart.forPlatform(),
+       windowsAccount = windowsAccount ?? currentWindowsAccount(),
+       feedback = feedback ?? FeedbackClient(),
+       offers = offers ?? ClipboardOffers();
+
+  /// The clipboard texts already offered ([offerFromClipboard]).
+  final ClipboardOffers offers;
 
   /// Runs before connecting; false stops the connect (Android: the VPN
   /// permission dialog was declined).
@@ -104,8 +116,9 @@ class AppState extends ChangeNotifier {
 
   /// The window is on screen (or not): hidden, nothing reads the traffic
   /// log, the devices or the settings, so they are not asked for every two
-  /// seconds. On Windows the tray still shows the state; on a phone nothing
-  /// does, and the polling stops until the app is opened again.
+  /// seconds. On Windows the tray (on macOS the menu bar item) still shows
+  /// the state; on a phone nothing does, and the polling stops until the app
+  /// is opened again.
   void setVisible(bool visible) {
     if (visible == _visible) return;
     _visible = visible;
@@ -120,7 +133,7 @@ class AppState extends ChangeNotifier {
   void _schedule() {
     _timer?.cancel();
     _timer = null;
-    if (_disposed || (!_visible && !Platform.isWindows)) return;
+    if (_disposed || (!_visible && !Platform.isWindows && !Platform.isMacOS)) return;
     _timer = Timer.periodic(_period, (_) => refresh());
   }
 
@@ -418,6 +431,16 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
+  /// The quick mode of this session (CoreClient.setMode).
+  Future<void> setQuickMode(String mode) => _run(() async {
+    status = await core.setMode(mode);
+  }, home: true);
+
+  /// The trusted Wi-Fi networks, in the order the user added them.
+  Future<void> setTrustedWifi(List<String> names) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(trustedWifi: names));
+  });
+
   Future<void> setKillSwitch(bool on) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(killSwitch: on));
   });
@@ -588,6 +611,64 @@ class AppState extends ChangeNotifier {
     }
   }, home: true);
 
+  /// The last speed test, by route.
+  Map<String, RouteSpeed> speeds = const {};
+
+  /// A speed test is under way.
+  bool speedTesting = false;
+
+  /// Why the last speed test failed, with its code; null when it worked.
+  String? speedError;
+  String speedErrorCode = '';
+
+  /// The routes card lists the routes by their speed instead of priority.
+  bool sortBySpeed = false;
+
+  /// Measures every route ([CoreClient.speedTest]). Not a [_run] action: it
+  /// changes nothing, and the other controls stay usable meanwhile.
+  Future<void> runSpeedTest() async {
+    if (speedTesting) return;
+    speedTesting = true;
+    speedError = null;
+    speedErrorCode = '';
+    _notify();
+    try {
+      final routes = status?.routes.length ?? 0;
+      speeds = {for (final r in await core.speedTest(routes: routes)) r.id: r};
+    } on CoreException catch (e) {
+      speedError = e.message;
+      speedErrorCode = e.code;
+    } on Object catch (e) {
+      speedError = '$e';
+    } finally {
+      speedTesting = false;
+      _notify();
+    }
+  }
+
+  void setSortBySpeed(bool on) {
+    sortBySpeed = on;
+    _notify();
+  }
+
+  /// The route of the ladder that answered fastest in the last speed test,
+  /// or null.
+  String? get fastestRoute {
+    final ladder = {for (final r in status?.routes ?? const <RouteInfo>[]) r.id};
+    RouteSpeed? best;
+    for (final r in speeds.values) {
+      if (!r.ok || !ladder.contains(r.id)) continue;
+      if (best == null || r.latencyMs < best.latencyMs) best = r;
+    }
+    return best?.id;
+  }
+
+  /// Pins the fastest route, as a tap on it on the home screen does.
+  Future<void> useFastest() async {
+    final id = fastestRoute;
+    if (id != null) await pin(id);
+  }
+
   /// One click: RDP, NLA, service, mesh-only firewall, ping, and remote
   /// sign-in for this account. True when the checklist came back green.
   Future<bool> setupRdp() async {
@@ -657,6 +738,72 @@ class AppState extends ChangeNotifier {
       _notify();
     }
     return ok;
+  }
+
+  /// A link from the clipboard the home screen offers to add ("Add from
+  /// clipboard?"); null when there is nothing to offer.
+  LinkOffer? clipboardOffer;
+
+  /// What a scanned or copied text is, for this device: a relay's link it
+  /// can be connected with, routes or a subscription that are not stored
+  /// yet. Null for anything else, and for what is there already. Only text
+  /// that looks like links is shown to the core (looksLikeLinks).
+  Future<LinkOffer?> readLink(String text) async {
+    final t = text.trim();
+    final enroll = enrollOffer(t);
+    if (enroll != null) {
+      if (linkAction(status, enrollment) != LinkAction.fill) return null;
+      return (kind: OfferKind.enroll, text: t, host: serverHost(enroll.server), enroll: enroll);
+    }
+    if (!looksLikeLinks(t)) return null;
+    final answer = await core.inputKind(t);
+    if (answer.known) return null;
+    final kind = switch (answer.kind) {
+      'routes' => OfferKind.routes,
+      'subscription' => OfferKind.subscription,
+      _ => null,
+    };
+    return kind == null ? null : (kind: kind, text: t, host: offerHost(t), enroll: null);
+  }
+
+  /// The app came to the front with [text] on the clipboard: a link that
+  /// can be added and has not been offered before becomes [clipboardOffer].
+  /// Nothing is added here; the person taps Add. The screen reads the
+  /// clipboard only then (never in the background) and passes its text.
+  Future<void> offerFromClipboard(String? text) async {
+    if (text == null || status == null || !settingsLoaded || error == 'core-not-running') return;
+    final t = text.trim();
+    if (t.isEmpty || t.length > maxOfferLength || await offers.seen(t)) return;
+    // Stricter than a scanned code: web pages and local addresses are copied
+    // all day and are never offered (clipboardLinks).
+    if (enrollOffer(t) == null && !clipboardLinks(t)) return;
+    LinkOffer? offer;
+    try {
+      offer = await readLink(t);
+    } on Object {
+      // The core could not say: offered on the next return, not now.
+      return;
+    }
+    // Asked once, whatever the answer: the same text never comes back.
+    await offers.markSeen(t);
+    if (offer == null) return;
+    clipboardOffer = offer;
+    _notify();
+  }
+
+  void dismissClipboardOffer() {
+    clipboardOffer = null;
+    _notify();
+  }
+
+  /// Adds the offered routes or subscription; the number added, or null on
+  /// failure (see [actionError]). A relay's link is not handled here: the
+  /// screen opens the connect step with it.
+  Future<int?> acceptClipboardOffer() async {
+    final offer = clipboardOffer;
+    if (offer == null || offer.kind == OfferKind.enroll) return null;
+    clipboardOffer = null;
+    return addRoutes(offer.text);
   }
 
   /// Links the system opened the app with, waiting for a screen.
