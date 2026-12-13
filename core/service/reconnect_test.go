@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/failover"
 )
 
@@ -49,8 +50,11 @@ func TestSettingsChangeRestartsWithoutAGap(t *testing.T) {
 		}
 	}()
 
+	// A new direct domain changes the tunnel; the pin that comes with it
+	// holds on the new engine.
 	next := r.svc.Settings()
 	next.PinnedRoute = "vless-ingress"
+	next.Rules = append(next.Rules, contract.LocalRule{Kind: contract.KindDomain, Value: "bank.example.com", Action: contract.ActionDirect})
 	if err := r.svc.UpdateSettings(ctx, next); err != nil {
 		t.Fatal(err)
 	}
@@ -96,11 +100,22 @@ func TestSettingsThatDoNotTouchTheTunnelKeepTheEngine(t *testing.T) {
 	next := r.svc.Settings()
 	next.AutoConnect = !next.AutoConnect
 	next.MeshAlways = !next.MeshAlways
+	// The order of routes and the pin are the failover controller's, which
+	// takes them as it runs.
+	next.RouteOrder = []string{"trojan-main"}
+	next.PinnedRoute = "vless-ingress"
 	if err := r.svc.UpdateSettings(ctx, next); err != nil {
 		t.Fatal(err)
 	}
+	r.waitFor("pinned", failover.ModePinned, "vless-ingress")
+	next = r.svc.Settings()
+	next.PinnedRoute = ""
+	if err := r.svc.UpdateSettings(ctx, next); err != nil {
+		t.Fatal(err)
+	}
+	r.waitFor("the new first route", failover.ModePrimary, "trojan-main")
 	if after, _ := r.svc.running(); after != before {
-		t.Fatal("auto-connect and the private-network switch must not restart the VPN")
+		t.Fatal("auto-connect, the private-network switch, the order and the pin must not restart the VPN")
 	}
 }
 

@@ -183,6 +183,7 @@ func buildOutbounds(in Input) ([]any, error) {
 		// Switching routes must not cut running RDP sessions or downloads.
 		"interrupt_exist_connections": false,
 	}}
+	out = append(out, groupSelectors(in)...)
 	routes, err := routeOutbounds(in, true)
 	if err != nil {
 		return nil, err
@@ -192,6 +193,59 @@ func buildOutbounds(in Input) ([]any, error) {
 		out = append(out, meshPath(in, routes))
 	}
 	return out, nil
+}
+
+// GroupTag is the tag of the selector a group of routes gets when a rule or
+// a rule set sends traffic to it.
+func GroupTag(groupID string) string { return "group-" + groupID }
+
+// IsGroupTag reports whether tag is a group's selector (GroupTag).
+func IsGroupTag(tag string) bool { return strings.HasPrefix(tag, "group-g-") }
+
+// groupSelectors are the selectors of the groups rules send traffic to:
+// each holds the group's ladder (contract.LocalSettings.GroupLadder), and a
+// failover controller of its own moves it between them while the VPN runs.
+// The members are sorted, the group's own routes first, so that a new order
+// inside a group (which the controller takes as it runs) builds the same
+// selector and restarts nothing.
+func groupSelectors(in Input) []any {
+	var out []any
+	for _, id := range in.Local.UsedGroups() {
+		ladder := in.Local.GroupLadder(in.Server, id)
+		g := in.Local.Group(id)
+		var own, rest []string
+		for _, r := range ladder {
+			if slices.Contains(g.Routes, r) {
+				own = append(own, r)
+			} else {
+				rest = append(rest, r)
+			}
+		}
+		if len(own) == 0 {
+			// Nothing of the group is left: its rules go with the VPN.
+			continue
+		}
+		slices.Sort(own)
+		slices.Sort(rest)
+		out = append(out, object{
+			"type":                        "selector",
+			"tag":                         GroupTag(id),
+			"outbounds":                   append(own, rest...),
+			"default":                     own[0],
+			"interrupt_exist_connections": false,
+		})
+	}
+	return out
+}
+
+// groupTargets are the groups that have a selector (groupSelectors).
+func groupTargets(in Input) map[string]bool {
+	out := map[string]bool{}
+	for _, s := range groupSelectors(in) {
+		tag := s.(object)["tag"].(string)
+		out[strings.TrimPrefix(tag, "group-")] = true
+	}
+	return out
 }
 
 // meshPath picks how the private network reaches its server: urltest
@@ -606,6 +660,7 @@ func buildRoute(in Input) (object, error) {
 		rules = append(rules, object{"ip_cidr": MeshPrefixes, "outbound": TagMesh})
 	}
 	targets := routeTargets(in)
+	groups := groupTargets(in)
 	for i, r := range in.Local.Rules {
 		match := object{}
 		switch r.Kind {
@@ -626,6 +681,11 @@ func buildRoute(in Input) (object, error) {
 		}
 		if noUDP, ok := targets[r.RuleRoute()]; ok {
 			rules = toRoute(rules, match, r.Route, noUDP)
+			continue
+		}
+		if g := r.RuleGroup(); groups[g] {
+			match["outbound"] = GroupTag(g)
+			rules = append(rules, match)
 			continue
 		}
 		rules = append(rules, withAction(match, r.Action))
@@ -654,6 +714,11 @@ func buildRoute(in Input) (object, error) {
 					rules = toRoute(rules, match, route, noUDP)
 					continue
 				}
+			}
+			if g := in.Local.SetGroup(s); groups[g] {
+				match["outbound"] = GroupTag(g)
+				rules = append(rules, match)
+				continue
 			}
 			rules = append(rules, withAction(match, s.Action))
 		}

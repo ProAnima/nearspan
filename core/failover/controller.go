@@ -186,6 +186,14 @@ type Controller struct {
 	nextReconnect time.Time
 	attempt       int
 
+	// rank is the ladder the automatic choice runs on: indexes into routes,
+	// the highest priority first (SetLadder). It may leave routes out (a
+	// group that waits for its own routes); those are still probed, so the
+	// UI knows about them, and may be pinned, but never chosen by
+	// themselves. routes itself never changes order, so the index a probe
+	// under way holds always names the same route.
+	rank []int
+
 	pending []Event // delivered by flush, outside the lock
 }
 
@@ -224,6 +232,7 @@ func New(routeIDs []string, policy Policy, prober Prober, switcher Switcher, opt
 			return nil, fmt.Errorf("failover: invalid or duplicate route %q", id)
 		}
 		seen[id] = true
+		c.rank = append(c.rank, len(c.routes))
 		c.routes = append(c.routes, &routeState{id: id, health: HealthUnknown})
 	}
 	return c, nil
@@ -247,6 +256,55 @@ func (c *Controller) Next() time.Time {
 	default:
 		return c.nextCheck
 	}
+}
+
+// SetLadder gives the automatic choice a new ladder: the routes it may use,
+// highest priority first, from those the controller was made with (a group
+// of routes chosen puts its own first, or keeps to them alone; see
+// contract.RouteGroup). Nothing is restarted and nothing measured is lost.
+// The next Act chooses again from the top of the new ladder, so a group
+// that was just chosen is used at once if it answers; a pinned route stays.
+func (c *Controller) SetLadder(routeIDs []string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	rank, err := c.rankOf(routeIDs)
+	if err != nil {
+		return err
+	}
+	c.rank = rank
+	c.reselect = true
+	return nil
+}
+
+// rankOf turns route ids into indexes of routes. Caller holds mu (routes
+// never change, but index reads them).
+func (c *Controller) rankOf(routeIDs []string) ([]int, error) {
+	if len(routeIDs) == 0 {
+		return nil, errors.New("failover: at least one route is required")
+	}
+	seen := map[int]bool{}
+	rank := make([]int, 0, len(routeIDs))
+	for _, id := range routeIDs {
+		i := c.index(id)
+		if i < 0 || seen[i] {
+			return nil, fmt.Errorf("failover: unknown or duplicate route %q", id)
+		}
+		seen[i] = true
+		rank = append(rank, i)
+	}
+	return rank, nil
+}
+
+// ranked is the ladder of the automatic choice in priority order, without
+// skip (-1: none). Caller holds mu.
+func (c *Controller) ranked(skip int) []int {
+	out := make([]int, 0, len(c.rank))
+	for _, i := range c.rank {
+		if i != skip {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // Act performs everything that is due at now.
@@ -535,12 +593,9 @@ func (c *Controller) record(idx int, now time.Time, r probeResult) {
 // selectBest probes every route except skip and activates the
 // highest-priority one that answered.
 func (c *Controller) selectBest(ctx context.Context, now time.Time, skip int, reason string) {
-	var idxs []int
-	for i := range c.routes {
-		if i != skip {
-			idxs = append(idxs, i)
-		}
-	}
+	c.mu.Lock()
+	idxs := c.ranked(skip)
+	c.mu.Unlock()
 	if c.pickBest(ctx, now, idxs, reason) || ctx.Err() != nil {
 		return
 	}
@@ -573,7 +628,7 @@ func (c *Controller) activate(now time.Time, idx int, reason string) bool {
 	c.urgentCheck = false
 	c.routes[idx].fails = 0
 	c.attempt = 0
-	if idx == 0 {
+	if len(c.rank) > 0 && idx == c.rank[0] {
 		c.mode = ModePrimary
 	} else {
 		c.mode = ModeReserve
@@ -608,10 +663,9 @@ func (c *Controller) enterReconnecting(now time.Time) {
 }
 
 func (c *Controller) reconnectAttempt(ctx context.Context, now time.Time) {
-	idxs := make([]int, len(c.routes))
-	for i := range idxs {
-		idxs[i] = i
-	}
+	c.mu.Lock()
+	idxs := c.ranked(-1)
+	c.mu.Unlock()
 	if c.pickBest(ctx, now, idxs, "connection restored") || ctx.Err() != nil {
 		return
 	}
@@ -717,7 +771,16 @@ func (c *Controller) checkOthers(ctx context.Context, now time.Time) {
 	}
 	candidate := -1
 	if mode == ModeReserve {
-		for i := 0; i < active; i++ {
+		// The routes above the one in use, in the ladder's order (all of
+		// it when the route in use is not in the ladder).
+		above := c.rank
+		for p, i := range c.rank {
+			if i == active {
+				above = c.rank[:p]
+				break
+			}
+		}
+		for _, i := range above {
 			rs := c.routes[i]
 			if rs.successes >= c.policy.RecoverSuccesses &&
 				now.Sub(rs.firstSuccess) >= c.policy.RecoverMin &&

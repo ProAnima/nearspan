@@ -435,6 +435,9 @@ type LocalRule struct {
 	// (a route's id) instead of whichever route the VPN is on. A route that
 	// is gone leaves the rule an ordinary "proxy" one.
 	Route string `json:"route,omitempty"`
+	// Group, with the "proxy" action, sends this traffic to a route group
+	// (RouteGroup.ID), with failover inside it; never together with Route.
+	Group string `json:"group,omitempty"`
 }
 
 // LocalSettings live only on the device.
@@ -446,6 +449,9 @@ type LocalSettings struct {
 	// relay's sets and the own ones alike: their ids never meet
 	// (OwnRuleSetPrefix).
 	RuleSetRoutes map[string]string `json:"rule_set_routes,omitempty"`
+	// RuleSetGroups sends a "proxy" rule set to a route group (set id ->
+	// group id), like LocalRule.Group; a set has a route or a group.
+	RuleSetGroups map[string]string `json:"rule_set_groups,omitempty"`
 	// OwnRuleSets are the user's own sets, in the order they apply (see
 	// rulesets.go). They change only through their own API endpoints.
 	OwnRuleSets []OwnRuleSet `json:"own_rule_sets,omitempty"`
@@ -476,8 +482,21 @@ type LocalSettings struct {
 	// none otherwise.
 	Network *Network `json:"network,omitempty"`
 	// RouteOrder is the user's failover priority (route ids, first is
-	// tried first). Routes it does not name follow in their own order.
+	// tried first). Routes it does not name follow in their own order. With
+	// RouteGroups the groups give the order, and RouteOrder is written from
+	// them (SyncRouteOrder) for a version before groups.
 	RouteOrder []string `json:"route_order,omitempty"`
+	// RouteGroups are the user's groups of routes, in priority order (see
+	// groups.go).
+	RouteGroups []RouteGroup `json:"route_groups,omitempty"`
+	// SelectedGroup is the group the VPN keeps to (its routes first, see
+	// RouteGroup.WhenDown); "" for the automatic choice over all of them.
+	// Never together with PinnedRoute.
+	SelectedGroup string `json:"selected_group,omitempty"`
+	// RouteCountries are the countries of routes (route id -> ISO 3166
+	// code) the user gave or the exit check found; they win over what a
+	// route's label says (RouteCountry).
+	RouteCountries map[string]string `json:"route_countries,omitempty"`
 	// FolderSource picks the device folders: "relay" (the relay's, the
 	// default when it has some) or "local" (Folders below).
 	FolderSource string `json:"folder_source,omitempty"`
@@ -492,6 +511,12 @@ func (l LocalSettings) Clone() LocalSettings {
 	l.Rules = slices.Clone(l.Rules)
 	l.RuleSets = maps.Clone(l.RuleSets)
 	l.RuleSetRoutes = maps.Clone(l.RuleSetRoutes)
+	l.RuleSetGroups = maps.Clone(l.RuleSetGroups)
+	l.RouteCountries = maps.Clone(l.RouteCountries)
+	l.RouteGroups = slices.Clone(l.RouteGroups)
+	for i := range l.RouteGroups {
+		l.RouteGroups[i].Routes = slices.Clone(l.RouteGroups[i].Routes)
+	}
 	l.OwnRuleSets = slices.Clone(l.OwnRuleSets)
 	for i := range l.OwnRuleSets {
 		l.OwnRuleSets[i].Domains = slices.Clone(l.OwnRuleSets[i].Domains)
@@ -678,15 +703,10 @@ type Subscription struct {
 var extraIDPattern = regexp.MustCompile(`^[us]-[0-9a-f]{10}$`)
 
 // LadderIDs is the full failover ladder: the server's routes, then the
-// user's own.
+// user's own, in the order the user gave them (the groups', or RouteOrder).
+// The VPN runs on ActiveLadder, which a selected group narrows or reorders.
 func (l *LocalSettings) LadderIDs(server *ServerConfig) []string {
-	ids := server.RouteIDs()
-	for _, r := range l.ExtraRoutes {
-		if !r.Services {
-			ids = append(ids, r.ID)
-		}
-	}
-	return ApplyOrder(ids, l.RouteOrder)
+	return l.orderedLadder(server)
 }
 
 // RuleRoute is the route a rule names, or "" for none.
@@ -727,6 +747,11 @@ func (l *LocalSettings) ForgetRoute(id string) {
 			}
 		}
 		l.RuleSetRoutes = routes
+	}
+	l.forgetRouteInGroups(id)
+	if _, ok := l.RouteCountries[id]; ok {
+		l.RouteCountries = maps.Clone(l.RouteCountries)
+		delete(l.RouteCountries, id)
 	}
 }
 
@@ -779,6 +804,7 @@ func (l *LocalSettings) Validate(server *ServerConfig) error {
 		}
 	}
 	errs = append(errs, validateOwnRuleSets(l.OwnRuleSets)...)
+	errs = append(errs, l.validateGroups()...)
 	seen := map[string]bool{}
 	for _, r := range server.Routes {
 		seen[r.ID] = true

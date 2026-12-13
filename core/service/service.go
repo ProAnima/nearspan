@@ -6,6 +6,8 @@ package service
 
 import (
 	"context"
+	cryptorand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -152,7 +155,11 @@ type Status struct {
 	ServiceRoutes []RouteInfo       `json:"service_routes,omitempty"`
 	RuleSets      []RuleSetInfo     `json:"rule_sets"`
 	Failover      failover.Snapshot `json:"failover"`
-	LastError     string            `json:"last_error,omitempty"`
+	// SelectedGroup is the group the VPN keeps to ("" for all routes).
+	SelectedGroup string `json:"selected_group,omitempty"`
+	// Groups say where the traffic of rules to a group goes right now.
+	Groups    []GroupState `json:"groups,omitempty"`
+	LastError string       `json:"last_error,omitempty"`
 	// Wanted is the user's intent; with Connected false it means "retrying".
 	Wanted bool `json:"wanted"`
 	// Starting: a start of the VPN is under way right now (the adapter is
@@ -193,6 +200,8 @@ type RuleSetInfo struct {
 	Enabled bool            `json:"enabled"`
 	// Route is the route the user gave the set ("" for the VPN's own).
 	Route string `json:"route,omitempty"`
+	// Group is the group of routes the user gave the set, "" for none.
+	Group string `json:"group,omitempty"`
 	// Source is RuleSetOwn or RuleSetRelay.
 	Source string `json:"source"`
 }
@@ -226,6 +235,10 @@ type RouteInfo struct {
 	// server is not known to carry any). While it is the route in use, an
 	// application's UDP is refused at once and it falls back to TCP.
 	TCPOnly bool `json:"tcp_only,omitempty"`
+	// Country is the route's country (ISO 3166 code) as far as it is known
+	// (contract.LocalSettings.RouteCountry); Group the group it is in.
+	Country string `json:"country,omitempty"`
+	Group   string `json:"group,omitempty"`
 }
 
 // Service is the core of one device.
@@ -240,6 +253,7 @@ type Service struct {
 	local     contract.LocalSettings
 	engine    *engine.Engine
 	ctrl      *failover.Controller
+	groups    map[string]*groupLoop // the controllers of groups rules use
 	stopLoop  context.CancelFunc
 	loopDone  chan struct{}
 	wake      chan struct{}
@@ -465,6 +479,18 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 		}
 		return err
 	}
+	// A group that was removed takes its name out of the choice and the
+	// rules; the order the groups give goes into RouteOrder too.
+	for _, g := range s.local.RouteGroups {
+		if next.Group(g.ID) == nil {
+			next.ForgetGroup(g.ID)
+		}
+	}
+	// A route that has just come (a subscription refresh, a new own route)
+	// joins the group of its country when that group takes new routes.
+	nextServer := contract.Effective(s.relayLocked(), next, s.deviceName())
+	next.JoinAutoGroups(nextServer, s.local.LadderIDs(contract.Effective(s.relayLocked(), s.local, s.deviceName())))
+	next.SyncRouteOrder(nextServer)
 	if err := s.validateLocked(next, nil); err != nil {
 		s.mu.Unlock()
 		return err
@@ -520,16 +546,58 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 	if connected && s.tunnelChanges(prevEff, nextEff, prev, next) {
 		return s.Reconnect(ctx)
 	}
+	if connected && groupLaddersChange(prevEff, nextEff, prev, next) {
+		s.applyGroupLadders(next, nextEff)
+	}
+	if connected && choiceChanges(prevEff, nextEff, prev, next) {
+		// Another order, group or pin: the running controller takes it,
+		// with no restart of the tunnel.
+		s.mu.Lock()
+		ctrl := s.ctrl
+		s.mu.Unlock()
+		if ctrl != nil {
+			if err := s.applyChoice(ctrl, next, nextEff); err != nil {
+				return err
+			}
+			s.poke()
+		}
+	}
 	return nil
+}
+
+// choiceChanges reports whether new settings change what the failover
+// controller does: the order of its ladder, the group it keeps to or the
+// pinned route.
+func choiceChanges(prevEff, nextEff *contract.ServerConfig, prev, next contract.LocalSettings) bool {
+	return prev.PinnedRoute != next.PinnedRoute || !slices.Equal(prev.ActiveLadder(prevEff), next.ActiveLadder(nextEff))
+}
+
+// withoutChoice is local without what only orders the routes or chooses
+// among them (RouteOrder, the order of groups and of the routes in them, the
+// selected group, the pin): two settings that differ only there run the
+// same tunnel, and the controller takes the difference (applyChoice).
+// Which routes a group holds and what it does when down do count: a rule
+// that sends traffic to a group has a selector of its own.
+func withoutChoice(local contract.LocalSettings) contract.LocalSettings {
+	local = local.Clone()
+	local.RouteOrder, local.SelectedGroup, local.PinnedRoute = nil, "", ""
+	for i := range local.RouteGroups {
+		g := &local.RouteGroups[i]
+		slices.Sort(g.Routes)
+		g.Label, g.Country, g.Auto = "", "", false
+	}
+	slices.SortFunc(local.RouteGroups, func(a, b contract.RouteGroup) int { return strings.Compare(a.ID, b.ID) })
+	return local
 }
 
 // tunnelChanges reports whether new settings change the VPN engine's
 // config; switches the engine does not see (auto-connect, the always-on
 // private network, the kill switch) apply without a restart.
 func (s *Service) tunnelChanges(prevEff, nextEff *contract.ServerConfig, prev, next contract.LocalSettings) bool {
-	// Compared as they would be started: without the routes left out.
-	prev, _ = s.withoutBrokenRoutes(prev, "")
-	next, _ = s.withoutBrokenRoutes(next, "")
+	// Compared as they would be started: without the routes left out, and
+	// without what only orders them (the controller takes that).
+	prev, _ = s.withoutBrokenRoutes(withoutChoice(prev), "")
+	next, _ = s.withoutBrokenRoutes(withoutChoice(next), "")
 	s.mu.Lock()
 	prevDir, _ := s.meshPathsLocked(prev)
 	nextDir, _ := s.meshPathsLocked(next)
@@ -683,9 +751,18 @@ func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.Lo
 		s.setLastError(err.Error())
 		return nil, nil, slot, err
 	}
-	ctrl, err := failover.New(local.LadderIDs(server), s.opts.Policy, eng, eng, failover.Options{
+	// The controller knows every route of the ladder (any may be pinned);
+	// a selected group gives its automatic choice another order or fewer
+	// routes (contract.RouteGroup).
+	full := local.LadderIDs(server)
+	ctrl, err := failover.New(full, s.opts.Policy, eng, eng, failover.Options{
 		OnEvent: s.onControllerEvent, OnRefresh: s.requestRefresh, OnProbe: s.onProbe,
 	})
+	if err == nil {
+		if ladder := local.ActiveLadder(server); !slices.Equal(ladder, full) {
+			err = ctrl.SetLadder(ladder)
+		}
+	}
 	if err == nil && local.PinnedRoute != "" {
 		err = ctrl.Pin(s.opts.Now(), local.PinnedRoute)
 	}
@@ -702,6 +779,8 @@ func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.Lo
 func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, slot int) {
 	s.traffic.SetPathResolver(eng.PathFor)
 	loopCtx, cancel := context.WithCancel(context.Background())
+	var groupWG sync.WaitGroup
+	groups := s.startGroupLoops(loopCtx, eng, &groupWG)
 	s.mu.Lock()
 	s.lastError = ""
 	if mesh := eng.Mesh(); mesh != nil {
@@ -709,6 +788,7 @@ func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, s
 		s.watchMesh(loopCtx, mesh)
 	}
 	s.engine, s.ctrl, s.stopLoop, s.tunSlot = eng, ctrl, cancel, slot
+	s.groups = groups
 	s.failOpen = false
 	s.failures.reset()
 	s.netIface = eng.DefaultInterface()
@@ -720,7 +800,14 @@ func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, s
 	s.mu.Lock()
 	s.unwatchNet = unwatch
 	s.mu.Unlock()
-	go s.loop(loopCtx, eng, ctrl, wake, done)
+	// done closes once the VPN's loop and the groups' have all returned.
+	mainDone := make(chan struct{})
+	go s.loop(loopCtx, eng, ctrl, wake, mainDone)
+	go func() {
+		<-mainDone
+		groupWG.Wait()
+		close(done)
+	}()
 	// Let the new adapter's traffic through the kill switch at once.
 	s.applyKillSwitch()
 }
@@ -963,6 +1050,7 @@ func (s *Service) stopVPNOp() {
 		s.lastActive = s.activeRouteLocked()
 	}
 	s.engine, s.ctrl, s.stopLoop, s.loopDone, s.unwatchNet = nil, nil, nil, nil, nil
+	s.groups = nil
 	if carriedMesh {
 		s.meshClient = nil
 	}
@@ -1430,14 +1518,20 @@ func (s *Service) noticeResume() {
 	last := s.lastTick
 	s.lastTick = now
 	resumed := !last.IsZero() && now.Sub(last) > resumeGap
-	ctrl := s.ctrl
+	ctrl, groups, eng := s.ctrl, s.groups, s.engine
 	if resumed {
 		// One attempt now; the backoff goes on from where it was.
 		s.nextRetry, s.meshRetry = time.Time{}, time.Time{}
 	}
 	s.mu.Unlock()
+	if resumed && eng != nil {
+		eng.ForgetProbes()
+	}
 	if resumed && ctrl != nil {
 		ctrl.CheckAt(now.Add(resumeSettle))
+		for _, l := range groups {
+			l.ctrl.CheckAt(now.Add(resumeSettle))
+		}
 		s.poke()
 	}
 }
@@ -1494,12 +1588,24 @@ func (s *Service) Reconnect(ctx context.Context) error {
 	return s.connectOp(false)
 }
 
-// Pin fixes a route manually ("" returns to automatic selection) and saves
-// the choice.
+// Pin fixes a route manually ("" returns to automatic selection over all
+// routes) and saves the choice. A selected group gives way to the pin.
 func (s *Service) Pin(ctx context.Context, routeID string) error {
+	return s.choose(routeID, "")
+}
+
+// SelectGroup makes the VPN keep to a group of routes ("" returns to the
+// automatic choice over all of them) and saves the choice; a pin gives way.
+func (s *Service) SelectGroup(ctx context.Context, groupID string) error {
+	return s.choose("", groupID)
+}
+
+// choose applies what the VPN uses - a pinned route, a group, or neither -
+// to the running controller, then saves it.
+func (s *Service) choose(routeID, groupID string) error {
 	next := s.Settings()
-	next.PinnedRoute = routeID
-	// Everything that can refuse the pin comes before the running
+	next.PinnedRoute, next.SelectedGroup = routeID, groupID
+	// Everything that can refuse the choice comes before the running
 	// controller is touched: a refusal must not leave it pinned (or
 	// unpinned) while the settings say otherwise.
 	for _, r := range next.ExtraRoutes {
@@ -1512,36 +1618,107 @@ func (s *Service) Pin(ctx context.Context, routeID string) error {
 	s.mu.Lock()
 	err := s.validateLocked(next, nil)
 	ctrl := s.ctrl
+	eff := s.effLocked()
 	s.mu.Unlock()
 	if err != nil {
 		return err
 	}
 	if ctrl != nil {
-		if routeID == "" {
-			ctrl.Unpin()
-		} else if err := ctrl.Pin(s.opts.Now(), routeID); err != nil {
+		if err := s.applyChoice(ctrl, next, eff); err != nil {
 			return err
 		}
 		s.poke()
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	data, err := json.MarshalIndent(next, "", "  ")
-	if err != nil {
+	// Only the choice is written, into the settings as they are now: what
+	// someone else changed meanwhile stays.
+	return s.saveSettingsOnly(func(cur *contract.LocalSettings) error {
+		cur.PinnedRoute, cur.SelectedGroup = routeID, groupID
+		return nil
+	})
+}
+
+// GroupByCountry makes a group of each country among the routes and puts
+// the routes in them (contract.LocalSettings.GroupByCountry); the groups the
+// user made stay as they are. The tunnel is not restarted: only the order of
+// routes changes.
+func (s *Service) GroupByCountry(ctx context.Context) error {
+	return s.editSettings(ctx, func(next *contract.LocalSettings) error {
+		// editSettings holds s.mu.
+		eff := contract.Effective(s.relayLocked(), *next, s.deviceName())
+		before := len(next.RouteGroups)
+		var routes int
+		for _, g := range next.RouteGroups {
+			routes += len(g.Routes)
+		}
+		next.GroupByCountry(eff, newGroupID)
+		after := 0
+		for _, g := range next.RouteGroups {
+			after += len(g.Routes)
+		}
+		if len(next.RouteGroups) == before && after == routes {
+			return errUnchanged
+		}
+		return nil
+	})
+}
+
+// newGroupID makes the id of a new group.
+func newGroupID() string {
+	var b [5]byte
+	_, _ = cryptorand.Read(b[:])
+	return "g-" + hex.EncodeToString(b[:])
+}
+
+// applyChoice gives a running controller the choice local makes: the
+// ladder of its automatic choice (the selected group's, or all routes) and
+// the pin. A pin goes first, so that a failed switch leaves the ladder as it
+// was.
+func (s *Service) applyChoice(ctrl *failover.Controller, local contract.LocalSettings, eff *contract.ServerConfig) error {
+	ladder := controllerLadder(ctrl, local.ActiveLadder(eff))
+	if local.PinnedRoute != "" {
+		if err := ctrl.Pin(s.opts.Now(), local.PinnedRoute); err != nil {
+			return err
+		}
+		return ctrl.SetLadder(ladder)
+	}
+	if err := ctrl.SetLadder(ladder); err != nil {
 		return err
 	}
-	if err := writeFile(s.path(localFile), data); err != nil {
-		return err
-	}
-	s.local = next
+	ctrl.Unpin()
 	return nil
+}
+
+// controllerLadder is ladder without the routes the controller was not made
+// with (an own route left out of the start because sing-box cannot build
+// it); with none left, every route the controller has.
+func controllerLadder(ctrl *failover.Controller, ladder []string) []string {
+	var known []string
+	for _, r := range ctrl.Snapshot().Routes {
+		known = append(known, r.ID)
+	}
+	out := make([]string, 0, len(ladder))
+	for _, id := range ladder {
+		if slices.Contains(known, id) {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return known
+	}
+	return out
 }
 
 // NetworkChanged is called by the platform when the network changes.
 func (s *Service) NetworkChanged() {
 	s.mu.Lock()
-	ctrl := s.ctrl
+	ctrl, groups, eng := s.ctrl, s.groups, s.engine
 	s.mu.Unlock()
+	if eng != nil {
+		eng.ForgetProbes()
+	}
+	for _, l := range groups {
+		l.ctrl.NetworkChanged(s.opts.Now())
+	}
 	if ctrl != nil {
 		ctrl.NetworkChanged(s.opts.Now())
 		s.poke()
@@ -1551,7 +1728,9 @@ func (s *Service) NetworkChanged() {
 func (s *Service) poke() {
 	s.mu.Lock()
 	wake := s.wake
+	groups := s.groups
 	s.mu.Unlock()
+	pokeGroups(groups)
 	if wake != nil {
 		select {
 		case wake <- struct{}{}:
@@ -1596,12 +1775,14 @@ func (s *Service) Status() Status {
 		st.RuleSets = append(st.RuleSets, RuleSetInfo{
 			ID: rs.ID, Label: rs.Label, Action: rs.Action,
 			Count: len(rs.DomainSuffixes) + len(rs.IPCIDRs) + len(rs.Apps), Enabled: s.local.RuleSetEnabled(rs),
-			Route: s.local.SetRoute(rs), Source: source,
+			Route: s.local.SetRoute(rs), Group: s.local.SetGroup(rs), Source: source,
 		})
 	}
 	if s.ctrl != nil {
 		st.Failover = s.ctrl.Snapshot()
 	}
+	st.Groups = s.groupStatesLocked()
+	st.SelectedGroup = s.local.SelectedGroup
 	return st
 }
 

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/failover"
 )
 
@@ -86,15 +87,28 @@ func liveBuild(proxies map[string]*switchableProxy, fail *atomic.Int32) BuildFun
 		}
 		members := append(append([]string(nil), ids...), "direct")
 		outbounds := []any{map[string]any{"type": "selector", "tag": "proxy", "outbounds": members, "default": def, "interrupt_exist_connections": false}}
+		for _, id := range in.Local.UsedGroups() {
+			// Sorted like configgen's: an order is the controller's business.
+			ladder := slices.Sorted(slices.Values(in.Local.GroupLadder(in.Server, id)))
+			outbounds = append(outbounds, map[string]any{"type": "selector", "tag": configgen.GroupTag(id), "outbounds": ladder, "default": ladder[0]})
+		}
 		for _, id := range ids {
 			outbounds = append(outbounds, map[string]any{"type": "http", "tag": id, "server": "127.0.0.1", "server_port": proxies[id].port()})
 		}
 		outbounds = append(outbounds, map[string]any{"type": "direct", "tag": "direct"})
+		// The user's direct domains: a change of them is a change of the
+		// tunnel (a restart), as with the real configgen.
+		rules := []any{}
+		for _, r := range in.Local.Rules {
+			if r.Kind == contract.KindDomain && r.Action == contract.ActionDirect {
+				rules = append(rules, map[string]any{"domain_suffix": []string{r.Value}, "outbound": "direct"})
+			}
+		}
 		return json.Marshal(map[string]any{
 			"log":       map[string]any{"level": "error"},
 			"inbounds":  []any{map[string]any{"type": "mixed", "tag": "in", "listen": "127.0.0.1", "listen_port": 0}},
 			"outbounds": outbounds,
-			"route":     map[string]any{"final": "proxy"},
+			"route":     map[string]any{"final": "proxy", "rules": rules},
 		})
 	}
 }

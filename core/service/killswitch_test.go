@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/panel"
 )
 
@@ -92,7 +93,7 @@ func TestKillSwitchHoldsTheInternetWhileTheVPNIsDown(t *testing.T) {
 	spy.calls = nil
 	spy.mu.Unlock()
 	next := r.svc.Settings()
-	next.PinnedRoute = "vless-ingress"
+	next.Rules = append(next.Rules, contract.LocalRule{Kind: contract.KindDomain, Value: "bank.example.com", Action: contract.ActionDirect})
 	if err := r.svc.UpdateSettings(ctx, next); err != nil {
 		t.Fatal(err)
 	}

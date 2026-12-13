@@ -102,6 +102,10 @@ func (s *Service) routesLocked(eff *contract.ServerConfig) []RouteInfo {
 	out := make([]RouteInfo, 0, len(ids))
 	for _, id := range ids {
 		if r, ok := byID[id]; ok {
+			r.Country = s.local.RouteCountry(eff, id)
+			if g := s.local.GroupOf(id); g != nil {
+				r.Group = g.ID
+			}
 			out = append(out, r)
 		}
 	}
