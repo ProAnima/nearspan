@@ -87,7 +87,12 @@ func liveBuild(proxies map[string]*switchableProxy, fail *atomic.Int32) BuildFun
 		members := append(append([]string(nil), ids...), "direct")
 		outbounds := []any{map[string]any{"type": "selector", "tag": "proxy", "outbounds": members, "default": def, "interrupt_exist_connections": false}}
 		for _, id := range ids {
-			outbounds = append(outbounds, map[string]any{"type": "http", "tag": id, "server": "127.0.0.1", "server_port": proxies[id].port()})
+			// Routes added by a test (a subscription) share the first proxy.
+			p := proxies[id]
+			if p == nil {
+				p = proxies[ladder[0]]
+			}
+			outbounds = append(outbounds, map[string]any{"type": "http", "tag": id, "server": "127.0.0.1", "server_port": p.port()})
 		}
 		outbounds = append(outbounds, map[string]any{"type": "direct", "tag": "direct"})
 		return json.Marshal(map[string]any{

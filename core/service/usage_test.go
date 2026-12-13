@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/contract"
 )
@@ -20,6 +21,11 @@ func TestParseUserInfo(t *testing.T) {
 		"":        {},
 		"garbage": {},
 		"upload=-5; download=NaN; total=1e300; expire=x": {},
+		// Past what can be real: an expiry after the year 9999, counters past
+		// 8 PiB. Each is dropped on its own; the rest is kept.
+		"upload=1; expire=4611686018427387904":           {Upload: 1},
+		"expire=253402300800; download=9007199254741000": {},
+		"expire=253402300799; total=9007199254740992":    {Expire: 253402300799, Total: 9007199254740992},
 	} {
 		if got := parseUserInfo(header); got != want {
 			t.Errorf("%q: %+v, want %+v", header, got, want)
@@ -38,8 +44,11 @@ func TestParseUserInfo(t *testing.T) {
 // on every fetch, and cleared when it stops reporting them; a refresh that
 // changes only them does not reconnect.
 func TestSubscriptionKeepsTrafficAndExpiry(t *testing.T) {
-	r := newLiveRig(t, nil)
+	r, g := gatedRig(t, nil)
 	ctx := context.Background()
+	if err := r.svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
 	var header atomic.Value
 	header.Store("upload=100; download=900; total=10000; expire=1893456000")
 	sub := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -60,6 +69,12 @@ func TestSubscriptionKeepsTrafficAndExpiry(t *testing.T) {
 	if got != (contract.SubscriptionUsage{Upload: 100, Download: 900, Total: 10000, Expire: 1893456000}) {
 		t.Fatalf("after adding: %+v", got)
 	}
+	// Adding routes may restart the tunnel once; let that settle first.
+	waitStatus(t, r.svc, "connected with the subscription's routes", func(st Status) bool {
+		return st.Connected && !st.Starting
+	})
+	time.Sleep(300 * time.Millisecond)
+	starts := g.starts.Load()
 
 	header.Store("upload=200; download=1800; total=10000; expire=1893456000")
 	if err := r.svc.RefreshSubscriptions(ctx); err != nil {
@@ -75,5 +90,12 @@ func TestSubscriptionKeepsTrafficAndExpiry(t *testing.T) {
 	}
 	if got := r.svc.Settings().Subscriptions[0].SubscriptionUsage; got != (contract.SubscriptionUsage{}) {
 		t.Fatalf("a provider that stopped reporting: %+v", got)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if got := g.starts.Load(); got != starts {
+		t.Fatalf("a refresh that changed only the traffic restarted the tunnel %d time(s)", got-starts)
+	}
+	if st := r.svc.Status(); !st.Connected {
+		t.Fatalf("still connected after the refreshes: %+v", st)
 	}
 }

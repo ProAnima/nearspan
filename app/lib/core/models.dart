@@ -445,10 +445,19 @@ class Subscription {
     : url = _str(j['url']),
       updatedAt = _int(j['updated_at']) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_int(j['updated_at']) * 1000),
       error = _str(j['error']),
-      upload = _int(j['upload']),
-      download = _int(j['download']),
-      total = _int(j['total']),
-      expire = _int(j['expire']) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_int(j['expire']) * 1000);
+      upload = _bounded(j['upload'], _maxBytes),
+      download = _bounded(j['download'], _maxBytes),
+      total = _bounded(j['total'], _maxBytes),
+      expire = _bounded(j['expire'], _maxExpire) == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(_bounded(j['expire'], _maxExpire) * 1000, isUtc: true).toLocal();
+
+  // The core drops values past these; a settings file written before that
+  // must still load, so they are checked here too (0 = not reported).
+  static const _maxBytes = 9007199254740992; // 8 PiB
+  static const _maxExpire = 253402300799; // 9999-12-31 23:59:59 UTC
+
+  static int _bounded(Object? v, int max) => v is num && v >= 0 && v <= max ? v.toInt() : 0;
   final String url;
   final DateTime? updatedAt;
   final String error;
