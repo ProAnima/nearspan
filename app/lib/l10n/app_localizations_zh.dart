@@ -1808,4 +1808,142 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get trustedLockdown =>
       'Android 已开启“屏蔽未使用 VPN 的连接”：没有 VPN 手机将无法上网，因此在受信任的网络中 VPN 不会暂停。若要使用受信任的网络，请在系统的 VPN 设置中关闭该选项。';
+
+  @override
+  String get groupsTitle => '线路分组';
+
+  @override
+  String get groupsEdit => '线路分组';
+
+  @override
+  String get groupsIntro =>
+      '一个分组就是一个选择，例如一个国家：VPN 或规则固定使用它，并按顺序在其线路之间切换。如果没有一条线路响应，分组会让给后面的分组，或者等待，取决于你的设置。';
+
+  @override
+  String get groupsByCountry => '按国家';
+
+  @override
+  String get groupsByCountryHint => '根据线路名称中的国家，为每个国家建一个分组；你自己的分组保持不变。';
+
+  @override
+  String get groupsByCountrySaveFirst => '请先保存或关闭你的修改';
+
+  @override
+  String get groupAdd => '新建分组';
+
+  @override
+  String groupNewName(int n) {
+    return '分组 $n';
+  }
+
+  @override
+  String get groupName => '名称';
+
+  @override
+  String get groupNameRequired => '请为分组命名';
+
+  @override
+  String groupNameTooLong(int max) {
+    return '最多 $max 个字符';
+  }
+
+  @override
+  String get groupMoveUp => '上移';
+
+  @override
+  String get groupMoveDown => '下移';
+
+  @override
+  String get groupRemove => '删除分组（线路保留）';
+
+  @override
+  String get groupWhenDownLabel => '当它的线路都没有响应时';
+
+  @override
+  String get groupWhenDownNext => '转到下一个分组';
+
+  @override
+  String get groupWhenDownWait => '等待此分组';
+
+  @override
+  String get groupWhenDownNextHint => '流量按顺序转到后面的分组，分组恢复后再回来。';
+
+  @override
+  String get groupWhenDownWaitHint => '流量等待此分组的线路；开启 kill switch 时，网络也会等待。';
+
+  @override
+  String get groupEmpty => '还没有线路：用线路旁边的菜单把它加进来。';
+
+  @override
+  String groupMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '另有 $count 条线路暂时不在：保留其位置。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupsUngrouped => '未分组';
+
+  @override
+  String get groupsUngroupedHint => '排在分组之后，按线路卡片中的顺序。';
+
+  @override
+  String get groupMoveRoute => '移到分组';
+
+  @override
+  String groupMoveTo(String name) {
+    return '移到「$name」';
+  }
+
+  @override
+  String get groupTakeOut => '移出分组';
+
+  @override
+  String groupPickItem(String name) {
+    return '分组：$name';
+  }
+
+  @override
+  String routesGroupHint(String name) {
+    return '固定使用 $name';
+  }
+
+  @override
+  String get groupDownWaiting => '无响应：正在等待其线路';
+
+  @override
+  String groupDownElsewhere(String route) {
+    return '无响应：暂时经由 $route';
+  }
+
+  @override
+  String groupRouteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 条线路',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupSelected => '已选';
+
+  @override
+  String get groupSelectHint => '让 VPN 固定使用此分组';
+
+  @override
+  String get groupSelect => '固定使用此分组';
+
+  @override
+  String get groupUseAll => '全部线路（自动）';
+
+  @override
+  String get groupOpen => '显示线路';
+
+  @override
+  String get groupClose => '隐藏线路';
 }

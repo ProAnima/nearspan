@@ -14,6 +14,7 @@ import 'common.dart';
 import 'motion.dart';
 import 'onboarding_screen.dart';
 import 'qr_scan.dart' show openConnectStep;
+import 'route_groups.dart';
 import 'tour.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -534,12 +535,20 @@ class _RoutesCardState extends State<_RoutesCard> {
   bool _all = false;
   bool _downOpen = false;
 
+  /// Groups the person opened or closed; the others are open when the VPN
+  /// is on one of their routes or keeps to them.
+  final Map<String, bool> _groupOpen = {};
+
+  /// Groups whose routes are all shown, past the first four.
+  final Set<String> _groupAll = {};
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final st = state.status;
     final pinned = st?.failover.mode == Mode.pinned;
     final statuses = {for (final r in st?.failover.routes ?? const <RouteStatus>[]) r.id: r};
+    final selected = state.settings.routeGroups.where((g) => g.id == st?.selectedGroup).firstOrNull;
     return PaCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -553,13 +562,28 @@ class _RoutesCardState extends State<_RoutesCard> {
                 // Wraps on a narrow phone with a large font, beside the button.
                 Flexible(
                   child: Text(
-                    pinned ? l.routesPinnedHint : l.routesAuto,
+                    pinned
+                        ? l.routesPinnedHint
+                        : selected != null
+                        ? l.routesGroupHint(groupName(selected))
+                        : l.routesAuto,
                     style: TextStyle(color: Pa.muted, fontSize: 12),
                   ),
                 ),
                 if ((st?.routes ?? const []).isNotEmpty) ...[
                   const SizedBox(width: 4),
                   _SpeedButton(state: state),
+                  IconButton(
+                    key: const Key('groups-edit'),
+                    tooltip: l.groupsEdit,
+                    onPressed: () => showRouteGroupsEditor(context, state),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(30, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    icon: Icon(Icons.folder_copy_outlined, size: 18, color: Pa.muted),
+                  ),
                 ],
               ],
             ),
@@ -583,11 +607,164 @@ class _RoutesCardState extends State<_RoutesCard> {
                 ],
               ),
             )
+          else if (_hasGroups(st!) && !(state.sortBySpeed && state.speeds.isNotEmpty))
+            ..._groupedRows(context, l, st, statuses, pinned)
           else
             ..._rows(context, l, st, statuses, pinned),
         ],
       ),
     );
+  }
+
+  /// Some group holds a route there is now.
+  bool _hasGroups(CoreStatus st) {
+    final ids = {for (final r in st.routes) r.id};
+    return state.settings.routeGroups.any((g) => g.routes.any(ids.contains));
+  }
+
+  /// The routes by group, in the groups' order, then the routes in no group.
+  /// A press on a group's name has the VPN keep to that group; a press on a
+  /// route pins it, as without groups. Only the group the VPN is on (or
+  /// keeps to) is open unless the person opens another: the card must still
+  /// fit a laptop's screen.
+  List<Widget> _groupedRows(
+    BuildContext context,
+    AppLocalizations l,
+    CoreStatus st,
+    Map<String, RouteStatus> statuses,
+    bool pinned,
+  ) {
+    final byId = {for (final r in st.routes) r.id: r};
+    final groups = state.settings.routeGroups;
+    final placed = <String>{};
+    final sections = <(RouteGroup?, List<RouteInfo>)>[];
+    for (final g in groups) {
+      final members = <RouteInfo>[];
+      for (final id in g.routes) {
+        final r = byId[id];
+        if (r != null && placed.add(id)) members.add(r);
+      }
+      if (members.isNotEmpty) sections.add((g, members));
+    }
+    final rest = [for (final r in st.routes) if (!placed.contains(r.id)) r];
+    if (rest.isNotEmpty) sections.add((null, rest));
+
+    final connected = st.connected;
+    final activeId = connected ? st.failover.active : '';
+    final reconnecting = st.failover.mode == Mode.reconnecting;
+    bool down(RouteInfo r) => connected && statuses[r.id]?.health == Health.down;
+
+    Widget row(RouteInfo r, int index, String? dragId) => _RouteRow(
+      index: index,
+      label: r.label,
+      custom: r.custom,
+      protocol: r.protocol,
+      error: r.error,
+      status: statuses[r.id],
+      speed: state.speeds[r.id],
+      connected: connected,
+      reconnecting: reconnecting,
+      onPin: () => state.pin(r.id),
+      onUnpin: pinned ? () => state.pin(null) : null,
+      dragId: dragId,
+      dragHint: l.routesDragHint,
+    );
+
+    // A route's number dropped on another route of the same section takes
+    // that route's place: in its group, or among the routes in no group.
+    void drop(RouteGroup? g, List<RouteInfo> members, String id, RouteInfo target) {
+      final from = members.indexWhere((r) => r.id == id);
+      final to = members.indexOf(target);
+      if (from < 0 || to < 0 || from == to) return;
+      final moved = [for (final r in members) r.id];
+      moved.insert(to, moved.removeAt(from));
+      if (g == null) {
+        state.setRouteOrder([...placed, ...moved]);
+        return;
+      }
+      // Routes of the group that are gone for now keep their places at the end.
+      final gone = [for (final id in g.routes) if (!moved.contains(id)) id];
+      state.setRouteGroups([
+        for (final other in groups) other.id == g.id ? g.copyWith(routes: [...moved, ...gone]) : other,
+      ]);
+    }
+
+    final out = <Widget>[];
+    for (final (i, (g, members)) in sections.indexed) {
+      final key = g?.id ?? '';
+      final hasActive = members.any((r) => r.id == activeId);
+      final isSelected = g != null && st.selectedGroup == g.id;
+      final open = _groupOpen[key] ?? (hasActive || isSelected || sections.length == 1);
+      final allDown = connected && members.every(down);
+      String note = '';
+      if (isSelected && allDown) {
+        final activeRoute = byId[activeId];
+        note = g.whenDown == WhenDown.wait || activeRoute == null
+            ? l.groupDownWaiting
+            : l.groupDownElsewhere(activeRoute.label);
+      }
+      if (i > 0) out.add(const SizedBox(height: 6));
+      out.add(
+        _GroupHeader(
+          key: ValueKey('group-$key'),
+          name: g == null ? l.groupsUngrouped : groupName(g),
+          count: members.length,
+          selected: isSelected,
+          hasActive: hasActive,
+          allDown: allDown,
+          note: note,
+          open: open,
+          onToggle: () => setState(() => _groupOpen[key] = !open),
+          // The group the VPN keeps to: a press opens or closes it.
+          onSelect: g == null || isSelected ? null : () => state.selectGroup(g.id),
+          onAuto: isSelected ? () => state.selectGroup('') : null,
+          onEdit: () => showRouteGroupsEditor(context, state),
+        ),
+      );
+      if (!open) continue;
+      final all = _groupAll.contains(key) || members.length <= _shown + 1;
+      final visible = all ? members : members.take(_shown).toList();
+      final draggable = members.length > 1;
+      for (final (j, r) in visible.indexed) {
+        out.add(const SizedBox(height: 6));
+        out.add(
+          DragTarget<String>(
+            key: ValueKey(r.id),
+            onWillAcceptWithDetails: (d) => d.data != r.id && members.any((m) => m.id == d.data),
+            onAcceptWithDetails: (d) => drop(g, members, d.data, r),
+            builder: (context, candidates, _) => AnimatedContainer(
+              duration: Pa.motion,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(17),
+                border: Border.all(color: candidates.isEmpty ? Colors.transparent : Pa.accent, width: 1.5),
+              ),
+              child: Opacity(
+                opacity: down(r) ? 0.6 : 1,
+                child: row(r, j + 1, draggable ? r.id : null),
+              ),
+            ),
+          ),
+        );
+      }
+      if (members.length > _shown + 1) {
+        final shownAll = _groupAll.contains(key);
+        out.add(
+          InkWell(
+            key: ValueKey('group-more-$key'),
+            onTap: () => setState(() => shownAll ? _groupAll.remove(key) : _groupAll.add(key)),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+              child: Text(
+                shownAll ? l.routesShowFewer : l.routesShowAll(members.length),
+                style: TextStyle(color: Pa.muted, fontSize: 12.5, height: 1.2),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   /// What the last speed test came to: its failure, or the order to list
@@ -768,6 +945,142 @@ List<String> _mergeOrder(List<RouteInfo> routes, List<RouteInfo> down, List<Rout
     for (final r in routes)
       if (downIds.contains(r.id)) r.id else if (next.moveNext()) next.current.id,
   ];
+}
+
+/// A group's line on the routes card: its name, how many routes it has and
+/// how they are doing. A press has the VPN keep to the group ([onSelect]);
+/// the arrow opens or closes it.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({
+    super.key,
+    required this.name,
+    required this.count,
+    required this.selected,
+    required this.hasActive,
+    required this.allDown,
+    required this.note,
+    required this.open,
+    required this.onToggle,
+    required this.onSelect,
+    required this.onAuto,
+    required this.onEdit,
+  });
+  final String name;
+  final int count;
+
+  /// The VPN keeps to this group.
+  final bool selected;
+
+  /// The VPN is on one of its routes.
+  final bool hasActive;
+
+  /// None of its routes answers.
+  final bool allDown;
+
+  /// Where the traffic went meanwhile, for the selected group that is down.
+  final String note;
+  final bool open;
+  final VoidCallback onToggle;
+  final VoidCallback? onSelect;
+  final VoidCallback? onAuto;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final color = allDown ? Pa.critical : (hasActive ? Pa.success : Pa.off);
+    final border = selected ? Pa.accent.withValues(alpha: 0.55) : Colors.transparent;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onSelect ?? onToggle,
+          child: Semantics(
+            hint: onSelect != null ? l.groupSelectHint : null,
+            selected: selected,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 0, 2),
+              child: Row(
+                children: [
+                  Dot(color),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: name,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                              ),
+                              TextSpan(
+                                text: '  ${l.groupRouteCount(count)}',
+                                style: TextStyle(color: Pa.muted, fontSize: 12),
+                              ),
+                              if (selected)
+                                TextSpan(
+                                  text: '  · ${l.groupSelected}',
+                                  style: TextStyle(color: Pa.accent, fontSize: 12),
+                                ),
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (note.isNotEmpty)
+                          Text(note, style: TextStyle(color: Pa.warning, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: name,
+                    color: Pa.popover,
+                    padding: EdgeInsets.zero,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(32, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(Icons.more_vert_rounded, color: Pa.muted, size: 19),
+                    onSelected: (v) => switch (v) {
+                      'select' => onSelect?.call(),
+                      'auto' => onAuto?.call(),
+                      _ => onEdit(),
+                    },
+                    itemBuilder: (_) => [
+                      if (onSelect != null) PopupMenuItem(value: 'select', child: Text(l.groupSelect)),
+                      if (onAuto != null) PopupMenuItem(value: 'auto', child: Text(l.groupUseAll)),
+                      PopupMenuItem(value: 'edit', child: Text(l.groupsEdit)),
+                    ],
+                  ),
+                  IconButton(
+                    key: ValueKey('group-toggle-$name'),
+                    tooltip: open ? l.groupClose : l.groupOpen,
+                    onPressed: onToggle,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(32, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: AnimatedRotation(
+                      turns: open ? 0.5 : 0,
+                      duration: Pa.motion,
+                      child: Icon(Icons.expand_more_rounded, size: 19, color: Pa.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RouteRow extends StatelessWidget {

@@ -262,25 +262,65 @@ class Dot extends StatelessWidget {
   RuleAction.block => (fg: Pa.critical, bg: Pa.criticalSurface, label: l.actionBlock),
 };
 
+/// The name a group goes by: its flag, when it is a country's, and label.
+String groupName(RouteGroup g) {
+  final flag = countryFlag(g.country);
+  return flag.isEmpty ? g.label : '$flag ${g.label}';
+}
+
 /// Picks the route some traffic takes: '' is the VPN's own route (whichever
-/// one it is on).
+/// one it is on). With [onGroup] a group of routes can be picked instead
+/// ([group] is the one picked): the traffic then has a failover of its own
+/// over the group's routes.
 class RoutePicker extends StatelessWidget {
-  const RoutePicker({super.key, required this.routes, required this.value, required this.onChanged});
+  const RoutePicker({
+    super.key,
+    required this.routes,
+    required this.value,
+    required this.onChanged,
+    this.groups = const [],
+    this.group = '',
+    this.onGroup,
+  });
   final List<RouteInfo> routes;
   final String value;
   final ValueChanged<String>? onChanged;
+  final List<RouteGroup> groups;
+  final String group;
+  final ValueChanged<String>? onGroup;
+
+  /// A group's menu value; a route id never starts with a NUL.
+  static const _groupMark = '\u0000';
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final current = routes.where((r) => r.id == value).firstOrNull;
+    final shownGroups = onGroup == null ? const <RouteGroup>[] : groups;
+    final currentGroup = shownGroups.where((g) => g.id == group).firstOrNull;
+    final current = currentGroup != null ? null : routes.where((r) => r.id == value).firstOrNull;
+    final name = currentGroup != null ? groupName(currentGroup) : current?.label;
     return PopupMenuButton<String>(
       tooltip: l.ruleRouteLabel,
       color: Pa.popover,
       enabled: onChanged != null,
-      onSelected: onChanged,
+      onSelected: (v) {
+        if (v.startsWith(_groupMark)) {
+          onGroup?.call(v.substring(1));
+        } else {
+          onChanged?.call(v);
+        }
+      },
       itemBuilder: (_) => [
         PopupMenuItem(value: '', child: Text(l.ruleRouteAuto)),
+        if (shownGroups.isNotEmpty) ...[
+          const PopupMenuDivider(),
+          for (final g in shownGroups)
+            PopupMenuItem(
+              value: '$_groupMark${g.id}',
+              child: Text(l.groupPickItem(groupName(g)), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          const PopupMenuDivider(),
+        ],
         for (final r in routes)
           PopupMenuItem(
             value: r.id,
@@ -299,10 +339,10 @@ class RoutePicker extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                current?.label ?? l.ruleRouteAuto,
+                name ?? l.ruleRouteAuto,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: current == null ? Pa.text2 : Pa.info, fontSize: 13),
+                style: TextStyle(color: name == null ? Pa.text2 : Pa.info, fontSize: 13),
               ),
             ),
             const SizedBox(width: 2),

@@ -28,6 +28,9 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   /// With "through the VPN": the route the new rules name ('' for the
   /// VPN's own route).
   String _route = '';
+
+  /// A group of routes picked instead of a route.
+  String _group = '';
   String? _feedback;
   bool _failed = false;
   String _fedText = '';
@@ -71,8 +74,11 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     final l = AppLocalizations.of(context);
     final known = widget.state.status?.allRoutes.any((r) => r.id == _route) ?? false;
     final route = _action == RuleAction.proxy && known ? _route : '';
+    final knownGroup = widget.state.settings.routeGroups.any((g) => g.id == _group);
+    final group = _action == RuleAction.proxy && route.isEmpty && knownGroup ? _group : '';
     final rules = [
-      for (final d in found.rules) LocalRule(kind: d.kind, value: d.value, action: _action, route: route),
+      for (final d in found.rules)
+        LocalRule(kind: d.kind, value: d.value, action: _action, route: route, group: group),
     ];
     await widget.state.addRules(rules);
     if (!mounted) return;
@@ -100,9 +106,14 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     // A route is worth picking once there is one kept for chosen services
     // (a bought proxy) or more than one route at all.
     final candidates = state.status?.allRoutes ?? const <RouteInfo>[];
-    final pickable = (state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1;
-    String? via(String routeId) =>
-        routeId.isEmpty ? null : candidates.where((r) => r.id == routeId).firstOrNull?.label;
+    final groups = state.settings.routeGroups;
+    final pickable = (state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1 || groups.isNotEmpty;
+    String? via(LocalRule r) {
+      if (r.route.isNotEmpty) return candidates.where((c) => c.id == r.route).firstOrNull?.label;
+      if (r.group.isEmpty || r.action != RuleAction.proxy) return null;
+      final g = groups.where((g) => g.id == r.group).firstOrNull;
+      return g == null ? null : groupName(g);
+    }
 
     return ListView(
       padding: pagePadding(context),
@@ -169,7 +180,16 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                       child: RoutePicker(
                         routes: candidates,
                         value: candidates.any((r) => r.id == _route) ? _route : '',
-                        onChanged: (v) => setState(() => _route = v),
+                        onChanged: (v) => setState(() {
+                          _route = v;
+                          _group = '';
+                        }),
+                        groups: groups,
+                        group: _group,
+                        onGroup: (g) => setState(() {
+                          _route = '';
+                          _group = g;
+                        }),
                       ),
                     ),
                   FilledButton(onPressed: nothing || state.busy ? null : () => _add(detected), child: Text(l.add)),
@@ -194,7 +214,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
               const SizedBox(height: 8),
               if (rules.isEmpty) Text(l.noRules, style: TextStyle(color: Pa.muted)),
               for (final r in rules)
-                _RuleRow(rule: r, via: via(r.route), onRemove: state.busy ? null : () => state.removeRule(r)),
+                _RuleRow(rule: r, via: via(r), onRemove: state.busy ? null : () => state.removeRule(r)),
             ],
           ),
         ),

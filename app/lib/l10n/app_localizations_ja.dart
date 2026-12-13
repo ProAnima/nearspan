@@ -1842,4 +1842,143 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get trustedLockdown =>
       'Android の「VPN なしの接続をブロック」がオンです。VPN がないとスマートフォンはインターネットに接続できないため、信頼済みネットワークでも VPN は一時停止しません。使うには、システムの VPN 設定でこのオプションをオフにしてください。';
+
+  @override
+  String get groupsTitle => 'ルートのグループ';
+
+  @override
+  String get groupsEdit => 'ルートのグループ';
+
+  @override
+  String get groupsIntro =>
+      'グループはひとつの選択肢です（たとえば国）。VPN やルールはそのグループを使い、そのルートの間を順番に切り替えます。どのルートも応答しないときは、設定に従って次のグループに譲るか待ちます。';
+
+  @override
+  String get groupsByCountry => '国ごと';
+
+  @override
+  String get groupsByCountryHint => 'ルート名に含まれる国ごとにグループを作ります。自分で作ったグループはそのままです。';
+
+  @override
+  String get groupsByCountrySaveFirst => '先に変更を保存するか閉じてください';
+
+  @override
+  String get groupAdd => '新しいグループ';
+
+  @override
+  String groupNewName(int n) {
+    return 'グループ $n';
+  }
+
+  @override
+  String get groupName => '名前';
+
+  @override
+  String get groupNameRequired => 'グループに名前を付けてください';
+
+  @override
+  String groupNameTooLong(int max) {
+    return '$max 文字以内';
+  }
+
+  @override
+  String get groupMoveUp => '上へ';
+
+  @override
+  String get groupMoveDown => '下へ';
+
+  @override
+  String get groupRemove => 'グループを削除（ルートは残ります）';
+
+  @override
+  String get groupWhenDownLabel => 'どのルートも応答しないとき';
+
+  @override
+  String get groupWhenDownNext => '次のグループへ';
+
+  @override
+  String get groupWhenDownWait => 'このグループを待つ';
+
+  @override
+  String get groupWhenDownNextHint => '通信は順番に次のグループへ移り、グループが再び動くと戻ります。';
+
+  @override
+  String get groupWhenDownWaitHint =>
+      '通信はこのグループのルートを待ちます。kill switch がオンのときはインターネットも待ちます。';
+
+  @override
+  String get groupEmpty => 'ルートはまだありません。ルートの横のメニューから追加してください。';
+
+  @override
+  String groupMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ほかに $count 本のルートが今はありません。場所は残してあります。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupsUngrouped => 'グループなし';
+
+  @override
+  String get groupsUngroupedHint => 'グループの後に、ルートカードの順で使われます。';
+
+  @override
+  String get groupMoveRoute => 'グループへ移動';
+
+  @override
+  String groupMoveTo(String name) {
+    return '「$name」へ';
+  }
+
+  @override
+  String get groupTakeOut => 'グループから外す';
+
+  @override
+  String groupPickItem(String name) {
+    return 'グループ: $name';
+  }
+
+  @override
+  String routesGroupHint(String name) {
+    return '$name を使用中';
+  }
+
+  @override
+  String get groupDownWaiting => '応答なし: ルートを待っています';
+
+  @override
+  String groupDownElsewhere(String route) {
+    return '応答なし: 今は $route を経由';
+  }
+
+  @override
+  String groupRouteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 本のルート',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupSelected => '選択中';
+
+  @override
+  String get groupSelectHint => 'VPN をこのグループに固定';
+
+  @override
+  String get groupSelect => 'このグループを使う';
+
+  @override
+  String get groupUseAll => 'すべてのルート（自動）';
+
+  @override
+  String get groupOpen => 'ルートを表示';
+
+  @override
+  String get groupClose => 'ルートを隠す';
 }

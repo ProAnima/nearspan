@@ -1,8 +1,9 @@
 # Route groups: design
 
-Status: the core is built (13 December 2026, branch feat/route-groups);
-the app and the MCP tools are next. Builds on the merged branches
-(feat/dialogs-routes-killswitch + MCP + comfort + Apple).
+Status: built (13 December 2026, branch feat/route-groups): the core, the
+app and the MCP tools. Builds on the merged branches
+(feat/dialogs-routes-killswitch + MCP + comfort + Apple). Not yet run
+against a live relay with groups; the app is checked by its tests only.
 
 ## What the user asked for
 
@@ -107,20 +108,39 @@ RouteCountries map[string]string `json:"route_countries,omitempty"` // route id 
 
 ## App
 
-- Home: the route card lists groups. A group header shows the flag, the
-  name, the route in use or the best latency, and a mark on the selected
-  group. A tap on the header uses the group; a tap on a route pins it (as
-  today). The state line says "Poland · reserve 2" or "Poland is down ·
-  Germany for now".
-- Settings, "Groups and priorities": drag groups, drag routes inside a group
-  or onto another group; rename; "If the whole group is down: next group /
-  wait for this group"; "Group by country"; a new empty group. The speed test
-  of the comfort branch sorts inside a group.
-- Exceptions and rule sets: the route picker lists groups first, then routes.
-- Every window through showPaDialog; the group editor with UnsavedGuard; copy
-  in ru (template), en, es, zh, ja, hi.
-- MCP: `list_route_groups`, `select_route_group` (configure tools, never
-  connect/disconnect).
+As built:
+
+- Home (`home_screen.dart`, `_groupedRows`): with groups the route card
+  lists them in their order, then "Not in a group". A group's line shows the
+  flag, the name, how many routes, a dot (green: the VPN is on one of its
+  routes; red: none answers) and "chosen" on the group the VPN keeps to. A
+  press on the line keeps the VPN to the group; its menu has "All routes
+  (auto)" and "Groups of routes". Only the group in use (or chosen) is open,
+  so the card still fits a 1366x768 laptop (`fit_test.dart`). A chosen group
+  that is down says "Not answering: through X for now" (next) or "waiting
+  for its routes" (wait). A press on a route pins it, as without groups; a
+  route's number dragged onto another of the same group reorders the group.
+  Sorted by speed, the card is one list again.
+- Editor (`route_groups.dart`, from the folder button on the routes card or
+  a group's menu): a window, a page on a phone, with `UnsavedGuard`. Groups
+  move up and down, are renamed, deleted (their routes stay) and added;
+  routes are dragged by their handle inside a group and moved to another
+  group or out by a menu; "When none of its routes answers: go to the next
+  group / wait for this group". "By country" asks the core at once, so it
+  waits until the changes typed here are saved or closed. Nothing is stored
+  before Save.
+- The app sends the groups only after they were changed in it: a copy read
+  before a subscription refresh must not take back what the refresh put in a
+  group. It never sends the pin or the chosen group with the settings; each
+  has its own call.
+- Exceptions and rule sets: the route picker lists "Group: ..." items
+  between the VPN's own route and the routes. A rule or a set gets a route or
+  a group, never both.
+- Copy in ru (template), en, es, zh, ja, hi. Country groups are named in
+  English by the core (the flag goes first); the person can rename them.
+- MCP: `list_route_groups` (read) and `select_route_group` (with
+  `--allow-changes`; `group` is required, `""` for all routes). Groups are
+  made and changed in the app only.
 
 ## Tests
 

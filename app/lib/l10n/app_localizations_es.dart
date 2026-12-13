@@ -1913,4 +1913,149 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get trustedLockdown =>
       'En Android está activado «Bloquear conexiones sin VPN»: sin la VPN el teléfono se quedaría sin internet, así que la VPN no se pausa en las redes de confianza. Para usarlas, desactiva esa opción en los ajustes de VPN del sistema.';
+
+  @override
+  String get groupsTitle => 'Grupos de rutas';
+
+  @override
+  String get groupsEdit => 'Grupos de rutas';
+
+  @override
+  String get groupsIntro =>
+      'Un grupo es una sola elección, por ejemplo un país: la VPN o una regla se queda en él y pasa entre sus rutas en su orden. Si ninguna responde, el grupo cede a los siguientes grupos o espera, según lo configures.';
+
+  @override
+  String get groupsByCountry => 'Por país';
+
+  @override
+  String get groupsByCountryHint =>
+      'Crea un grupo por cada país que aparece en los nombres de las rutas; tus propios grupos se quedan como están.';
+
+  @override
+  String get groupsByCountrySaveFirst => 'Primero guarda o cierra tus cambios';
+
+  @override
+  String get groupAdd => 'Nuevo grupo';
+
+  @override
+  String groupNewName(int n) {
+    return 'Grupo $n';
+  }
+
+  @override
+  String get groupName => 'Nombre';
+
+  @override
+  String get groupNameRequired => 'Ponle un nombre al grupo';
+
+  @override
+  String groupNameTooLong(int max) {
+    return 'Como máximo $max caracteres';
+  }
+
+  @override
+  String get groupMoveUp => 'Subir';
+
+  @override
+  String get groupMoveDown => 'Bajar';
+
+  @override
+  String get groupRemove => 'Eliminar el grupo (sus rutas se quedan)';
+
+  @override
+  String get groupWhenDownLabel => 'Si ninguna de sus rutas responde';
+
+  @override
+  String get groupWhenDownNext => 'Pasar al siguiente grupo';
+
+  @override
+  String get groupWhenDownWait => 'Esperar a este grupo';
+
+  @override
+  String get groupWhenDownNextHint =>
+      'El tráfico pasa a los siguientes grupos en su orden y vuelve cuando el grupo funciona de nuevo.';
+
+  @override
+  String get groupWhenDownWaitHint =>
+      'El tráfico espera a las rutas de este grupo; con el kill switch activado, internet también espera.';
+
+  @override
+  String get groupEmpty =>
+      'Aún no hay rutas: añade una con el menú junto a una ruta.';
+
+  @override
+  String groupMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Otras $count rutas no están por ahora: conservan sus lugares.',
+      one: 'Otra ruta no está por ahora: conserva su lugar.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupsUngrouped => 'Sin grupo';
+
+  @override
+  String get groupsUngroupedHint =>
+      'Van después de los grupos, en el orden de la tarjeta de rutas.';
+
+  @override
+  String get groupMoveRoute => 'Mover a un grupo';
+
+  @override
+  String groupMoveTo(String name) {
+    return 'A «$name»';
+  }
+
+  @override
+  String get groupTakeOut => 'Sacar del grupo';
+
+  @override
+  String groupPickItem(String name) {
+    return 'Grupo: $name';
+  }
+
+  @override
+  String routesGroupHint(String name) {
+    return 'se queda en $name';
+  }
+
+  @override
+  String get groupDownWaiting => 'No responde: esperando a sus rutas';
+
+  @override
+  String groupDownElsewhere(String route) {
+    return 'No responde: por ahora a través de $route';
+  }
+
+  @override
+  String groupRouteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rutas',
+      one: '$count ruta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupSelected => 'elegido';
+
+  @override
+  String get groupSelectHint => 'mantener la VPN en este grupo';
+
+  @override
+  String get groupSelect => 'Quedarse en este grupo';
+
+  @override
+  String get groupUseAll => 'Todas las rutas (auto)';
+
+  @override
+  String get groupOpen => 'Mostrar las rutas';
+
+  @override
+  String get groupClose => 'Ocultar las rutas';
 }
