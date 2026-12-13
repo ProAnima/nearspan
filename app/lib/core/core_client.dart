@@ -154,6 +154,16 @@ class CoreClient {
 
   Future<void> pin(String routeId) => _call('PUT', '/v1/routes/pin', body: {'route': routeId});
 
+  /// The group of routes the VPN keeps to; '' for all routes. A pin gives
+  /// way to it; the tunnel stays up.
+  Future<CoreStatus> selectGroup(String groupId) async =>
+      CoreStatus.fromJson(await _call('PUT', '/v1/routes/group', body: {'group': groupId}) as Map<String, dynamic>);
+
+  /// Makes a group of each country among the routes; the user's own groups
+  /// stay as they are.
+  Future<LocalSettings> groupByCountry() async =>
+      LocalSettings.fromJson(await _call('POST', '/v1/routes/groups/by-country') as Map<String, dynamic>);
+
   /// The quick mode of this session: 'rules', 'global' or 'direct'.
   Future<CoreStatus> setMode(String mode) async => CoreStatus.fromJson(
     await _call('PUT', '/v1/mode', body: {'mode': mode}, timeout: const Duration(seconds: 70)) as Map<String, dynamic>,

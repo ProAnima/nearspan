@@ -370,11 +370,15 @@ class _SetCard extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final s = set;
     final busy = state.busy;
-    final picker = s.action == RuleAction.proxy && routes.isNotEmpty
+    final groups = state.settings.routeGroups;
+    final picker = s.action == RuleAction.proxy && (routes.isNotEmpty || groups.isNotEmpty)
         ? RoutePicker(
             routes: routes,
             value: routes.any((r) => r.id == s.route) ? s.route : '',
             onChanged: busy ? null : (v) => state.setRuleSetRoute(s.id, v),
+            groups: groups,
+            group: s.group,
+            onGroup: busy ? null : (g) => state.setRuleSetGroup(s.id, g),
           )
         : null;
     final stacked = textScaleOf(context) > 1.3 || layoutWidth(context) < 600;
@@ -508,6 +512,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
   final _entries = TextEditingController();
   late RuleAction _action = widget.set?.action ?? RuleAction.direct;
   late String _route = widget.set?.route ?? '';
+  late String _group = widget.set?.group ?? '';
   late bool _loading = _editing;
   bool _tried = false;
   String? _error;
@@ -524,6 +529,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
       _name.text != (widget.set?.label ?? '') ||
       _action != (widget.set?.action ?? RuleAction.direct) ||
       _route != (widget.set?.route ?? '') ||
+      _group != (widget.set?.group ?? '') ||
       (!_loading && _entries.text != _loadedEntries);
 
   @override
@@ -597,7 +603,14 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
     }
     // The route is a setting of this device, like a relay's set's.
     final route = _action == RuleAction.proxy ? _route : '';
-    if (route != (widget.set?.route ?? '')) await state.setRuleSetRoute(saved.id, route);
+    final group = _action == RuleAction.proxy && route.isEmpty ? _group : '';
+    if (group.isNotEmpty) {
+      if (group != (widget.set?.group ?? '')) await state.setRuleSetGroup(saved.id, group);
+    } else {
+      if (route != (widget.set?.route ?? '') || (widget.set?.group ?? '').isNotEmpty) {
+        await state.setRuleSetRoute(saved.id, route);
+      }
+    }
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -618,7 +631,9 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
             ? problem
             : null;
         final candidates = widget.state.status?.allRoutes ?? const <RouteInfo>[];
-        final pickable = (widget.state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1;
+        final groups = widget.state.settings.routeGroups;
+        final pickable =
+            (widget.state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1 || groups.isNotEmpty;
         final title = _editing ? l.setEditTitle : l.setNew;
         final form = Column(
           mainAxisSize: MainAxisSize.min,
@@ -662,7 +677,16 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                     child: RoutePicker(
                       routes: candidates,
                       value: candidates.any((r) => r.id == _route) ? _route : '',
-                      onChanged: (v) => setState(() => _route = v),
+                      onChanged: (v) => setState(() {
+                        _route = v;
+                        _group = '';
+                      }),
+                      groups: groups,
+                      group: _group,
+                      onGroup: (g) => setState(() {
+                        _route = '';
+                        _group = g;
+                      }),
                     ),
                   ),
               ],

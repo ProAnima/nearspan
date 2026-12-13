@@ -84,6 +84,25 @@ Map<String, dynamic> settingsJson() => {
   ],
 };
 
+/// Two groups of the fixture's routes, as the core keeps them; the user's
+/// own route is in none.
+List<Map<String, dynamic>> routeGroupsJson() => [
+  {
+    'id': 'g-00000000a1',
+    'label': 'Польша',
+    'country': 'PL',
+    'auto': true,
+    'routes': ['vless-main', 'vless-ingress'],
+  },
+  {
+    'id': 'g-00000000b2',
+    'label': 'Германия',
+    'country': 'DE',
+    'routes': ['hy2-main', 'trojan-main', 'gone-route'],
+    'when_down': 'wait',
+  },
+];
+
 List<Map<String, dynamic>> connectionsJson() => [
   {
     'id': 1,

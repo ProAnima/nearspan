@@ -338,6 +338,8 @@ class AppState extends ChangeNotifier {
       settings.copyWith(
         ruleSets: routeId.isEmpty ? null : {...settings.ruleSets, id: true},
         ruleSetRoutes: {...settings.ruleSetRoutes, id: routeId},
+        // A group it had gives way.
+        ruleSetGroups: settings.ruleSetGroups.containsKey(id) ? {...settings.ruleSetGroups, id: ''} : null,
       ),
     );
   });
@@ -610,6 +612,34 @@ class AppState extends ChangeNotifier {
       await core.pin(routeId);
     }
   }, home: true);
+
+  /// The VPN keeps to this group of routes ('' for all routes); a pin gives
+  /// way to it. The tunnel stays up.
+  Future<void> selectGroup(String groupId) => _run(() async {
+    status = await core.selectGroup(groupId);
+  }, home: true);
+
+  /// The groups of routes as the user arranged them.
+  Future<void> setRouteGroups(List<RouteGroup> groups) => _run(() async {
+    settings = await core.updateSettings(settings.copyWith(routeGroups: groups));
+  });
+
+  /// A group of each country among the routes; the user's own groups stay.
+  Future<void> groupByCountry() => _run(() async {
+    settings = await core.groupByCountry();
+  });
+
+  /// Sends a rule set through a group of routes ('' takes it off its group)
+  /// and turns the set on; a route it had gives way.
+  Future<void> setRuleSetGroup(String id, String groupId) => _run(() async {
+    settings = await core.updateSettings(
+      settings.copyWith(
+        ruleSets: groupId.isEmpty ? null : {...settings.ruleSets, id: true},
+        ruleSetRoutes: {...settings.ruleSetRoutes, id: ''},
+        ruleSetGroups: {...settings.ruleSetGroups, id: groupId},
+      ),
+    );
+  });
 
   /// The last speed test, by route.
   Map<String, RouteSpeed> speeds = const {};

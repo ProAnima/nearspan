@@ -3285,6 +3285,228 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'В Android включено «Блокировать соединения без VPN»: без VPN телефон остался бы без интернета, поэтому в доверенных сетях VPN не встаёт на паузу. Чтобы они работали, выключите этот параметр в настройках VPN системы.'**
   String get trustedLockdown;
+
+  /// No description provided for @groupsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Группы маршрутов'**
+  String get groupsTitle;
+
+  /// No description provided for @groupsEdit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Группы маршрутов'**
+  String get groupsEdit;
+
+  /// No description provided for @groupsIntro.
+  ///
+  /// In ru, this message translates to:
+  /// **'Группа — это один выбор, например страна: VPN или правило держится её и переходит между её маршрутами по порядку. Если ни один не отвечает, группа уступает следующим группам или ждёт — как настроите.'**
+  String get groupsIntro;
+
+  /// No description provided for @groupsByCountry.
+  ///
+  /// In ru, this message translates to:
+  /// **'По странам'**
+  String get groupsByCountry;
+
+  /// No description provided for @groupsByCountryHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Соберёт по группе на каждую страну из названий маршрутов; ваши группы останутся как есть.'**
+  String get groupsByCountryHint;
+
+  /// No description provided for @groupsByCountrySaveFirst.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала сохраните или закройте изменения'**
+  String get groupsByCountrySaveFirst;
+
+  /// No description provided for @groupAdd.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая группа'**
+  String get groupAdd;
+
+  /// No description provided for @groupNewName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Группа {n}'**
+  String groupNewName(int n);
+
+  /// No description provided for @groupName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название'**
+  String get groupName;
+
+  /// No description provided for @groupNameRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Дайте группе название'**
+  String get groupNameRequired;
+
+  /// No description provided for @groupNameTooLong.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не длиннее {max} символов'**
+  String groupNameTooLong(int max);
+
+  /// No description provided for @groupMoveUp.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выше'**
+  String get groupMoveUp;
+
+  /// No description provided for @groupMoveDown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ниже'**
+  String get groupMoveDown;
+
+  /// No description provided for @groupRemove.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить группу (маршруты останутся)'**
+  String get groupRemove;
+
+  /// No description provided for @groupWhenDownLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если ни один её маршрут не отвечает'**
+  String get groupWhenDownLabel;
+
+  /// No description provided for @groupWhenDownNext.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перейти к следующей группе'**
+  String get groupWhenDownNext;
+
+  /// No description provided for @groupWhenDownWait.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ждать эту группу'**
+  String get groupWhenDownWait;
+
+  /// No description provided for @groupWhenDownNextHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик уйдёт в следующие группы по порядку и вернётся, когда группа снова заработает.'**
+  String get groupWhenDownNextHint;
+
+  /// No description provided for @groupWhenDownWaitHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик ждёт маршруты этой группы; с включённым kill switch интернет тоже ждёт.'**
+  String get groupWhenDownWaitHint;
+
+  /// No description provided for @groupEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Маршрутов пока нет: добавьте через меню рядом с маршрутом.'**
+  String get groupEmpty;
+
+  /// No description provided for @groupMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Ещё {count} маршрут сейчас пропал: его место сохранено.} few{Ещё {count} маршрута сейчас пропали: их места сохранены.} many{Ещё {count} маршрутов сейчас пропали: их места сохранены.} other{Ещё {count} маршрута сейчас пропали: их места сохранены.}}'**
+  String groupMissing(int count);
+
+  /// No description provided for @groupsUngrouped.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без группы'**
+  String get groupsUngrouped;
+
+  /// No description provided for @groupsUngroupedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Идут после групп, в порядке карточки маршрутов.'**
+  String get groupsUngroupedHint;
+
+  /// No description provided for @groupMoveRoute.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переместить в группу'**
+  String get groupMoveRoute;
+
+  /// No description provided for @groupMoveTo.
+  ///
+  /// In ru, this message translates to:
+  /// **'В «{name}»'**
+  String groupMoveTo(String name);
+
+  /// No description provided for @groupTakeOut.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из группы'**
+  String get groupTakeOut;
+
+  /// No description provided for @groupPickItem.
+  ///
+  /// In ru, this message translates to:
+  /// **'Группа: {name}'**
+  String groupPickItem(String name);
+
+  /// No description provided for @routesGroupHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'держится группы {name}'**
+  String routesGroupHint(String name);
+
+  /// No description provided for @groupDownWaiting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отвечает — ждём её маршруты'**
+  String get groupDownWaiting;
+
+  /// No description provided for @groupDownElsewhere.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отвечает — пока через {route}'**
+  String groupDownElsewhere(String route);
+
+  /// No description provided for @groupRouteCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} маршрут} few{{count} маршрута} many{{count} маршрутов} other{{count} маршрута}}'**
+  String groupRouteCount(int count);
+
+  /// No description provided for @groupSelected.
+  ///
+  /// In ru, this message translates to:
+  /// **'выбрана'**
+  String get groupSelected;
+
+  /// No description provided for @groupSelectHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'держать VPN в этой группе'**
+  String get groupSelectHint;
+
+  /// No description provided for @groupSelect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Держаться этой группы'**
+  String get groupSelect;
+
+  /// No description provided for @groupUseAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все маршруты (авто)'**
+  String get groupUseAll;
+
+  /// No description provided for @groupOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать маршруты'**
+  String get groupOpen;
+
+  /// No description provided for @groupClose.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть маршруты'**
+  String get groupClose;
 }
 
 class _AppLocalizationsDelegate

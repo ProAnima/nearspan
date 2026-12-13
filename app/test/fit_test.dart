@@ -11,8 +11,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/locale_controller.dart';
+import 'package:nearspan/core/models.dart';
 import 'package:nearspan/main.dart';
 
+import 'fixtures.dart';
 import 'real_fonts.dart';
 import 'screens_test.dart' show fakeState;
 
@@ -55,5 +57,21 @@ void main() {
         expect(over, isEmpty);
       });
     }
+    // With groups of routes: one group open, the others one line each.
+    testWidgets('home with groups fits $lang 1334x680', (tester) async {
+      tester.view.physicalSize = _sizes.last;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final locale = LocaleController(File('${Directory.systemTemp.path}/pa-fit.json'))..locale = Locale(lang);
+      final state = fakeState()
+        ..settings = LocalSettings.fromJson({...settingsJson(), 'route_groups': routeGroupsJson()});
+      await tester.pumpWidget(NearspanApp(state: state, locale: locale));
+      await tester.pump(const Duration(milliseconds: 500));
+      final scrollable = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
+      final extent = tester.state<ScrollableState>(scrollable).position.maxScrollExtent;
+      // ignore: avoid_print
+      print('$lang 1334x680 home with groups: ${extent.round()} px over');
+      expect(extent, lessThanOrEqualTo(0));
+    });
   }
 }

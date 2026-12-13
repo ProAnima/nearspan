@@ -1,0 +1,582 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/app_state.dart';
+import '../core/models.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/tokens.dart';
+import 'common.dart';
+import 'dialogs.dart';
+
+/// The most groups the core keeps (contract.MaxRouteGroups).
+const maxRouteGroups = 32;
+
+/// The longest name of a group, in characters.
+const maxGroupLabel = 48;
+
+/// Opens the editor of the groups of routes: a window on a wide screen, a
+/// page of its own on a phone.
+Future<void> showRouteGroupsEditor(BuildContext context, AppState state) async {
+  final editor = RouteGroupsEditor(state: state);
+  if (layoutWidth(context) < 600) {
+    await Navigator.of(context).push<void>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => editor.asPage()));
+    return;
+  }
+  await showPaDialog<void>(context: context, builder: (_) => editor);
+}
+
+/// The groups of routes: their order, their names, which routes each holds
+/// and in what order, and what a group does when none of its routes
+/// answers. Nothing is stored until Save; "By country" asks the core to
+/// make the groups at once (only with nothing changed here).
+class RouteGroupsEditor extends StatefulWidget {
+  const RouteGroupsEditor({super.key, required this.state, this.page = false});
+  final AppState state;
+
+  /// Shown as a page of its own (a phone) rather than a dialog.
+  final bool page;
+
+  RouteGroupsEditor asPage() => RouteGroupsEditor(key: key, state: state, page: true);
+
+  @override
+  State<RouteGroupsEditor> createState() => _RouteGroupsEditorState();
+}
+
+class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
+  List<RouteGroup> _loaded = const [];
+  List<RouteGroup> _draft = const [];
+  final Map<String, TextEditingController> _labels = {};
+  String? _error;
+  bool _tried = false;
+
+  AppState get state => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// Takes the groups as the core has them.
+  void _load() {
+    _loaded = state.settings.routeGroups;
+    _draft = [..._loaded];
+    for (final c in _labels.values) {
+      c.dispose();
+    }
+    _labels.clear();
+    for (final g in _draft) {
+      _label(g);
+    }
+  }
+
+  TextEditingController _label(RouteGroup g) => _labels.putIfAbsent(g.id, () {
+    final c = TextEditingController(text: g.label);
+    c.addListener(() => setState(() {}));
+    return c;
+  });
+
+  @override
+  void dispose() {
+    for (final c in _labels.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// The groups with the names as typed.
+  List<RouteGroup> _current() => [for (final g in _draft) g.copyWith(label: _labels[g.id]?.text.trim() ?? g.label)];
+
+  bool _dirty() {
+    final now = _current();
+    if (now.length != _loaded.length) return true;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _loaded[i]) return true;
+    }
+    return false;
+  }
+
+  String? _labelProblem(AppLocalizations l, String id) {
+    final text = _labels[id]?.text.trim() ?? '';
+    if (text.isEmpty) return l.groupNameRequired;
+    if (text.runes.length > maxGroupLabel) return l.groupNameTooLong(maxGroupLabel);
+    return null;
+  }
+
+  static String _newId() {
+    final r = Random.secure();
+    return 'g-${List.generate(10, (_) => r.nextInt(16).toRadixString(16)).join()}';
+  }
+
+  void _add(AppLocalizations l) {
+    final g = RouteGroup(id: _newId(), label: l.groupNewName(_draft.length + 1));
+    setState(() {
+      _draft = [..._draft, g];
+      _label(g);
+    });
+  }
+
+  void _replace(RouteGroup g) => setState(() => _draft = [for (final o in _draft) o.id == g.id ? g : o]);
+
+  void _moveGroup(int from, int to) {
+    if (to < 0 || to >= _draft.length) return;
+    setState(() {
+      final next = [..._draft];
+      next.insert(to, next.removeAt(from));
+      _draft = next;
+    });
+  }
+
+  void _removeGroup(RouteGroup g) => setState(
+    () => _draft = [
+      for (final o in _draft)
+        if (o.id != g.id) o,
+    ],
+  );
+
+  /// Puts a route into a group ('' for none), at its end.
+  void _moveRoute(String routeId, String groupId) => setState(() {
+    _draft = [
+      for (final g in _draft)
+        if (g.id == groupId)
+          g.copyWith(routes: [...g.routes.where((r) => r != routeId), routeId])
+        else
+          g.copyWith(
+            routes: [
+              for (final r in g.routes)
+                if (r != routeId) r,
+            ],
+          ),
+    ];
+  });
+
+  Future<void> _byCountry() async {
+    await state.groupByCountry();
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    setState(() {
+      if (state.actionError != null) {
+        _error = errorText(l, state.errorCode, state.actionError);
+      } else {
+        _error = null;
+        _load();
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final l = AppLocalizations.of(context);
+    setState(() {
+      _tried = true;
+      _error = null;
+    });
+    if (_draft.any((g) => _labelProblem(l, g.id) != null)) return;
+    await state.setRouteGroups(_current());
+    if (!mounted) return;
+    if (state.actionError != null) {
+      setState(() => _error = errorText(l, state.errorCode, state.actionError));
+      return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => UnsavedGuard(dirty: _dirty, child: _form(context));
+
+  Widget _form(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final busy = state.busy;
+        final routes = state.status?.routes ?? const <RouteInfo>[];
+        final byId = {for (final r in routes) r.id: r};
+        final grouped = {for (final g in _draft) ...g.routes};
+        final loose = [
+          for (final r in routes)
+            if (!grouped.contains(r.id)) r,
+        ];
+        final dirty = _dirty();
+        final form = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.groupsIntro, style: TextStyle(color: Pa.text2, fontSize: 13.5, height: 1.35)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                Tooltip(
+                  message: dirty ? l.groupsByCountrySaveFirst : l.groupsByCountryHint,
+                  child: OutlinedButton.icon(
+                    key: const Key('groups-by-country'),
+                    onPressed: busy || dirty || routes.isEmpty ? null : _byCountry,
+                    icon: const Icon(Icons.public_rounded, size: 18),
+                    label: Text(l.groupsByCountry),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('groups-add'),
+                  onPressed: busy || _draft.length >= maxRouteGroups ? null : () => _add(l),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l.groupAdd),
+                ),
+              ],
+            ),
+            for (final (i, g) in _draft.indexed) ...[
+              const SizedBox(height: 12),
+              _GroupCard(
+                key: ValueKey(g.id),
+                group: g,
+                label: _label(g),
+                labelError: _tried ? _labelProblem(l, g.id) : null,
+                routes: [for (final id in g.routes) byId[id]].whereType<RouteInfo>().toList(),
+                missing: g.routes.where((id) => !byId.containsKey(id)).length,
+                others: [
+                  for (final o in _draft)
+                    if (o.id != g.id) o,
+                ],
+                labelOf: (o) => _labels[o.id]?.text.trim().isNotEmpty == true ? _labels[o.id]!.text.trim() : o.label,
+                onUp: i == 0 ? null : () => _moveGroup(i, i - 1),
+                onDown: i == _draft.length - 1 ? null : () => _moveGroup(i, i + 1),
+                onRemove: () => _removeGroup(g),
+                onWhenDown: (w) => _replace(g.copyWith(whenDown: w)),
+                onReorder: (ids) {
+                  final gone = [
+                    for (final id in g.routes)
+                      if (!byId.containsKey(id)) id,
+                  ];
+                  _replace(g.copyWith(routes: [...ids, ...gone]));
+                },
+                onMove: _moveRoute,
+              ),
+            ],
+            if (loose.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _LooseRoutes(
+                routes: loose,
+                groups: _draft,
+                labelOf: (o) => _labels[o.id]?.text.trim().isNotEmpty == true ? _labels[o.id]!.text.trim() : o.label,
+                onMove: _moveRoute,
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                key: const Key('groups-error'),
+                style: TextStyle(color: Pa.critical, fontSize: 13),
+              ),
+            ],
+          ],
+        );
+        final save = FilledButton(key: const Key('groups-save'), onPressed: busy ? null : _save, child: Text(l.save));
+        if (widget.page) {
+          return Scaffold(
+            backgroundColor: Pa.bg,
+            appBar: AppBar(
+              backgroundColor: Pa.bg,
+              title: Text(l.groupsTitle),
+              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: save)],
+            ),
+            body: SafeArea(
+              child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), child: form),
+            ),
+          );
+        }
+        return AlertDialog(
+          backgroundColor: Pa.card,
+          title: Text(l.groupsTitle),
+          contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          content: SizedBox(width: 560, child: SingleChildScrollView(child: form)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close)),
+            save,
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One group in the editor: its name, its place among the groups, what it
+/// does when it is down, and its routes in order (drag the handle).
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({
+    super.key,
+    required this.group,
+    required this.label,
+    required this.labelError,
+    required this.routes,
+    required this.missing,
+    required this.others,
+    required this.labelOf,
+    required this.onUp,
+    required this.onDown,
+    required this.onRemove,
+    required this.onWhenDown,
+    required this.onReorder,
+    required this.onMove,
+  });
+  final RouteGroup group;
+  final TextEditingController label;
+  final String? labelError;
+
+  /// The group's routes that are there now, in its order.
+  final List<RouteInfo> routes;
+
+  /// Its routes that are gone for now (a subscription dropped them); they
+  /// keep their places for when they come back.
+  final int missing;
+  final List<RouteGroup> others;
+  final String Function(RouteGroup) labelOf;
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+  final VoidCallback onRemove;
+  final ValueChanged<WhenDown> onWhenDown;
+  final ValueChanged<List<String>> onReorder;
+  final void Function(String route, String group) onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final flag = countryFlag(group.country);
+    Widget icon(IconData i, String tip, VoidCallback? onTap, {Key? key}) => IconButton(
+      key: key,
+      tooltip: tip,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(i, size: 19, color: onTap == null ? Pa.off : Pa.text2),
+      onPressed: onTap,
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 10),
+      decoration: BoxDecoration(
+        color: Pa.well,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Pa.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (flag.isNotEmpty) ...[Text(flag, style: const TextStyle(fontSize: 18)), const SizedBox(width: 8)],
+              Expanded(
+                child: TextField(
+                  key: ValueKey('group-name-${group.id}'),
+                  controller: label,
+                  maxLength: maxGroupLabel,
+                  decoration: InputDecoration(
+                    labelText: l.groupName,
+                    errorText: labelError,
+                    counterText: '',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              icon(Icons.arrow_upward_rounded, l.groupMoveUp, onUp),
+              icon(Icons.arrow_downward_rounded, l.groupMoveDown, onDown),
+              icon(Icons.delete_outline_rounded, l.groupRemove, onRemove, key: ValueKey('group-remove-${group.id}')),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(l.groupWhenDownLabel, style: TextStyle(color: Pa.text2, fontSize: 12.5)),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FitWidth(
+              child: SegmentedButton<WhenDown>(
+                key: ValueKey('group-when-down-${group.id}'),
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  backgroundColor: Pa.card,
+                  foregroundColor: Pa.text2,
+                  selectedBackgroundColor: Pa.accentSurface,
+                  selectedForegroundColor: Pa.accent,
+                  side: BorderSide(color: Pa.lineStrong),
+                ),
+                segments: [
+                  ButtonSegment(value: WhenDown.next, label: Text(l.groupWhenDownNext)),
+                  ButtonSegment(value: WhenDown.wait, label: Text(l.groupWhenDownWait)),
+                ],
+                selected: {group.whenDown},
+                onSelectionChanged: (s) => onWhenDown(s.first),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            group.whenDown == WhenDown.wait ? l.groupWhenDownWaitHint : l.groupWhenDownNextHint,
+            style: TextStyle(color: Pa.muted, fontSize: 12, height: 1.3),
+          ),
+          const SizedBox(height: 8),
+          if (routes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(l.groupEmpty, style: TextStyle(color: Pa.muted, fontSize: 13)),
+            )
+          else
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorderItem: (from, to) {
+                final ids = [for (final r in routes) r.id];
+                ids.insert(to, ids.removeAt(from));
+                onReorder(ids);
+              },
+              children: [
+                for (final (i, r) in routes.indexed)
+                  _RouteLine(
+                    key: ValueKey(r.id),
+                    index: i,
+                    route: r,
+                    draggable: routes.length > 1,
+                    targets: others,
+                    labelOf: labelOf,
+                    onMove: onMove,
+                    leave: true,
+                  ),
+              ],
+            ),
+          if (missing > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(l.groupMissing(missing), style: TextStyle(color: Pa.muted, fontSize: 12)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The routes in no group: each can be put into one.
+class _LooseRoutes extends StatelessWidget {
+  const _LooseRoutes({required this.routes, required this.groups, required this.labelOf, required this.onMove});
+  final List<RouteInfo> routes;
+  final List<RouteGroup> groups;
+  final String Function(RouteGroup) labelOf;
+  final void Function(String route, String group) onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Pa.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.groupsUngrouped, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+          const SizedBox(height: 2),
+          Text(l.groupsUngroupedHint, style: TextStyle(color: Pa.muted, fontSize: 12, height: 1.3)),
+          const SizedBox(height: 6),
+          for (final (i, r) in routes.indexed)
+            _RouteLine(
+              key: ValueKey(r.id),
+              index: i,
+              route: r,
+              draggable: false,
+              targets: groups,
+              labelOf: labelOf,
+              onMove: onMove,
+              leave: false,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A route in the editor: its handle (inside a group), its name and a menu
+/// that moves it to another group or out of its own ([leave]).
+class _RouteLine extends StatelessWidget {
+  const _RouteLine({
+    super.key,
+    required this.index,
+    required this.route,
+    required this.draggable,
+    required this.targets,
+    required this.labelOf,
+    required this.onMove,
+    required this.leave,
+  });
+  final int index;
+  final RouteInfo route;
+  final bool draggable;
+  final List<RouteGroup> targets;
+  final String Function(RouteGroup) labelOf;
+  final void Function(String route, String group) onMove;
+  final bool leave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final handle = Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Icon(Icons.drag_indicator_rounded, size: 18, color: draggable ? Pa.muted : Colors.transparent),
+    );
+    return Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1),
+        child: Row(
+          children: [
+            if (leave)
+              draggable
+                  ? ReorderableDragStartListener(
+                      index: index,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: Tooltip(message: l.routesDragHint, child: handle),
+                      ),
+                    )
+                  : handle,
+            SizedBox(
+              width: 22,
+              child: Text('${index + 1}', style: TextStyle(color: Pa.muted, fontSize: 12.5)),
+            ),
+            Expanded(
+              child: Text(
+                route.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13.5),
+              ),
+            ),
+            PopupMenuButton<String>(
+              key: ValueKey('route-move-${route.id}'),
+              tooltip: l.groupMoveRoute,
+              enabled: leave || targets.isNotEmpty,
+              color: Pa.popover,
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                minimumSize: const Size(32, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(Icons.drive_file_move_outline, size: 18, color: Pa.text2),
+              onSelected: (g) => onMove(route.id, g),
+              itemBuilder: (_) => [
+                for (final g in targets)
+                  PopupMenuItem(
+                    value: g.id,
+                    child: Text(
+                      l.groupMoveTo(groupName(g.copyWith(label: labelOf(g)))),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                if (leave) PopupMenuItem(value: '', child: Text(l.groupTakeOut)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

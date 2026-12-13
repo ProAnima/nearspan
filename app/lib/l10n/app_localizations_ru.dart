@@ -1905,4 +1905,154 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get trustedLockdown =>
       'В Android включено «Блокировать соединения без VPN»: без VPN телефон остался бы без интернета, поэтому в доверенных сетях VPN не встаёт на паузу. Чтобы они работали, выключите этот параметр в настройках VPN системы.';
+
+  @override
+  String get groupsTitle => 'Группы маршрутов';
+
+  @override
+  String get groupsEdit => 'Группы маршрутов';
+
+  @override
+  String get groupsIntro =>
+      'Группа — это один выбор, например страна: VPN или правило держится её и переходит между её маршрутами по порядку. Если ни один не отвечает, группа уступает следующим группам или ждёт — как настроите.';
+
+  @override
+  String get groupsByCountry => 'По странам';
+
+  @override
+  String get groupsByCountryHint =>
+      'Соберёт по группе на каждую страну из названий маршрутов; ваши группы останутся как есть.';
+
+  @override
+  String get groupsByCountrySaveFirst =>
+      'Сначала сохраните или закройте изменения';
+
+  @override
+  String get groupAdd => 'Новая группа';
+
+  @override
+  String groupNewName(int n) {
+    return 'Группа $n';
+  }
+
+  @override
+  String get groupName => 'Название';
+
+  @override
+  String get groupNameRequired => 'Дайте группе название';
+
+  @override
+  String groupNameTooLong(int max) {
+    return 'Не длиннее $max символов';
+  }
+
+  @override
+  String get groupMoveUp => 'Выше';
+
+  @override
+  String get groupMoveDown => 'Ниже';
+
+  @override
+  String get groupRemove => 'Удалить группу (маршруты останутся)';
+
+  @override
+  String get groupWhenDownLabel => 'Если ни один её маршрут не отвечает';
+
+  @override
+  String get groupWhenDownNext => 'Перейти к следующей группе';
+
+  @override
+  String get groupWhenDownWait => 'Ждать эту группу';
+
+  @override
+  String get groupWhenDownNextHint =>
+      'Трафик уйдёт в следующие группы по порядку и вернётся, когда группа снова заработает.';
+
+  @override
+  String get groupWhenDownWaitHint =>
+      'Трафик ждёт маршруты этой группы; с включённым kill switch интернет тоже ждёт.';
+
+  @override
+  String get groupEmpty =>
+      'Маршрутов пока нет: добавьте через меню рядом с маршрутом.';
+
+  @override
+  String groupMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ещё $count маршрута сейчас пропали: их места сохранены.',
+      many: 'Ещё $count маршрутов сейчас пропали: их места сохранены.',
+      few: 'Ещё $count маршрута сейчас пропали: их места сохранены.',
+      one: 'Ещё $count маршрут сейчас пропал: его место сохранено.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupsUngrouped => 'Без группы';
+
+  @override
+  String get groupsUngroupedHint =>
+      'Идут после групп, в порядке карточки маршрутов.';
+
+  @override
+  String get groupMoveRoute => 'Переместить в группу';
+
+  @override
+  String groupMoveTo(String name) {
+    return 'В «$name»';
+  }
+
+  @override
+  String get groupTakeOut => 'Убрать из группы';
+
+  @override
+  String groupPickItem(String name) {
+    return 'Группа: $name';
+  }
+
+  @override
+  String routesGroupHint(String name) {
+    return 'держится группы $name';
+  }
+
+  @override
+  String get groupDownWaiting => 'Не отвечает — ждём её маршруты';
+
+  @override
+  String groupDownElsewhere(String route) {
+    return 'Не отвечает — пока через $route';
+  }
+
+  @override
+  String groupRouteCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count маршрута',
+      many: '$count маршрутов',
+      few: '$count маршрута',
+      one: '$count маршрут',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupSelected => 'выбрана';
+
+  @override
+  String get groupSelectHint => 'держать VPN в этой группе';
+
+  @override
+  String get groupSelect => 'Держаться этой группы';
+
+  @override
+  String get groupUseAll => 'Все маршруты (авто)';
+
+  @override
+  String get groupOpen => 'Показать маршруты';
+
+  @override
+  String get groupClose => 'Скрыть маршруты';
 }

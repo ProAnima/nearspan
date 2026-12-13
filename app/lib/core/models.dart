@@ -22,6 +22,112 @@ Mode _mode(String v) => switch (v) {
 
 enum Health { unknown, up, down }
 
+/// Where the traffic of the rules sent to a group goes right now (its own
+/// failover, apart from the VPN's).
+class GroupState {
+  GroupState.fromJson(Map<String, dynamic> j)
+    : id = _str(j['id']),
+      mode = _mode(_str(j['mode'])),
+      active = _str(j['active']);
+  final String id;
+  final Mode mode;
+  final String active;
+}
+
+/// What a group does when none of its routes answers.
+enum WhenDown {
+  /// Go on to the next groups in their order, and come back once the group
+  /// works again.
+  next,
+
+  /// Keep to the group (with the kill switch on, the internet waits).
+  wait,
+}
+
+/// A group of routes the user treats as one choice, a country say (core
+/// contract.RouteGroup).
+class RouteGroup {
+  const RouteGroup({
+    required this.id,
+    required this.label,
+    this.country = '',
+    this.auto = false,
+    this.routes = const [],
+    this.whenDown = WhenDown.next,
+  });
+
+  RouteGroup.fromJson(Map<String, dynamic> j)
+    : id = _str(j['id']),
+      label = _str(j['label']),
+      country = _str(j['country']),
+      auto = j['auto'] == true,
+      routes = _strings(j['routes']),
+      whenDown = j['when_down'] == 'wait' ? WhenDown.wait : WhenDown.next;
+
+  /// "g-" and ten hex digits.
+  final String id;
+  final String label;
+
+  /// The ISO 3166 code of a group made by country; empty for one the user
+  /// made.
+  final String country;
+
+  /// New routes of [country] join the group.
+  final bool auto;
+
+  /// Route ids in priority order.
+  final List<String> routes;
+  final WhenDown whenDown;
+
+  RouteGroup copyWith({String? label, List<String>? routes, WhenDown? whenDown, bool? auto}) => RouteGroup(
+    id: id,
+    label: label ?? this.label,
+    country: country,
+    auto: auto ?? this.auto,
+    routes: routes ?? this.routes,
+    whenDown: whenDown ?? this.whenDown,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'label': label,
+    if (country.isNotEmpty) 'country': country,
+    if (auto) 'auto': true,
+    'routes': routes,
+    if (whenDown == WhenDown.wait) 'when_down': 'wait',
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is RouteGroup &&
+      other.id == id &&
+      other.label == label &&
+      other.country == country &&
+      other.auto == auto &&
+      other.whenDown == whenDown &&
+      _sameList(other.routes, routes);
+
+  @override
+  int get hashCode => Object.hash(id, label, country, auto, whenDown, Object.hashAll(routes));
+}
+
+bool _sameList(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// The flag of an ISO 3166 code ("PL" -> 🇵🇱); empty for anything else.
+String countryFlag(String code) {
+  if (code.length != 2) return '';
+  final up = code.toUpperCase();
+  final a = up.codeUnitAt(0), b = up.codeUnitAt(1);
+  if (a < 0x41 || a > 0x5A || b < 0x41 || b > 0x5A) return '';
+  return String.fromCharCodes([0x1F1E6 + a - 0x41, 0x1F1E6 + b - 0x41]);
+}
+
 class RouteStatus {
   RouteStatus.fromJson(Map<String, dynamic> j)
     : id = _str(j['id']),
@@ -77,9 +183,18 @@ class RouteInfo {
       services = j['services'] == true,
       throughVpn = j['through_vpn'] == true,
       local = j['local'] == true,
-      tcpOnly = j['tcp_only'] == true;
+      tcpOnly = j['tcp_only'] == true,
+      country = _str(j['country']),
+      group = _str(j['group']);
   final String id;
   final String label;
+
+  /// The ISO 3166 code of the route's country ("PL"), as the core reads it
+  /// from the label or the user gave it; empty when not known.
+  final String country;
+
+  /// The id of the group the route is in; empty for none.
+  final String group;
 
   /// The route carries no UDP (an HTTP proxy, a SOCKS5 proxy whose server is
   /// not known to carry any): while it is in use, applications' UDP is
@@ -128,6 +243,7 @@ class RuleSetInfo {
       count = _int(j['count']),
       enabled = j['enabled'] == true,
       route = _str(j['route']),
+      group = _str(j['group']),
       own = j['source'] == 'own';
   final String id;
   final String label;
@@ -137,6 +253,9 @@ class RuleSetInfo {
 
   /// The route the user gave the set; empty for the VPN's own route.
   final String route;
+
+  /// The group of routes the user gave the set (instead of a route).
+  final String group;
 
   /// The user's own set (made here or imported); otherwise the relay's,
   /// which can be switched and routed but not changed.
@@ -242,7 +361,15 @@ class CoreStatus {
       wifiError = _str(j['wifi_error']),
       wifiOpen = j['wifi_open'] == true,
       wifiLockdown = j['wifi_lockdown'] == true,
-      trustedNetwork = _str(j['trusted_network']);
+      trustedNetwork = _str(j['trusted_network']),
+      selectedGroup = _str(j['selected_group']),
+      groups = _list(j['groups']).map(GroupState.fromJson).toList();
+
+  /// The group of routes the VPN keeps to; empty for all routes.
+  final String selectedGroup;
+
+  /// Where the traffic of the rules sent to a group goes right now.
+  final List<GroupState> groups;
 
   /// The quick mode of this session: rules, global (everything through the
   /// VPN) or direct (everything direct but the private network).
@@ -331,7 +458,7 @@ class CoreStatus {
 enum RuleKind { domain, ip, app }
 
 class LocalRule {
-  const LocalRule({required this.kind, required this.value, required this.action, this.route = ''});
+  const LocalRule({required this.kind, required this.value, required this.action, this.route = '', this.group = ''});
 
   LocalRule.fromJson(Map<String, dynamic> j)
     : kind = switch (_str(j['kind'])) {
@@ -341,7 +468,8 @@ class LocalRule {
       },
       value = _str(j['value']),
       action = _action(_str(j['action'])),
-      route = _str(j['route']);
+      route = _str(j['route']),
+      group = _str(j['group']);
 
   final RuleKind kind;
   final String value;
@@ -351,11 +479,17 @@ class LocalRule {
   /// empty for whichever route the VPN is on.
   final String route;
 
+  /// With the proxy action, instead of [route]: the group of routes this
+  /// traffic takes, with a failover of its own.
+  final String group;
+
   Map<String, dynamic> toJson() => {
     'kind': kind.name,
     'value': value,
     'action': action.name,
     if (route.isNotEmpty && action == RuleAction.proxy) 'route': route,
+    // One of the two: a route wins over a group.
+    if (group.isNotEmpty && route.isEmpty && action == RuleAction.proxy) 'group': group,
   };
 }
 
@@ -523,7 +657,11 @@ class LocalSettings {
     this.folderSource = '',
     this.folders = const [],
     this.trustedWifi = const [],
-  });
+    this.routeGroups = const [],
+    this.ruleSetGroups = const {},
+    this.selectedGroup = '',
+    bool sendGroups = false,
+  }) : _sendGroups = sendGroups;
 
   LocalSettings.fromJson(Map<String, dynamic> j)
     : rules = _list(j['rules']).map(LocalRule.fromJson).toList(),
@@ -548,7 +686,30 @@ class LocalSettings {
       routeOrder = ((j['route_order'] as List?) ?? const []).whereType<String>().toList(),
       folderSource = _str(j['folder_source']),
       folders = _list(j['folders']).map(DeviceFolder.fromJson).toList(),
-      trustedWifi = ((j['trusted_wifi'] as List?) ?? const []).whereType<String>().toList();
+      trustedWifi = ((j['trusted_wifi'] as List?) ?? const []).whereType<String>().toList(),
+      routeGroups = _list(j['route_groups']).map(RouteGroup.fromJson).toList(),
+      ruleSetGroups = {
+        for (final e in ((j['rule_set_groups'] as Map<String, dynamic>?) ?? const {}).entries)
+          if (e.value is String) e.key: e.value as String,
+      },
+      selectedGroup = _str(j['selected_group']),
+      _sendGroups = false;
+
+  /// The groups of routes, in the user's order.
+  final List<RouteGroup> routeGroups;
+
+  /// Rule set id -> the group the set goes through. An empty group takes
+  /// the set off its group.
+  final Map<String, String> ruleSetGroups;
+
+  /// The group the VPN keeps to; empty for all routes. Read only here:
+  /// changed through /v1/routes/group, as the pin through /v1/routes/pin.
+  final String selectedGroup;
+
+  /// The groups were changed here and go to the core with the next save.
+  /// Otherwise they are not sent: a copy read before a subscription refresh
+  /// must not take back the routes that refresh put in a group.
+  final bool _sendGroups;
 
   final List<LocalRule> rules;
   final Map<String, bool> ruleSets;
@@ -609,6 +770,8 @@ class LocalSettings {
     String? folderSource,
     List<DeviceFolder>? folders,
     List<String>? trustedWifi,
+    List<RouteGroup>? routeGroups,
+    Map<String, String>? ruleSetGroups,
   }) => LocalSettings(
     rules: rules ?? this.rules,
     ruleSets: ruleSets ?? this.ruleSets,
@@ -627,16 +790,24 @@ class LocalSettings {
     folderSource: folderSource ?? this.folderSource,
     folders: folders ?? this.folders,
     trustedWifi: trustedWifi ?? this.trustedWifi,
+    routeGroups: routeGroups ?? this.routeGroups,
+    ruleSetGroups: ruleSetGroups ?? this.ruleSetGroups,
+    selectedGroup: selectedGroup,
+    sendGroups: _sendGroups || routeGroups != null,
   );
 
   /// The user's routes and subscriptions are left out on purpose: the core
   /// keeps fields that are not sent, so a stale copy here can never undo a
-  /// subscription refresh that happened in the meantime.
+  /// subscription refresh that happened in the meantime. So are the pin and
+  /// the selected group (each has its own call; a stale one sent here would
+  /// undo a choice made meanwhile, and the two together are refused) and
+  /// the groups unless they were changed here.
   Map<String, dynamic> toJson() => {
     'rules': rules.map((r) => r.toJson()).toList(),
     'rule_sets': ruleSets,
     'rule_set_routes': ruleSetRoutes,
-    'pinned_route': pinnedRoute,
+    'rule_set_groups': ruleSetGroups,
+    if (_sendGroups) 'route_groups': routeGroups.map((g) => g.toJson()).toList(),
     'kill_switch': killSwitch,
     'auto_connect': autoConnect,
     'mesh_always': meshAlways,

@@ -33,6 +33,7 @@ type fakeCore struct {
 	rules    []apiRule
 	sets     map[string]bool
 	pinned   string
+	group    string // the group the VPN keeps to
 	refuse   string // an error the next settings PUT answers with
 	statusFn func() map[string]any
 }
@@ -93,8 +94,17 @@ func (f *fakeCore) status() map[string]any {
 			},
 		},
 		"blocking": false, "can_connect": true, "network": "relay",
-		"last_error": "dial vless://UUIDSECRET@host:443 failed",
+		"last_error":     "dial vless://UUIDSECRET@host:443 failed",
+		"selected_group": f.group,
+		"groups":         []map[string]any{{"id": "g-00000000b2", "mode": "reserve", "active": "hy2-direct"}},
 	}
+}
+
+// fakeGroups are the person's groups of routes in the fake settings.
+var fakeGroups = []map[string]any{
+	{"id": "g-00000000a1", "label": "Poland", "country": "PL", "auto": true,
+		"routes": []string{"vless-ingress", "gone-route"}},
+	{"id": "g-00000000b2", "label": "Work", "routes": []string{"hy2-direct"}, "when_down": "wait"},
 }
 
 func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +134,7 @@ func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
 	case "GET /v1/settings":
 		reply(map[string]any{
 			"rules": f.rules, "rule_sets": f.sets, "pinned_route": f.pinned, "kill_switch": true, "auto_connect": true,
+			"route_groups": fakeGroups, "selected_group": f.group,
 			"extra_routes": []map[string]any{{"id": "u-0123456789", "label": "My server",
 				"proxy": map[string]any{"host": "1.2.3.4", "has_password": true}}},
 			"network": map[string]any{"kind": "headscale", "control_url": "https://hs.example"},
@@ -176,6 +187,14 @@ func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
 	case "DELETE /v1/routes/pin":
 		f.pinned = ""
 		reply(f.status())
+	case "PUT /v1/routes/group":
+		var b struct {
+			Group string `json:"group"`
+		}
+		_ = json.Unmarshal(body, &b)
+		// Like the core: the choice of a group takes the pin off.
+		f.group, f.pinned = b.Group, ""
+		reply(f.status())
 	case "GET /v1/traffic":
 		reply(map[string]any{
 			"connections": []map[string]any{
@@ -212,7 +231,7 @@ func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
 // allowedCalls are all the endpoints the MCP server needs; anything else
 // (connect, disconnect, share, import, the debug log, ...) is never called.
 var allowedCalls = []string{"GET /v1/status", "GET /v1/settings", "PUT /v1/settings", "PUT /v1/routes/pin",
-	"DELETE /v1/routes/pin", "GET /v1/traffic", "GET /v1/devices"}
+	"DELETE /v1/routes/pin", "PUT /v1/routes/group", "GET /v1/traffic", "GET /v1/devices"}
 
 // allowedRuleSet is get_rule_set's one endpoint with a parameter.
 var allowedRuleSet = regexp.MustCompile(`^GET /v1/rule-sets/[A-Za-z0-9._:-]+$`)
@@ -359,13 +378,13 @@ func TestToolsListReadOnlyByDefault(t *testing.T) {
 	_, client := newFake(t)
 	read := toolNames(t, New(Options{API: client}))
 	all := toolNames(t, New(Options{API: client, AllowChanges: true}))
-	wantRead := []string{"get_vpn_status", "list_routes", "get_connection_log", "list_devices",
+	wantRead := []string{"get_vpn_status", "list_routes", "list_route_groups", "get_connection_log", "list_devices",
 		"list_exception_rules", "list_rule_sets", "get_rule_set"}
 	if strings.Join(read, ",") != strings.Join(wantRead, ",") {
 		t.Errorf("read-only tools: %v", read)
 	}
-	wantAll := append(wantRead, "pin_route", "unpin_route", "add_exception_rule", "remove_exception_rule",
-		"set_rule_set_enabled")
+	wantAll := append(wantRead, "pin_route", "unpin_route", "select_route_group", "add_exception_rule",
+		"remove_exception_rule", "set_rule_set_enabled")
 	if strings.Join(all, ",") != strings.Join(wantAll, ",") {
 		t.Errorf("all tools: %v", all)
 	}

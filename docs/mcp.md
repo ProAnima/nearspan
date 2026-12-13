@@ -52,7 +52,8 @@ Looking (always on):
 | Tool | What it shows |
 |---|---|
 | `get_vpn_status` | Connected or not and whether you want it on, the failover mode (primary, reserve, pinned, reconnecting), the route in use, the pinned route, the kill switch (on, holding the internet closed), the last error, the private network's kind |
-| `list_routes` | Routes in failover order: role (primary, reserve, for chosen services only), health, latency, in use, pinned, why a route cannot be used |
+| `list_routes` | Routes in failover order: role (primary, reserve, for chosen services only), health, latency, in use, pinned, country and group, why a route cannot be used |
+| `list_route_groups` | Your groups of routes in their order: name, country, routes in order with their health, what the group does when it is down (next group or wait), which group the VPN keeps to, where the traffic of rules sent to a group goes now |
 | `get_connection_log` | Recent connections, newest first: app, destination, path (a route, direct, private network), why (the rule that matched), bytes; route switches with their reasons. Filters by app and destination |
 | `list_devices` | Devices of the private network: name, system, addresses, online, which one is this computer |
 | `list_exception_rules` | Your exception rules in the order they apply |
@@ -65,6 +66,7 @@ Configuring (only with `--allow-changes`):
 |---|---|
 | `pin_route` | The VPN uses this one route until unpinned |
 | `unpin_route` | Back to automatic choice of the best working route |
+| `select_route_group` | The VPN keeps to one group of routes (a pin gives way), or `""` for all routes again. The tunnel stays up. Groups themselves are made and changed in the app only |
 | `add_exception_rule` | Adds a rule first in the list: a domain, IP/CIDR or app goes direct, through the VPN (optionally one route) or is blocked; a rule for the same thing is replaced. An IP is stored as a CIDR (`10.0.0.1` becomes `10.0.0.1/32`) |
 | `remove_exception_rule` | Removes the rule for a domain, IP or app |
 | `set_rule_set_enabled` | Turns a rule set on or off |

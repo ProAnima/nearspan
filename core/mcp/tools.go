@@ -115,6 +115,22 @@ func toolset(api *Client) []tool {
 			},
 		},
 		{
+			name:  "list_route_groups",
+			title: "Groups of routes",
+			description: "Lists the person's groups of routes (a country, say) in their order: id, name, country, the " +
+				"routes in their order with their health, what the group does when none of its routes answers " +
+				"(next: the traffic goes on to the next groups; wait: it waits for the group), which group the VPN " +
+				"keeps to, and where the traffic of the rules sent to a group goes now. select_route_group takes " +
+				"these ids. Read only." + dataNote,
+			schema: object(nil, map[string]any{}),
+			run: func(ctx context.Context, args json.RawMessage) (any, error) {
+				if err := decode(args, &struct{}{}); err != nil {
+					return nil, err
+				}
+				return routeGroups(ctx, api)
+			},
+		},
+		{
 			name:  "get_connection_log",
 			title: "Connection log",
 			description: "Shows the recent connections through the VPN, newest first: the app, the destination, the " +
@@ -210,6 +226,20 @@ func toolset(api *Client) []tool {
 			run:        func(ctx context.Context, args json.RawMessage) (any, error) { return unpin(ctx, api, args) },
 		},
 		{
+			name:  "select_route_group",
+			title: "Keep to a group of routes",
+			description: "Changes: makes the VPN keep to one group of routes (an id from list_route_groups): it uses " +
+				"the group's routes in their order and, when none answers, does what the group says (next or wait). " +
+				"An empty group goes back to the automatic choice over all routes. A pinned route gives way. The VPN " +
+				"stays connected; it is not turned on or off.",
+			schema: object([]string{"group"}, map[string]any{
+				"group": str("The group's id from list_route_groups, or \"\" for all routes.", 16),
+			}),
+			write:      true,
+			idempotent: true,
+			run:        func(ctx context.Context, args json.RawMessage) (any, error) { return selectGroup(ctx, api, args) },
+		},
+		{
 			name:  "add_exception_rule",
 			title: "Add an exception rule",
 			description: "Changes: adds an exception rule at the top of the person's list (it applies before the " +
@@ -271,6 +301,8 @@ type apiRoute struct {
 	ThroughVPN bool   `json:"through_vpn"`
 	Local      bool   `json:"local"`
 	TCPOnly    bool   `json:"tcp_only"`
+	Country    string `json:"country"`
+	Group      string `json:"group"`
 }
 
 type apiRuleSet struct {
@@ -280,7 +312,17 @@ type apiRuleSet struct {
 	Count   int    `json:"count"`
 	Enabled bool   `json:"enabled"`
 	Route   string `json:"route"`
+	Group   string `json:"group"`
 	Source  string `json:"source"`
+}
+
+type apiGroup struct {
+	ID       string   `json:"id"`
+	Label    string   `json:"label"`
+	Country  string   `json:"country"`
+	Auto     bool     `json:"auto"`
+	Routes   []string `json:"routes"`
+	WhenDown string   `json:"when_down"`
 }
 
 type apiStatus struct {
@@ -303,6 +345,12 @@ type apiStatus struct {
 			Active    bool          `json:"active"`
 		} `json:"routes"`
 	} `json:"failover"`
+	SelectedGroup string `json:"selected_group"`
+	Groups        []struct {
+		ID     string `json:"id"`
+		Mode   string `json:"mode"`
+		Active string `json:"active"`
+	} `json:"groups"`
 	LastError       string    `json:"last_error"`
 	Wanted          bool      `json:"wanted"`
 	Starting        bool      `json:"starting"`
@@ -327,11 +375,13 @@ type apiRule struct {
 }
 
 type apiSettings struct {
-	Rules       []apiRule       `json:"rules"`
-	RuleSets    map[string]bool `json:"rule_sets"`
-	PinnedRoute string          `json:"pinned_route"`
-	KillSwitch  bool            `json:"kill_switch"`
-	AutoConnect bool            `json:"auto_connect"`
+	Rules         []apiRule       `json:"rules"`
+	RuleSets      map[string]bool `json:"rule_sets"`
+	PinnedRoute   string          `json:"pinned_route"`
+	KillSwitch    bool            `json:"kill_switch"`
+	AutoConnect   bool            `json:"auto_connect"`
+	RouteGroups   []apiGroup      `json:"route_groups"`
+	SelectedGroup string          `json:"selected_group"`
 }
 
 func status(ctx context.Context, api *Client) (apiStatus, error) {
@@ -405,6 +455,7 @@ func vpnStatus(ctx context.Context, api *Client) (any, error) {
 		"mode":          mode,
 		"active_route":  active,
 		"pinned_route":  orNil(s.PinnedRoute),
+		"route_group":   groupRef(s, st.SelectedGroup),
 		"auto_connect":  s.AutoConnect,
 		"next_retry_at": timeOrNil(st.NextRetryAt),
 		"kill_switch": map[string]any{
@@ -444,6 +495,8 @@ func routes(ctx context.Context, api *Client) (any, error) {
 			"own":               r.Custom,
 			"from_subscription": r.Custom && r.Source != "",
 			"pinned":            s.PinnedRoute == r.ID,
+			"country":           orNil(r.Country),
+			"group":             orNil(r.Group),
 			"active":            false,
 			"health":            "unknown",
 			"latency_ms":        nil,
@@ -494,8 +547,108 @@ func routes(ctx context.Context, api *Client) (any, error) {
 		"connected":    st.Connected,
 		"mode":         mode,
 		"pinned_route": orNil(s.PinnedRoute),
+		"route_group":  groupRef(s, st.SelectedGroup),
 		"routes":       out,
 	}, nil
+}
+
+// groupRef names the group the VPN keeps to, or nil.
+func groupRef(s apiSettings, id string) any {
+	for _, g := range s.RouteGroups {
+		if g.ID == id {
+			return map[string]any{"id": g.ID, "name": g.Label}
+		}
+	}
+	return nil
+}
+
+func routeGroups(ctx context.Context, api *Client) (any, error) {
+	st, err := status(ctx, api)
+	if err != nil {
+		return nil, err
+	}
+	s, err := settings(ctx, api)
+	if err != nil {
+		return nil, err
+	}
+	health := map[string]string{}
+	for _, r := range st.Failover.Routes {
+		health[r.ID] = r.Health
+	}
+	ruleState := map[string]map[string]any{}
+	for _, g := range st.Groups {
+		ruleState[g.ID] = map[string]any{"mode": orNil(g.Mode), "active_route": orNil(g.Active)}
+	}
+	out := []map[string]any{}
+	for i, g := range s.RouteGroups {
+		members := []map[string]any{}
+		for _, id := range g.Routes {
+			r, ok := findRoute(st, id)
+			if !ok {
+				// Gone for now (a subscription dropped it): it keeps its place.
+				members = append(members, map[string]any{"id": id, "label": nil, "health": "gone"})
+				continue
+			}
+			h := health[id]
+			if h == "" {
+				h = "unknown"
+			}
+			members = append(members, map[string]any{"id": id, "label": r.Label, "health": h})
+		}
+		whenDown := "next"
+		if g.WhenDown == "wait" {
+			whenDown = "wait"
+		}
+		v := map[string]any{
+			"order": i + 1, "id": g.ID, "name": g.Label, "country": orNil(g.Country), "by_country": g.Auto,
+			"routes": members, "when_down": whenDown, "selected": st.SelectedGroup == g.ID,
+		}
+		if rs, ok := ruleState[g.ID]; ok {
+			v["rule_traffic"] = rs
+		}
+		out = append(out, v)
+	}
+	return map[string]any{"selected_group": groupRef(s, st.SelectedGroup), "groups": out}, nil
+}
+
+// groupIDPattern is what a group's id looks like (contract.IsGroupID).
+var groupIDPattern = regexp.MustCompile(`^g-[0-9a-f]{10}$`)
+
+func selectGroup(ctx context.Context, api *Client, args json.RawMessage) (any, error) {
+	var a struct {
+		Group *string `json:"group"`
+	}
+	if err := decode(args, &a); err != nil {
+		return nil, err
+	}
+	// Required: a call without it must not quietly undo the person's choice.
+	if a.Group == nil {
+		return nil, errors.New(`group is required: an id from list_route_groups, or "" for all routes`)
+	}
+	group := *a.Group
+	changed := "the VPN picks among all routes by itself"
+	if group != "" {
+		if !groupIDPattern.MatchString(group) {
+			return nil, fmt.Errorf("group %q is not an id from list_route_groups", clip(group, 16))
+		}
+		s, err := settings(ctx, api)
+		if err != nil {
+			return nil, err
+		}
+		ref, ok := groupRef(s, group).(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("there is no group %q: list_route_groups shows the ids", group)
+		}
+		changed = fmt.Sprintf("the VPN keeps to group %q (%s)", group, ref["name"])
+	}
+	if err := api.do(ctx, "PUT", "/v1/routes/group", map[string]string{"group": group}, nil); err != nil {
+		return nil, err
+	}
+	after, err := routeGroups(ctx, api)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"changed": changed, "now": after}, nil
 }
 
 func connectionLog(ctx context.Context, api *Client, args json.RawMessage) (any, error) {
@@ -626,6 +779,7 @@ func ruleViews(rules []apiRule) []map[string]any {
 	for i, r := range rules {
 		out = append(out, map[string]any{
 			"order": i + 1, "kind": r.Kind, "value": r.Value, "action": r.Action, "route": orNil(r.Route),
+			"group": orNil(r.Group),
 		})
 	}
 	return out
@@ -636,7 +790,7 @@ func ruleSetViews(sets []apiRuleSet) []map[string]any {
 	for _, s := range sets {
 		out = append(out, map[string]any{
 			"id": s.ID, "name": s.Label, "action": s.Action, "entries": s.Count, "enabled": s.Enabled,
-			"route": orNil(s.Route), "source": s.Source,
+			"route": orNil(s.Route), "group": orNil(s.Group), "source": s.Source,
 		})
 	}
 	return out
