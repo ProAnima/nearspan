@@ -135,6 +135,11 @@ func TestSpeedTestRequestsMadeMeanwhileJoinIt(t *testing.T) {
 	if _, err := rig.svc.SpeedTest(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a caller that gave up: %v", err)
 	}
+	// The test it started runs on; joining it waits for its end, so it does
+	// not outlive this test (the next one changes speedTimeout).
+	if _, err := rig.svc.SpeedTest(context.Background()); err != nil {
+		t.Fatalf("joining the test under way: %v", err)
+	}
 }
 
 // The wait grows with the ladder: every batch of routes its own timeout.
