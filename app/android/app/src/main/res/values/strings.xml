@@ -5,4 +5,16 @@
     <!-- The channel names of ProAnima Brand (sys-ntf-channels): the VPN's
          ongoing notification belongs to "ongoing work". -->
     <string name="channel_ongoing">Ongoing work</string>
+    <!-- The Quick Settings tile and the home screen widget (QuickControls.kt). -->
+    <string name="quick_on">Protected</string>
+    <string name="quick_off">Off</string>
+    <string name="quick_connecting">Connecting…</string>
+    <string name="quick_trusted">Paused: trusted network %1$s</string>
+    <string name="quick_unknown">Open Nearspan</string>
+    <string name="quick_turn_on">Turn on</string>
+    <string name="quick_turn_off">Turn off</string>
+    <string name="notification_trusted">The VPN is paused on the trusted network %1$s</string>
+    <string name="quick_direct">All direct: not protected</string>
+    <string name="notification_direct">All direct: the VPN does not protect</string>
+    <string name="widget_description">The VPN state and a switch</string>
 </resources>

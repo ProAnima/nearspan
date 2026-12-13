@@ -1718,4 +1718,191 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'Без уведомления';
+
+  @override
+  String get clipboardOfferTitle => 'Добавить из буфера обмена?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'В буфере обмена ссылка на сервер $host.';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'В буфере обмена подписка $host.';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'В буфере обмена ссылка для подключения к релею $host.';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'Не сейчас';
+
+  @override
+  String get clipboardOfferOpen => 'Открыть';
+
+  @override
+  String get scanQr => 'Сканировать QR-код';
+
+  @override
+  String get scanQrHint => 'Наведите камеру на QR-код';
+
+  @override
+  String get scanQrDenied =>
+      'Чтобы прочитать код, Nearspan нужна камера. Разрешите её в настройках системы.';
+
+  @override
+  String get scanNotALink =>
+      'В этом коде нет ссылки на сервер, подписки или ссылки на релей.';
+
+  @override
+  String get scanAlreadyAdded => 'Это уже добавлено.';
+
+  @override
+  String get speedTest => 'Проверить скорость маршрутов';
+
+  @override
+  String get speedSortBySpeed => 'Сначала быстрые';
+
+  @override
+  String get speedSortByOrder => 'По приоритету';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'Выбрать самый быстрый: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return 'Закреплён маршрут $route';
+  }
+
+  @override
+  String get speedNoAnswer => 'не отвечает';
+
+  @override
+  String get speedNeedsVpn => 'замеряется с включённым VPN';
+
+  @override
+  String speedFailed(String error) {
+    return 'Не удалось проверить маршруты: $error';
+  }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return 'Израсходовано $used из $total';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return 'Израсходовано $used';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'действует до $date';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return 'закончилась $date';
+  }
+
+  @override
+  String get modeTitle => 'Режим на этот сеанс';
+
+  @override
+  String modeShown(String mode) {
+    return 'Режим: $mode';
+  }
+
+  @override
+  String get modeRules => 'по правилам';
+
+  @override
+  String get modeRulesBody =>
+      'Исключения и наборы правил решают, что идёт через VPN.';
+
+  @override
+  String get modeGlobal => 'всё через VPN';
+
+  @override
+  String get modeGlobalBody =>
+      'Исключения и наборы отложены до выключения VPN. Локальная и частная сеть работают как прежде.';
+
+  @override
+  String get modeDirect => 'всё напрямую';
+
+  @override
+  String get modeDirectBody =>
+      'Весь трафик идёт напрямую, кроме частной сети: устройства остаются на связи.';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'Доверенная сеть: $network · VPN на паузе, в другой сети он вернётся сам';
+  }
+
+  @override
+  String get trustedTitle => 'Доверенные сети Wi-Fi';
+
+  @override
+  String get trustedBody =>
+      'В этих сетях VPN встаёт на паузу сам, а вместе с ним и kill switch: трафик идёт без защиты, как без Nearspan. Добавляйте только сети, которыми управляете вы. Доверенной считается только сеть с паролем, открытая сеть с тем же именем — никогда, но копию сети может поднять любой, кто знает её пароль. В других сетях VPN вернётся сам. Ваше нажатие кнопки действует до следующей смены сети.';
+
+  @override
+  String get trustedHint => 'Имя сети, например Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · вы здесь';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'Добавить текущую сеть: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'Разрешение на геопозицию';
+
+  @override
+  String get trustedLocationBody =>
+      'Android сообщает имя сети Wi-Fi только приложениям с разрешением на геопозицию. Nearspan читает лишь имя сети, чтобы узнать доверенную, и не определяет, где вы находитесь. Чтобы это работало и при закрытом приложении, выберите «Разрешить в любом режиме».';
+
+  @override
+  String get trustedLocationDenied =>
+      'Без разрешения на геопозицию Android не сообщает имя сети, и доверенные сети не работают. Разрешение можно дать в настройках системы.';
+
+  @override
+  String get trustedLocationForeground =>
+      'Геопозиция разрешена только при открытом приложении: когда оно закрыто, смена сети может остаться незамеченной.';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Не удалось узнать имя сети Wi-Fi: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'Добавить сеть по имени';
+
+  @override
+  String get trustedTooLong => 'Имя сети Wi-Fi не длиннее 32 байт';
+
+  @override
+  String get stateDirect => 'Всё напрямую';
+
+  @override
+  String get stateDirectSub =>
+      'VPN не защищает: весь трафик идёт напрямую, кроме частной сети';
+
+  @override
+  String trustedOpen(String network) {
+    return 'У сети «$network» нет пароля: она не считается доверенной, и VPN остаётся включённым.';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'В Android включено «Блокировать соединения без VPN»: без VPN телефон остался бы без интернета, поэтому в доверенных сетях VPN не встаёт на паузу. Чтобы они работали, выключите этот параметр в настройках VPN системы.';
 }

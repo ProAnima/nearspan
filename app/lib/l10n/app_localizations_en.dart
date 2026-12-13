@@ -1709,4 +1709,191 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'No notification';
+
+  @override
+  String get clipboardOfferTitle => 'Add from the clipboard?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'The clipboard holds a link to the server $host.';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'The clipboard holds a subscription from $host.';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'The clipboard holds a link to connect to the relay $host.';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'Not now';
+
+  @override
+  String get clipboardOfferOpen => 'Open';
+
+  @override
+  String get scanQr => 'Scan a QR code';
+
+  @override
+  String get scanQrHint => 'Point the camera at the QR code';
+
+  @override
+  String get scanQrDenied =>
+      'Nearspan needs the camera to read the code. Allow it in the system settings.';
+
+  @override
+  String get scanNotALink =>
+      'This code holds no server link, subscription or relay link.';
+
+  @override
+  String get scanAlreadyAdded => 'This is added already.';
+
+  @override
+  String get speedTest => 'Test the routes\' speed';
+
+  @override
+  String get speedSortBySpeed => 'Fastest first';
+
+  @override
+  String get speedSortByOrder => 'By priority';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'Use the fastest: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route is pinned';
+  }
+
+  @override
+  String get speedNoAnswer => 'no answer';
+
+  @override
+  String get speedNeedsVpn => 'measured with the VPN on';
+
+  @override
+  String speedFailed(String error) {
+    return 'Could not test the routes: $error';
+  }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$used of $total used';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used used';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'expires on $date';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return 'expired on $date';
+  }
+
+  @override
+  String get modeTitle => 'Mode for this session';
+
+  @override
+  String modeShown(String mode) {
+    return 'Mode: $mode';
+  }
+
+  @override
+  String get modeRules => 'rules';
+
+  @override
+  String get modeRulesBody =>
+      'Exceptions and rule sets decide what goes through the VPN.';
+
+  @override
+  String get modeGlobal => 'all through the VPN';
+
+  @override
+  String get modeGlobalBody =>
+      'Exceptions and rule sets wait until the VPN is turned off. The local and the private network work as before.';
+
+  @override
+  String get modeDirect => 'all direct';
+
+  @override
+  String get modeDirectBody =>
+      'All traffic goes direct except the private network: your devices stay reachable.';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'Trusted network: $network · the VPN is paused and comes back by itself on another network';
+  }
+
+  @override
+  String get trustedTitle => 'Trusted Wi-Fi networks';
+
+  @override
+  String get trustedBody =>
+      'On these networks the VPN pauses by itself, and the kill switch with it: traffic goes unprotected, as without Nearspan. Add only networks you control. Only a network with a password is trusted, never an open one with the same name, but anyone who knows the password can set up a copy. On other networks the VPN comes back by itself. A press of the button holds until the network changes.';
+
+  @override
+  String get trustedHint => 'Network name, such as Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · you are here';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'Add the current network: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'Location permission';
+
+  @override
+  String get trustedLocationBody =>
+      'Android tells the name of the Wi-Fi network only to apps with the location permission. Nearspan reads only the network\'s name, to recognise a trusted one, and does not find out where you are. For this to work while the app is closed too, choose \"Allow all the time\".';
+
+  @override
+  String get trustedLocationDenied =>
+      'Without the location permission Android does not tell the network\'s name, and trusted networks do not work. You can allow it in the system settings.';
+
+  @override
+  String get trustedLocationForeground =>
+      'Location is allowed only while the app is open: when it is closed, a change of network may go unnoticed.';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Could not read the Wi-Fi network\'s name: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'Add a network by name';
+
+  @override
+  String get trustedTooLong => 'A Wi-Fi name is at most 32 bytes long';
+
+  @override
+  String get stateDirect => 'All direct';
+
+  @override
+  String get stateDirectSub =>
+      'The VPN does not protect: all traffic goes direct, except the private network';
+
+  @override
+  String trustedOpen(String network) {
+    return '“$network” has no password: it is not trusted, and the VPN stays on.';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android\'s “Block connections without VPN” is on: without the VPN the phone would have no internet, so the VPN does not pause on trusted networks. To use them, turn that setting off in the system\'s VPN settings.';
 }

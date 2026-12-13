@@ -1660,4 +1660,186 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notifyAskSkip => '通知なしで続ける';
+
+  @override
+  String get clipboardOfferTitle => 'クリップボードから追加しますか？';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'クリップボードにサーバー $host へのリンクがあります。';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'クリップボードに $host のサブスクリプションがあります。';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'クリップボードにリレー $host への接続リンクがあります。';
+  }
+
+  @override
+  String get clipboardOfferDismiss => '今はしない';
+
+  @override
+  String get clipboardOfferOpen => '開く';
+
+  @override
+  String get scanQr => 'QR コードを読み取る';
+
+  @override
+  String get scanQrHint => 'カメラを QR コードに向けてください';
+
+  @override
+  String get scanQrDenied => 'コードを読み取るには Nearspan にカメラが必要です。システム設定で許可してください。';
+
+  @override
+  String get scanNotALink => 'このコードにはサーバーのリンク、サブスクリプション、リレーのリンクがありません。';
+
+  @override
+  String get scanAlreadyAdded => 'これは追加済みです。';
+
+  @override
+  String get speedTest => '経路の速度をテスト';
+
+  @override
+  String get speedSortBySpeed => '速い順';
+
+  @override
+  String get speedSortByOrder => '優先順';
+
+  @override
+  String speedUseFastest(String route) {
+    return '最速を使う：$route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route を固定しました';
+  }
+
+  @override
+  String get speedNoAnswer => '応答なし';
+
+  @override
+  String get speedNeedsVpn => 'VPN オンで測定';
+
+  @override
+  String speedFailed(String error) {
+    return '経路をテストできませんでした：$error';
+  }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$total 中 $used 使用';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used 使用';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return '$date に期限切れ';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return '$date に期限切れになりました';
+  }
+
+  @override
+  String get modeTitle => 'このセッションのモード';
+
+  @override
+  String modeShown(String mode) {
+    return 'モード：$mode';
+  }
+
+  @override
+  String get modeRules => 'ルール';
+
+  @override
+  String get modeRulesBody => '例外とルールセットで VPN を通すものを決めます。';
+
+  @override
+  String get modeGlobal => 'すべて VPN 経由';
+
+  @override
+  String get modeGlobalBody =>
+      '例外とルールセットは VPN をオフにするまで保留されます。ローカルネットワークとプライベートネットワークはそのまま使えます。';
+
+  @override
+  String get modeDirect => 'すべて直接';
+
+  @override
+  String get modeDirectBody => 'プライベートネットワーク以外はすべて直接接続します。デバイスには引き続きつながります。';
+
+  @override
+  String stateTrustedSub(String network) {
+    return '信頼済みネットワーク：$network · VPN は一時停止中で、別のネットワークでは自動で戻ります';
+  }
+
+  @override
+  String get trustedTitle => '信頼済み Wi-Fi ネットワーク';
+
+  @override
+  String get trustedBody =>
+      'これらのネットワークでは VPN と kill switch が自動で一時停止し、通信は Nearspan がないときと同じく保護されません。自分で管理しているネットワークだけを追加してください。信頼されるのはパスワードのあるネットワークだけで、同じ名前のオープンなネットワークは決して信頼されません。ただし、パスワードを知っている人なら誰でも同じネットワークを作れます。ほかのネットワークでは VPN が自動で戻ります。ボタンを押した操作は次にネットワークが変わるまで有効です。';
+
+  @override
+  String get trustedHint => 'ネットワーク名（例：Home）';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · 接続中';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return '現在のネットワークを追加：$network';
+  }
+
+  @override
+  String get trustedLocationTitle => '位置情報の許可';
+
+  @override
+  String get trustedLocationBody =>
+      'Android は位置情報の許可を持つアプリにだけ Wi-Fi ネットワーク名を伝えます。Nearspan は信頼済みネットワークを見分けるためにネットワーク名だけを読み取り、現在地は調べません。アプリを閉じていても動作させるには「常に許可」を選んでください。';
+
+  @override
+  String get trustedLocationDenied =>
+      '位置情報の許可がないと Android はネットワーク名を伝えないため、信頼済みネットワークは機能しません。システム設定で許可できます。';
+
+  @override
+  String get trustedLocationForeground =>
+      '位置情報はアプリを開いている間だけ許可されています。閉じているとネットワークの切り替えに気づけないことがあります。';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Wi-Fi ネットワーク名を読み取れませんでした：$error';
+  }
+
+  @override
+  String get trustedAddByName => '名前でネットワークを追加';
+
+  @override
+  String get trustedTooLong => 'Wi-Fi 名は 32 バイトまでです';
+
+  @override
+  String get stateDirect => 'すべて直接';
+
+  @override
+  String get stateDirectSub => 'VPN は保護していません。プライベートネットワーク以外の通信はすべて直接送られます';
+
+  @override
+  String trustedOpen(String network) {
+    return '「$network」にはパスワードがありません。信頼済みとは見なされず、VPN はオンのままです。';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android の「VPN なしの接続をブロック」がオンです。VPN がないとスマートフォンはインターネットに接続できないため、信頼済みネットワークでも VPN は一時停止しません。使うには、システムの VPN 設定でこのオプションをオフにしてください。';
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_on">सुरक्षित</string>
+    <string name="quick_off">बंद</string>
+    <string name="quick_connecting">कनेक्ट हो रहा है…</string>
+    <string name="quick_trusted">रुका है: भरोसेमंद नेटवर्क %1$s</string>
+    <string name="quick_unknown">Nearspan खोलें</string>
+    <string name="quick_turn_on">चालू करें</string>
+    <string name="quick_turn_off">बंद करें</string>
+    <string name="notification_trusted">भरोसेमंद नेटवर्क %1$s पर VPN रुका है</string>
+    <string name="quick_direct">सब सीधे: सुरक्षा नहीं</string>
+    <string name="notification_direct">सब सीधे: VPN सुरक्षा नहीं दे रहा</string>
+    <string name="widget_description">VPN की स्थिति और स्विच</string>
+</resources>

@@ -1712,4 +1712,191 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'सूचना के बिना';
+
+  @override
+  String get clipboardOfferTitle => 'क्लिपबोर्ड से जोड़ें?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'क्लिपबोर्ड में सर्वर $host का लिंक है।';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'क्लिपबोर्ड में $host की सदस्यता है।';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'क्लिपबोर्ड में रिले $host से जुड़ने का लिंक है।';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'अभी नहीं';
+
+  @override
+  String get clipboardOfferOpen => 'खोलें';
+
+  @override
+  String get scanQr => 'QR कोड स्कैन करें';
+
+  @override
+  String get scanQrHint => 'कैमरे को QR कोड की ओर करें';
+
+  @override
+  String get scanQrDenied =>
+      'कोड पढ़ने के लिए Nearspan को कैमरा चाहिए। सिस्टम सेटिंग में इसकी अनुमति दें।';
+
+  @override
+  String get scanNotALink =>
+      'इस कोड में सर्वर का लिंक, सदस्यता या रिले का लिंक नहीं है।';
+
+  @override
+  String get scanAlreadyAdded => 'यह पहले से जोड़ा हुआ है।';
+
+  @override
+  String get speedTest => 'रूट की गति जाँचें';
+
+  @override
+  String get speedSortBySpeed => 'पहले सबसे तेज़';
+
+  @override
+  String get speedSortByOrder => 'प्राथमिकता से';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'सबसे तेज़ चुनें: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route पिन किया गया';
+  }
+
+  @override
+  String get speedNoAnswer => 'जवाब नहीं';
+
+  @override
+  String get speedNeedsVpn => 'VPN चालू होने पर मापा जाता है';
+
+  @override
+  String speedFailed(String error) {
+    return 'रूट जाँचे नहीं जा सके: $error';
+  }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$total में से $used इस्तेमाल';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used इस्तेमाल';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return '$date को समाप्त';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return '$date को समाप्त हो गई';
+  }
+
+  @override
+  String get modeTitle => 'इस सत्र का मोड';
+
+  @override
+  String modeShown(String mode) {
+    return 'मोड: $mode';
+  }
+
+  @override
+  String get modeRules => 'नियम';
+
+  @override
+  String get modeRulesBody =>
+      'अपवाद और नियम सेट तय करते हैं कि क्या VPN से जाए।';
+
+  @override
+  String get modeGlobal => 'सब VPN से';
+
+  @override
+  String get modeGlobalBody =>
+      'VPN बंद होने तक अपवाद और नियम सेट रुके रहते हैं। लोकल और निजी नेटवर्क पहले जैसे चलते हैं।';
+
+  @override
+  String get modeDirect => 'सब सीधे';
+
+  @override
+  String get modeDirectBody =>
+      'निजी नेटवर्क को छोड़ सारा ट्रैफ़िक सीधे जाता है: आपके डिवाइस जुड़े रहते हैं।';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'भरोसेमंद नेटवर्क: $network · VPN रुका है और दूसरे नेटवर्क पर अपने आप लौट आएगा';
+  }
+
+  @override
+  String get trustedTitle => 'भरोसेमंद Wi-Fi नेटवर्क';
+
+  @override
+  String get trustedBody =>
+      'इन नेटवर्क पर VPN अपने आप रुक जाता है, और उसके साथ kill switch भी: ट्रैफ़िक बिना सुरक्षा के जाता है, जैसे Nearspan के बिना। केवल वही नेटवर्क जोड़ें जिन्हें आप स्वयं नियंत्रित करते हैं। केवल पासवर्ड वाला नेटवर्क भरोसेमंद माना जाता है, उसी नाम का खुला नेटवर्क कभी नहीं; पर जो भी पासवर्ड जानता है, वह उसकी नकल बना सकता है। दूसरे नेटवर्क पर VPN अपने आप लौट आता है। बटन दबाने का असर अगली बार नेटवर्क बदलने तक रहता है।';
+
+  @override
+  String get trustedHint => 'नेटवर्क का नाम, जैसे Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · आप यहीं हैं';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'मौजूदा नेटवर्क जोड़ें: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'लोकेशन की अनुमति';
+
+  @override
+  String get trustedLocationBody =>
+      'Android Wi-Fi नेटवर्क का नाम सिर्फ़ लोकेशन अनुमति वाले ऐप को बताता है। Nearspan भरोसेमंद नेटवर्क पहचानने के लिए सिर्फ़ नेटवर्क का नाम पढ़ता है, आपकी जगह नहीं जानता। ऐप बंद होने पर भी काम करे, इसके लिए «हमेशा अनुमति दें» चुनें।';
+
+  @override
+  String get trustedLocationDenied =>
+      'लोकेशन अनुमति के बिना Android नेटवर्क का नाम नहीं बताता, और भरोसेमंद नेटवर्क काम नहीं करते। आप सिस्टम सेटिंग में अनुमति दे सकते हैं।';
+
+  @override
+  String get trustedLocationForeground =>
+      'लोकेशन सिर्फ़ ऐप खुला होने पर अनुमत है: ऐप बंद होने पर नेटवर्क बदलना पता नहीं भी चल सकता।';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'Wi-Fi नेटवर्क का नाम पढ़ा नहीं जा सका: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'नाम से नेटवर्क जोड़ें';
+
+  @override
+  String get trustedTooLong => 'Wi-Fi का नाम 32 बाइट से लंबा नहीं होता';
+
+  @override
+  String get stateDirect => 'सब सीधे';
+
+  @override
+  String get stateDirectSub =>
+      'VPN सुरक्षा नहीं दे रहा: निजी नेटवर्क को छोड़कर सारा ट्रैफ़िक सीधे जाता है';
+
+  @override
+  String trustedOpen(String network) {
+    return '“$network” पर पासवर्ड नहीं है: इसे भरोसेमंद नहीं माना जाता, और VPN चालू रहता है।';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android में “VPN के बिना कनेक्शन ब्लॉक करें” चालू है: VPN के बिना फ़ोन पर इंटरनेट नहीं होगा, इसलिए भरोसेमंद नेटवर्क पर VPN नहीं रुकता। इन्हें इस्तेमाल करने के लिए सिस्टम की VPN सेटिंग में यह विकल्प बंद करें।';
 }

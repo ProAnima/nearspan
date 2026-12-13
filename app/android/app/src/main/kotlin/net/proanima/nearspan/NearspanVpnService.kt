@@ -47,6 +47,12 @@ class NearspanVpnService : VpnService() {
 
     /** The ongoing notification is up (main thread). */
     private var inForeground = false
+
+    /** What the notification says (main thread). */
+    private var shown = Shown.RUNNING
+    private var trusted = ""
+
+    private enum class Shown { RUNNING, TRUSTED, DIRECT }
     private val prefs by lazy { getSharedPreferences("vpn", Context.MODE_PRIVATE) }
 
     /**
@@ -65,6 +71,7 @@ class NearspanVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        current = this
         startInForeground()
         CoreBridge.attach(this)
         lockdown = prefs.getBoolean(PREF_LOCKDOWN, false)
@@ -102,6 +109,7 @@ class NearspanVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        if (current === this) current = null
         runCatching { unregisterReceiver(appInstalled) }
         main.removeCallbacksAndMessages(null)
         CoreBridge.detach(this)
@@ -153,6 +161,9 @@ class NearspanVpnService : VpnService() {
         if (now != lockdown) {
             lockdown = now
             prefs.edit().putBoolean(PREF_LOCKDOWN, now).apply()
+            // Trusted networks: no pause under lockdown (the phone would have
+            // no internet); the core is told with the Wi-Fi network.
+            CoreBridge.wifi?.lockdownChanged()
         }
         if (now != builtFor && excludeSpec.isNotBlank() && Mobile.running()) {
             Mobile.appsChanged()
@@ -209,6 +220,27 @@ class NearspanVpnService : VpnService() {
     }
 
     /**
+     * The notification follows the core: paused on a trusted Wi-Fi network
+     * (the service stays, so the VPN can come back on the next network), or
+     * "all direct", where the VPN runs but protects nothing; "running"
+     * otherwise. Main thread.
+     */
+    fun showState(state: CoreApi.State?) {
+        val name = state?.trustedNetwork.orEmpty()
+        val next = when {
+            state?.allDirect == true -> Shown.DIRECT
+            name.isNotEmpty() && state?.connected != true -> Shown.TRUSTED
+            else -> Shown.RUNNING
+        }
+        if ((next == shown && name == trusted) || !inForeground) return
+        shown = next
+        trusted = name
+        runCatching {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        }
+    }
+
+    /**
      * The system switched between light and dark (or the language): the
      * notification takes the accent and the words for it.
      */
@@ -252,17 +284,32 @@ class NearspanVpnService : VpnService() {
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(getColor(R.color.pa_accent))
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.notification_running))
+            .setContentText(
+                when (shown) {
+                    Shown.RUNNING -> getString(R.string.notification_running)
+                    Shown.TRUSTED -> getString(R.string.notification_trusted, trusted)
+                    Shown.DIRECT -> getString(R.string.notification_direct)
+                },
+            )
             .setContentIntent(openAppIntent())
             .setOngoing(true)
             .build()
     }
 
-    private companion object {
-        const val PREF_LOCKDOWN = "lockdown"
-        const val LOCKDOWN_CHECK_MS = 1500L
-        const val LOCKDOWN_RECHECK_MS = 30_000L
-        const val CHANNEL = "nearspan"
-        const val NOTIFICATION_ID = 1
+    companion object {
+        /** The running service, for the notification's words (main thread). */
+        @Volatile
+        var current: NearspanVpnService? = null
+            private set
+
+        /** The system's lockdown as last seen with an interface up. */
+        fun lockdownKnown(context: Context): Boolean =
+            context.getSharedPreferences("vpn", Context.MODE_PRIVATE).getBoolean(PREF_LOCKDOWN, false)
+
+        private const val PREF_LOCKDOWN = "lockdown"
+        private const val LOCKDOWN_CHECK_MS = 1500L
+        private const val LOCKDOWN_RECHECK_MS = 30_000L
+        private const val CHANNEL = "nearspan"
+        private const val NOTIFICATION_ID = 1
     }
 }

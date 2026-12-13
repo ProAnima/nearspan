@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_on">保護中</string>
+    <string name="quick_off">オフ</string>
+    <string name="quick_connecting">接続中…</string>
+    <string name="quick_trusted">一時停止中：信頼済みネットワーク %1$s</string>
+    <string name="quick_unknown">Nearspan を開く</string>
+    <string name="quick_turn_on">オンにする</string>
+    <string name="quick_turn_off">オフにする</string>
+    <string name="notification_trusted">信頼済みネットワーク %1$s では VPN は一時停止中です</string>
+    <string name="quick_direct">すべて直接：保護されていません</string>
+    <string name="notification_direct">すべて直接：VPN は保護していません</string>
+    <string name="widget_description">VPN の状態とスイッチ</string>
+</resources>

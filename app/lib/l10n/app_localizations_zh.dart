@@ -1628,4 +1628,184 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notifyAskSkip => '不要通知';
+
+  @override
+  String get clipboardOfferTitle => '从剪贴板添加？';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return '剪贴板中有服务器 $host 的链接。';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return '剪贴板中有来自 $host 的订阅。';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return '剪贴板中有连接中继 $host 的链接。';
+  }
+
+  @override
+  String get clipboardOfferDismiss => '暂不';
+
+  @override
+  String get clipboardOfferOpen => '打开';
+
+  @override
+  String get scanQr => '扫描二维码';
+
+  @override
+  String get scanQrHint => '将相机对准二维码';
+
+  @override
+  String get scanQrDenied => 'Nearspan 需要相机来读取二维码。请在系统设置中允许。';
+
+  @override
+  String get scanNotALink => '此二维码中没有服务器链接、订阅或中继链接。';
+
+  @override
+  String get scanAlreadyAdded => '已经添加过了。';
+
+  @override
+  String get speedTest => '测试线路速度';
+
+  @override
+  String get speedSortBySpeed => '最快的在前';
+
+  @override
+  String get speedSortByOrder => '按优先级';
+
+  @override
+  String speedUseFastest(String route) {
+    return '使用最快的：$route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '已固定 $route';
+  }
+
+  @override
+  String get speedNoAnswer => '无响应';
+
+  @override
+  String get speedNeedsVpn => '需开启 VPN 后测量';
+
+  @override
+  String speedFailed(String error) {
+    return '无法测试线路：$error';
+  }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '已用 $used，共 $total';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '已用 $used';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return '$date 到期';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return '已于 $date 到期';
+  }
+
+  @override
+  String get modeTitle => '本次会话的模式';
+
+  @override
+  String modeShown(String mode) {
+    return '模式：$mode';
+  }
+
+  @override
+  String get modeRules => '按规则';
+
+  @override
+  String get modeRulesBody => '由例外和规则集决定哪些流量走 VPN。';
+
+  @override
+  String get modeGlobal => '全部走 VPN';
+
+  @override
+  String get modeGlobalBody => '例外和规则集暂停，直到关闭 VPN。本地网络和私有网络照常工作。';
+
+  @override
+  String get modeDirect => '全部直连';
+
+  @override
+  String get modeDirectBody => '除私有网络外，所有流量直连：您的设备仍可互相访问。';
+
+  @override
+  String stateTrustedSub(String network) {
+    return '受信任的网络：$network · VPN 已暂停，在其他网络中会自动恢复';
+  }
+
+  @override
+  String get trustedTitle => '受信任的 Wi-Fi 网络';
+
+  @override
+  String get trustedBody =>
+      '在这些网络中 VPN 会自动暂停，kill switch 也随之关闭：流量不受保护，就像没有 Nearspan 一样。只添加由你自己管理的网络。只有设有密码的网络才算受信任，同名的开放网络永远不算；但任何知道密码的人都能搭建一个副本。在其他网络中 VPN 会自动恢复。手动按下按钮的选择会保持到下一次网络切换。';
+
+  @override
+  String get trustedHint => '网络名称，例如 Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · 当前所在';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return '添加当前网络：$network';
+  }
+
+  @override
+  String get trustedLocationTitle => '位置信息权限';
+
+  @override
+  String get trustedLocationBody =>
+      'Android 只向拥有位置信息权限的应用提供 Wi-Fi 网络名称。Nearspan 只读取网络名称来识别受信任的网络，不会获取您的位置。要在应用关闭时也能使用，请选择“始终允许”。';
+
+  @override
+  String get trustedLocationDenied =>
+      '没有位置信息权限，Android 不会提供网络名称，受信任的网络将无法使用。您可以在系统设置中允许。';
+
+  @override
+  String get trustedLocationForeground => '仅在应用打开时允许使用位置信息：应用关闭时，网络切换可能不会被察觉。';
+
+  @override
+  String trustedReadFailed(String error) {
+    return '无法读取 Wi-Fi 网络名称：$error';
+  }
+
+  @override
+  String get trustedAddByName => '按名称添加网络';
+
+  @override
+  String get trustedTooLong => 'Wi-Fi 名称最长 32 字节';
+
+  @override
+  String get stateDirect => '全部直连';
+
+  @override
+  String get stateDirectSub => 'VPN 不提供保护：除私有网络外，所有流量都直连';
+
+  @override
+  String trustedOpen(String network) {
+    return '“$network” 没有密码：它不算受信任的网络，VPN 保持开启。';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android 已开启“屏蔽未使用 VPN 的连接”：没有 VPN 手机将无法上网，因此在受信任的网络中 VPN 不会暂停。若要使用受信任的网络，请在系统的 VPN 设置中关闭该选项。';
 }
