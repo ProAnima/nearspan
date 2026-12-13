@@ -34,6 +34,10 @@ func TestNewer(t *testing.T) {
 		{"0.1.2", "dev", false},
 		{"junk", "0.1.0", false},
 		{"0.1.2+build.7", "0.1.1", true},
+		// Build metadata plays no part in the order.
+		{"1.0.0-rc.1+b2", "1.0.0-rc.1", false},
+		{"1.0.0+build-7", "1.0.0", false},
+		{"1.0.0", "1.0.0-rc.1+b-2", true},
 		// The version names a file in the update folder: no paths.
 		{`9.9.9-a\..\..\..\x`, "0.1.0", false},
 		{"9.9.9-a/../../x", "0.1.0", false},

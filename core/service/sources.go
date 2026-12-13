@@ -235,7 +235,11 @@ func (s *Service) LeaveRelay(ctx context.Context) error {
 	errs = append(errs, os.RemoveAll(s.path(meshStateDir)), os.MkdirAll(s.path(meshStateDir), 0o700))
 	s.pokeSupervisor()
 	switch {
-	case connected && !ready:
+	case !ready && (connected || s.want.Load()):
+		// Nothing left to go through: off. Also when the VPN was held with
+		// no engine (the relay had revoked this device): the intent goes
+		// too, or a route added later would connect with no press, and
+		// after a restart through wantFile.
 		errs = append(errs, s.Stop())
 	case connected && s.tunnelChanges(prevEff, nextEff, prev, next):
 		errs = append(errs, s.Reconnect(ctx))

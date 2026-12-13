@@ -89,8 +89,10 @@ func parseVersion(s string) (version, error) {
 	if !versionShape.MatchString(s) {
 		return v, fmt.Errorf("update: %q is not a version", s)
 	}
-	core, pre, _ := strings.Cut(strings.TrimPrefix(s, "v"), "-")
-	core, _, _ = strings.Cut(core, "+")
+	// Build metadata goes first (it may hold a "-" of its own) and plays no
+	// part in the order: 1.0.0-rc.1+b2 is 1.0.0-rc.1.
+	s, _, _ = strings.Cut(strings.TrimPrefix(s, "v"), "+")
+	core, pre, _ := strings.Cut(s, "-")
 	parts := strings.Split(core, ".")
 	if len(parts) != 3 {
 		return v, fmt.Errorf("update: %q is not a version", s)

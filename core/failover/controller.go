@@ -733,7 +733,11 @@ func (c *Controller) checkOthers(ctx context.Context, now time.Time) {
 	}
 	if c.activate(now, candidate, fmt.Sprintf("%s is stable again", c.routes[candidate].id)) {
 		c.mu.Lock()
-		c.routes[candidate].returnedAt = now
+		if c.pinned < 0 && c.active == candidate {
+			// Returned to it (activate also says yes when a pin that came
+			// meanwhile stands, and then nothing returned to this route).
+			c.routes[candidate].returnedAt = now
+		}
 		c.mu.Unlock()
 	}
 }

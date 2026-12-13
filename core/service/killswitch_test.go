@@ -243,6 +243,102 @@ func TestRevokedRelayKeepsTheInternetHeld(t *testing.T) {
 	}
 }
 
+// Leaving the relay while it holds the internet is a way out too, and it
+// takes the intent along: a route added later does not connect by itself,
+// nor does the next start of the core.
+func TestLeavingTheRelayWhileHeldForgetsTheIntent(t *testing.T) {
+	spy := &blockerSpy{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	r := newLiveRigWith(t, nil, func(o *Options) {
+		o.KillSwitch = spy.apply
+		o.Panel = func(string, panel.Endpoints) (*panel.Client, error) {
+			return &panel.Client{Bases: []string{srv.URL}, HTTP: srv.Client()}, nil
+		}
+	})
+	r.svc.enroll.mu.Lock()
+	r.svc.enroll.device = &deviceState{PanelBase: srv.URL, ID: "dev_0000000000000001", Name: "pc", Token: "t"}
+	r.svc.enroll.mu.Unlock()
+	ctx := context.Background()
+	if err := r.svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, r.svc, "VPN up", func(st Status) bool { return st.Connected })
+	if _, err := r.svc.RefreshConfig(ctx); !errors.Is(err, panel.ErrRevoked) {
+		t.Fatalf("the panel revoked the device: %v", err)
+	}
+	waitStatus(t, r.svc, "held", func(st Status) bool { return st.Wanted && st.Blocking })
+
+	if err := r.svc.LeaveRelay(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st := r.svc.Status(); st.Wanted || st.Blocking || r.svc.wantedBefore() {
+		t.Fatalf("left the relay: nothing wanted, nothing held, nothing remembered: %+v %v", st, spy.calls)
+	}
+}
+
+// An Off pressed while an On is still on its way leaves no wantFile behind:
+// what is on disk follows the last press, however the two interleave.
+func TestTheRememberedIntentFollowsTheLastPress(t *testing.T) {
+	r := newLiveRigWith(t, nil, nil)
+	ctx := context.Background()
+	for i := 0; i < 20; i++ {
+		started := make(chan struct{})
+		go func() {
+			defer close(started)
+			_ = r.svc.Start(ctx)
+		}()
+		if err := r.svc.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		<-started
+		if want, file := r.svc.want.Load(), r.svc.wantedBefore(); want != file {
+			t.Fatalf("round %d: wanted %v in memory, %v on disk", i, want, file)
+		}
+		if err := r.svc.Stop(); err != nil {
+			t.Fatal(err)
+		}
+		if r.svc.wantedBefore() {
+			t.Fatalf("round %d: off, yet remembered as on", i)
+		}
+	}
+}
+
+// A computer that shuts down is not a crash: with auto-connect off the VPN
+// does not come back at its start, whatever it was before.
+func TestASystemShutdownLeavesTheStartToAutoConnect(t *testing.T) {
+	r := newLiveRigWith(t, nil, nil)
+	manual := r.svc.Settings()
+	manual.AutoConnect = false
+	if err := r.svc.UpdateSettings(context.Background(), manual); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, r.svc, "VPN up", func(st Status) bool { return st.Connected })
+	r.svc.ForgetIntentUnlessAutoConnect()
+	_ = r.svc.Shutdown()
+	if r.svc.wantedBefore() {
+		t.Fatal("auto-connect is off: nothing is remembered across a shutdown of the computer")
+	}
+
+	auto := r.svc.Settings()
+	auto.AutoConnect = true
+	if err := r.svc.UpdateSettings(context.Background(), auto); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	r.svc.ForgetIntentUnlessAutoConnect()
+	if !r.svc.wantedBefore() {
+		t.Fatal("with auto-connect on the intent stays (the start connects anyway)")
+	}
+}
+
 func TestTunBusyOnlyOnWindows(t *testing.T) {
 	err := errors.New("engine: start: start inbound: start inbound/tun[tun-in]: configure tun interface: The system cannot find the file specified.")
 	win := &Service{opts: Options{Platform: configgen.Windows}}

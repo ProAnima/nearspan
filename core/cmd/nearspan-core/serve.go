@@ -14,15 +14,18 @@ type serveOptions struct {
 	// afterToken runs once the API token file is written (the service makes
 	// it readable for the signed-in user's UI).
 	afterToken func(path string) error
+	// systemShutdown: see daemon.Options.SystemShutdown.
+	systemShutdown func() bool
 }
 
 // serve runs the core until ctx ends (see package daemon).
 func serve(ctx context.Context, o serveOptions) error {
 	return daemon.Run(ctx, daemon.Options{
-		StateDir:   o.state,
-		Listen:     o.listen,
-		Platform:   platform(),
-		Connect:    o.connect,
-		AfterToken: o.afterToken,
+		StateDir:       o.state,
+		Listen:         o.listen,
+		Platform:       platform(),
+		Connect:        o.connect,
+		AfterToken:     o.afterToken,
+		SystemShutdown: o.systemShutdown,
 	})
 }
