@@ -1817,7 +1817,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return 'Доверенная сеть: $network · в другой сети VPN включится сам';
+    return 'Доверенная сеть: $network · VPN на паузе, в другой сети он вернётся сам';
   }
 
   @override
@@ -1825,7 +1825,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      'В этих сетях VPN выключается сам, а вместе с ним и kill switch; в любой другой сети он снова включается. Ваше нажатие кнопки действует до следующей смены сети.';
+      'В этих сетях VPN встаёт на паузу сам, а вместе с ним и kill switch: трафик идёт без защиты, как без Nearspan. Добавляйте только сети, которыми управляете вы. Доверенной считается только сеть с паролем, открытая сеть с тем же именем — никогда, но копию сети может поднять любой, кто знает её пароль. В других сетях VPN вернётся сам. Ваше нажатие кнопки действует до следующей смены сети.';
 
   @override
   String get trustedHint => 'Имя сети, например Home';
@@ -1865,4 +1865,20 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get trustedTooLong => 'Имя сети Wi-Fi не длиннее 32 байт';
+
+  @override
+  String get stateDirect => 'Всё напрямую';
+
+  @override
+  String get stateDirectSub =>
+      'VPN не защищает: весь трафик идёт напрямую, кроме частной сети';
+
+  @override
+  String trustedOpen(String network) {
+    return 'У сети «$network» нет пароля: она не считается доверенной, и VPN остаётся включённым.';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'В Android включено «Блокировать соединения без VPN»: без VPN телефон остался бы без интернета, поэтому в доверенных сетях VPN не встаёт на паузу. Чтобы они работали, выключите этот параметр в настройках VPN системы.';
 }

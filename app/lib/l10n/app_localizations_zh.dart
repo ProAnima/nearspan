@@ -1723,7 +1723,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return '受信任的网络：$network · 在其他网络中 VPN 会自动开启';
+    return '受信任的网络：$network · VPN 已暂停，在其他网络中会自动恢复';
   }
 
   @override
@@ -1731,7 +1731,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      '在这些网络中 VPN 会自动关闭，kill switch 也随之关闭；在其他任何网络中会重新开启。手动按下按钮的选择会保持到下一次网络切换。';
+      '在这些网络中 VPN 会自动暂停，kill switch 也随之关闭：流量不受保护，就像没有 Nearspan 一样。只添加由你自己管理的网络。只有设有密码的网络才算受信任，同名的开放网络永远不算；但任何知道密码的人都能搭建一个副本。在其他网络中 VPN 会自动恢复。手动按下按钮的选择会保持到下一次网络切换。';
 
   @override
   String get trustedHint => '网络名称，例如 Home';
@@ -1770,4 +1770,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trustedTooLong => 'Wi-Fi 名称最长 32 字节';
+
+  @override
+  String get stateDirect => '全部直连';
+
+  @override
+  String get stateDirectSub => 'VPN 不提供保护：除私有网络外，所有流量都直连';
+
+  @override
+  String trustedOpen(String network) {
+    return '“$network” 没有密码：它不算受信任的网络，VPN 保持开启。';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android 已开启“屏蔽未使用 VPN 的连接”：没有 VPN 手机将无法上网，因此在受信任的网络中 VPN 不会暂停。若要使用受信任的网络，请在系统的 VPN 设置中关闭该选项。';
 }

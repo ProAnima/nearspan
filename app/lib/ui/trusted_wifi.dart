@@ -9,9 +9,10 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'dialogs.dart';
 
-/// Wi-Fi networks where the VPN is not needed: on one of them the core turns
-/// the VPN off (and the kill switch's block with it), on any other network
-/// on again. The person's own press holds until the network changes.
+/// Wi-Fi networks where the VPN is not needed: on one of them, joined with
+/// its password, the core pauses the VPN (and the kill switch's block with
+/// it); on any other network it comes back. The person's own press holds
+/// until the network changes.
 class TrustedWifiCard extends StatefulWidget {
   const TrustedWifiCard({super.key, required this.state});
   final AppState state;
@@ -50,13 +51,14 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
   }
 
   /// Adds a network; on Android the first one comes with the reason for the
-  /// location permission, and the system's question after it.
+  /// location permission, and the system's question after it. Later ones do
+  /// not ask again: the card says what is missing.
   Future<void> _add(String name) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty || utf8Length(trimmed) > 32) return;
+    if (trimmed.isEmpty || (utf8Length(trimmed) > 32 && !trimmed.startsWith('hex:'))) return;
     final list = state.settings.trustedWifi;
     if (list.contains(trimmed)) return;
-    if (_needsLocation && _location != 'always') {
+    if (_needsLocation && _location != 'always' && list.isEmpty) {
       final go = await showPaDialog<bool>(context: context, builder: (_) => const _LocationReason());
       if (go != true || !mounted) return;
       try {
@@ -81,6 +83,8 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
     final list = state.settings.trustedWifi;
     final current = state.status?.wifi ?? '';
     final readError = state.status?.wifiError ?? '';
+    final open = state.status?.wifiOpen == true;
+    final lockdown = state.status?.wifiLockdown == true;
     return PaCard(
       key: const Key('trusted-wifi'),
       child: Column(
@@ -115,7 +119,16 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
                 ],
               ),
             ),
-          if (current.isNotEmpty && !list.contains(current)) ...[
+          if (open && current.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(l.trustedOpen(current), style: TextStyle(color: Pa.warning, fontSize: 13)),
+          ],
+          if (lockdown && list.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(l.trustedLockdown, style: TextStyle(color: Pa.warning, fontSize: 13)),
+          ],
+          // An open network is never offered: it could not be trusted.
+          if (current.isNotEmpty && !open && !list.contains(current)) ...[
             const SizedBox(height: 10),
             Align(
               alignment: AlignmentDirectional.centerStart,

@@ -2,4 +2,4 @@
 
 package wifi
 
-func current() (string, error) { return "", nil }
+func current() (Network, error) { return Network{}, nil }

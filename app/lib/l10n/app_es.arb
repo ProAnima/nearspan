@@ -506,9 +506,9 @@
   "modeGlobalBody": "Las excepciones y los conjuntos esperan hasta que se apague la VPN. La red local y la privada funcionan como antes.",
   "modeDirect": "todo directo",
   "modeDirectBody": "Todo el tráfico va directo excepto la red privada: sus dispositivos siguen accesibles.",
-  "stateTrustedSub": "Red de confianza: {network} · la VPN se activa sola en otra red",
+  "stateTrustedSub": "Red de confianza: {network} · la VPN está en pausa y vuelve sola en otra red",
   "trustedTitle": "Redes Wi-Fi de confianza",
-  "trustedBody": "En estas redes la VPN se apaga sola, y con ella el kill switch; en cualquier otra red se vuelve a activar. Pulsar el botón vale hasta el siguiente cambio de red.",
+  "trustedBody": "En estas redes la VPN se pausa sola, y con ella el kill switch: el tráfico va sin protección, como sin Nearspan. Añade solo redes que controles tú. Solo se confía en una red con contraseña, nunca en una abierta con el mismo nombre, pero cualquiera que conozca la contraseña puede crear una copia. En otras redes la VPN vuelve sola. Pulsar el botón vale hasta el siguiente cambio de red.",
   "trustedHint": "Nombre de la red, por ejemplo Home",
   "trustedHere": "{network} · está aquí",
   "trustedAddCurrent": "Añadir la red actual: {network}",
@@ -518,5 +518,9 @@
   "trustedLocationForeground": "La ubicación solo está permitida con la app abierta: cuando está cerrada, un cambio de red puede pasar desapercibido.",
   "trustedReadFailed": "No se pudo leer el nombre de la red Wi-Fi: {error}",
   "trustedAddByName": "Añadir una red por nombre",
-  "trustedTooLong": "Un nombre de Wi-Fi tiene como máximo 32 bytes"
+  "trustedTooLong": "Un nombre de Wi-Fi tiene como máximo 32 bytes",
+  "stateDirect": "Todo directo",
+  "stateDirectSub": "La VPN no protege: todo el tráfico va directo, salvo la red privada",
+  "trustedOpen": "«{network}» no tiene contraseña: no se considera de confianza y la VPN sigue activa.",
+  "trustedLockdown": "En Android está activado «Bloquear conexiones sin VPN»: sin la VPN el teléfono se quedaría sin internet, así que la VPN no se pausa en las redes de confianza. Para usarlas, desactiva esa opción en los ajustes de VPN del sistema."
 }

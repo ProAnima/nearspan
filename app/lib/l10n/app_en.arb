@@ -509,9 +509,9 @@
   "modeGlobalBody": "Exceptions and rule sets wait until the VPN is turned off. The local and the private network work as before.",
   "modeDirect": "all direct",
   "modeDirectBody": "All traffic goes direct except the private network: your devices stay reachable.",
-  "stateTrustedSub": "Trusted network: {network} · the VPN turns on by itself on another network",
+  "stateTrustedSub": "Trusted network: {network} · the VPN is paused and comes back by itself on another network",
   "trustedTitle": "Trusted Wi-Fi networks",
-  "trustedBody": "On these networks the VPN turns off by itself, and the kill switch with it; on any other network it turns on again. A press of the button holds until the network changes.",
+  "trustedBody": "On these networks the VPN pauses by itself, and the kill switch with it: traffic goes unprotected, as without Nearspan. Add only networks you control. Only a network with a password is trusted, never an open one with the same name, but anyone who knows the password can set up a copy. On other networks the VPN comes back by itself. A press of the button holds until the network changes.",
   "trustedHint": "Network name, such as Home",
   "trustedHere": "{network} · you are here",
   "trustedAddCurrent": "Add the current network: {network}",
@@ -521,5 +521,9 @@
   "trustedLocationForeground": "Location is allowed only while the app is open: when it is closed, a change of network may go unnoticed.",
   "trustedReadFailed": "Could not read the Wi-Fi network's name: {error}",
   "trustedAddByName": "Add a network by name",
-  "trustedTooLong": "A Wi-Fi name is at most 32 bytes long"
+  "trustedTooLong": "A Wi-Fi name is at most 32 bytes long",
+  "stateDirect": "All direct",
+  "stateDirectSub": "The VPN does not protect: all traffic goes direct, except the private network",
+  "trustedOpen": "“{network}” has no password: it is not trusted, and the VPN stays on.",
+  "trustedLockdown": "Android's “Block connections without VPN” is on: without the VPN the phone would have no internet, so the VPN does not pause on trusted networks. To use them, turn that setting off in the system's VPN settings."
 }

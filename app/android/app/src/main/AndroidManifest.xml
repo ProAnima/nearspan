@@ -15,7 +15,12 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Trusted Wi-Fi: Android gives the network's name only with the
          location permission, asked when the first trusted network is added.
-         No location is read: only the Wi-Fi's name (WifiWatcher). -->
+         No location is read: only the Wi-Fi's name (WifiWatcher).
+         "All the time" is needed: the name is given while the app is not on
+         screen only to a foreground service of type "location", and the
+         VPN service cannot be one (Android 14 refuses to start a location
+         service from the background: the always-on VPN at boot, the tile).
+         Google Play asks for a declaration of this permission. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

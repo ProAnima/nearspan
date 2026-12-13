@@ -240,6 +240,8 @@ class CoreStatus {
       quickMode = _str(j['mode']).isEmpty ? 'rules' : _str(j['mode']),
       wifi = _str(j['wifi']),
       wifiError = _str(j['wifi_error']),
+      wifiOpen = j['wifi_open'] == true,
+      wifiLockdown = j['wifi_lockdown'] == true,
       trustedNetwork = _str(j['trusted_network']);
 
   /// The quick mode of this session: rules, global (everything through the
@@ -251,8 +253,24 @@ class CoreStatus {
   final String wifi;
   final String wifiError;
 
-  /// The VPN is off because the device is on this trusted Wi-Fi network.
+  /// The device is on [wifi] without a password: it is not trusted, even if
+  /// it is on the list.
+  final bool wifiOpen;
+
+  /// Android's always-on VPN blocks connections without it: no trusted
+  /// network pauses the VPN.
+  final bool wifiLockdown;
+
+  /// The VPN is paused because the device is on this trusted Wi-Fi network.
+  /// It stays wanted and comes back on another network.
   final String trustedNetwork;
+
+  /// Paused on a trusted Wi-Fi ([trustedNetwork]).
+  bool get trustedPause => trustedNetwork.isNotEmpty && !connected;
+
+  /// Connected in the quick mode "all direct": the VPN runs but protects
+  /// nothing; every screen says so.
+  bool get allDirect => connected && quickMode == 'direct';
 
   /// Enrolled with a Nearspan Relay (by code).
   final bool enrolled;
@@ -300,8 +318,10 @@ class CoreStatus {
   /// The effective state shown on the big button.
   Mode get mode => connected ? failover.mode : Mode.off;
 
-  /// Connected, or trying to connect: the big button stops it.
-  bool get active => connected || wanted;
+  /// Connected, or trying to connect: the big button stops it. Paused on a
+  /// trusted Wi-Fi is not: the button connects (the person's press wins
+  /// until the network changes).
+  bool get active => connected || (wanted && !trustedPause);
 
   String labelFor(String routeId) => allRoutes
       .firstWhere((r) => r.id == routeId, orElse: () => RouteInfo.fromJson({'id': routeId, 'label': routeId}))

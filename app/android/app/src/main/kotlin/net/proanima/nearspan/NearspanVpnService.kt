@@ -48,8 +48,11 @@ class NearspanVpnService : VpnService() {
     /** The ongoing notification is up (main thread). */
     private var inForeground = false
 
-    /** The trusted network the VPN is off on, "" otherwise (main thread). */
+    /** What the notification says (main thread). */
+    private var shown = Shown.RUNNING
     private var trusted = ""
+
+    private enum class Shown { RUNNING, TRUSTED, DIRECT }
     private val prefs by lazy { getSharedPreferences("vpn", Context.MODE_PRIVATE) }
 
     /**
@@ -158,6 +161,9 @@ class NearspanVpnService : VpnService() {
         if (now != lockdown) {
             lockdown = now
             prefs.edit().putBoolean(PREF_LOCKDOWN, now).apply()
+            // Trusted networks: no pause under lockdown (the phone would have
+            // no internet); the core is told with the Wi-Fi network.
+            CoreBridge.wifi?.lockdownChanged()
         }
         if (now != builtFor && excludeSpec.isNotBlank() && Mobile.running()) {
             Mobile.appsChanged()
@@ -214,12 +220,20 @@ class NearspanVpnService : VpnService() {
     }
 
     /**
-     * The VPN is off on a trusted Wi-Fi network (the service stays, so the
-     * VPN can come back on the next network): the notification says so
-     * instead of "running". Main thread.
+     * The notification follows the core: paused on a trusted Wi-Fi network
+     * (the service stays, so the VPN can come back on the next network), or
+     * "all direct", where the VPN runs but protects nothing; "running"
+     * otherwise. Main thread.
      */
-    fun showTrusted(name: String) {
-        if (name == trusted || !inForeground) return
+    fun showState(state: CoreApi.State?) {
+        val name = state?.trustedNetwork.orEmpty()
+        val next = when {
+            state?.allDirect == true -> Shown.DIRECT
+            name.isNotEmpty() && state?.connected != true -> Shown.TRUSTED
+            else -> Shown.RUNNING
+        }
+        if ((next == shown && name == trusted) || !inForeground) return
+        shown = next
         trusted = name
         runCatching {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
@@ -271,7 +285,11 @@ class NearspanVpnService : VpnService() {
             .setColor(getColor(R.color.pa_accent))
             .setContentTitle(getString(R.string.app_name))
             .setContentText(
-                if (trusted.isEmpty()) getString(R.string.notification_running) else getString(R.string.notification_trusted, trusted),
+                when (shown) {
+                    Shown.RUNNING -> getString(R.string.notification_running)
+                    Shown.TRUSTED -> getString(R.string.notification_trusted, trusted)
+                    Shown.DIRECT -> getString(R.string.notification_direct)
+                },
             )
             .setContentIntent(openAppIntent())
             .setOngoing(true)
@@ -283,6 +301,10 @@ class NearspanVpnService : VpnService() {
         @Volatile
         var current: NearspanVpnService? = null
             private set
+
+        /** The system's lockdown as last seen with an interface up. */
+        fun lockdownKnown(context: Context): Boolean =
+            context.getSharedPreferences("vpn", Context.MODE_PRIVATE).getBoolean(PREF_LOCKDOWN, false)
 
         private const val PREF_LOCKDOWN = "lockdown"
         private const val LOCKDOWN_CHECK_MS = 1500L

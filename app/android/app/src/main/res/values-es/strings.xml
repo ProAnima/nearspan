@@ -3,10 +3,12 @@
     <string name="quick_on">Protegido</string>
     <string name="quick_off">Desactivado</string>
     <string name="quick_connecting">Conectando…</string>
-    <string name="quick_trusted">Desactivado: red de confianza %1$s</string>
+    <string name="quick_trusted">En pausa: red de confianza %1$s</string>
     <string name="quick_unknown">Abra Nearspan</string>
     <string name="quick_turn_on">Activar</string>
     <string name="quick_turn_off">Desactivar</string>
-    <string name="notification_trusted">La VPN está desactivada en la red de confianza %1$s</string>
+    <string name="notification_trusted">La VPN está en pausa en la red de confianza %1$s</string>
+    <string name="quick_direct">Todo directo: sin protección</string>
+    <string name="notification_direct">Todo directo: la VPN no protege</string>
     <string name="widget_description">El estado de la VPN y un interruptor</string>
 </resources>

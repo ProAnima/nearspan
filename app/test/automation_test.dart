@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
 import 'package:nearspan/core/autostart.dart';
 import 'package:nearspan/core/models.dart';
+import 'package:nearspan/core/tray.dart';
 import 'package:nearspan/ui/trusted_wifi.dart';
 
 import 'fixtures.dart';
@@ -73,11 +74,50 @@ void main() {
     expect(find.text('Mode: all through the VPN'), findsOneWidget);
   });
 
-  testWidgets('home says the VPN is off because of a trusted network', (tester) async {
+  testWidgets('home says the VPN is paused by a trusted network, and offers Connect', (tester) async {
+    // A pause keeps the intent: wanted, not connected.
     final core = _AutoCore()
-      ..current = {...statusJson(mode: 'primary', connected: false), 'trusted_network': 'Home', 'wifi': 'Home'};
-    await pumpApp(tester, _state(core), 'en', const Size(1264, 900));
+      ..current = {
+        ...statusJson(mode: 'primary', connected: false),
+        'wanted': true,
+        'trusted_network': 'Home',
+        'wifi': 'Home',
+      };
+    final s = _state(core);
+    await pumpApp(tester, s, 'en', const Size(1264, 900));
     expect(find.textContaining('Trusted network: Home'), findsOneWidget);
+    expect(find.textContaining('Retrying'), findsNothing, reason: 'a pause is not a failure');
+    expect(s.status!.active, isFalse, reason: 'the button connects: the press wins until the network changes');
+    final tray = trayStateFor(s.status, coreDown: false);
+    expect(tray, TrayState.off);
+  });
+
+  testWidgets('all direct says everywhere that the VPN does not protect', (tester) async {
+    final core = _AutoCore()..current = {...statusJson(mode: 'primary'), 'mode': 'direct'};
+    final s = _state(core);
+    await pumpApp(tester, s, 'en', const Size(1264, 900));
+    expect(find.text('All direct'), findsOneWidget);
+    expect(find.textContaining('The VPN does not protect'), findsOneWidget);
+    expect(find.text('Protected'), findsNothing);
+    expect(trayStateFor(s.status, coreDown: false), TrayState.off);
+  });
+
+  testWidgets('an open network is said, and never offered to trust', (tester) async {
+    final core = _AutoCore()..current = {...statusJson(mode: 'primary'), 'wifi': 'Cafe', 'wifi_open': true};
+    final s = _state(core);
+    await pumpApp(tester, s, 'en', const Size(1264, 900));
+    await _openSettingsAt(tester, find.byKey(const Key('trusted-add')));
+    expect(find.textContaining('“Cafe” has no password'), findsOneWidget);
+    expect(find.byKey(const Key('trusted-add-current')), findsNothing);
+  });
+
+  testWidgets("Android's lockdown is said: no pause on trusted networks", (tester) async {
+    final core = _AutoCore()..current = {...statusJson(mode: 'primary'), 'wifi': 'Home', 'wifi_lockdown': true};
+    final s = _state(core);
+    s.settings = s.settings.copyWith(trustedWifi: ['Home']);
+    await pumpApp(tester, s, 'en', const Size(1264, 900));
+    await _openSettingsAt(tester, find.byKey(const Key('trusted-add')));
+    expect(find.textContaining('Block connections without VPN'), findsOneWidget);
   });
 
   testWidgets('Settings adds and removes trusted networks, the current one with a tap', (tester) async {
@@ -134,6 +174,16 @@ void main() {
     expect(core.saved.last.trustedWifi, ['Home']);
     // Only while in use: the card says what that means.
     expect(find.textContaining('Location is allowed only while the app is open'), findsOneWidget);
+
+    // The next network does not bring the reason back.
+    await tester.tap(find.byKey(const Key('trusted-add')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byKey(const Key('trusted-name')), 'Office');
+    await tester.tap(find.byKey(const Key('trusted-name-add')));
+    await afterAction(tester);
+    expect(find.byKey(const Key('location-reason')), findsNothing);
+    expect(asked, 1);
+    expect(core.saved.last.trustedWifi, ['Home', 'Office']);
   });
 
   testWidgets('declining the reason adds nothing', (tester) async {

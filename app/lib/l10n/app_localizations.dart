@@ -3145,7 +3145,7 @@ abstract class AppLocalizations {
   /// No description provided for @stateTrustedSub.
   ///
   /// In ru, this message translates to:
-  /// **'Доверенная сеть: {network} · в другой сети VPN включится сам'**
+  /// **'Доверенная сеть: {network} · VPN на паузе, в другой сети он вернётся сам'**
   String stateTrustedSub(String network);
 
   /// No description provided for @trustedTitle.
@@ -3157,7 +3157,7 @@ abstract class AppLocalizations {
   /// No description provided for @trustedBody.
   ///
   /// In ru, this message translates to:
-  /// **'В этих сетях VPN выключается сам, а вместе с ним и kill switch; в любой другой сети он снова включается. Ваше нажатие кнопки действует до следующей смены сети.'**
+  /// **'В этих сетях VPN встаёт на паузу сам, а вместе с ним и kill switch: трафик идёт без защиты, как без Nearspan. Добавляйте только сети, которыми управляете вы. Доверенной считается только сеть с паролем, открытая сеть с тем же именем — никогда, но копию сети может поднять любой, кто знает её пароль. В других сетях VPN вернётся сам. Ваше нажатие кнопки действует до следующей смены сети.'**
   String get trustedBody;
 
   /// No description provided for @trustedHint.
@@ -3219,6 +3219,30 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Имя сети Wi-Fi не длиннее 32 байт'**
   String get trustedTooLong;
+
+  /// No description provided for @stateDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Всё напрямую'**
+  String get stateDirect;
+
+  /// No description provided for @stateDirectSub.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN не защищает: весь трафик идёт напрямую, кроме частной сети'**
+  String get stateDirectSub;
+
+  /// No description provided for @trustedOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'У сети «{network}» нет пароля: она не считается доверенной, и VPN остаётся включённым.'**
+  String trustedOpen(String network);
+
+  /// No description provided for @trustedLockdown.
+  ///
+  /// In ru, this message translates to:
+  /// **'В Android включено «Блокировать соединения без VPN»: без VPN телефон остался бы без интернета, поэтому в доверенных сетях VPN не встаёт на паузу. Чтобы они работали, выключите этот параметр в настройках VPN системы.'**
+  String get trustedLockdown;
 }
 
 class _AppLocalizationsDelegate

@@ -30,7 +30,9 @@
 //	POST   /v1/routes/known       {"input": "..."}: {"kind": "routes|subscription|", "known": true}, what
 //	                              the text holds and whether it is all stored; nothing is added or kept
 //	PUT    /v1/mode               {"mode": "rules|global|direct"}: the quick mode of this session (not stored)
-//	PUT    /v1/wifi               {"ssid": "Home"}: the Wi-Fi network the device is on ("" none; Android)
+//	PUT    /v1/wifi               {"ssid": "Home", "security": "open|secured|", "lockdown": false}: the Wi-Fi
+//	                              network the device is on ("" none; Android); 409 wifi_own_source where the
+//	                              core reads it itself (Windows)
 //	POST   /v1/routes/speedtest   {"results": [{"id", "latency_ms", "error", "method": "vpn|request|tcp"}]}:
 //	                              every route of the ladder measured, also with the VPN off; nothing changes;
 //	                              one test at a time (a second request gets its result), up to 6 s per 8 routes
@@ -81,6 +83,7 @@ import (
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/traffic"
 	"github.com/ProAnima/nearspan/core/update"
+	"github.com/ProAnima/nearspan/core/wifi"
 )
 
 // Core is the part of service.Service the API needs.
@@ -110,7 +113,7 @@ type Core interface {
 	InputKind(input string) (kind string, known bool)
 	SpeedTest(ctx context.Context) ([]service.RouteSpeed, error)
 	SetMode(ctx context.Context, mode configgen.Mode) error
-	SetWiFi(ssid string)
+	SetWiFi(r service.WiFiReport) error
 	AddProxy(ctx context.Context, in service.ProxyInput) (service.AddReport, error)
 	EditProxy(ctx context.Context, id string, in service.ProxyInput) error
 	SetRouteUse(ctx context.Context, id string, services, direct bool) error
@@ -474,12 +477,18 @@ func Handler(core Core, token string) http.Handler {
 	})
 	mux.HandleFunc("PUT /v1/wifi", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			SSID string `json:"ssid"`
+			SSID     string `json:"ssid"`
+			Security string `json:"security"`
+			Lockdown bool   `json:"lockdown"`
 		}
 		if !readJSON(w, r, &body) {
 			return
 		}
-		core.SetWiFi(body.SSID)
+		err := core.SetWiFi(service.WiFiReport{SSID: body.SSID, Security: wifi.ParseSecurity(body.Security), Lockdown: body.Lockdown})
+		if errors.Is(err, service.ErrWiFiOwnSource) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "wifi_own_source"})
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /v1/routes/speedtest", func(w http.ResponseWriter, r *http.Request) {
