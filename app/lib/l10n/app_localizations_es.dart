@@ -1726,4 +1726,191 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifyAskSkip => 'Sin notificación';
+
+  @override
+  String get clipboardOfferTitle => '¿Añadir desde el portapapeles?';
+
+  @override
+  String clipboardOfferRoutes(String host) {
+    return 'El portapapeles contiene un enlace al servidor $host.';
+  }
+
+  @override
+  String clipboardOfferSubscription(String host) {
+    return 'El portapapeles contiene una suscripción de $host.';
+  }
+
+  @override
+  String clipboardOfferEnroll(String host) {
+    return 'El portapapeles contiene un enlace para conectarse al relé $host.';
+  }
+
+  @override
+  String get clipboardOfferDismiss => 'Ahora no';
+
+  @override
+  String get clipboardOfferOpen => 'Abrir';
+
+  @override
+  String get scanQr => 'Escanear un código QR';
+
+  @override
+  String get scanQrHint => 'Apunte la cámara al código QR';
+
+  @override
+  String get scanQrDenied =>
+      'Nearspan necesita la cámara para leer el código. Permítala en los ajustes del sistema.';
+
+  @override
+  String get scanNotALink =>
+      'Este código no contiene un enlace de servidor, una suscripción ni un enlace de relé.';
+
+  @override
+  String get scanAlreadyAdded => 'Esto ya está añadido.';
+
+  @override
+  String get speedTest => 'Probar la velocidad de las rutas';
+
+  @override
+  String get speedSortBySpeed => 'Las más rápidas primero';
+
+  @override
+  String get speedSortByOrder => 'Por prioridad';
+
+  @override
+  String speedUseFastest(String route) {
+    return 'Usar la más rápida: $route';
+  }
+
+  @override
+  String speedPinned(String route) {
+    return '$route queda fijada';
+  }
+
+  @override
+  String get speedNoAnswer => 'sin respuesta';
+
+  @override
+  String get speedNeedsVpn => 'se mide con la VPN activada';
+
+  @override
+  String speedFailed(String error) {
+    return 'No se pudieron probar las rutas: $error';
+  }
+
+  @override
+  String subscriptionUsedOf(String used, String total) {
+    return '$used de $total usados';
+  }
+
+  @override
+  String subscriptionUsed(String used) {
+    return '$used usados';
+  }
+
+  @override
+  String subscriptionExpires(String date) {
+    return 'vence el $date';
+  }
+
+  @override
+  String subscriptionExpired(String date) {
+    return 'venció el $date';
+  }
+
+  @override
+  String get modeTitle => 'Modo para esta sesión';
+
+  @override
+  String modeShown(String mode) {
+    return 'Modo: $mode';
+  }
+
+  @override
+  String get modeRules => 'reglas';
+
+  @override
+  String get modeRulesBody =>
+      'Las excepciones y los conjuntos de reglas deciden qué pasa por la VPN.';
+
+  @override
+  String get modeGlobal => 'todo por la VPN';
+
+  @override
+  String get modeGlobalBody =>
+      'Las excepciones y los conjuntos esperan hasta que se apague la VPN. La red local y la privada funcionan como antes.';
+
+  @override
+  String get modeDirect => 'todo directo';
+
+  @override
+  String get modeDirectBody =>
+      'Todo el tráfico va directo excepto la red privada: sus dispositivos siguen accesibles.';
+
+  @override
+  String stateTrustedSub(String network) {
+    return 'Red de confianza: $network · la VPN está en pausa y vuelve sola en otra red';
+  }
+
+  @override
+  String get trustedTitle => 'Redes Wi-Fi de confianza';
+
+  @override
+  String get trustedBody =>
+      'En estas redes la VPN se pausa sola, y con ella el kill switch: el tráfico va sin protección, como sin Nearspan. Añade solo redes que controles tú. Solo se confía en una red con contraseña, nunca en una abierta con el mismo nombre, pero cualquiera que conozca la contraseña puede crear una copia. En otras redes la VPN vuelve sola. Pulsar el botón vale hasta el siguiente cambio de red.';
+
+  @override
+  String get trustedHint => 'Nombre de la red, por ejemplo Home';
+
+  @override
+  String trustedHere(String network) {
+    return '$network · está aquí';
+  }
+
+  @override
+  String trustedAddCurrent(String network) {
+    return 'Añadir la red actual: $network';
+  }
+
+  @override
+  String get trustedLocationTitle => 'Permiso de ubicación';
+
+  @override
+  String get trustedLocationBody =>
+      'Android solo da el nombre de la red Wi-Fi a las apps con permiso de ubicación. Nearspan solo lee el nombre de la red para reconocer una de confianza y no averigua dónde está. Para que funcione también con la app cerrada, elija «Permitir todo el tiempo».';
+
+  @override
+  String get trustedLocationDenied =>
+      'Sin el permiso de ubicación Android no da el nombre de la red y las redes de confianza no funcionan. Puede permitirlo en los ajustes del sistema.';
+
+  @override
+  String get trustedLocationForeground =>
+      'La ubicación solo está permitida con la app abierta: cuando está cerrada, un cambio de red puede pasar desapercibido.';
+
+  @override
+  String trustedReadFailed(String error) {
+    return 'No se pudo leer el nombre de la red Wi-Fi: $error';
+  }
+
+  @override
+  String get trustedAddByName => 'Añadir una red por nombre';
+
+  @override
+  String get trustedTooLong => 'Un nombre de Wi-Fi tiene como máximo 32 bytes';
+
+  @override
+  String get stateDirect => 'Todo directo';
+
+  @override
+  String get stateDirectSub =>
+      'La VPN no protege: todo el tráfico va directo, salvo la red privada';
+
+  @override
+  String trustedOpen(String network) {
+    return '«$network» no tiene contraseña: no se considera de confianza y la VPN sigue activa.';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'En Android está activado «Bloquear conexiones sin VPN»: sin la VPN el teléfono se quedaría sin internet, así que la VPN no se pausa en las redes de confianza. Para usarlas, desactiva esa opción en los ajustes de VPN del sistema.';
 }

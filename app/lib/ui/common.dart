@@ -338,6 +338,14 @@ class StateLook {
 }
 
 StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool connectPending = false}) {
+  if (st != null && st.trustedPause && !connectPending) {
+    // Paused by the trusted Wi-Fi: say why, and that it comes back.
+    return StateLook(l.stateOff, l.stateTrustedSub(st.trustedNetwork), Pa.off, Colors.transparent);
+  }
+  if (st != null && st.allDirect) {
+    // The VPN runs, but everything goes direct: not protected.
+    return StateLook(l.stateDirect, l.stateDirectSub, Pa.warning, Pa.warning.withValues(alpha: 0.14));
+  }
   if (st != null && !st.connected && (connectPending || (st.wanted && st.starting))) {
     // The adapter is coming up right now (or the press that asks for it has
     // just been made): not a failure, nothing to count down to.

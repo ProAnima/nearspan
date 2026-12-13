@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_state.dart';
 import '../core/enroll_input.dart';
 import '../core/enroll_links.dart';
+import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
 import 'motion.dart';
 import 'network_setup.dart';
+import 'qr_scan.dart';
 
 /// First start (T3): language → how to connect (a relay's server address
 /// and connection key, an own server or only a private network) → that
@@ -202,8 +204,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static void _setField(TextEditingController field, String text) =>
       field.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
 
+  /// A relay's QR code fills both fields, as a pasted link does.
+  void _scannedKey(String text) {
+    final input = parseEnrollInput(text);
+    if (!carriesBoth(input)) {
+      setState(() => _error = AppLocalizations.of(context).scanNotALink);
+      return;
+    }
+    _error = null;
+    _pasted(text);
+  }
+
+  /// A server's QR code (a link or a subscription) fills the field; the
+  /// person sees it and presses Add. A relay's link opens the key step with
+  /// it instead: it is never fetched as a subscription.
+  void _scannedServer(String text) {
+    final enroll = enrollOffer(text);
+    setState(() {
+      if (enroll != null) {
+        _fillFromLink(enroll);
+        return;
+      }
+      _error = null;
+      _setField(_link, text);
+    });
+  }
+
   Future<void> _addServer() async {
     final l = AppLocalizations.of(context);
+    // A relay's link with its key pasted here would go out in a GET as a
+    // subscription: it belongs on the key step.
+    final enroll = enrollOffer(_link.text);
+    if (enroll != null) {
+      setState(() => _fillFromLink(enroll));
+      return;
+    }
     final added = await widget.state.addRoutes(_link.text);
     if (!mounted) return;
     setState(() {
@@ -377,6 +412,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
       decoration: InputDecoration(labelText: l.serverField, alignLabelWithHint: true),
     ),
+    if (canScanQr) ...[
+      const SizedBox(height: 10),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ScanQrButton(enabled: !widget.state.busy, onScanned: _scannedServer),
+      ),
+    ],
     if (_error != null) ...[
       const SizedBox(height: 10),
       Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
@@ -440,6 +482,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       onChanged: _codeChanged,
       onSubmitted: (_) => widget.state.busy ? null : _enroll(),
     ),
+    if (canScanQr) ...[
+      const SizedBox(height: 10),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ScanQrButton(enabled: !widget.state.busy, onScanned: _scannedKey),
+      ),
+    ],
     if (_error != null) ...[
       const SizedBox(height: 10),
       Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),

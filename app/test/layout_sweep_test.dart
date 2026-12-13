@@ -13,9 +13,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
+import 'package:nearspan/core/link_offer.dart';
 import 'package:nearspan/core/locale_controller.dart';
 import 'package:nearspan/core/models.dart';
 import 'package:nearspan/main.dart';
+import 'package:nearspan/ui/qr_scan.dart';
 
 import 'fixtures.dart';
 import 'real_fonts.dart';
@@ -79,6 +81,14 @@ AppState _crowded() {
     {'kind': 'ip', 'value': '2001:0db8:85a3:0000:0000:8a2e:0370:7334/64', 'action': 'block'},
     {'kind': 'app', 'value': 'com.example.android.application.with.a.long.package.name', 'action': 'direct'},];
   settings['subscriptions'] = <dynamic>[...(settings['subscriptions'] as List), {
+    // Traffic and an end near: the bar and the warning line.
+    'url': 'https://another-long-provider-name.example.com/api/v1/client/subscribe?token=0123456789',
+    'updated_at': 1795000000,
+    'upload': 123456789012,
+    'download': 987654321098,
+    'total': 1099511627776,
+    'expire': DateTime.now().add(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000,
+  }, {
     'url': 'https://a-very-long-subscription-host-name.example-provider.net/sub/0123456789abcdef',
     'error': 'Get "https://a-very-long-subscription-host-name.example-provider.net/sub": context deadline exceeded',
   }];
@@ -87,7 +97,15 @@ AppState _crowded() {
     {'name': 'Дом', 'devices': <String>[]},
   ];
   settings['folder_source'] = 'local';
+  settings['trusted_wifi'] = ['Home', 'Офис на третьем этаже 5G', 'Очень длинное имя сети Wi-Fi 32б'];
   s.settings = LocalSettings.fromJson(settings);
+  // The device is on a network that is not on the list, and the name of
+  // another could not be read once.
+  s.status = CoreStatus.fromJson({
+    ...status,
+    'wifi': 'Кафе у дома, гостевая сеть 2.4',
+    'wifi_error': 'WlanQueryInterface: Access is denied.',
+  });
   final mesh = meshJson();
   mesh['devices'] = <dynamic>[...(mesh['devices'] as List), 
     {
@@ -180,6 +198,34 @@ final _homeStates = <String, AppState Function()>{
   },
   'revoked': () => fakeState()..enrollment = EnrollmentInfo.fromJson({'device_id': 'dev_0123456789abcdef', 'revoked': true}),
   'core not running': () => fakeState()..error = 'core-not-running',
+  'off on a trusted network': () => _withStatus({
+    'connected': false,
+    'trusted_network': 'Очень длинное имя сети Wi-Fi 32б',
+    'wifi': 'Очень длинное имя сети Wi-Fi 32б',
+  }),
+  'everything direct': () => _withStatus({'mode': 'direct'}),
+  'speed tested': () => fakeState(mode: 'primary')
+    ..status = CoreStatus.fromJson(statusJson(mode: 'primary', connected: false))
+    ..sortBySpeed = true
+    ..speeds = {
+      for (final j in [
+        {'id': 'vless-main', 'latency_ms': 1234, 'method': 'request'},
+        {'id': 'vless-ingress', 'error': 'context deadline exceeded', 'method': 'request'},
+        {'id': 'hy2-main', 'error': 'measured with the VPN on', 'method': 'tcp'},
+        {'id': 'trojan-main', 'latency_ms': 48, 'method': 'request'},
+      ])
+        j['id'] as String: RouteSpeed.fromJson(j),
+    },
+  'speed test failed': () => fakeState()..speedError = 'core-timeout',
+  'clipboard offers a subscription': () => fakeState()
+    ..clipboardOffer = (
+      kind: OfferKind.subscription,
+      text: 'https://a-very-long-subscription-host-name.example-provider.net/sub/0123456789abcdef',
+      host: 'a-very-long-subscription-host-name.example-provider.net',
+      enroll: null,
+    ),
+  'clipboard offers a relay': () => fakeState()
+    ..clipboardOffer = (kind: OfferKind.enroll, text: 'nearspan://enroll', host: 'relay.example.com', enroll: null),
   'no routes yet': () {
     final s = _withStatus({'connected': false, 'can_connect': false, 'network': 'tailscale', 'routes': []}, enrolled: false);
     s.enrollment = const EnrollmentInfo.none();
@@ -257,6 +303,9 @@ class _Sweep {
 
 void main() {
   setUpAll(loadRealFonts);
+  // The scan buttons are laid out as on a phone.
+  setUpAll(() => debugCanScanQr = true);
+  tearDownAll(() => debugCanScanQr = null);
 
   for (final lang in _languages) {
     for (final scale in _scales) {

@@ -236,7 +236,41 @@ class CoreStatus {
       failOpen = j['fail_open'] == true,
       killSwitchError = _str(j['kill_switch_error']),
       canConnect = j['can_connect'] != false,
-      network = _str(j['network']).isEmpty ? 'relay' : _str(j['network']);
+      network = _str(j['network']).isEmpty ? 'relay' : _str(j['network']),
+      quickMode = _str(j['mode']).isEmpty ? 'rules' : _str(j['mode']),
+      wifi = _str(j['wifi']),
+      wifiError = _str(j['wifi_error']),
+      wifiOpen = j['wifi_open'] == true,
+      wifiLockdown = j['wifi_lockdown'] == true,
+      trustedNetwork = _str(j['trusted_network']);
+
+  /// The quick mode of this session: rules, global (everything through the
+  /// VPN) or direct (everything direct but the private network).
+  final String quickMode;
+
+  /// The Wi-Fi network the device is on, as the core knows it (only while
+  /// there are trusted networks); [wifiError] why it could not be read.
+  final String wifi;
+  final String wifiError;
+
+  /// The device is on [wifi] without a password: it is not trusted, even if
+  /// it is on the list.
+  final bool wifiOpen;
+
+  /// Android's always-on VPN blocks connections without it: no trusted
+  /// network pauses the VPN.
+  final bool wifiLockdown;
+
+  /// The VPN is paused because the device is on this trusted Wi-Fi network.
+  /// It stays wanted and comes back on another network.
+  final String trustedNetwork;
+
+  /// Paused on a trusted Wi-Fi ([trustedNetwork]).
+  bool get trustedPause => trustedNetwork.isNotEmpty && !connected;
+
+  /// Connected in the quick mode "all direct": the VPN runs but protects
+  /// nothing; every screen says so.
+  bool get allDirect => connected && quickMode == 'direct';
 
   /// Enrolled with a Nearspan Relay (by code).
   final bool enrolled;
@@ -284,8 +318,10 @@ class CoreStatus {
   /// The effective state shown on the big button.
   Mode get mode => connected ? failover.mode : Mode.off;
 
-  /// Connected, or trying to connect: the big button stops it.
-  bool get active => connected || wanted;
+  /// Connected, or trying to connect: the big button stops it. Paused on a
+  /// trusted Wi-Fi is not: the button connects (the person's press wins
+  /// until the network changes).
+  bool get active => connected || (wanted && !trustedPause);
 
   String labelFor(String routeId) => allRoutes
       .firstWhere((r) => r.id == routeId, orElse: () => RouteInfo.fromJson({'id': routeId, 'label': routeId}))
@@ -428,10 +464,44 @@ class Subscription {
   Subscription.fromJson(Map<String, dynamic> j)
     : url = _str(j['url']),
       updatedAt = _int(j['updated_at']) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_int(j['updated_at']) * 1000),
-      error = _str(j['error']);
+      error = _str(j['error']),
+      upload = _bounded(j['upload'], _maxBytes),
+      download = _bounded(j['download'], _maxBytes),
+      total = _bounded(j['total'], _maxBytes),
+      expire = _bounded(j['expire'], _maxExpire) == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(_bounded(j['expire'], _maxExpire) * 1000, isUtc: true).toLocal();
+
+  // The core drops values past these; a settings file written before that
+  // must still load, so they are checked here too (0 = not reported).
+  static const _maxBytes = 9007199254740992; // 8 PiB
+  static const _maxExpire = 253402300799; // 9999-12-31 23:59:59 UTC
+
+  static int _bounded(Object? v, int max) => v is num && v >= 0 && v <= max ? v.toInt() : 0;
   final String url;
   final DateTime? updatedAt;
   final String error;
+
+  /// Traffic as the provider reported it at the last update (bytes); 0 when
+  /// it did not say.
+  final int upload;
+  final int download;
+  final int total;
+
+  /// When the plan ends, if the provider said.
+  final DateTime? expire;
+
+  int get used => upload + download;
+
+  /// The share of the plan used, 0..1; null without a total.
+  double? get usedShare => total > 0 ? (used / total).clamp(0.0, 1.0) : null;
+
+  /// Near its end: nine tenths of the traffic used, or a week or less left.
+  bool nearEnd(DateTime now) =>
+      (usedShare ?? 0) >= 0.9 || (expire != null && expire!.difference(now) <= const Duration(days: 7));
+
+  /// Out of traffic or past its end.
+  bool ended(DateTime now) => (total > 0 && used >= total) || (expire != null && !expire!.isAfter(now));
 }
 
 class LocalSettings {
@@ -452,6 +522,7 @@ class LocalSettings {
     this.routeOrder = const [],
     this.folderSource = '',
     this.folders = const [],
+    this.trustedWifi = const [],
   });
 
   LocalSettings.fromJson(Map<String, dynamic> j)
@@ -476,7 +547,8 @@ class LocalSettings {
       serverReports = j['server_reports'] != false,
       routeOrder = ((j['route_order'] as List?) ?? const []).whereType<String>().toList(),
       folderSource = _str(j['folder_source']),
-      folders = _list(j['folders']).map(DeviceFolder.fromJson).toList();
+      folders = _list(j['folders']).map(DeviceFolder.fromJson).toList(),
+      trustedWifi = ((j['trusted_wifi'] as List?) ?? const []).whereType<String>().toList();
 
   final List<LocalRule> rules;
   final Map<String, bool> ruleSets;
@@ -518,6 +590,10 @@ class LocalSettings {
   /// This device's own device folders.
   final List<DeviceFolder> folders;
 
+  /// Wi-Fi networks where the VPN is not needed: on one of them it turns
+  /// off, on any other network on.
+  final List<String> trustedWifi;
+
   LocalSettings copyWith({
     List<LocalRule>? rules,
     Map<String, bool>? ruleSets,
@@ -532,6 +608,7 @@ class LocalSettings {
     List<String>? routeOrder,
     String? folderSource,
     List<DeviceFolder>? folders,
+    List<String>? trustedWifi,
   }) => LocalSettings(
     rules: rules ?? this.rules,
     ruleSets: ruleSets ?? this.ruleSets,
@@ -549,6 +626,7 @@ class LocalSettings {
     routeOrder: routeOrder ?? this.routeOrder,
     folderSource: folderSource ?? this.folderSource,
     folders: folders ?? this.folders,
+    trustedWifi: trustedWifi ?? this.trustedWifi,
   );
 
   /// The user's routes and subscriptions are left out on purpose: the core
@@ -569,6 +647,7 @@ class LocalSettings {
     'route_order': routeOrder,
     'folder_source': folderSource,
     'folders': folders.map((f) => f.toJson()).toList(),
+    'trusted_wifi': trustedWifi,
   };
 }
 
@@ -860,4 +939,27 @@ class EnrollCode {
   final String display;
   final String server;
   final String link;
+}
+
+/// One route's result of a speed test (POST /v1/routes/speedtest): its
+/// latency, or why it has none. [method] says how it was measured: 'vpn'
+/// through the running VPN, 'request' through the route with the VPN off,
+/// 'tcp' as the time to reach its server.
+class RouteSpeed {
+  RouteSpeed.fromJson(Map<String, dynamic> j)
+    : id = _str(j['id']),
+      latencyMs = _int(j['latency_ms']),
+      error = _str(j['error']),
+      method = _str(j['method']);
+
+  final String id;
+  final int latencyMs;
+  final String error;
+  final String method;
+
+  bool get ok => error.isEmpty && latencyMs > 0;
+
+  /// A route over UDP that a TCP connection cannot time (the core's
+  /// ErrSpeedNeedsVPN).
+  bool get needsVpn => error == 'measured with the VPN on';
 }

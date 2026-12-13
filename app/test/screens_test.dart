@@ -658,11 +658,12 @@ void main() {
     await pumpApp(tester, fakeState(), 'ru', desktop);
     await tester.tap(find.byIcon(Icons.tune_rounded).first);
     await settle(tester);
+    // Near the top: out of the list once the routes are in view.
+    expect(find.text('Подключаться автоматически'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('sub.example.net'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('Мой VLESS · белый список'), findsOneWidget);
     expect(find.textContaining('Маршрутов: 1'), findsOneWidget);
     expect(find.textContaining('HTTP 404'), findsOneWidget);
-    expect(find.text('Подключаться автоматически'), findsOneWidget);
   });
 
   /// Opens Settings and scrolls to the own routes.

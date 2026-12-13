@@ -65,4 +65,10 @@ flutter {
 dependencies {
     // nearspan-core built by gomobile (packaging/android/build.ps1).
     implementation(files("libs/nearspan-core.aar"))
+    // The QR scanner (QrScanActivity): CameraX shows the camera, ZXing reads
+    // the code on the phone. Neither sends anything anywhere.
+    implementation("androidx.camera:camera-camera2:1.5.3")
+    implementation("androidx.camera:camera-lifecycle:1.5.3")
+    implementation("androidx.camera:camera-view:1.5.3")
+    implementation("com.google.zxing:core:3.5.4")
 }
