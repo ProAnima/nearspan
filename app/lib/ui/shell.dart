@@ -68,18 +68,33 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// Reads the clipboard, only now that the app is in front, and lets the
   /// state offer a link on it ("Add from clipboard?"). Android tells the
   /// person of every read: the clipboard is read only when it changed.
-  Future<void> _offerClipboard() async {
+  ///
+  /// Android 10 and later give the clipboard only to the app with the
+  /// window's focus, which comes a moment after "resumed": a read that got
+  /// nothing is tried once more shortly, and the clip counts as read only
+  /// once its text came, so a clip is not lost to that moment.
+  Future<void> _offerClipboard({bool again = false}) async {
     final state = widget.state;
     if (!state.settingsLoaded || state.status == null) return;
     try {
+      int? stamp;
       if (Platform.isAndroid) {
-        final stamp = await AndroidBridge.clipStamp();
+        stamp = await AndroidBridge.clipStamp();
         if (stamp == null || stamp == _clipStamp) return;
-        _clipStamp = stamp;
       }
-      if (!await Clipboard.hasStrings()) return;
-      final data = await Clipboard.getData(Clipboard.kTextPlain);
-      await state.offerFromClipboard(data?.text);
+      final data = await Clipboard.hasStrings() ? await Clipboard.getData(Clipboard.kTextPlain) : null;
+      final text = data?.text;
+      if (text == null) {
+        if (Platform.isAndroid && !again && mounted) {
+          Future<void>.delayed(const Duration(milliseconds: 600), () {
+            final now = WidgetsBinding.instance.lifecycleState;
+            if (mounted && (now == null || now == AppLifecycleState.resumed)) _offerClipboard(again: true);
+          });
+        }
+        return;
+      }
+      _clipStamp = stamp;
+      await state.offerFromClipboard(text);
     } on Object {
       // No clipboard to read here (a test, a locked screen): nothing to offer.
     }

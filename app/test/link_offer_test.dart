@@ -65,8 +65,49 @@ void main() {
         'https://a.example.com\nhttps://b.example.com',
         'vless://x\nhello',
         'vless://${'a' * maxOfferLength}',
+        // Aimed at this computer or the local network: never a server.
+        'http://localhost:3000',
+        'socks5://127.0.0.1:1080',
+        'vless://11111111-1111-4111-8111-111111111111@192.168.1.10:443#LAN',
+        'trojan://p@[::1]:443',
+        'trojan://p@router.local:443',
+        'vmess://eyJhZGQiOiIxMC4wLjAuNSJ9',
       ]) {
         expect(looksLikeLinks(text), isFalse, reason: text.length > 60 ? text.substring(0, 60) : text);
+      }
+    });
+
+    test('the clipboard offers only what is clearly a server or a subscription', () {
+      for (final text in [
+        _vless,
+        'https://sub.example.net/sub/abc123',
+        'https://panel.example.net/api/v1/client/subscribe?token=abc',
+        'http://user:pass@203.0.113.9:8080',
+        'http://203.0.113.9:3128',
+        'socks5://203.0.113.9:1080',
+      ]) {
+        expect(clipboardLinks(text), isTrue, reason: text);
+      }
+      for (final text in [
+        'https://github.com/x',
+        'https://sub.example.net/s/abc',
+        'https://example.com/',
+        'http://example.com:8080',
+        'http://203.0.113.9:3128/page',
+        'http://localhost:3000',
+        'https://192.168.0.1/sub/x',
+      ]) {
+        expect(clipboardLinks(text), isFalse, reason: text);
+      }
+    });
+
+    test('local hosts', () {
+      for (final host in ['localhost', 'a.localhost', 'nas.lan', '10.1.2.3', '172.20.0.1', '[fe80::1]', 'fd00::5', '::',
+          '::ffff:192.168.1.1', '0.0.0.0']) {
+        expect(isLocalHost(host), isTrue, reason: host);
+      }
+      for (final host in ['', 'example.com', '203.0.113.5', '172.32.0.1', '100.64.0.7', '2001:db8::1']) {
+        expect(isLocalHost(host), isFalse, reason: host);
       }
     });
 
@@ -109,8 +150,10 @@ void main() {
       await s.offerFromClipboard(_vless);
       await s.offerFromClipboard('my bank password');
       await s.offerFromClipboard('203.0.113.5:8080');
+      await s.offerFromClipboard('https://github.com/x');
+      await s.offerFromClipboard('http://localhost:3000');
       expect(s.clipboardOffer, isNull);
-      // The password and the address never reached the core.
+      // The password, the address and the web pages never reached the core.
       expect(core.asked, [_vless]);
     });
 
@@ -189,6 +232,33 @@ void main() {
       await tester.tap(scan);
       await afterAction(tester);
       expect(core.added, [_vless]);
+    });
+
+    testWidgets('on the first run a scanned code fills the field; a relay link opens the key step', (tester) async {
+      debugCanScanQr = true;
+      var scanned = _vless;
+      debugScanQr = () async => scanned;
+      addTearDown(() {
+        debugCanScanQr = null;
+        debugScanQr = null;
+      });
+      final core = _OfferCore();
+      final s = _state(core, enrolled: false);
+      await pumpApp(tester, s, 'en', const Size(1264, 900));
+      await tester.tap(find.text('Next'));
+      await settle(tester);
+      await tester.tap(find.text('Own server'));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('scan-qr')));
+      await afterAction(tester);
+      expect(core.added, isEmpty, reason: 'nothing is added before the person presses Add');
+      expect(find.text(_vless), findsOneWidget);
+
+      scanned = 'https://relay.example.com/?code=ABCD-EFGH';
+      await tester.tap(find.byKey(const Key('scan-qr')));
+      await afterAction(tester);
+      expect(core.added, isEmpty, reason: "a relay's key never goes out as a subscription");
+      expect(tester.widget<TextField>(find.byKey(const Key('enroll-key'))).controller!.text, 'ABCD-EFGH');
     });
 
     testWidgets('a scanned code that is no link is said, not sent', (tester) async {
