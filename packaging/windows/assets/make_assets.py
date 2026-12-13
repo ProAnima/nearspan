@@ -25,7 +25,11 @@ colours; nothing here is drawn by hand. The script:
   turn in the brand's working period (motion.core_states.working); the
   runner cycles them while the VPN connects;
 - copies the taskbar overlays of the brand rule sys-overlay
-  (icons/status/overlay/<state>.ico) to app/assets/tray/overlay/.
+  (icons/status/overlay/<state>.ico) to app/assets/tray/overlay/;
+- copies the iOS app icon (icons/platform/nearspan/ios), the macOS app
+  icon (macos/macos-<size>.png) and the macOS menu bar marks
+  (tray/macos/<state>Template.png) into the Xcode asset catalogs of
+  app/ios and app/macos.
 
 The app picks the state (app/lib/core/tray.dart), the runner shows the
 files (app/windows/runner/flutter_window.cpp).
@@ -408,6 +412,42 @@ def android(platform):
         master.resize((px, px), Image.LANCZOS).save(folder / "ic_launcher.png", optimize=True)
 
 
+IOS_ICONSET = APP / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
+MACOS_ASSETS = APP / "macos" / "Runner" / "Assets.xcassets"
+MACOS_ICON_SIZES = [16, 32, 64, 128, 256, 512, 1024]
+
+
+def apple(platform):
+    """The iOS app icon (one 1024 px picture without alpha, from which Xcode
+    makes every size), the macOS app icon at each size the brand draws, and
+    the macOS menu bar marks (rule sys-tray: <state>Template.png, 18 pt, for
+    the states the app shows) as template images in the asset catalog."""
+    for old in IOS_ICONSET.glob("*.png"):
+        old.unlink()
+    shutil.copyfile(platform / "ios" / "AppIcon-1024.png", IOS_ICONSET / "AppIcon-1024.png")
+    ios = {
+        "images": [{"filename": "AppIcon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
+        "info": {"author": "make_assets.py", "version": 1},
+    }
+    (IOS_ICONSET / "Contents.json").write_text(json.dumps(ios, indent=2) + "\n", encoding="utf-8", newline="\n")
+    for px in MACOS_ICON_SIZES:
+        shutil.copyfile(platform / "macos" / f"macos-{px}.png", MACOS_ASSETS / "AppIcon.appiconset" / f"app_icon_{px}.png")
+    for mark in TRAY_MARKS:
+        folder = MACOS_ASSETS / f"{mark}Template.imageset"
+        folder.mkdir(parents=True, exist_ok=True)
+        images = []
+        for suffix, scale in [("", "1x"), ("@2x", "2x")]:
+            name = f"{mark}Template{suffix}.png"
+            shutil.copyfile(platform / "tray" / "macos" / name, folder / name)
+            images.append({"filename": name, "idiom": "mac", "scale": scale})
+        contents = {
+            "images": images,
+            "info": {"author": "make_assets.py", "version": 1},
+            "properties": {"template-rendering-intent": "template"},
+        }
+        (folder / "Contents.json").write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
 # The brand's build-raster.mjs scales the adaptive icon's glyph to fit 97 % of
 # the 66 dp safe circle: s = min(1, 512 * (66 / 108) * 0.97 / reach), where
 # reach is how far the glyph paints from the centre. For the bridge glyph its
@@ -449,6 +489,7 @@ def main():
     copy_windows(platform)
     in_app_mark(platform)
     android(platform)
+    apple(platform)
     sizes, sheets = tray_icons(brand, tokens)
     if opts.preview:
         tray_preview(sizes, sheets, opts.preview)

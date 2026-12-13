@@ -94,8 +94,8 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Pa.gap),
-        TrustedWifiCard(state: state),
-        const SizedBox(height: Pa.gap),
+        // Nothing reports the Wi-Fi name on Apple yet.
+        if (Platform.isWindows || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

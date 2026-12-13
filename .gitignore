@@ -26,3 +26,6 @@ core/cmd/nearspan-core/*.syso
 
 # Core library built by gomobile (packaging/android/build.ps1)
 app/android/app/libs/
+
+# Core framework built by gomobile for iOS and macOS (packaging/apple/build-core.sh)
+app/apple/Frameworks/
