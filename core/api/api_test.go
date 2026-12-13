@@ -196,6 +196,27 @@ func TestAPIEndToEnd(t *testing.T) {
 		return st["connected"] == true && failoverOf(st)["mode"] == "primary"
 	})
 
+	// A rule takes the place of one that had a route: it does not inherit
+	// the route (the app leaves "route" out when there is none). Nor does a
+	// list left out of the body change.
+	two := `{"rules":[{"kind":"domain","value":"a.example.org","action":"proxy","route":"hy2-main"},` +
+		`{"kind":"domain","value":"b.example.org","action":"direct"}]}`
+	if code, body := c.do("PUT", "/v1/settings", two, true); code != 200 {
+		t.Fatalf("two rules: %d %v", code, body)
+	}
+	if code, body := c.do("PUT", "/v1/settings", `{"rules":[{"kind":"domain","value":"b.example.org","action":"direct"}]}`, true); code != 200 {
+		t.Fatalf("one rule: %d %v", code, body)
+	}
+	if rules := svc.Settings().Rules; len(rules) != 1 || rules[0].Value != "b.example.org" || rules[0].Route != "" {
+		t.Fatalf("the remaining rule took the route of the removed one: %+v", rules)
+	}
+	if code, body := c.do("PUT", "/v1/settings", `{"kill_switch":true}`, true); code != 200 || len(svc.Settings().Rules) != 1 {
+		t.Fatalf("rules not sent, rules kept: %d %v %+v", code, body, svc.Settings().Rules)
+	}
+	c.waitFor("reconnected after the rule changes", func(st map[string]any) bool {
+		return st["connected"] == true && failoverOf(st)["mode"] == "primary"
+	})
+
 	code, tr := c.do("GET", "/v1/traffic?since=0", "", true)
 	events, _ := tr["events"].([]any)
 	if code != 200 || len(events) == 0 {

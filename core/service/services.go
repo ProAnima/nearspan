@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
@@ -102,7 +105,39 @@ func (s *Service) RouteExit(ctx context.Context, id string) (engine.Exit, error)
 		// when it can be.
 		_ = s.noteUDP(context.WithoutCancel(ctx), id, answer)
 	}
+	s.noteCountry(id, exit.Country)
 	return exit, nil
+}
+
+// noteCountry keeps the country the exit check found for a route whose
+// country is not known otherwise (neither given by the user nor named by
+// its label), for "group by country".
+func (s *Service) noteCountry(routeID, country string) {
+	if routeID == configgen.TagProxy || country == "" {
+		return
+	}
+	err := s.saveSettingsOnly(func(next *contract.LocalSettings) error {
+		eff := s.effLocked()
+		known := slices.Contains(eff.RouteIDs(), routeID)
+		for _, r := range next.ExtraRoutes {
+			known = known || r.ID == routeID
+		}
+		if !known || next.RouteCountry(eff, routeID) != "" || len(next.RouteCountries) >= 512 {
+			return errUnchanged
+		}
+		next.RouteCountries = maps.Clone(next.RouteCountries)
+		if next.RouteCountries == nil {
+			next.RouteCountries = map[string]string{}
+		}
+		next.RouteCountries[routeID] = country
+		if err := next.Validate(eff); err != nil {
+			return errUnchanged
+		}
+		return nil
+	})
+	if err != nil {
+		log.Printf("service: the country of route %s is not kept: %v", routeID, err)
+	}
 }
 
 // serviceRoutesLocked are the own routes kept for chosen services, which

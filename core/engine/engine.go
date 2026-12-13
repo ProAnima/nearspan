@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	box "github.com/sagernet/sing-box"
@@ -29,6 +30,10 @@ type Engine struct {
 	box      *box.Box
 	selector *group.Selector
 	targets  []string
+
+	probeMu sync.Mutex
+	probes  map[string]*probeOutcome                                         // running probes
+	probeFn func(ctx context.Context, routeID string) (time.Duration, error) // tests: instead of probe
 }
 
 // Start parses config, attaches tracker (may be nil) and starts sing-box.
@@ -109,16 +114,110 @@ func (e *Engine) Selected() string {
 	return ""
 }
 
-// PathFor turns an outbound tag into the path shown in the traffic log.
+// HasSelector reports whether the config has a selector with this tag (a
+// group's, configgen.GroupTag).
+func (e *Engine) HasSelector(tag string) bool {
+	ob, ok := e.box.Outbound().Outbound(tag)
+	_, isSelector := ob.(*group.Selector)
+	return ok && isSelector
+}
+
+// Switcher switches the selector with this tag (a group's) the way Switch
+// switches "proxy".
+func (e *Engine) Switcher(tag string) SwitchFunc {
+	return func(routeID string) error {
+		ob, ok := e.box.Outbound().Outbound(tag)
+		selector, isSelector := ob.(*group.Selector)
+		if !ok || !isSelector {
+			return fmt.Errorf("engine: no selector %q", tag)
+		}
+		if !selector.SelectOutbound(routeID) {
+			return fmt.Errorf("engine: route %q is not in selector %q", routeID, tag)
+		}
+		return nil
+	}
+}
+
+// SwitchFunc is a failover.Switcher made of a function.
+type SwitchFunc func(routeID string) error
+
+func (f SwitchFunc) Switch(routeID string) error { return f(routeID) }
+
+// PathFor turns an outbound tag into the path shown in the traffic log: a
+// selector (the VPN's, a group's) to the route behind it.
 func (e *Engine) PathFor(tag string) string {
 	if tag == configgen.TagProxy {
 		return e.Selected()
 	}
+	if configgen.IsGroupTag(tag) {
+		if ob, ok := e.box.Outbound().Outbound(tag); ok {
+			if selector, isSelector := ob.(*group.Selector); isSelector {
+				if now := selector.Selected("tcp"); now != nil {
+					return now.Tag()
+				}
+			}
+		}
+	}
 	return tag
 }
 
-// Probe checks one route by fetching the probe targets through it.
+// probeOutcome is one running probe of a route, shared by every controller
+// that asks while it runs.
+type probeOutcome struct {
+	done    chan struct{}
+	latency time.Duration
+	err     error
+}
+
+// ForgetProbes is for a change of network or a wake from sleep: a probe
+// running now was started on the old network, so the next caller starts a
+// new one instead of waiting for it.
+func (e *Engine) ForgetProbes() {
+	e.probeMu.Lock()
+	e.probes = nil
+	e.probeMu.Unlock()
+}
+
+// Probe checks one route by fetching the probe targets through it. Several
+// failover controllers (the VPN's, a group's) probe the same routes: one
+// that asks while a probe of the route runs waits for that probe instead of
+// starting another. A probe that has ended answers nobody else: a controller
+// that asks wants to know how the route is now (a check called early by
+// failing connections must not be told of a success a moment old).
 func (e *Engine) Probe(ctx context.Context, routeID string) (time.Duration, error) {
+	e.probeMu.Lock()
+	if p := e.probes[routeID]; p != nil {
+		e.probeMu.Unlock()
+		select {
+		case <-p.done:
+			return p.latency, p.err
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
+	if e.probes == nil {
+		e.probes = map[string]*probeOutcome{}
+	}
+	p := &probeOutcome{done: make(chan struct{})}
+	e.probes[routeID] = p
+	e.probeMu.Unlock()
+	// The first caller's deadline bounds it; the controllers share one
+	// policy, so the others would have given it the same.
+	probe := e.probe
+	if e.probeFn != nil {
+		probe = e.probeFn
+	}
+	p.latency, p.err = probe(ctx, routeID)
+	e.probeMu.Lock()
+	if e.probes[routeID] == p {
+		delete(e.probes, routeID)
+	}
+	e.probeMu.Unlock()
+	close(p.done)
+	return p.latency, p.err
+}
+
+func (e *Engine) probe(ctx context.Context, routeID string) (time.Duration, error) {
 	ob, ok := e.box.Outbound().Outbound(routeID)
 	if !ok {
 		return 0, fmt.Errorf("engine: unknown route %q", routeID)

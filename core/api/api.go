@@ -83,6 +83,8 @@ type Core interface {
 	Settings() contract.LocalSettings
 	UpdateSettings(ctx context.Context, next contract.LocalSettings) error
 	Pin(ctx context.Context, routeID string) error
+	SelectGroup(ctx context.Context, groupID string) error
+	GroupByCountry(ctx context.Context) error
 	Traffic(since uint64) ([]traffic.Record, []failover.Event)
 	NetworkChanged()
 	ImportServerConfig(data []byte, meshAuthKey string) error
@@ -191,15 +193,42 @@ func Handler(core Core, token string) http.Handler {
 		// So do own rule sets (/v1/rule-sets).
 		routes, subscriptions, sets := next.ExtraRoutes, next.Subscriptions, next.OwnRuleSets
 		next.ExtraRoutes, next.Subscriptions, next.OwnRuleSets = nil, nil, nil
+		// Lists of objects are decoded afresh: encoding/json decodes an array
+		// into the elements already there without clearing them, so a rule
+		// sent without "route" (the app leaves it out when empty) would keep
+		// the route of the rule that was at its place before. A list the
+		// caller does not send keeps its value.
+		rules, folders, groups := next.Rules, next.Folders, next.RouteGroups
+		next.Rules, next.Folders, next.RouteGroups = nil, nil, nil
 		if !readJSON(w, r, &next) {
 			return
 		}
 		next.ExtraRoutes, next.Subscriptions, next.OwnRuleSets = routes, subscriptions, sets
+		if next.Rules == nil {
+			next.Rules = rules
+		}
+		if next.Folders == nil {
+			next.Folders = folders
+		}
+		if next.RouteGroups == nil {
+			next.RouteGroups = groups
+		}
+		for set, group := range next.RuleSetGroups {
+			if group == "" {
+				delete(next.RuleSetGroups, set)
+			}
+		}
 		// Decoding only adds to a map: a set is taken off its route by
 		// sending "" for it.
 		for set, route := range next.RuleSetRoutes {
 			if route == "" {
 				delete(next.RuleSetRoutes, set)
+			}
+		}
+		// Likewise "" takes the country the user gave a route away.
+		for route, country := range next.RouteCountries {
+			if country == "" {
+				delete(next.RouteCountries, route)
 			}
 		}
 		if err := core.UpdateSettings(r.Context(), next); err != nil {
@@ -224,6 +253,29 @@ func Handler(core Core, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, core.Status())
+	})
+	// The group of routes the VPN keeps to; "" for the automatic choice
+	// over all routes. A pin gives way to it.
+	mux.HandleFunc("PUT /v1/routes/group", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Group string `json:"group"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		if err := core.SelectGroup(r.Context(), body.Group); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	})
+	// A group of each country among the routes; the user's own groups stay.
+	mux.HandleFunc("POST /v1/routes/groups/by-country", func(w http.ResponseWriter, r *http.Request) {
+		if err := core.GroupByCountry(r.Context()); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Settings())
 	})
 	mux.HandleFunc("DELETE /v1/routes/pin", func(w http.ResponseWriter, r *http.Request) {
 		if err := core.Pin(r.Context(), ""); err != nil {
