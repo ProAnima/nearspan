@@ -252,7 +252,10 @@ type Service struct {
 	enroll enrollment
 
 	// want is the user's intent; the supervisor keeps reality in line with it.
-	want       atomic.Bool
+	want atomic.Bool
+	// wantMu orders the writes of wantFile: what is on disk is what want
+	// said when the last of them ran (see syncWant).
+	wantMu     sync.Mutex
 	retries    int
 	nextRetry  time.Time
 	wakeSup    chan struct{}
@@ -1001,7 +1004,7 @@ func (s *Service) Start(ctx context.Context) error {
 	s.vpnRevoked = false
 	s.mu.Unlock()
 	s.want.Store(true)
-	s.rememberWant(true)
+	s.syncWant()
 	s.applyKillSwitch()
 	// The intent is checked again inside the operation: an Off pressed
 	// while this Start waited for its turn (another start or stop under
@@ -1031,7 +1034,7 @@ func (s *Service) Stop() error {
 	// An old start failure means nothing once the user turned the VPN off.
 	s.lastError = ""
 	s.mu.Unlock()
-	s.rememberWant(false)
+	s.syncWant()
 	s.applyKillSwitch()
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -1060,13 +1063,19 @@ func (s *Service) VPNRevoked() error {
 	return s.Stop()
 }
 
-// rememberWant keeps the user's intent on disk (see wantFile). Windows only:
+// syncWant keeps the user's intent on disk (see wantFile). Windows only:
 // on Android the system owns the VPN's life (its always-on setting), and a
 // process it killed must not bring the VPN back the next time the app opens.
-func (s *Service) rememberWant(on bool) {
+// It writes what want says when it runs, under wantMu, not what the caller
+// stored: an Off pressed while an On was still writing the file (Start and
+// Stop do not wait for each other here) leaves no file behind.
+func (s *Service) syncWant() {
 	if s.opts.Platform != configgen.Windows {
 		return
 	}
+	s.wantMu.Lock()
+	defer s.wantMu.Unlock()
+	on := s.want.Load()
 	var err error
 	if on {
 		err = writeFile(s.path(wantFile), []byte("on\n"))
@@ -1085,6 +1094,21 @@ func (s *Service) wantedBefore() bool {
 	}
 	_, err := os.Stat(s.path(wantFile))
 	return err == nil
+}
+
+// ForgetIntentUnlessAutoConnect drops wantFile when the computer shuts down
+// and auto-connect is off: the setting says the VPN does not connect when
+// the computer starts, and a restart of the computer is not a crash or an
+// update of the core. Nothing else changes; Shutdown follows.
+func (s *Service) ForgetIntentUnlessAutoConnect() {
+	s.mu.Lock()
+	auto := s.local.AutoConnect
+	s.mu.Unlock()
+	if auto {
+		return
+	}
+	s.want.Store(false)
+	s.syncWant()
 }
 
 // Shutdown stops everything when the core exits; unlike Stop it keeps the

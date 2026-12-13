@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/ProAnima/nearspan/core/rdp"
@@ -78,14 +80,10 @@ func installService() error {
 		return fmt.Errorf("take ownership of %s: %v: %s", state, err, out)
 	}
 	// A folder a user made before the install may carry their own explicit
-	// entries, which /grant:r below would leave in place: drop every explicit
-	// entry first, in the folder and in everything under it.
-	if out, err := exec.Command("icacls", state, "/reset", "/T", "/C").CombinedOutput(); err != nil {
-		return fmt.Errorf("reset the rights of %s: %v: %s", state, err, out)
-	}
-	if out, err := exec.Command("icacls", state, "/inheritance:r", "/grant:r",
-		"*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F").CombinedOutput(); err != nil {
-		return fmt.Errorf("protect state directory: %v: %s", err, out)
+	// entries: the folder gets exactly SYSTEM and Administrators, and
+	// everything in it only what it inherits from there.
+	if err := protectStateDir(state); err != nil {
+		return err
 	}
 	if s, err := m.OpenService(serviceName); err == nil {
 		s.Close()
@@ -170,13 +168,21 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 		log.SetOutput(f)
 		defer f.Close()
 	}
+	// The core resolves names itself (the core's own process sends the
+	// queries) instead of through the system's DNS client service: with the
+	// kill switch on, DNS outside the VPN is blocked for every program but
+	// this one (internal/wfp), and the core must still find its relay, the
+	// hub and subscriptions while it is held.
+	net.DefaultResolver.PreferGo = true
 	ctx, cancel := context.WithCancel(context.Background())
+	var shuttingDown atomic.Bool
 	done := make(chan error, 1)
 	go func() {
 		done <- serve(ctx, serveOptions{
-			state:      state,
-			listen:     "127.0.0.1:47321",
-			afterToken: shareTokenWithUsers,
+			state:          state,
+			listen:         "127.0.0.1:47321",
+			afterToken:     shareTokenWithUsers,
+			systemShutdown: shuttingDown.Load,
 		})
 	}()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
@@ -194,6 +200,7 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 			case svc.Interrogate:
 				status <- r.CurrentStatus
 			case svc.Stop, svc.Shutdown:
+				shuttingDown.Store(r.Cmd == svc.Shutdown)
 				status <- svc.Status{State: svc.StopPending}
 				cancel()
 				<-done

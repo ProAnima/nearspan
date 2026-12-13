@@ -46,12 +46,17 @@ Future<String> _startCoreOnAndroid() async {
     return await AndroidBridge.start();
   } on PlatformException catch (e) {
     debugPrint('nearspan: the core did not start: ${e.message}');
+    var trying = false;
     Timer.periodic(const Duration(seconds: 5), (timer) async {
+      if (trying) return; // the last try has not answered yet
+      trying = true;
       try {
         await AndroidBridge.start();
         timer.cancel();
       } on PlatformException {
         // Still not running; the next tick tries again.
+      } finally {
+        trying = false;
       }
     });
     final dir = e.details;

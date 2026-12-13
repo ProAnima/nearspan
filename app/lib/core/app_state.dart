@@ -245,6 +245,11 @@ class AppState extends ChangeNotifier {
       if (home) {
         homeError = failed;
         homeErrorCode = failedCode;
+      } else if (homeErrorCode == 'busy') {
+        // A press on the home screen was refused because this action was
+        // under way: with it done, "busy" no longer holds.
+        homeError = null;
+        homeErrorCode = '';
       }
       _notify();
     }

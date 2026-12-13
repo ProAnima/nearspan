@@ -42,6 +42,11 @@ type Options struct {
 	// AfterToken runs once the API token file is written (the Windows
 	// service makes it readable for the signed-in user's UI).
 	AfterToken func(path string) error
+	// SystemShutdown, asked when the core stops, reports whether the
+	// computer is shutting down (the Windows service is told so): the VPN
+	// then comes back at the next start only if auto-connect is on. Any other
+	// stop (an update, a crash) keeps the user's intent.
+	SystemShutdown func() bool
 	// Ready is called with the API address once it accepts connections.
 	Ready func(addr string)
 	// Started is called with the service once it exists (Android keeps it
@@ -165,7 +170,11 @@ func Run(ctx context.Context, o Options) error {
 	defer cancel()
 	_ = server.Shutdown(shutdown)
 	// A stop of the core is not the user pressing Disconnect: the intent
-	// stays, only the engines are torn down.
+	// stays, only the engines are torn down. A computer that shuts down is
+	// the exception: auto-connect alone decides what happens at its start.
+	if o.SystemShutdown != nil && o.SystemShutdown() {
+		svc.ForgetIntentUnlessAutoConnect()
+	}
 	return svc.Shutdown()
 }
 
