@@ -75,6 +75,9 @@ type Options struct {
 	// RetryBackoff spaces connection attempts while the user wants to be
 	// connected but the tunnel is down; nil uses DefaultRetryBackoff.
 	RetryBackoff []time.Duration
+	// TrafficLog is how many connections the traffic log keeps; 0 keeps
+	// defaultTrafficLog (the iOS packet tunnel keeps fewer).
+	TrafficLog int
 	// KillSwitch blocks traffic outside the VPN while the user wants it on
 	// and the "kill switch" setting is on; nil where the platform has none.
 	KillSwitch killswitch.Func
@@ -102,6 +105,9 @@ type Options struct {
 // DefaultRetryBackoff: quick first retries (network still coming up after
 // boot or resume), then once a minute, forever.
 var DefaultRetryBackoff = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, 60 * time.Second}
+
+// defaultTrafficLog is how many connections the traffic log keeps.
+const defaultTrafficLog = 5000
 
 // Device is one machine of the private network as the UI lists it.
 type Device struct {
@@ -341,7 +347,10 @@ func New(opts Options) (*Service, error) {
 	if err := os.MkdirAll(filepath.Join(opts.StateDir, meshStateDir), 0o700); err != nil {
 		return nil, err
 	}
-	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(5000, 24*time.Hour, opts.Now)}
+	if opts.TrafficLog <= 0 {
+		opts.TrafficLog = defaultTrafficLog
+	}
+	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
 	s.enroll.kick = make(chan struct{}, 1)
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)

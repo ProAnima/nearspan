@@ -37,8 +37,9 @@ Future<bool> _beforeConnectOnAndroid() async {
   return true;
 }
 
-/// Android, iOS and macOS: starts the core inside the app (on Apple, while
-/// the tunnel is off: docs/apple.md) and returns its state folder. If
+/// Android, iOS and macOS: starts the core inside the app (on iOS while the
+/// tunnel is off; on macOS in the system extension: docs/apple.md) and
+/// returns its state folder. If
 /// the core does not start (its port taken by another copy, a full disk),
 /// the app still opens, shows that the core is not running and tries again
 /// every few seconds: a blank screen would tell nobody anything.
@@ -67,13 +68,18 @@ Future<void> main(List<String> args) async {
   final LocaleController locale;
   final coreInApp = Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
   if (coreInApp) {
-    // The core runs inside the app (on Apple, or in its packet tunnel);
-    // its token and the UI settings live in the app's private files (the
-    // App Group on Apple).
+    // The core runs inside the app (on iOS, or in its packet tunnel; on
+    // macOS in the system extension, which hands the token over); its token
+    // and the UI settings live in the app's private files (the App Group on
+    // Apple).
     final stateDir = await _startCoreOnAndroid();
     locale = LocaleController(File('$stateDir/ui.json'));
     state = AppState(
-      CoreClient(base: Uri.parse('http://127.0.0.1:47321'), tokenFile: File('$stateDir/api.token')),
+      CoreClient(
+        base: Uri.parse('http://127.0.0.1:47321'),
+        tokenFile: File('$stateDir/api.token'),
+        tokenSource: Platform.isMacOS ? AndroidBridge.token : null,
+      ),
       // Apple: the VPN configuration, then the core moves to the tunnel.
       beforeConnect: Platform.isAndroid ? _beforeConnectOnAndroid : AndroidBridge.prepareVpn,
     );

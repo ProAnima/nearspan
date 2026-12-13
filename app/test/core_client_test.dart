@@ -72,4 +72,20 @@ void main() {
     final client = CoreClient(base: base(), tokenFile: File('${dir.path}/service/api.token'), fallbackTokenFile: dev);
     expect((await client.status()).enrolled, isTrue);
   });
+
+  // macOS: the core in the system extension hands the token over; until it
+  // runs there is none, and a new one is asked for on a 401.
+  test('a token source is asked instead of the files', () async {
+    final stale = File('${dir.path}/api.token');
+    await stale.writeAsString('t1');
+    final answers = ['', 'old', 't1'];
+    var asked = 0;
+    final client = CoreClient(base: base(), tokenFile: stale, tokenSource: () async => answers[asked++]);
+    await expectLater(
+      client.status(),
+      throwsA(isA<CoreException>().having((e) => e.message, 'message', 'core-not-running')),
+    );
+    expect((await client.status()).enrolled, isTrue);
+    expect(asked, 3);
+  });
 }

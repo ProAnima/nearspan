@@ -304,9 +304,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				18421063DA8C728E395B4F88 /* NearspanShared.swift in Sources */,
-				BA5749D393FCE22543418617 /* PathMonitor.swift in Sources */,
-				74170D31A846FC1B8A4BDAB0 /* CoreHost.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -380,6 +377,9 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				18421063DA8C728E395B4F88 /* NearspanShared.swift in Sources */,
+				BA5749D393FCE22543418617 /* PathMonitor.swift in Sources */,
+				74170D31A846FC1B8A4BDAB0 /* CoreHost.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -495,6 +495,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					UIKit,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -687,6 +691,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					UIKit,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -720,6 +728,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					UIKit,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -763,6 +775,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					UIKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = net.proanima.nearspan.tunnel;
 				PRODUCT_NAME = NearspanTunnel;
@@ -799,6 +815,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					UIKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = net.proanima.nearspan.tunnel;
 				PRODUCT_NAME = NearspanTunnel;
@@ -833,6 +853,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					UIKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = net.proanima.nearspan.tunnel;
 				PRODUCT_NAME = NearspanTunnel;

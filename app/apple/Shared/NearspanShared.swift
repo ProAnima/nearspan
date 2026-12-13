@@ -21,9 +21,12 @@ enum NearspanShared {
     (Bundle.main.object(forInfoDictionaryKey: "NearspanAppGroup") as? String) ?? "group.net.proanima.nearspan"
   }
 
-  /// The core's state (settings, keys, the API token): the App Group
-  /// container, which the app and the extension both reach. Outside a
-  /// group (a build without one) the app's own Application Support.
+  /// The app's state folder: the App Group container. On iOS the core's
+  /// state (settings, keys, the API token) is there, and the app and the
+  /// extension both reach it; on macOS only the app's own files (ui.json),
+  /// as the core keeps its state in the system extension (coreStateDir).
+  /// Outside a group (a build without one) the app's own Application
+  /// Support.
   static func stateDir() -> String {
     if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
       return group.appendingPathComponent("state", isDirectory: true).path
@@ -32,6 +35,23 @@ enum NearspanShared {
       ?? URL(fileURLWithPath: NSTemporaryDirectory())
     return support.appendingPathComponent("Nearspan/state", isDirectory: true).path
   }
+
+  /// Where the core keeps its state. iOS: the App Group (stateDir). macOS:
+  /// the system extension's own Application Support, under root's home in
+  /// its sandbox container: a fixed folder that only root reaches, never
+  /// one the app names (sec-shell-rights).
+  static func coreStateDir() -> String {
+    #if os(macOS)
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? URL(fileURLWithPath: "/Library/Application Support", isDirectory: true)
+    return support.appendingPathComponent("Nearspan/state", isDirectory: true).path
+    #else
+    return stateDir()
+    #endif
+  }
+
+  /// The one message the app sends the tunnel: "the API token, please".
+  static let tokenMessage = Data("nearspan.token".utf8)
 
   /// "MacBook Pro of Anna" -> "macbook-pro-of-anna": a readable name in the
   /// private network, as on Android. iOS gives apps no device name of the
@@ -88,6 +108,13 @@ enum NearspanShared {
     }
     return result == 0
   }
+}
+
+/// A value a callback fills in or changes (a callback may not change a
+/// captured variable).
+final class Box<Value> {
+  var value: Value
+  init(_ value: Value) { self.value = value }
 }
 
 /// An error with a message the app shows or logs.

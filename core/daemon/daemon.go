@@ -49,7 +49,16 @@ type Options struct {
 	Started func(*service.Service)
 	// OnHold: see service.Options.
 	OnHold func(hold bool)
+	// Small: the core runs in a process the system holds to a few tens of
+	// megabytes (the iOS packet tunnel, docs/apple.md). No update checks
+	// (the App Store updates the app) and no route reports run, and the
+	// traffic log keeps fewer connections.
+	Small bool
 }
+
+// smallTrafficLog is how many connections the traffic log keeps in a Small
+// core.
+const smallTrafficLog = 500
 
 // Run serves until ctx ends.
 func Run(ctx context.Context, o Options) error {
@@ -60,6 +69,14 @@ func Run(ctx context.Context, o Options) error {
 	if err := os.MkdirAll(o.StateDir, 0o700); err != nil {
 		return err
 	}
+	// The port first: while another core holds it (on Apple the app's core
+	// until it has handed over to the tunnel) this one gives up before it
+	// writes a token or opens anything.
+	ln, err := net.Listen("tcp", o.Listen)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
 	keepCrashes(filepath.Join(o.StateDir, CrashLog))
 	var svc *service.Service
 	// The statistics and the update checks send the same install id
@@ -82,6 +99,10 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
+	trafficLog := 0 // the service's default
+	if o.Small {
+		trafficLog = smallTrafficLog
+	}
 	svc, err = service.New(service.Options{
 		StateDir:      o.StateDir,
 		Platform:      o.Platform,
@@ -92,6 +113,7 @@ func Run(ctx context.Context, o Options) error {
 		Updater:       updater,
 		InstallUpdate: installerFor(o.Platform, o.StateDir),
 		OnHold:        o.OnHold,
+		TrafficLog:    trafficLog,
 		OnStatsOff: func() {
 			if err := installID.Renew(); err != nil {
 				log.Printf("stats: the new install id is not saved: %v", err)
@@ -120,10 +142,6 @@ func Run(ctx context.Context, o Options) error {
 			log.Printf("token permissions: %v", err)
 		}
 	}
-	ln, err := net.Listen("tcp", o.Listen)
-	if err != nil {
-		return err
-	}
 	server := &http.Server{Handler: api.Handler(svc, token), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -140,8 +158,10 @@ func Run(ctx context.Context, o Options) error {
 	go svc.RunRefresher(bg)
 	go svc.RunSupervisor(bg)
 	go svc.RunPeerInfo(bg)
-	go svc.RunReports(bg)
-	go updater.Run(bg)
+	if !o.Small {
+		go svc.RunReports(bg)
+		go updater.Run(bg)
+	}
 	if version.Released() {
 		stats := &update.Stats{
 			Hub: update.HubURL, Project: update.Project, Version: version.Version,
