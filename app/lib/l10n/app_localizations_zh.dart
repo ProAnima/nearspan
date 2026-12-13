@@ -935,7 +935,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop、Claude Code 和其他 MCP 客户端可以查看这台电脑上的 VPN：状态、线路、连接日志、设备和例外。它们无法打开或关闭 VPN，也看不到线路的密钥。';
+      'Claude Desktop、Claude Code 和其他 MCP 客户端可以查看这台电脑上的 VPN：状态、线路、连接日志、设备和例外。通过这个服务器，它们无法打开或关闭 VPN，也看不到线路的密钥。但能在这台电脑上运行程序的智能体（如 Claude Code）可以绕过服务器直接访问核心：只连接你信任的智能体。';
 
   @override
   String get agentsAllowChanges => '允许智能体更改设置';

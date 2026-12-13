@@ -48,12 +48,18 @@ void main() {
     expect(changes['mcpServers']['nearspan']['args'], ['mcp', '--allow-changes']);
   });
 
-  test('the Claude Code command quotes the path', () {
+  // PowerShell must pass the line on as it is: npm's claude.ps1 drops "--"
+  // (then --allow-changes goes to `claude mcp add`) and Windows PowerShell 5.1
+  // strips the quotes inside a JSON argument. After --% PowerShell expands
+  // nothing ($, backticks), and cmd finds claude.cmd or claude.exe.
+  test('the Claude Code command survives PowerShell', () {
     expect(
       claudeCodeCommand(corePath, allowChanges: false),
-      r'claude mcp add nearspan --scope user -- "C:\Program Files\Nearspan\nearspan-core.exe" mcp',
+      r'cmd --% /c claude mcp add nearspan --scope user -- "C:\Program Files\Nearspan\nearspan-core.exe" mcp',
     );
-    expect(claudeCodeCommand(corePath, allowChanges: true), endsWith(' mcp --allow-changes'));
+    expect(claudeCodeCommand(corePath, allowChanges: true), endsWith(' -- "$corePath" mcp --allow-changes'));
+    expect(claudeCodeCommand(r'D:\$Apps`\Nearspan (x86)\nearspan-core.exe', allowChanges: false),
+        contains(r'-- "D:\$Apps`\Nearspan (x86)\nearspan-core.exe" mcp'));
   });
 
   testWidgets('read only by default; the switch adds --allow-changes; Copy copies what is shown', (tester) async {

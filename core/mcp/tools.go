@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/ProAnima/nearspan/core/contract"
 )
 
 // tool is one MCP tool: what an agent sees and what runs.
@@ -213,8 +216,9 @@ func toolset(api *Client) []tool {
 				"others and before rule sets); a rule for the same thing is replaced. kind: domain (also matches its " +
 				"subdomains, e.g. example.com), ip (an address or CIDR, e.g. 203.0.113.0/24) or app (a program, e.g. " +
 				"Telegram.exe, or an Android package). action: direct (past the VPN), proxy (through the VPN; route " +
-				"may name one route from list_routes) or block. The VPN applies it at once and may reconnect for a " +
-				"moment; it is not turned on or off.",
+				"may name one route from list_routes) or block. A direct or block ip rule may be at most a /8 (IPv4) " +
+				"or a /16 (IPv6), and such rules for public addresses together no more than that. The VPN applies it " +
+				"at once and may reconnect for a moment; it is not turned on or off.",
 			schema: object([]string{"kind", "value", "action"}, map[string]any{
 				"kind":   enum("What the rule matches.", "domain", "ip", "app"),
 				"value":  str("The domain, IP/CIDR or app name.", 255),
@@ -768,11 +772,13 @@ func checkRule(a *ruleArgs, needAction bool) error {
 			return fmt.Errorf("%q is not a domain (give the host name only, like example.com)", clip(a.Value, 64))
 		}
 	case "ip":
-		if _, err := netip.ParsePrefix(a.Value); err != nil {
-			if _, err := netip.ParseAddr(a.Value); err != nil {
-				return fmt.Errorf("%q is not an IP address or CIDR", clip(a.Value, 64))
-			}
+		// Stored as a CIDR, the way the core reads it, so 10.0.0.1 and
+		// 10.0.0.1/32 are one rule.
+		v, err := contract.NormalizePrefix(a.Value)
+		if err != nil {
+			return fmt.Errorf("%q is not an IP address or CIDR", clip(a.Value, 64))
 		}
+		a.Value = v
 	case "app":
 		if strings.ContainsAny(a.Value, `/\`) {
 			return errors.New("an app is named without its folder (like Telegram.exe)")
@@ -794,6 +800,105 @@ func checkRule(a *ruleArgs, needAction bool) error {
 			return err
 		}
 	}
+	if a.Kind == "ip" && a.Action != "proxy" {
+		p := netip.MustParsePrefix(a.Value)
+		if bits, floor := v4Bits(p), minBits(p); bits < floor && !private(p) {
+			return fmt.Errorf("%s is too wide for %s: an agent may send at most a /%d past the VPN or block it "+
+				"(a wider rule would take most traffic out of the tunnel); the person can add it in the app",
+				a.Value, a.Action, floor)
+		}
+	}
+	return nil
+}
+
+// An agent's direct and block IP rules stay narrow: 0.0.0.0/0 direct would send everything past the tunnel
+// while the VPN still says connected, and block would cut the internet.
+// One rule may be at most a /8 (IPv4) or a /16 (IPv6), and all direct and
+// block rules for public addresses together at most that much address space.
+const (
+	minBits4 = 8
+	minBits6 = 16
+)
+
+// v4Bits is a prefix's length, an IPv4-mapped IPv6 one counted as IPv4.
+func v4Bits(p netip.Prefix) int {
+	if p.Addr().Is4In6() && p.Bits() >= 96 {
+		return p.Bits() - 96
+	}
+	return p.Bits()
+}
+
+func minBits(p netip.Prefix) int {
+	if p.Addr().Is4() || (p.Addr().Is4In6() && p.Bits() >= 96) {
+		return minBits4
+	}
+	return minBits6
+}
+
+// privateRanges are not the internet: a rule inside them does not count
+// toward an agent's budget.
+var privateRanges = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, s := range []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8",
+		"169.254.0.0/16", "fc00::/7", "fe80::/10", "::1/128"} {
+		out = append(out, netip.MustParsePrefix(s))
+	}
+	return out
+}()
+
+// private: p lies wholly inside a private range.
+func private(p netip.Prefix) bool {
+	for _, r := range privateRanges {
+		if r.Bits() <= p.Bits() && r.Contains(p.Addr()) {
+			return true
+		}
+	}
+	return false
+}
+
+// publicSpan is how much public address space a direct or block IP rule
+// takes, as a share of the agent's budget for its family (1 = a whole /8 or
+// /16); overlapping rules are counted twice, which only errs on the safe
+// side.
+func publicSpan(r apiRule) (v4 bool, share float64) {
+	if r.Kind != "ip" || (r.Action != "direct" && r.Action != "block") {
+		return false, 0
+	}
+	v, err := contract.NormalizePrefix(r.Value)
+	if err != nil {
+		return false, 0
+	}
+	p := netip.MustParsePrefix(v)
+	if private(p) {
+		return false, 0
+	}
+	return minBits(p) == minBits4, math.Ldexp(1, minBits(p)-v4Bits(p))
+}
+
+// checkBudget refuses a direct or block IP rule that would take the agent's
+// rules, with the ones already there, past the budget.
+func checkBudget(rules []apiRule, added apiRule) error {
+	v4, share := publicSpan(added)
+	if share == 0 {
+		return nil
+	}
+	total := share
+	for _, r := range rules {
+		if sameRule(r, added.Kind, added.Value) {
+			continue
+		}
+		if rv4, s := publicSpan(r); rv4 == v4 {
+			total += s
+		}
+	}
+	if total > 1 {
+		floor := minBits6
+		if v4 {
+			floor = minBits4
+		}
+		return fmt.Errorf("with this rule, direct and block rules would cover more than a /%d of public addresses: "+
+			"too much traffic would leave the tunnel or be cut; the person can add it in the app", floor)
+	}
 	return nil
 }
 
@@ -801,19 +906,35 @@ func sameRule(r apiRule, kind, value string) bool {
 	if r.Kind != kind {
 		return false
 	}
-	if kind == "domain" {
+	switch kind {
+	case "domain":
 		return strings.EqualFold(r.Value, value)
+	case "ip":
+		a, errA := contract.NormalizePrefix(r.Value)
+		b, errB := contract.NormalizePrefix(value)
+		return errA == nil && errB == nil && a == b
 	}
 	return r.Value == value
+}
+
+// sentRule is a rule as stored: "route" is always sent, even empty. The core
+// lays the list over the one it has, element by element, so a rule left
+// without "route" would keep the route of the rule that stood in its place.
+type sentRule struct {
+	Kind   string `json:"kind"`
+	Value  string `json:"value"`
+	Action string `json:"action"`
+	Route  string `json:"route"`
 }
 
 // putRules stores the rules list; only "rules" is sent, so every other
 // setting stays as it is.
 func putRules(ctx context.Context, api *Client, rules []apiRule) error {
-	if rules == nil {
-		rules = []apiRule{}
+	sent := []sentRule{}
+	for _, r := range rules {
+		sent = append(sent, sentRule(r))
 	}
-	return api.do(ctx, "PUT", "/v1/settings", map[string]any{"rules": rules}, nil)
+	return api.do(ctx, "PUT", "/v1/settings", map[string]any{"rules": sent}, nil)
 }
 
 func addRule(ctx context.Context, api *Client, args json.RawMessage) (any, error) {
@@ -833,11 +954,17 @@ func addRule(ctx context.Context, api *Client, args json.RawMessage) (any, error
 			return nil, fmt.Errorf("there is no route %q: list_routes shows the ids", a.Route)
 		}
 	}
+	// The list is read right before it is stored; a rule changed in the app
+	// in between is lost (the last writer wins, as between two windows of
+	// the app): the core has no endpoint for one rule.
 	s, err := settings(ctx, api)
 	if err != nil {
 		return nil, err
 	}
 	added := apiRule{Kind: a.Kind, Value: a.Value, Action: a.Action, Route: a.Route}
+	if err := checkBudget(s.Rules, added); err != nil {
+		return nil, err
+	}
 	verb := "added"
 	// As the app does: the new rule goes first, one for the same thing is
 	// replaced.

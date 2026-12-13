@@ -23,6 +23,11 @@ type Client struct {
 	base       string
 	tokenFiles []string
 	http       *http.Client
+	// readTimeout bounds a GET, writeTimeout a change: requests are served
+	// one at a time, so a core that hangs must not hold the next ones (a ping
+	// among them) for long. A change gets the app's own limit, so a slow but
+	// working apply is not reported as a failure.
+	readTimeout, writeTimeout time.Duration
 }
 
 // maxAnswer is the largest API answer read.
@@ -46,7 +51,13 @@ func NewClient(addr string, tokenFiles ...string) (*Client, error) {
 	return &Client{
 		base:       "http://" + net.JoinHostPort(host, port),
 		tokenFiles: tokenFiles,
-		http:       &http.Client{Timeout: 90 * time.Second},
+		http: &http.Client{
+			// The core never redirects; a redirect would only carry the token
+			// elsewhere.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		readTimeout:  10 * time.Second,
+		writeTimeout: 35 * time.Second,
 	}, nil
 }
 
@@ -112,7 +123,13 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		}
 		reader = bytes.NewReader(data)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, reader)
+	limit := c.writeTimeout
+	if method == http.MethodGet {
+		limit = c.readTimeout
+	}
+	callCtx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	req, err := http.NewRequestWithContext(callCtx, method, c.base+path, reader)
 	if err != nil {
 		return err
 	}
@@ -122,15 +139,12 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return errCoreDown
+		return c.failed(ctx, callCtx, limit)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	if err != nil {
-		return errCoreDown
+		return c.failed(ctx, callCtx, limit)
 	}
 	if resp.StatusCode/100 != 2 {
 		var e struct {
@@ -150,6 +164,19 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		return errors.New("the Nearspan core answered something this server does not understand")
 	}
 	return nil
+}
+
+// failed says why a call got no answer: the caller gave up, the core took too
+// long, or it is not there.
+func (c *Client) failed(ctx, callCtx context.Context, limit time.Duration) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if callCtx.Err() != nil {
+		return fmt.Errorf("the Nearspan core did not answer within %s; a change may still take effect: "+
+			"look again before repeating it", limit)
+	}
+	return errCoreDown
 }
 
 // linkPattern finds anything shaped like a link (scheme://...): a route's
