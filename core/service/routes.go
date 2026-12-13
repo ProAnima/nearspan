@@ -348,7 +348,9 @@ func fetchSubscription(ctx context.Context, subURL string) ([]contract.ExtraRout
 // ("upload=455727941; download=6174315083; total=1073741824000;
 // expire=1671815872"). It is the provider's text: only those four keys are
 // taken, as whole non-negative numbers (some send them as floats), and the
-// header is bounded; anything else is ignored.
+// header is bounded; anything else is ignored. A value past what can be real
+// (more than maxUsageBytes, an expiry after the year 9999) is ignored too, so
+// the app can always turn it into a date and add the counters up.
 func parseUserInfo(header string) contract.SubscriptionUsage {
 	var u contract.SubscriptionUsage
 	if len(header) > 1024 {
@@ -360,11 +362,19 @@ func parseUserInfo(header string) contract.SubscriptionUsage {
 			continue
 		}
 		f, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-		if err != nil || math.IsNaN(f) || f < 0 || f > 1<<62 {
+		if err != nil || math.IsNaN(f) || f < 0 {
+			continue
+		}
+		key = strings.ToLower(strings.TrimSpace(key))
+		limit := float64(maxUsageBytes)
+		if key == "expire" {
+			limit = maxUsageExpire
+		}
+		if f > limit {
 			continue
 		}
 		n := int64(f)
-		switch strings.ToLower(strings.TrimSpace(key)) {
+		switch key {
 		case "upload":
 			u.Upload = n
 		case "download":
@@ -377,6 +387,14 @@ func parseUserInfo(header string) contract.SubscriptionUsage {
 	}
 	return u
 }
+
+const (
+	// maxUsageBytes is 8 PiB, far past any plan; three of them still add up
+	// without overflow, also as a double in the app.
+	maxUsageBytes = 1 << 53
+	// maxUsageExpire is 9999-12-31 23:59:59 UTC in Unix seconds.
+	maxUsageExpire = 253402300799
+)
 
 // RefreshSubscriptions re-downloads every subscription; a failing one keeps
 // its previous routes and records the error.

@@ -40,6 +40,22 @@ void main() {
     expect(silent.nearEnd(now), isFalse);
   });
 
+  test('values past what can be real load as not reported', () {
+    final wild = Subscription.fromJson({
+      'url': 'https://sub.example.net/s/abc',
+      'upload': 4611686018427387904,
+      'download': -5,
+      'total': 1e300,
+      'expire': 4611686018427387904,
+    });
+    expect(wild.upload, 0);
+    expect(wild.download, 0);
+    expect(wild.total, 0);
+    expect(wild.expire, isNull);
+    final edge = Subscription.fromJson({'url': 'x', 'expire': 253402300799});
+    expect(edge.expire!.toUtc().year, 9999);
+  });
+
   testWidgets('Settings shows the traffic, a bar and the end of each subscription', (tester) async {
     final s = fakeState();
     final settings = settingsJson();
