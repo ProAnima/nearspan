@@ -5,21 +5,26 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ProAnima/nearspan/core/contract"
 )
 
 const testToken = "test-token-0123"
 
 // fakeCore is the core's local API as far as the MCP server uses it, with
-// state in memory. It records every request, so a test can check that no
-// other endpoint (connect, share, ...) was ever called.
+// state in memory. It records every request and fails the test on any
+// endpoint outside allowedCalls (connect, share, the debug log, ...).
 type fakeCore struct {
 	t        *testing.T
 	mu       sync.Mutex
@@ -97,6 +102,9 @@ func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	key := r.Method + " " + r.URL.Path
 	f.calls = append(f.calls, key)
+	if !allowedCall(key) {
+		f.t.Errorf("the MCP server called %s, which it never needs", key)
+	}
 	if r.Header.Get("Authorization") != "Bearer "+testToken {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = io.WriteString(w, `{"error":"unauthorized"}`)
@@ -127,20 +135,31 @@ func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
 			f.refuse = ""
 			return
 		}
-		var next struct {
-			Rules    *[]apiRule      `json:"rules"`
-			RuleSets map[string]bool `json:"rule_sets"`
+		// Like the core: the body is laid over the current settings, an
+		// unknown field is refused and the result is validated.
+		next := contract.LocalSettings{RuleSets: maps.Clone(f.sets)}
+		for _, r := range f.rules {
+			next.Rules = append(next.Rules, contract.LocalRule{Kind: contract.RuleKind(r.Kind), Value: r.Value,
+				Action: contract.Action(r.Action), Route: r.Route})
 		}
-		if err := json.Unmarshal(body, &next); err != nil {
+		dec := json.NewDecoder(bytes.NewReader(body))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&next); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
+			reply(map[string]string{"error": "invalid JSON body"})
 			return
 		}
-		if next.Rules != nil {
-			f.rules = *next.Rules
+		if err := next.Validate(&contract.ServerConfig{}); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			reply(map[string]string{"error": err.Error()})
+			return
 		}
-		for k, v := range next.RuleSets {
-			f.sets[k] = v
+		f.rules = nil
+		for _, r := range next.Rules {
+			f.rules = append(f.rules, apiRule{Kind: string(r.Kind), Value: r.Value, Action: string(r.Action),
+				Route: r.Route})
 		}
+		f.sets = next.RuleSets
 		reply(map[string]any{})
 	case "PUT /v1/routes/pin":
 		var b struct {
@@ -185,19 +204,25 @@ func (f *fakeCore) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// forbidden are the endpoints an agent must never reach.
-var forbidden = []string{"/v1/connect", "/v1/disconnect", "/v1/import", "/v1/enroll", "/v1/routes/share",
-	"/v1/relay/leave", "/v1/network", "/v1/update/install", "/v1/rdp", "/v1/routes/custom", "/v1/enroll-codes"}
+// allowedCalls are all the endpoints the MCP server needs; anything else
+// (connect, disconnect, share, import, the debug log, ...) is never called.
+var allowedCalls = []string{"GET /v1/status", "GET /v1/settings", "PUT /v1/settings", "PUT /v1/routes/pin",
+	"DELETE /v1/routes/pin", "GET /v1/traffic", "GET /v1/devices"}
+
+// allowedRuleSet is get_rule_set's one endpoint with a parameter.
+var allowedRuleSet = regexp.MustCompile(`^GET /v1/rule-sets/[A-Za-z0-9._:-]+$`)
+
+func allowedCall(key string) bool {
+	return slices.Contains(allowedCalls, key) || allowedRuleSet.MatchString(key)
+}
 
 func (f *fakeCore) checkNoForbidden() {
 	f.t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, c := range f.calls {
-		for _, p := range forbidden {
-			if strings.HasSuffix(c, " "+p) || strings.Contains(c, " "+p+"/") {
-				f.t.Errorf("the MCP server called %s", c)
-			}
+		if !allowedCall(c) {
+			f.t.Errorf("the MCP server called %s", c)
 		}
 	}
 }

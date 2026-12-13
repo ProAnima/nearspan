@@ -948,7 +948,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop、Claude Code などの MCP クライアントは、このコンピューターの VPN の状態、ルート、接続ログ、デバイス、例外を見ることができます。VPN をオン・オフしたり、ルートの秘密情報を見たりすることはできません。';
+      'Claude Desktop、Claude Code などの MCP クライアントは、このコンピューターの VPN の状態、ルート、接続ログ、デバイス、例外を見ることができます。このサーバーを通じて VPN をオン・オフしたり、ルートの秘密情報を見たりすることはできません。ただし、このコンピューターでプログラムを実行できるエージェント（Claude Code など）は、サーバーを通さずにコアにアクセスできます。信頼できるエージェントだけを接続してください。';
 
   @override
   String get agentsAllowChanges => 'エージェントに設定の変更を許可';

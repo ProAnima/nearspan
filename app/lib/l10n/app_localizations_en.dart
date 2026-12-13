@@ -973,7 +973,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop, Claude Code and other MCP clients can look at the VPN on this computer: its state, routes, connection log, devices and exceptions. They can never turn the VPN on or off or see the secrets of routes.';
+      'Claude Desktop, Claude Code and other MCP clients can look at the VPN on this computer: its state, routes, connection log, devices and exceptions. Through this server they can never turn the VPN on or off or see the secrets of routes. An agent that runs programs on this computer (like Claude Code) can still reach the core around the server: connect only agents you trust.';
 
   @override
   String get agentsAllowChanges => 'Let agents change settings';

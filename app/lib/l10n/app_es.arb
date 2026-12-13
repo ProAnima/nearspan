@@ -269,7 +269,7 @@
   "copyLog": "Copiar el registro",
   "copied": "Copiado",
   "agentsTitle": "Agentes de IA",
-  "agentsBody": "Claude Desktop, Claude Code y otros clientes MCP pueden ver la VPN de este equipo: su estado, las rutas, el registro de conexiones, los dispositivos y las excepciones. Nunca pueden activar ni desactivar la VPN ni ver los secretos de las rutas.",
+  "agentsBody": "Claude Desktop, Claude Code y otros clientes MCP pueden ver la VPN de este equipo: su estado, las rutas, el registro de conexiones, los dispositivos y las excepciones. A través de este servidor nunca pueden activar ni desactivar la VPN ni ver los secretos de las rutas. Pero un agente que ejecuta programas en este equipo (como Claude Code) puede llegar al núcleo sin pasar por el servidor: conecta solo agentes de confianza.",
   "agentsAllowChanges": "Permitir que los agentes cambien ajustes",
   "agentsAllowChangesBody": "Fijar una ruta, añadir y quitar excepciones, activar y desactivar conjuntos de reglas. Desactivado: los agentes solo miran.",
   "agentsDesktopHint": "Claude Desktop: Settings → Developer → Edit Config, añade esto y reinicia Claude Desktop.",

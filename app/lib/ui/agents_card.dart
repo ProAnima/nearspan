@@ -26,9 +26,12 @@ String claudeDesktopConfig(String corePath, {required bool allowChanges}) =>
       },
     });
 
-/// The PowerShell command that adds the server to Claude Code.
+/// The PowerShell command that adds the server to Claude Code. It goes through
+/// cmd after --%, so PowerShell passes the line on untouched: npm's claude.ps1
+/// would drop the "--" (and --allow-changes would go to `claude mcp add`), and
+/// $ or a backtick in the path would be expanded.
 String claudeCodeCommand(String corePath, {required bool allowChanges}) =>
-    'claude mcp add nearspan --scope user -- "$corePath" mcp${allowChanges ? ' --allow-changes' : ''}';
+    'cmd --% /c claude mcp add nearspan --scope user -- "$corePath" mcp${allowChanges ? ' --allow-changes' : ''}';
 
 /// Settings → "AI agents": what to copy into Claude Desktop or Claude Code so
 /// an agent can look at the VPN (`nearspan-core mcp`, docs/mcp.md) and, when

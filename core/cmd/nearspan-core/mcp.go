@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"os"
@@ -50,7 +51,12 @@ func runMCP(args []string) error {
 	logger.Printf("serving MCP on stdio (%s), core at %s", mode, addr)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return server.Serve(ctx, os.Stdin, os.Stdout)
+	// Serve returns on a signal even while it waits for stdin.
+	if err := server.Serve(ctx, os.Stdin, os.Stdout); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	logger.Print("stopped")
+	return nil
 }
 
 // tokenFiles is where the core's API token is looked for, in order: the
