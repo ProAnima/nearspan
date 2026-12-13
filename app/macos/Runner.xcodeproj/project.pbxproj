@@ -36,7 +36,6 @@
 		E10F19398F71E8D3B0819DF5 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = D94032C2AEF786D394562B79 /* main.swift */; };
 		46165D0086E37953C8055C26 /* NearspanShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC699F0E92DF1A035904A51E /* NearspanShared.swift */; };
 		A24A3B141EF50BEAB229FFFD /* PathMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC649C67033A0A420F3E271B /* PathMonitor.swift */; };
-		3649FABCD409C75ABA50A71E /* NearspanCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 653625E0D354AC32690C75C0 /* NearspanCore.xcframework */; };
 		7E3FC090DB71FFC7AE6EC3AA /* NearspanCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 653625E0D354AC32690C75C0 /* NearspanCore.xcframework */; };
 		C624D8A619DD4305E401082D /* net.proanima.nearspan.tunnel.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = 83F64F7B1291094761E22FF4 /* net.proanima.nearspan.tunnel.systemextension */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -133,7 +132,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3649FABCD409C75ABA50A71E /* NearspanCore.xcframework in Frameworks */,
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -376,10 +374,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5F557CEF730E0F38954B08F7 /* NearspanShared.swift in Sources */,
-				16AF98796F7BE2E70148DB77 /* PathMonitor.swift in Sources */,
-				017B10C45D84FE7A61C8A14A /* CoreHost.swift in Sources */,
-				8E24861BB71B67FC8913BD4E /* StatusItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -458,6 +452,10 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
+				5F557CEF730E0F38954B08F7 /* NearspanShared.swift in Sources */,
+				16AF98796F7BE2E70148DB77 /* PathMonitor.swift in Sources */,
+				017B10C45D84FE7A61C8A14A /* CoreHost.swift in Sources */,
+				8E24861BB71B67FC8913BD4E /* StatusItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -610,6 +608,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					IOKit,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -753,6 +755,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					IOKit,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -784,6 +790,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					IOKit,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -840,6 +850,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					IOKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = net.proanima.nearspan.tunnel;
 				PRODUCT_COPYRIGHT = "© 2026 ProAnima";
@@ -875,6 +889,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					IOKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = net.proanima.nearspan.tunnel;
 				PRODUCT_COPYRIGHT = "© 2026 ProAnima";
@@ -908,6 +926,10 @@
 					CoreFoundation,
 					"-framework",
 					SystemConfiguration,
+					"-framework",
+					Network,
+					"-framework",
+					IOKit,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = net.proanima.nearspan.tunnel;
 				PRODUCT_COPYRIGHT = "© 2026 ProAnima";

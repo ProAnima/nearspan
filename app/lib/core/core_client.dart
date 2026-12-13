@@ -25,7 +25,7 @@ typedef AddReport = ({int added, int services, List<String> serviceIds});
 /// Talks to nearspan-core's local API (core/api). The token is re-read on
 /// every 401 because the core issues a fresh one on each start.
 class CoreClient {
-  CoreClient({required this.base, required this.tokenFile, this.fallbackTokenFile});
+  CoreClient({required this.base, required this.tokenFile, this.fallbackTokenFile, this.tokenSource});
 
   /// The installed Windows service keeps its state in %ProgramData%; a
   /// development core (`nearspan-core run`) in %LOCALAPPDATA%. Which one
@@ -56,10 +56,26 @@ class CoreClient {
 
   /// Where it is looked for when [tokenFile] is missing (a development core).
   final File? fallbackTokenFile;
+
+  /// Gives the token instead of the files (macOS: the core in the system
+  /// extension hands it to the app); an empty one or an error means the
+  /// core is not running.
+  final Future<String> Function()? tokenSource;
   final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 3);
   String? _token;
 
   Future<String> _readToken() async {
+    final source = tokenSource;
+    if (source != null) {
+      final String token;
+      try {
+        token = (await source()).trim();
+      } on Exception {
+        throw CoreException('core-not-running');
+      }
+      if (token.isEmpty) throw CoreException('core-not-running');
+      return token;
+    }
     for (final f in [tokenFile, ?fallbackTokenFile]) {
       try {
         return (await f.readAsString()).trim();

@@ -3,8 +3,9 @@
 // VpnService (Android) or the Network Extension's packet tunnel provider
 // (Apple) implements Platform; Start runs the same core as on Windows
 // (package daemon), so the Flutter UI talks to the same local API on
-// 127.0.0.1. On Apple the app runs the core itself while the tunnel is off
-// and hands it to the extension for the tunnel (docs/apple.md).
+// 127.0.0.1. On iOS the app runs the core itself while the tunnel is off
+// and hands it to the extension for the tunnel; on macOS it runs only in
+// the system extension (docs/apple.md).
 //
 // Only gomobile-friendly types cross the boundary: strings, ints, bools and
 // interfaces with such methods.
@@ -13,7 +14,6 @@ package mobile
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -30,8 +30,8 @@ import (
 )
 
 // Platform is implemented by the Android VpnService and by the Apple
-// packet tunnel provider (and, on Apple, by the app while the tunnel is
-// off: its OpenTun hands the core over to the extension).
+// packet tunnel provider (and, on iOS, by the app while the tunnel is off:
+// it has no interface to give, a connect first hands the core over).
 type Platform interface {
 	// OpenTun builds the VPN interface (VpnService.Builder) from options
 	// and returns its file descriptor; the core takes ownership.
@@ -84,22 +84,21 @@ var (
 	stop    context.CancelFunc
 	stopped chan struct{}
 	core    *coresvc.Service
-	running string // the state directory of the running core
+	// logFile is core.log, opened by the first Start (the extension tries
+	// again and again while the app still holds the port).
+	logFile *os.File
 
 	// networkExtension: this process is a Network Extension (Apple).
 	networkExtension atomic.Bool
-	// owner of the state files on macOS, where the system extension runs
-	// as root and the app as the signed-in user; -1 leaves them as made.
-	ownerMu            sync.Mutex
-	ownerUID, ownerGID = -1, -1
 )
 
 // SetNetworkExtension says that this process is Apple's packet tunnel
 // provider; call it before Start there. sing-box then sizes its tunnel for
 // a Network Extension, and on iOS, where the system kills an extension
 // that grows past about 50 MB, the Go runtime collects garbage early and
-// keeps under a soft limit of its own (docs/apple.md). Not by GOOS: the
-// macOS library is built for GOOS ios too (gomobile).
+// keeps under a soft limit of its own, and the core leaves out what a
+// tunnel does not need (daemon.Options.Small; docs/apple.md). Not by GOOS:
+// gomobile builds the macOS library for GOOS ios too, with the tag macos.
 func SetNetworkExtension(on bool) {
 	networkExtension.Store(on)
 	if on && platformKind == configgen.IOS {
@@ -111,35 +110,6 @@ func SetNetworkExtension(on bool) {
 // iosMemoryLimit is the Go runtime's soft limit in the iOS packet tunnel:
 // under the system's 50 MB, with room for what is not Go's heap.
 const iosMemoryLimit = 36 << 20
-
-// SetStateOwner gives the state files to uid:gid (macOS: the system
-// extension runs as root, but the app, which runs the core while the
-// tunnel is off and reads the API token, runs as the user). Call it before
-// Start; the token is handed over as soon as it is written, the rest when
-// the core stops. Negative values leave the files as made.
-func SetStateOwner(uid, gid int32) {
-	ownerMu.Lock()
-	defer ownerMu.Unlock()
-	ownerUID, ownerGID = int(uid), int(gid)
-}
-
-// giveToOwner hands path, and everything under it, to the state owner.
-func giveToOwner(path string) {
-	ownerMu.Lock()
-	uid, gid := ownerUID, ownerGID
-	ownerMu.Unlock()
-	if uid < 0 {
-		return
-	}
-	_ = filepath.WalkDir(path, func(p string, _ fs.DirEntry, err error) error {
-		if err == nil {
-			if err := os.Lchown(p, uid, gid); err != nil {
-				log.Printf("mobile: owner of %s: %v", p, err)
-			}
-		}
-		return nil
-	})
-}
 
 // Start runs the core with its state in stateDir and returns once the local
 // API accepts connections. deviceName names the phone at enrollment
@@ -159,8 +129,11 @@ func Start(stateDir, deviceName string, platform Platform) error {
 	}
 	// Anything still relative resolves into the app's files, not "/".
 	_ = os.Chdir(stateDir)
-	if f, err := os.OpenFile(filepath.Join(stateDir, "core.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-		log.SetOutput(f)
+	if logFile == nil {
+		if f, err := os.OpenFile(filepath.Join(stateDir, "core.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+			logFile = f
+			log.SetOutput(f)
+		}
 	}
 	wrapper := &platformWrapper{p: platform}
 	base := service.ContextWith[adapter.PlatformInterface](context.Background(), wrapper)
@@ -178,10 +151,7 @@ func Start(stateDir, deviceName string, platform Platform) error {
 			DeviceName:  deviceName,
 			Ready:       func(string) { ready <- nil },
 			OnHold:      platform.Hold,
-			AfterToken: func(path string) error {
-				giveToOwner(path)
-				return nil
-			},
+			Small:       networkExtension.Load() && platformKind == configgen.IOS,
 			// Under mu: Start holds it until the API is up.
 			Started: func(s *coresvc.Service) { core = s },
 		})
@@ -198,20 +168,19 @@ func Start(stateDir, deviceName string, platform Platform) error {
 		<-done
 		return err
 	}
-	stop, stopped, running = cancel, done, stateDir
+	stop, stopped = cancel, done
 	return nil
 }
 
 // Stop shuts the core down and waits for it.
 func Stop() {
 	mu.Lock()
-	cancel, done, dir := stop, stopped, running
-	stop, stopped, core, running = nil, nil, nil, ""
+	cancel, done := stop, stopped
+	stop, stopped, core = nil, nil, nil
 	mu.Unlock()
 	if cancel != nil {
 		cancel()
 		<-done
-		giveToOwner(dir)
 	}
 }
 

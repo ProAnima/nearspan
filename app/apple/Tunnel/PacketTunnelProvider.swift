@@ -4,32 +4,34 @@ import NetworkExtension
 
 /// The packet tunnel: an app extension on iOS, a system extension on macOS
 /// (docs/apple.md). It runs nearspan-core, the same core as the Windows
-/// service and the Android app, with its state in the App Group, and serves
-/// the local API on 127.0.0.1 while the tunnel is up. The core decides when
-/// it needs the tunnel interface (OpenTun) and when it needs none any more
-/// (Hold(false)): then the tunnel stops and the app runs the core again.
+/// service and the Android app, and serves the local API on 127.0.0.1.
+///
+/// iOS: the state is in the App Group, shared with the app; the tunnel runs
+/// while the core needs the interface (OpenTun) and ends when it needs none
+/// any more (Hold(false)): then the app runs the core again.
+///
+/// macOS: the extension runs as root and is the core's only home, like the
+/// Windows service; its state is in its own folder, which the app never
+/// names, and the app asks it for the API token (handleAppMessage). The
+/// tunnel stays up without routes while the core needs no interface.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
   private var platform: TunnelPlatform?
+  private var stateDir: String?
 
   override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
-    let config = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration ?? [:]
-    // The app writes these when it saves the VPN configuration; on macOS
-    // the system extension runs as root and must not take root's group
-    // container, so the app's folder comes from there.
-    let stateDir = (config["stateDir"] as? String) ?? NearspanShared.stateDir()
-    let deviceName = (config["deviceName"] as? String) ?? NearspanShared.deviceName()
-    #if os(macOS)
-    if let uid = (config["uid"] as? NSNumber)?.int32Value, let gid = (config["gid"] as? NSNumber)?.int32Value {
-      MobileSetStateOwner(uid, gid)
-    }
-    #endif
+    // Found here, never taken from the VPN configuration the app saved: on
+    // macOS this process is root and must not act on a path or an owner
+    // the user's side gives it (sec-shell-rights).
+    let stateDir = NearspanShared.coreStateDir()
+    self.stateDir = stateDir
+    let deviceName = NearspanShared.deviceName()
     MobileSetNetworkExtension(true)
 
     let platform = TunnelPlatform(provider: self, started: completionHandler)
     self.platform = platform
     DispatchQueue.global(qos: .userInitiated).async {
-      // The app stops its own core when it sees the tunnel start; until it
-      // has, the API's port is taken.
+      // iOS: the app stops its own core when it sees the tunnel start; until
+      // it has, the API's port is taken.
       var failure: NSError?
       for _ in 0..<TunnelPlatform.portAttempts {
         failure = nil
@@ -52,9 +54,20 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
   }
 
+  /// The app talks to the core over its local API; the one thing it asks
+  /// here is the API's token, which on macOS sits where it cannot read it.
+  /// Only the app that saved this VPN configuration reaches this (the
+  /// system loads a configuration only for the app that made it), and the
+  /// message is matched exactly: no other request is answered
+  /// (sec-shell-ipc).
   override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
-    // The app talks to the core over its local API, not here.
-    completionHandler?(nil)
+    guard messageData == NearspanShared.tokenMessage, let stateDir,
+      let token = try? Data(contentsOf: URL(fileURLWithPath: stateDir).appendingPathComponent("api.token"))
+    else {
+      completionHandler?(nil)
+      return
+    }
+    completionHandler?(token)
   }
 }
 
@@ -68,8 +81,16 @@ final class TunnelPlatform: NSObject, MobilePlatformProtocol {
   /// the app sends "connect" as soon as the API answers.
   static let startTimeout: TimeInterval = 60
   /// A restart closes the interface and opens it again: wait that long
-  /// before the tunnel goes for good.
+  /// before the tunnel goes idle.
   static let idleGrace: TimeInterval = 3
+  /// macOS: the extension is the core's home, so the tunnel stays up
+  /// without routes while the core needs no interface. iOS: it ends, and
+  /// the core goes back to the app.
+  #if os(macOS)
+  static let keepsCore = true
+  #else
+  static let keepsCore = false
+  #endif
 
   private weak var provider: NEPacketTunnelProvider?
   private let lock = NSLock()
@@ -96,7 +117,26 @@ final class TunnelPlatform: NSObject, MobilePlatformProtocol {
     done(error)
   }
 
+  private var isStarting: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return started != nil
+  }
+
   func waitForInterface() {
+    if Self.keepsCore {
+      // The core runs: the tunnel is up, with no routes until it asks
+      // (unless it already has: auto-connect at start).
+      lock.lock()
+      let busy = held
+      lock.unlock()
+      let delay: TimeInterval = busy ? Self.startTimeout : 0
+      DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
+        guard let self, self.isStarting else { return }
+        self.goIdle { [weak self] error in self?.finishStart(error) }
+      }
+      return
+    }
     DispatchQueue.global().asyncAfter(deadline: .now() + Self.startTimeout) { [weak self] in
       self?.finishStart(NearspanError("nothing to connect"))
     }
@@ -106,15 +146,16 @@ final class TunnelPlatform: NSObject, MobilePlatformProtocol {
 
   func openTun(_ options: MobileTunOptions?, ret0_: UnsafeMutablePointer<Int32>?) throws {
     guard let options, let provider else { throw NearspanError("no tunnel options") }
+    cancelIdle()
     let settings = Self.networkSettings(options)
     let done = DispatchSemaphore(value: 0)
-    var failure: Error?
+    let failure = Box<Error?>(nil)
     provider.setTunnelNetworkSettings(settings) { error in
-      failure = error
+      failure.value = error
       done.signal()
     }
     done.wait()
-    if let failure { throw failure }
+    if let error = failure.value { throw error }
     let fd = MobileTunnelFileDescriptor()
     if fd < 0 { throw NearspanError("the tunnel interface has no file descriptor") }
     ret0_?.pointee = fd
@@ -138,18 +179,19 @@ final class TunnelPlatform: NSObject, MobilePlatformProtocol {
     monitor = nil
   }
 
-  func interfacesJSON(_ ret0_: AutoreleasingUnsafeMutablePointer<NSString>?) throws {
+  // gomobile returns a Go string as a nonnull NSString with an NSError**
+  // after it, which Swift does not turn into "throws".
+  func interfacesJSON(_ error: NSErrorPointer) -> String {
     // Not asked on Apple: Go reads the interfaces itself there.
-    ret0_?.pointee = "[]"
+    "[]"
   }
 
   func findOwnerPackage(
     _ ipProtocol: Int32, sourceAddress: String?, sourcePort: Int32,
-    destinationAddress: String?, destinationPort: Int32,
-    ret0_: AutoreleasingUnsafeMutablePointer<NSString>?
-  ) throws {
+    destinationAddress: String?, destinationPort: Int32, error: NSErrorPointer
+  ) -> String {
     // A packet tunnel is not told which app a connection belongs to.
-    ret0_?.pointee = ""
+    ""
   }
 
   func hold(_ hold: Bool) {
@@ -166,13 +208,37 @@ final class TunnelPlatform: NSObject, MobilePlatformProtocol {
     lock.unlock()
   }
 
-  /// The VPN and the private network are both off: the tunnel ends, and
-  /// the app takes the core back.
+  private func cancelIdle() {
+    lock.lock()
+    idleTimer?.cancel()
+    idleTimer = nil
+    lock.unlock()
+  }
+
+  /// The VPN and the private network are both off. iOS: the tunnel ends,
+  /// and the app takes the core back. macOS: the tunnel stays, with no
+  /// routes, so nothing is sent into an interface nobody reads.
   private func endIfIdle() {
     lock.lock()
-    let idle = !held
+    let idle = !held && !stopping
     lock.unlock()
-    if idle { provider?.cancelTunnelWithError(nil) }
+    guard idle else { return }
+    if Self.keepsCore {
+      goIdle { error in
+        if let error { NSLog("nearspan: idle tunnel settings: \(error.localizedDescription)") }
+      }
+    } else {
+      provider?.cancelTunnelWithError(nil)
+    }
+  }
+
+  /// A tunnel with no addresses, routes or DNS: up, carrying nothing.
+  private func goIdle(_ done: @escaping (Error?) -> Void) {
+    guard let provider else {
+      done(NearspanError("the tunnel is gone"))
+      return
+    }
+    provider.setTunnelNetworkSettings(NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1"), completionHandler: done)
   }
 
   // MARK: - Network settings
