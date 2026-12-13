@@ -974,6 +974,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get copied => 'Скопировано';
 
   @override
+  String get agentsTitle => 'ИИ-агенты';
+
+  @override
+  String get agentsBody =>
+      'Claude Desktop, Claude Code и другие MCP-клиенты могут смотреть на VPN этого компьютера: состояние, маршруты, журнал соединений, устройства и исключения. Через этот сервер они не могут включить или выключить VPN и увидеть секреты маршрутов. Но агент, который запускает программы на этом компьютере (как Claude Code), может обратиться к ядру и в обход сервера: подключайте только агентов, которым доверяете.';
+
+  @override
+  String get agentsAllowChanges => 'Разрешить агентам менять настройки';
+
+  @override
+  String get agentsAllowChangesBody =>
+      'Закреплять маршрут, добавлять и убирать исключения, включать и выключать наборы правил. Выключено: агенты только смотрят.';
+
+  @override
+  String get agentsDesktopHint =>
+      'Claude Desktop: Settings → Developer → Edit Config, вставьте это и перезапустите Claude Desktop.';
+
+  @override
+  String get agentsCodeHint => 'Claude Code: выполните это в PowerShell.';
+
+  @override
+  String get agentsCopy => 'Скопировать';
+
+  @override
   String stateBlockingSub(int seconds) {
     return 'Интернет закрыт до подключения VPN · повтор через $seconds с';
   }

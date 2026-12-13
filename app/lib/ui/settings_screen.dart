@@ -12,6 +12,7 @@ import 'onboarding_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'about.dart';
+import 'agents_card.dart';
 import 'appearance.dart';
 import 'common.dart';
 import 'proxy_form.dart';
@@ -110,6 +111,8 @@ class SettingsScreen extends StatelessWidget {
         _UpdatesCard(state: state),
         const SizedBox(height: Pa.gap),
         _PrivacyCard(state: state),
+        // MCP for AI agents runs on the computer (nearspan-core mcp).
+        if (Platform.isWindows) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
         const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(
