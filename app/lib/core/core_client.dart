@@ -214,10 +214,15 @@ class CoreClient {
   Future<AddReport> addRoutesReport(String input) async =>
       _addReport(await _call('POST', '/v1/routes/custom', body: {'input': input}));
 
-  /// Measures every route of the ladder, also with the VPN off (the core
-  /// waits up to six seconds for each, all at once).
-  Future<List<RouteSpeed>> speedTest() async {
-    final j = await _call('POST', '/v1/routes/speedtest', timeout: const Duration(seconds: 40)) as Map<String, dynamic>;
+  /// Measures every route of the ladder, also with the VPN off.
+  ///
+  /// The core takes up to 6 s for every 8 of the [routes] (SpeedDeadline);
+  /// this waits that long and a little more (for 64 routes when the number
+  /// is not known).
+  Future<List<RouteSpeed>> speedTest({int routes = 0}) async {
+    final batches = routes <= 0 ? 8 : (routes + 7) ~/ 8;
+    final timeout = Duration(seconds: 6 * batches + 15);
+    final j = await _call('POST', '/v1/routes/speedtest', timeout: timeout) as Map<String, dynamic>;
     return ((j['results'] as List?) ?? const []).whereType<Map<String, dynamic>>().map(RouteSpeed.fromJson).toList();
   }
 

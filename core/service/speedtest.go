@@ -47,11 +47,54 @@ var speedTimeout = 6 * time.Second
 // speedParallel is how many routes are measured at once.
 const speedParallel = 8
 
+// SpeedDeadline is how long a speed test of n routes may take: every batch
+// of speedParallel routes its speedTimeout, and a little for the engine.
+// The API and the app wait that long, not a fixed time, so the last routes
+// of a long ladder are measured too.
+func SpeedDeadline(n int) time.Duration {
+	batches := max((n+speedParallel-1)/speedParallel, 1)
+	return time.Duration(batches)*speedTimeout + 3*time.Second
+}
+
+// speedRun is the speed test under way; a second request waits for it.
+type speedRun struct {
+	done chan struct{}
+	out  []RouteSpeed
+	err  error
+}
+
 // SpeedTest measures every route of the ladder, also with the VPN off, and
 // returns them in the ladder's order. Nothing is changed: the result is for
 // the user to compare routes and pin one (Pin). Routes sing-box cannot build
 // are left out, as they are left out of a start.
+//
+// One test runs at a time: a request made while one is under way gets its
+// result instead of starting a second engine. The test runs to its own
+// deadline (SpeedDeadline), whoever asked; ctx only stops the waiting.
 func (s *Service) SpeedTest(ctx context.Context) ([]RouteSpeed, error) {
+	s.speedMu.Lock()
+	run := s.speedRun
+	if run == nil {
+		run = &speedRun{done: make(chan struct{})}
+		s.speedRun = run
+		go func() {
+			run.out, run.err = s.speedTest()
+			s.speedMu.Lock()
+			s.speedRun = nil
+			s.speedMu.Unlock()
+			close(run.done)
+		}()
+	}
+	s.speedMu.Unlock()
+	select {
+	case <-run.done:
+		return run.out, run.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (s *Service) speedTest() ([]RouteSpeed, error) {
 	s.mu.Lock()
 	server, local, eng := s.effLocked(), s.local, s.engine
 	s.mu.Unlock()
@@ -64,6 +107,8 @@ func (s *Service) SpeedTest(ctx context.Context) ([]RouteSpeed, error) {
 	if len(s.opts.ProbeTargets) > 0 {
 		targets = s.opts.ProbeTargets
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), SpeedDeadline(len(ids)))
+	defer cancel()
 
 	method := SpeedVPN
 	probe := func(ctx context.Context, id string) (time.Duration, error) { return eng.Probe(ctx, id) }

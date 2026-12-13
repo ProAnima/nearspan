@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,6 +84,66 @@ func TestSpeedTestWithTheVPNOn(t *testing.T) {
 	}
 	if r := got["trojan-main"]; r.Error == "" {
 		t.Fatalf("a cut route: %+v", r)
+	}
+}
+
+// One test at a time: requests made while one runs get its result, and only
+// one engine is started for them.
+func TestSpeedTestRequestsMadeMeanwhileJoinIt(t *testing.T) {
+	var rig *liveRig
+	var builds atomic.Int32
+	release := make(chan struct{})
+	rig = newLiveRigWith(t, nil, func(o *Options) {
+		o.BuildProbe = func(in configgen.Input) ([]byte, error) {
+			builds.Add(1)
+			<-release
+			return probeBuild(rig)(in)
+		}
+	})
+	const callers = 4
+	type answer struct {
+		out []RouteSpeed
+		err error
+	}
+	answers := make(chan answer, callers)
+	for range callers {
+		go func() {
+			out, err := rig.svc.SpeedTest(context.Background())
+			answers <- answer{out, err}
+		}()
+	}
+	// All of them are waiting before the engine is let go.
+	time.Sleep(200 * time.Millisecond)
+	close(release)
+	for range callers {
+		a := <-answers
+		if a.err != nil || len(a.out) != len(ladder) {
+			t.Fatalf("a caller got %v, %d results", a.err, len(a.out))
+		}
+	}
+	if n := builds.Load(); n != 1 {
+		t.Fatalf("%d engines were started for one test", n)
+	}
+	// The next request is a new test.
+	if _, err := rig.svc.SpeedTest(context.Background()); err != nil || builds.Load() != 2 {
+		t.Fatalf("a later request: %v, %d builds", err, builds.Load())
+	}
+
+	// A caller that gives up stops waiting; the test goes on for the others.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := rig.svc.SpeedTest(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a caller that gave up: %v", err)
+	}
+}
+
+// The wait grows with the ladder: every batch of routes its own timeout.
+func TestSpeedDeadlineFollowsTheRoutes(t *testing.T) {
+	if SpeedDeadline(1) != speedTimeout+3*time.Second || SpeedDeadline(speedParallel) != SpeedDeadline(1) {
+		t.Fatalf("one batch: %v", SpeedDeadline(1))
+	}
+	if got := SpeedDeadline(41); got != 6*speedTimeout+3*time.Second {
+		t.Fatalf("41 routes: %v", got)
 	}
 }
 

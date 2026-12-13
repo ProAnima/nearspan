@@ -19,10 +19,12 @@ class _SpeedCore extends FakeCore {
   ];
   CoreException? fails;
   int asked = 0;
+  int routesSaid = -1;
 
   @override
-  Future<List<RouteSpeed>> speedTest() async {
+  Future<List<RouteSpeed>> speedTest({int routes = 0}) async {
     asked++;
+    routesSaid = routes;
     if (fails != null) throw fails!;
     return results.map(RouteSpeed.fromJson).toList();
   }
@@ -42,6 +44,7 @@ void main() {
     final s = _state(core);
     expect(s.fastestRoute, isNull);
     await s.runSpeedTest();
+    expect(core.routesSaid, s.status!.routes.length, reason: 'the wait is sized to the number of routes');
     expect(s.speeds, hasLength(5));
     expect(s.speeds['hy2-main']?.needsVpn, isTrue);
     expect(s.fastestRoute, 'trojan-main');
