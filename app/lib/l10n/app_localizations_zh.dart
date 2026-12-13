@@ -931,6 +931,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copied => '已复制';
 
   @override
+  String get agentsTitle => 'AI 智能体';
+
+  @override
+  String get agentsBody =>
+      'Claude Desktop、Claude Code 和其他 MCP 客户端可以查看这台电脑上的 VPN：状态、线路、连接日志、设备和例外。通过这个服务器，它们无法打开或关闭 VPN，也看不到线路的密钥。但能在这台电脑上运行程序的智能体（如 Claude Code）可以绕过服务器直接访问核心：只连接你信任的智能体。';
+
+  @override
+  String get agentsAllowChanges => '允许智能体更改设置';
+
+  @override
+  String get agentsAllowChangesBody => '固定线路、添加和删除例外、开关规则集。关闭时，智能体只能查看。';
+
+  @override
+  String get agentsDesktopHint =>
+      'Claude Desktop：Settings → Developer → Edit Config，加入以下内容，然后重启 Claude Desktop。';
+
+  @override
+  String get agentsCodeHint => 'Claude Code：在 PowerShell 中运行以下命令。';
+
+  @override
+  String get agentsCopy => '复制';
+
+  @override
   String stateBlockingSub(int seconds) {
     return '在 VPN 恢复前已阻止上网 · $seconds 秒后重试';
   }

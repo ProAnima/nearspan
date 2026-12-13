@@ -185,6 +185,7 @@ cd core; go run ./cmd/nearspan-licenses -out ..\app\assets\licenses\core.json
 | --- | --- |
 | [docs/features.md](docs/features.md) | Every feature in detail |
 | [docs/architecture.md](docs/architecture.md) | The design: the private network, failover, exceptions, the activity log |
+| [docs/mcp.md](docs/mcp.md) | Letting an AI agent (Claude Desktop, Claude Code) look at and tune the VPN |
 | [docs/contracts/client-config-v1.md](docs/contracts/client-config-v1.md) | What the app expects from a relay, enrolment and `nearspan://` links |
 | [docs/contracts/rule-set-v1.md](docs/contracts/rule-set-v1.md) | The rule set file format and its import and export |
 | [app/README.md](app/README.md) | Building and testing the app |

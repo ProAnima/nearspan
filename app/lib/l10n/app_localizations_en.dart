@@ -969,6 +969,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copied => 'Copied';
 
   @override
+  String get agentsTitle => 'AI agents';
+
+  @override
+  String get agentsBody =>
+      'Claude Desktop, Claude Code and other MCP clients can look at the VPN on this computer: its state, routes, connection log, devices and exceptions. Through this server they can never turn the VPN on or off or see the secrets of routes. An agent that runs programs on this computer (like Claude Code) can still reach the core around the server: connect only agents you trust.';
+
+  @override
+  String get agentsAllowChanges => 'Let agents change settings';
+
+  @override
+  String get agentsAllowChangesBody =>
+      'Pin a route, add and remove exceptions, turn rule sets on and off. Off: agents only look.';
+
+  @override
+  String get agentsDesktopHint =>
+      'Claude Desktop: Settings → Developer → Edit Config, add this and restart Claude Desktop.';
+
+  @override
+  String get agentsCodeHint => 'Claude Code: run this in PowerShell.';
+
+  @override
+  String get agentsCopy => 'Copy';
+
+  @override
   String stateBlockingSub(int seconds) {
     return 'Internet held until the VPN is back · retrying in $seconds s';
   }
