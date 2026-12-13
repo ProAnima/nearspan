@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's card: Graphite surface-2 and line of ProAnima Brand
+     (lib/theme/proanima_tokens.dart, graphiteDark). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF1B1B1E" />
+    <stroke android:width="1dp" android:color="#1FFFFFFF" />
+    <corners android:radius="20dp" />
+</shape>

@@ -2,11 +2,23 @@ import 'package:flutter/services.dart';
 
 /// The Android side of the app (MainActivity / CoreBridge.kt): the core runs
 /// inside the app, the VPN interface comes from NearspanVpnService.
+///
+/// iOS and macOS answer on the same channel (app/apple/App/CoreHost.swift).
+/// On iOS the core runs in the app while the tunnel is off and in the
+/// packet tunnel extension while it is on; prepareVpn hands it over. On
+/// macOS it runs only in the system extension, and the token comes from
+/// there ([token]; docs/apple.md). The Android-only methods (installed
+/// apps, the APK installer, export to a folder) are not answered there.
 class AndroidBridge {
   static const _channel = MethodChannel('nearspan/core');
 
-  /// Starts the core if needed; returns its state directory (api.token).
+  /// Starts the core if needed; returns its state directory (api.token,
+  /// ui.json; on macOS ui.json only).
   static Future<String> start() async => await _channel.invokeMethod<String>('start') ?? '';
+
+  /// macOS: the API token of the core in the system extension, which keeps
+  /// its state where the app cannot read it.
+  static Future<String> token() async => await _channel.invokeMethod<String>('token') ?? '';
 
   /// Asks Android for VPN permission (the system dialog, once); true when
   /// granted.
@@ -49,6 +61,27 @@ class AndroidBridge {
       ],
     },
   );
+
+  /// When the clipboard's content was set (ClipDescription's timestamp), or
+  /// null when it holds nothing: the app reads the clipboard only when this
+  /// changed, so Android does not report a read on every return to the app.
+  static Future<int?> clipStamp() => _channel.invokeMethod<int>('clipStamp');
+
+  /// Opens the camera to read a QR code (QrScanActivity); the text it held,
+  /// or null when the person closed it or the camera was not allowed. The
+  /// texts are the screen's words in the app's language.
+  static Future<String?> scanQr({required String hint, required String denied}) =>
+      _channel.invokeMethod<String>('scanQr', {'hint': hint, 'denied': denied});
+
+  /// The location permission, which Android needs to name the Wi-Fi network
+  /// (trusted networks): 'always', 'granted' (while the app is in use) or
+  /// 'denied'.
+  static Future<String> location() async => await _channel.invokeMethod<String>('location') ?? 'denied';
+
+  /// Asks for it (the system's dialogs), then for "all the time"; answers
+  /// the state as [location] does.
+  static Future<String> requestLocation() async =>
+      await _channel.invokeMethod<String>('requestLocation') ?? 'denied';
 
   /// Installed apps with a launcher icon, by name: (package, label).
   static Future<List<({String package, String label})>> installedApps() async {

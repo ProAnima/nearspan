@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -12,10 +13,13 @@ import 'onboarding_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'about.dart';
+import 'agents_card.dart';
 import 'appearance.dart';
 import 'common.dart';
 import 'proxy_form.dart';
+import 'qr_scan.dart';
 import 'share_dialog.dart';
+import 'trusted_wifi.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state, required this.locale, this.startTour});
@@ -90,6 +94,8 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Pa.gap),
+        // Nothing reports the Wi-Fi name on Apple yet.
+        if (Platform.isWindows || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,13 +109,15 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Pa.gap),
-        _CustomRoutesCard(state: state),
+        _CustomRoutesCard(state: state, locale: locale),
         const SizedBox(height: Pa.gap),
         _EnrollmentCard(state: state, locale: locale),
         const SizedBox(height: Pa.gap),
         _UpdatesCard(state: state),
         const SizedBox(height: Pa.gap),
         _PrivacyCard(state: state),
+        // MCP for AI agents runs on the computer (nearspan-core mcp).
+        if (Platform.isWindows) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
         const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(
@@ -290,8 +298,9 @@ class _SwitchRow extends StatelessWidget {
 /// The user's own routes and subscriptions: tried after ours, for example
 /// when only whitelisted servers get through.
 class _CustomRoutesCard extends StatefulWidget {
-  const _CustomRoutesCard({required this.state});
+  const _CustomRoutesCard({required this.state, required this.locale});
   final AppState state;
+  final LocaleController locale;
 
   @override
   State<_CustomRoutesCard> createState() => _CustomRoutesCardState();
@@ -314,6 +323,28 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   void dispose() {
     _ctrl.dispose();
     super.dispose();
+  }
+
+  /// A scanned QR code: routes and a subscription are added as if pasted,
+  /// a relay's link opens the connect step.
+  Future<void> _scanned(String text) async {
+    final message = await handleScanned(
+      context,
+      widget.state,
+      widget.locale,
+      text,
+      add: (text) async {
+        _ctrl.text = text;
+        await _add();
+      },
+    );
+    if (message == null || !mounted) return;
+    setState(() {
+      _failed = false;
+      _nothingDone = true;
+      _forServices = const [];
+      _message = message;
+    });
   }
 
   Future<void> _add() async {
@@ -418,10 +449,17 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: state.busy ? null : _addProxy,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(l.proxyAdd),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: state.busy ? null : _addProxy,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l.proxyAdd),
+                ),
+                if (canScanQr) ScanQrButton(enabled: !state.busy, onScanned: _scanned),
+              ],
             ),
           ),
           if (_message != null) ...[
@@ -494,6 +532,58 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       onShare: () => showShareDialog(context, widget.state, name: host, subscription: sub.url),
       onRemove: () => widget.state.removeSubscription(sub.url),
       failed: sub.error.isNotEmpty,
+      extra: _usage(context, l, sub),
+    );
+  }
+
+  /// What the provider said of the plan: traffic used of the total with a
+  /// bar, and when it ends; in the warning colour near the end, critical
+  /// once it is over. Nothing when the provider said nothing.
+  Widget? _usage(BuildContext context, AppLocalizations l, Subscription sub) {
+    final share = sub.usedShare;
+    final expire = sub.expire;
+    if (share == null && sub.used == 0 && expire == null) return null;
+    final now = DateTime.now();
+    final color = sub.ended(now)
+        ? Pa.critical
+        : sub.nearEnd(now)
+        ? Pa.warning
+        : Pa.muted;
+    final traffic = sub.total > 0
+        ? l.subscriptionUsedOf(formatBytes(l, sub.used), formatBytes(l, sub.total))
+        : sub.used > 0
+        ? l.subscriptionUsed(formatBytes(l, sub.used))
+        : null;
+    final date = expire == null ? null : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(expire);
+    final when = date == null
+        ? null
+        : expire!.isAfter(now)
+        ? l.subscriptionExpires(date)
+        : l.subscriptionExpired(date);
+    return Padding(
+      key: ValueKey('usage-${sub.url}'),
+      padding: const EdgeInsets.only(top: 4, right: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (share != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: share,
+                minHeight: 5,
+                backgroundColor: Pa.trackOff,
+                color: color == Pa.muted ? Pa.accent : color,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+          Text(
+            [?traffic, ?when].join(' · '),
+            style: TextStyle(color: color, fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 
@@ -507,6 +597,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     VoidCallback? onEdit,
     String? badge,
     bool failed = false,
+    Widget? extra,
   }) =>
       Container(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -526,6 +617,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
                   ),
                   if (detail != null)
                     Text(detail, style: TextStyle(color: failed ? Pa.critical : Pa.muted, fontSize: 12)),
+                  ?extra,
                   if (badge != null)
                     Container(
                       margin: const EdgeInsets.only(top: 3),

@@ -1,0 +1,238 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// An agent must not be able to take the traffic out of the tunnel, or cut
+// the internet, with direct or block IP rules: one wide rule is refused, and
+// so are narrow ones that add up to a wide range.
+func TestWideIPRulesRefused(t *testing.T) {
+	f, client := newFake(t)
+	s := New(Options{API: client, AllowChanges: true})
+	for _, args := range []map[string]any{
+		{"kind": "ip", "value": "0.0.0.0/0", "action": "direct"},
+		{"kind": "ip", "value": "0.0.0.0/0", "action": "block"},
+		{"kind": "ip", "value": "0.0.0.0/1", "action": "direct"},
+		{"kind": "ip", "value": "128.0.0.0/1", "action": "block"},
+		{"kind": "ip", "value": "64.0.0.0/7", "action": "direct"},
+		{"kind": "ip", "value": "::/0", "action": "direct"},
+		{"kind": "ip", "value": "2000::/3", "action": "block"},
+		{"kind": "ip", "value": "::ffff:0.0.0.0/96", "action": "direct"},
+	} {
+		if _, msg := call(t, s, "add_exception_rule", args); !strings.Contains(msg, "too wide") {
+			t.Errorf("%v: %q", args, msg)
+		}
+	}
+	if len(f.bodies["PUT /v1/settings"]) != 0 {
+		t.Fatalf("a refused rule reached the core: %v", f.bodies)
+	}
+
+	// Through the VPN a wide rule changes nothing dangerous.
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "0.0.0.0/0",
+		"action": "proxy", "route": "hy2-direct"}); msg != "" {
+		t.Errorf("proxy: %q", msg)
+	}
+	// Private ranges are not the internet.
+	for _, v := range []string{"10.0.0.0/8", "192.168.0.0/16", "172.16.0.0/12", "fc00::/7"} {
+		if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": v,
+			"action": "direct"}); msg != "" {
+			t.Errorf("%s: %q", v, msg)
+		}
+	}
+	// One public /8 is the budget; anything more is refused.
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "5.0.0.0/9",
+		"action": "direct"}); msg != "" {
+		t.Fatalf("a /9: %q", msg)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "6.0.0.0/9",
+		"action": "block"}); msg != "" {
+		t.Fatalf("a second /9 fills the budget: %q", msg)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "7.7.7.0/24",
+		"action": "direct"}); !strings.Contains(msg, "more than a /8") {
+		t.Errorf("over the budget: %q", msg)
+	}
+	// Replacing a rule does not count it twice.
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "6.0.0.0/9",
+		"action": "direct"}); msg != "" {
+		t.Errorf("replace within the budget: %q", msg)
+	}
+	// Removing is always allowed, and frees the budget.
+	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "ip", "value": "6.0.0.0/9"}); msg != "" {
+		t.Fatal(msg)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "7.7.7.0/24",
+		"action": "direct"}); msg != "" {
+		t.Errorf("after removing: %q", msg)
+	}
+	f.checkNoForbidden()
+}
+
+// The person's own wide rules count toward the budget, and an agent may still
+// remove one.
+func TestWideRulesOfThePerson(t *testing.T) {
+	f, client := newFake(t)
+	f.rules = []apiRule{{Kind: "ip", Value: "0.0.0.0/0", Action: "direct"}}
+	s := New(Options{API: client, AllowChanges: true})
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "203.0.113.0/24",
+		"action": "block"}); !strings.Contains(msg, "more than a /8") {
+		t.Errorf("budget taken by the person's rule: %q", msg)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "2001:db8::/32",
+		"action": "block"}); msg != "" {
+		t.Errorf("IPv6 has its own budget: %q", msg)
+	}
+	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "ip", "value": "0.0.0.0/0"}); msg != "" {
+		t.Errorf("remove: %q", msg)
+	}
+}
+
+func TestIPRulesNormalised(t *testing.T) {
+	f, client := newFake(t)
+	// A rule the app stored as typed.
+	f.rules = []apiRule{{Kind: "ip", Value: "10.0.0.2", Action: "direct"}}
+	s := New(Options{API: client, AllowChanges: true})
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "10.0.0.1",
+		"action": "direct"}); msg != "" {
+		t.Fatal(msg)
+	}
+	if f.rules[0].Value != "10.0.0.1/32" {
+		t.Errorf("stored as a CIDR: %v", f.rules)
+	}
+	got, _ := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "10.0.0.1/32",
+		"action": "direct"})
+	if !strings.HasPrefix(got["changed"].(string), "nothing") || len(f.rules) != 2 {
+		t.Errorf("the same address again: %v %v", got, f.rules)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "ip", "value": "192.168.1.7/24",
+		"action": "direct"}); msg != "" || f.rules[0].Value != "192.168.1.0/24" {
+		t.Errorf("masked: %q %v", msg, f.rules)
+	}
+	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "ip", "value": "10.0.0.2/32"}); msg != "" {
+		t.Errorf("remove the app's rule by its CIDR: %q", msg)
+	}
+	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "ip", "value": "10.0.0.1"}); msg != "" {
+		t.Errorf("remove by the address: %q", msg)
+	}
+	if len(f.rules) != 1 {
+		t.Errorf("left: %v", f.rules)
+	}
+}
+
+// A rule written back keeps its own route or group and takes nobody
+// else's (a core before 0.5 laid the list over the stored one element by
+// element).
+func TestRouteIsNotInherited(t *testing.T) {
+	f, client := newFake(t)
+	f.rules = []apiRule{
+		{Kind: "domain", Value: "video.example", Action: "proxy", Route: "hy2-direct"},
+		{Kind: "domain", Value: "pl.example", Action: "proxy", Group: "g-00000000a1"},
+	}
+	s := New(Options{API: client, AllowChanges: true})
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "domain", "value": "games.example",
+		"action": "proxy"}); msg != "" {
+		t.Fatal(msg)
+	}
+	want := []apiRule{{Kind: "domain", Value: "games.example", Action: "proxy"},
+		{Kind: "domain", Value: "video.example", Action: "proxy", Route: "hy2-direct"},
+		{Kind: "domain", Value: "pl.example", Action: "proxy", Group: "g-00000000a1"}}
+	if len(f.rules) != 3 || f.rules[0] != want[0] || f.rules[1] != want[1] || f.rules[2] != want[2] {
+		t.Errorf("rules: %v", f.rules)
+	}
+}
+
+func TestBatchRevisionAndClientAnswers(t *testing.T) {
+	_, client := newFake(t)
+	answers := session(t, New(Options{API: client}),
+		rpc(1, "initialize", map[string]any{"protocolVersion": "2025-03-26"}),
+		// An answer of the client to a request: ignored, never answered.
+		`{"jsonrpc":"2.0","id":5,"result":{}}`,
+		`{"jsonrpc":"2.0","id":6,"error":{"code":-1,"message":"no"}}`,
+		rpc(2, "ping", nil),
+	)
+	if len(answers) != 2 {
+		t.Fatalf("want 2 answers, got %v", answers)
+	}
+	if got := answers[0]["result"].(map[string]any)["protocolVersion"]; got != ProtocolVersion {
+		t.Errorf("2025-03-26 (batches) is not offered: %v", got)
+	}
+	if answers[1]["id"].(float64) != 2 {
+		t.Errorf("ping: %v", answers[1])
+	}
+}
+
+func TestServeStopsWhileWaiting(t *testing.T) {
+	_, client := newFake(t)
+	in, w := io.Pipe()
+	defer w.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- New(Options{API: client}).Serve(ctx, in, io.Discard) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("serve: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Serve did not return while blocked on its input")
+	}
+}
+
+func clientFor(t *testing.T, srv *httptest.Server) *Client {
+	t.Helper()
+	tokenFile := filepath.Join(t.TempDir(), "api.token")
+	if err := os.WriteFile(tokenFile, []byte(testToken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client, err := NewClient(strings.TrimPrefix(srv.URL, "http://"), tokenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
+func TestRedirectRefused(t *testing.T) {
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("followed a redirect, with token %q", r.Header.Get("Authorization"))
+	}))
+	defer elsewhere.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.URL+"/steal", http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	if _, msg := call(t, New(Options{API: clientFor(t, srv)}), "get_vpn_status", nil); !strings.Contains(msg,
+		"Nearspan refused") {
+		t.Errorf("redirect: %q", msg)
+	}
+}
+
+func TestHungCoreTimesOut(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+	}))
+	defer srv.Close()
+	defer close(release)
+	client := clientFor(t, srv)
+	client.readTimeout = 100 * time.Millisecond
+	start := time.Now()
+	_, msg := call(t, New(Options{API: client}), "get_vpn_status", nil)
+	if !strings.Contains(msg, "did not answer within 100ms") {
+		t.Errorf("hung core: %q", msg)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Errorf("took %s", time.Since(start))
+	}
+}

@@ -3,6 +3,7 @@
 //	nearspan-core run     --state DIR [--listen 127.0.0.1:47321] [--connect]
 //	nearspan-core import  --state DIR --config FILE [--mesh-key-file FILE]
 //	nearspan-core service install|uninstall|start|stop   (Windows, administrator)
+//	nearspan-core mcp     [--allow-changes] [--state DIR]  (MCP server for AI agents on stdio)
 //	nearspan-core version
 //
 // run serves the local API on loopback until Ctrl+C and writes a random
@@ -40,6 +41,8 @@ func main() {
 		err = importConfig(os.Args[2:])
 	case "service":
 		err = serviceCommand(os.Args[2:])
+	case "mcp":
+		err = runMCP(os.Args[2:])
 	case "version", "--version":
 		fmt.Println(version.Version)
 		return
@@ -52,7 +55,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: nearspan-core run|import|service|version ...")
+	fmt.Fprintln(os.Stderr, "usage: nearspan-core run|import|service|mcp|version ...")
 	os.Exit(2)
 }
 

@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
 import '../core/models.dart';
 import '../core/rule_input.dart';
@@ -11,6 +13,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'motion.dart';
 import 'onboarding_screen.dart';
+import 'qr_scan.dart' show openConnectStep;
 import 'tour.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -63,6 +66,10 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: Pa.headerGap),
         if (state.error == 'core-not-running') ...[const CoreUnavailable(), const SizedBox(height: 20)],
         if (state.update.ready) ...[_UpdateBanner(state: state), const SizedBox(height: Pa.gap)],
+        if (state.clipboardOffer != null) ...[
+          _ClipboardBanner(state: state, locale: locale),
+          const SizedBox(height: Pa.gap),
+        ],
         if (state.enrollment.revoked) ...[
           PaCard(
             color: Pa.criticalSurface,
@@ -229,6 +236,10 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
           ),
+          if (state.status?.canConnect == true) ...[
+            const SizedBox(height: 10),
+            _QuickMode(state: state),
+          ],
           if (state.status != null && !state.status!.canConnect && !connected) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -536,11 +547,24 @@ class _RoutesCardState extends State<_RoutesCard> {
         children: [
           SectionTitle(
             l.routesTitle,
-            trailing: Text(
-              pinned ? l.routesPinnedHint : l.routesAuto,
-              style: TextStyle(color: Pa.muted, fontSize: 12),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Wraps on a narrow phone with a large font, beside the button.
+                Flexible(
+                  child: Text(
+                    pinned ? l.routesPinnedHint : l.routesAuto,
+                    style: TextStyle(color: Pa.muted, fontSize: 12),
+                  ),
+                ),
+                if ((st?.routes ?? const []).isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  _SpeedButton(state: state),
+                ],
+              ],
             ),
           ),
+          if (state.speeds.isNotEmpty || state.speedError != null) _speedBar(context, l, st),
           const SizedBox(height: 10),
           if ((st?.routes ?? const []).isEmpty)
             // No relay and no own server yet.
@@ -566,6 +590,56 @@ class _RoutesCardState extends State<_RoutesCard> {
     );
   }
 
+  /// What the last speed test came to: its failure, or the order to list
+  /// the routes in and "use the fastest" (it pins that route, as a tap on
+  /// it does).
+  Widget _speedBar(BuildContext context, AppLocalizations l, CoreStatus? st) {
+    final error = state.speedError;
+    if (error != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          l.speedFailed(errorText(l, state.speedErrorCode, error)),
+          style: TextStyle(color: Pa.critical, fontSize: 12.5),
+        ),
+      );
+    }
+    final fastest = state.fastestRoute;
+    final name = (st?.routes ?? const <RouteInfo>[]).where((r) => r.id == fastest).firstOrNull?.label ?? '';
+    final pinnedTo = st?.failover.mode == Mode.pinned ? st?.failover.active : state.settings.pinnedRoute;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 0,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton.icon(
+            key: const Key('speed-sort'),
+            onPressed: () => state.setSortBySpeed(!state.sortBySpeed),
+            icon: Icon(state.sortBySpeed ? Icons.format_list_numbered_rounded : Icons.sort_rounded, size: 17),
+            label: Text(state.sortBySpeed ? l.speedSortByOrder : l.speedSortBySpeed),
+          ),
+          if (fastest != null && fastest != pinnedTo)
+            TextButton.icon(
+              key: const Key('speed-use-fastest'),
+              onPressed: state.busy
+                  ? null
+                  : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await state.useFastest();
+                      if (state.homeError == null) {
+                        messenger.showSnackBar(SnackBar(content: Text(l.speedPinned(name))));
+                      }
+                    },
+              icon: const Icon(Icons.bolt_rounded, size: 17),
+              label: Text(l.speedUseFastest(name), overflow: TextOverflow.ellipsis),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Working routes first, in the user's priority (drag the number to move
   /// one); routes that do not answer sink below, keeping their place in the
   /// priority for when they come back.
@@ -581,6 +655,17 @@ class _RoutesCardState extends State<_RoutesCard> {
     bool down(RouteInfo r) => st?.connected == true && statuses[r.id]?.health == Health.down;
     final up = [for (final r in routes) if (!down(r)) r];
     final sunk = [for (final r in routes) if (down(r)) r];
+    // By the last speed test, fastest first, those without an answer last;
+    // the priority is not touched, and the numbers are not dragged then.
+    final bySpeed = state.sortBySpeed && state.speeds.isNotEmpty;
+    if (bySpeed) {
+      int rank(RouteInfo r) {
+        final speed = state.speeds[r.id];
+        return speed != null && speed.ok ? speed.latencyMs : 1 << 30;
+      }
+
+      mergeSort(up, compare: (a, b) => rank(a).compareTo(rank(b)));
+    }
     Widget row(RouteInfo r, {bool draggable = false}) => _RouteRow(
       index: index[r.id] ?? 0,
       label: r.label,
@@ -588,6 +673,7 @@ class _RoutesCardState extends State<_RoutesCard> {
       protocol: r.protocol,
       error: r.error,
       status: statuses[r.id],
+      speed: state.speeds[r.id],
       connected: st?.connected == true,
       reconnecting: st?.failover.mode == Mode.reconnecting,
       onPin: () => state.pin(r.id),
@@ -645,7 +731,7 @@ class _RoutesCardState extends State<_RoutesCard> {
               borderRadius: BorderRadius.circular(17),
               border: Border.all(color: candidates.isEmpty ? Colors.transparent : Pa.accent, width: 1.5),
             ),
-            child: row(r, draggable: up.length > 1),
+            child: row(r, draggable: up.length > 1 && !bySpeed),
           ),
         ),
       ],
@@ -694,6 +780,7 @@ class _RouteRow extends StatelessWidget {
     this.dragId,
     this.dragHint = '',
     required this.status,
+    this.speed,
     required this.connected,
     required this.reconnecting,
     required this.onPin,
@@ -712,6 +799,9 @@ class _RouteRow extends StatelessWidget {
   final String? dragId;
   final String dragHint;
   final RouteStatus? status;
+
+  /// What the last speed test measured for this route.
+  final RouteSpeed? speed;
   final bool connected;
   final bool reconnecting;
   final VoidCallback onPin;
@@ -734,7 +824,16 @@ class _RouteRow extends StatelessWidget {
         : s.health == Health.up
         ? (l.routeReady, Pa.text2)
         : (l.routeChecking, Pa.info);
-    final detail = connected && s != null && s.health == Health.up && s.latencyMs > 0 ? l.latencyMs(s.latencyMs) : '';
+    final measured = speed;
+    final detail = measured != null
+        ? (measured.ok
+              ? l.latencyMs(measured.latencyMs)
+              : measured.needsVpn
+              ? l.speedNeedsVpn
+              : l.speedNoAnswer)
+        : connected && s != null && s.health == Health.up && s.latencyMs > 0
+        ? l.latencyMs(s.latencyMs)
+        : '';
     final active = s?.active == true && connected;
     // Phones: the status joins the second line, so the route name keeps the
     // whole width instead of being cut to "VLESS · N…".
@@ -1063,6 +1162,204 @@ class _UpdateBanner extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The quick mode of this session: the rules (the default), everything
+/// through the VPN, or everything direct but the private network. Turning
+/// the VPN off brings the rules back.
+class _QuickMode extends StatelessWidget {
+  const _QuickMode({required this.state});
+  final AppState state;
+
+  static IconData _icon(String mode) => switch (mode) {
+    'global' => Icons.vpn_lock_rounded,
+    'direct' => Icons.public_rounded,
+    _ => Icons.call_split_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final mode = state.status?.quickMode ?? 'rules';
+    String title(String m) => switch (m) {
+      'global' => l.modeGlobal,
+      'direct' => l.modeDirect,
+      _ => l.modeRules,
+    };
+    String body(String m) => switch (m) {
+      'global' => l.modeGlobalBody,
+      'direct' => l.modeDirectBody,
+      _ => l.modeRulesBody,
+    };
+    return PopupMenuButton<String>(
+      key: const Key('quick-mode'),
+      tooltip: l.modeTitle,
+      color: Pa.popover,
+      enabled: !state.busy,
+      initialValue: mode,
+      onSelected: (m) {
+        if (m != mode) state.setQuickMode(m);
+      },
+      itemBuilder: (_) => [
+        for (final m in const ['rules', 'global', 'direct'])
+          PopupMenuItem(
+            key: Key('quick-mode-$m'),
+            value: m,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(_icon(m), size: 18, color: m == mode ? Pa.accent : Pa.muted),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title(m), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(body(m), style: TextStyle(color: Pa.muted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: mode == 'rules' ? Pa.well : Pa.accentSurface,
+          border: Border.all(color: mode == 'rules' ? Pa.line : Pa.accent),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_icon(mode), size: 16, color: mode == 'rules' ? Pa.muted : Pa.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                l.modeShown(title(mode)),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Pa.text2, fontSize: 13),
+              ),
+            ),
+            Icon(Icons.expand_more_rounded, size: 16, color: Pa.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tests every route's speed (also with the VPN off); spins while it runs.
+class _SpeedButton extends StatelessWidget {
+  const _SpeedButton({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return IconButton(
+      key: const Key('speed-test'),
+      tooltip: l.speedTest,
+      onPressed: state.speedTesting ? null : state.runSpeedTest,
+      style: IconButton.styleFrom(minimumSize: const Size(30, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      padding: const EdgeInsets.all(4),
+      icon: state.speedTesting
+          ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Pa.accent))
+          : Icon(Icons.speed_rounded, size: 18, color: Pa.muted),
+    );
+  }
+}
+
+/// "Add from clipboard?": a link the app found on the clipboard when it came
+/// to the front. Nothing is added until the person taps Add; a relay's link
+/// opens the connect step instead.
+class _ClipboardBanner extends StatelessWidget {
+  const _ClipboardBanner({required this.state, required this.locale});
+  final AppState state;
+  final LocaleController locale;
+
+  Future<void> _accept(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final offer = state.clipboardOffer;
+    if (offer == null) return;
+    if (offer.kind == OfferKind.enroll) {
+      state.dismissClipboardOffer();
+      await openConnectStep(context, state, locale, offer);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await state.acceptClipboardOffer();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          added == null
+              ? errorText(l, state.errorCode, state.actionError)
+              : state.lastAddedServices > 0
+              ? l.proxyAddedForServices
+              : l.customRoutesAdded(added),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final offer = state.clipboardOffer!;
+    final body = switch (offer.kind) {
+      OfferKind.routes => l.clipboardOfferRoutes(offer.host),
+      OfferKind.subscription => l.clipboardOfferSubscription(offer.host),
+      OfferKind.enroll => l.clipboardOfferEnroll(offer.host),
+    };
+    return PaCard(
+      key: const Key('clipboard-offer'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.content_paste_rounded, color: Pa.info, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.clipboardOfferTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(body, style: TextStyle(color: Pa.text2, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              TextButton(onPressed: state.dismissClipboardOffer, child: Text(l.clipboardOfferDismiss)),
+              FilledButton(
+                key: const Key('clipboard-offer-add'),
+                onPressed: state.busy ? null : () => _accept(context),
+                child: Text(offer.kind == OfferKind.enroll ? l.clipboardOfferOpen : l.add),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -133,8 +133,9 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 | --- | --- | --- |
 | Windows 10 and 11 (x64) | available | `Nearspan-Setup-<version>.exe` |
 | Android 7.0 and later | available | `Nearspan-<version>.apk` |
+| macOS 12 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
+| iOS 15 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
 | Linux | planned | |
-| iOS | planned | |
 
 <p align="center">
   <img src="docs/images/android.png" alt="The Nearspan home screen on Android" width="320">
@@ -164,6 +165,8 @@ You need Go (the version in `core/go.mod`) and Flutter (stable, the version in `
 .\packaging\android\build.ps1   # the core as an AAR with gomobile, and build\Nearspan-<version>.apk
 ```
 
+iOS and macOS build on a Mac: [docs/apple.md](docs/apple.md#building).
+
 <details>
 <summary>The Windows installer, versions and third-party licences</summary>
 
@@ -185,6 +188,7 @@ cd core; go run ./cmd/nearspan-licenses -out ..\app\assets\licenses\core.json
 | --- | --- |
 | [docs/features.md](docs/features.md) | Every feature in detail |
 | [docs/architecture.md](docs/architecture.md) | The design: the private network, failover, exceptions, the activity log |
+| [docs/mcp.md](docs/mcp.md) | Letting an AI agent (Claude Desktop, Claude Code) look at and tune the VPN |
 | [docs/contracts/client-config-v1.md](docs/contracts/client-config-v1.md) | What the app expects from a relay, enrolment and `nearspan://` links |
 | [docs/contracts/rule-set-v1.md](docs/contracts/rule-set-v1.md) | The rule set file format and its import and export |
 | [app/README.md](app/README.md) | Building and testing the app |

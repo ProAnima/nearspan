@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ProAnima/nearspan/core/links"
 )
@@ -502,7 +504,14 @@ type LocalSettings struct {
 	FolderSource string `json:"folder_source,omitempty"`
 	// Folders are this device's own device folders.
 	Folders []Folder `json:"folders,omitempty"`
+	// TrustedWiFi are the names (SSIDs) of Wi-Fi networks where the VPN is
+	// not needed: on one of them the VPN turns off, on any other network it
+	// turns on (service/trusted.go). At most MaxTrustedWiFi.
+	TrustedWiFi []string `json:"trusted_wifi,omitempty"`
 }
+
+// MaxTrustedWiFi bounds LocalSettings.TrustedWiFi.
+const MaxTrustedWiFi = 32
 
 // Clone returns settings that share no map or slice with l: a caller may
 // change its copy (or decode JSON over it, which writes into the maps it
@@ -527,6 +536,7 @@ func (l LocalSettings) Clone() LocalSettings {
 	l.Subscriptions = slices.Clone(l.Subscriptions)
 	l.RouteOrder = slices.Clone(l.RouteOrder)
 	l.Folders = slices.Clone(l.Folders)
+	l.TrustedWiFi = slices.Clone(l.TrustedWiFi)
 	for i := range l.Folders {
 		l.Folders[i].Devices = slices.Clone(l.Folders[i].Devices)
 	}
@@ -698,6 +708,18 @@ type Subscription struct {
 	URL       string `json:"url"`
 	UpdatedAt int64  `json:"updated_at,omitempty"`
 	Error     string `json:"error,omitempty"`
+	SubscriptionUsage
+}
+
+// SubscriptionUsage is what a provider says of a subscription in its
+// "subscription-userinfo" header: the traffic used (bytes up and down), the
+// plan's total and when it ends (Unix time). Zero is "not said"; a fetch
+// that says nothing of it clears it.
+type SubscriptionUsage struct {
+	Upload   int64 `json:"upload,omitempty"`
+	Download int64 `json:"download,omitempty"`
+	Total    int64 `json:"total,omitempty"`
+	Expire   int64 `json:"expire,omitempty"`
 }
 
 var extraIDPattern = regexp.MustCompile(`^[us]-[0-9a-f]{10}$`)
@@ -760,6 +782,27 @@ func DefaultLocalSettings() LocalSettings {
 	return LocalSettings{RuleSets: map[string]bool{}, KillSwitch: true, AutoConnect: true, MeshAlways: true}
 }
 
+// ValidSSID reports whether name can be a Wi-Fi network's name as the
+// system reports it: 1 to 32 bytes of UTF-8 without control characters, or
+// "hex:" and the 1 to 32 bytes of a name that is not text (wifi.SSIDFromBytes).
+func ValidSSID(name string) bool {
+	if digits, ok := strings.CutPrefix(name, "hex:"); ok {
+		if len(digits) < 2 || len(digits) > 64 || len(digits)%2 != 0 {
+			return false
+		}
+		return !strings.ContainsFunc(digits, func(r rune) bool { return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') })
+	}
+	if name == "" || len(name) > 32 || !utf8.ValidString(name) {
+		return false
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
 // Validate checks local settings against the server config they apply to.
 func (l *LocalSettings) Validate(server *ServerConfig) error {
 	var errs []error
@@ -805,6 +848,14 @@ func (l *LocalSettings) Validate(server *ServerConfig) error {
 	}
 	errs = append(errs, validateOwnRuleSets(l.OwnRuleSets)...)
 	errs = append(errs, l.validateGroups()...)
+	if len(l.TrustedWiFi) > MaxTrustedWiFi {
+		errs = append(errs, fmt.Errorf("trusted_wifi: at most %d", MaxTrustedWiFi))
+	}
+	for i, name := range l.TrustedWiFi {
+		if !ValidSSID(name) {
+			errs = append(errs, fmt.Errorf("trusted_wifi[%d]: not a Wi-Fi network name", i))
+		}
+	}
 	seen := map[string]bool{}
 	for _, r := range server.Routes {
 		seen[r.ID] = true
