@@ -18,10 +18,17 @@ object CoreApi {
         val connected: Boolean,
         val wanted: Boolean,
         val canConnect: Boolean,
-        /** The trusted Wi-Fi the VPN is off on ("" when it is not). */
+        /** The trusted Wi-Fi the VPN is paused on ("" when it is not). */
         val trustedNetwork: String,
+        /** The quick mode: rules, global or direct. */
+        val mode: String,
     ) {
-        val on get() = connected || wanted
+        /** Paused on a trusted Wi-Fi: wanted, but not on; a tap connects. */
+        val paused get() = trustedNetwork.isNotEmpty() && !connected
+        val on get() = connected || (wanted && !paused)
+
+        /** Connected "all direct": the VPN protects nothing. */
+        val allDirect get() = connected && mode == "direct"
     }
 
     fun status(context: Context): State? = call(context, "GET", "/v1/status")?.let(::stateOf)
@@ -30,9 +37,14 @@ object CoreApi {
 
     fun disconnect(context: Context): State? = call(context, "POST", "/v1/disconnect")?.let(::stateOf)
 
-    /** The Wi-Fi network the phone is on ("" for none), for the trusted networks. */
-    fun setWifi(context: Context, ssid: String) {
-        call(context, "PUT", "/v1/wifi", JSONObject().put("ssid", ssid).toString())
+    /**
+     * The Wi-Fi network the phone is on ("" for none), how it was joined
+     * ("secured", "open", "" unknown) and whether the system's always-on VPN
+     * blocks connections without it, for the trusted networks.
+     */
+    fun setWifi(context: Context, ssid: String, security: String, lockdown: Boolean) {
+        val body = JSONObject().put("ssid", ssid).put("security", security).put("lockdown", lockdown)
+        call(context, "PUT", "/v1/wifi", body.toString())
     }
 
     private fun stateOf(j: JSONObject) = State(
@@ -40,6 +52,7 @@ object CoreApi {
         wanted = j.optBoolean("wanted"),
         canConnect = j.optBoolean("can_connect"),
         trustedNetwork = j.optString("trusted_network"),
+        mode = j.optString("mode"),
     )
 
     private fun call(context: Context, method: String, path: String, body: String = "{}"): JSONObject? = runCatching {

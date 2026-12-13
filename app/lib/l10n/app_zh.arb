@@ -506,9 +506,9 @@
   "modeGlobalBody": "例外和规则集暂停，直到关闭 VPN。本地网络和私有网络照常工作。",
   "modeDirect": "全部直连",
   "modeDirectBody": "除私有网络外，所有流量直连：您的设备仍可互相访问。",
-  "stateTrustedSub": "受信任的网络：{network} · 在其他网络中 VPN 会自动开启",
+  "stateTrustedSub": "受信任的网络：{network} · VPN 已暂停，在其他网络中会自动恢复",
   "trustedTitle": "受信任的 Wi-Fi 网络",
-  "trustedBody": "在这些网络中 VPN 会自动关闭，kill switch 也随之关闭；在其他任何网络中会重新开启。手动按下按钮的选择会保持到下一次网络切换。",
+  "trustedBody": "在这些网络中 VPN 会自动暂停，kill switch 也随之关闭：流量不受保护，就像没有 Nearspan 一样。只添加由你自己管理的网络。只有设有密码的网络才算受信任，同名的开放网络永远不算；但任何知道密码的人都能搭建一个副本。在其他网络中 VPN 会自动恢复。手动按下按钮的选择会保持到下一次网络切换。",
   "trustedHint": "网络名称，例如 Home",
   "trustedHere": "{network} · 当前所在",
   "trustedAddCurrent": "添加当前网络：{network}",
@@ -518,5 +518,9 @@
   "trustedLocationForeground": "仅在应用打开时允许使用位置信息：应用关闭时，网络切换可能不会被察觉。",
   "trustedReadFailed": "无法读取 Wi-Fi 网络名称：{error}",
   "trustedAddByName": "按名称添加网络",
-  "trustedTooLong": "Wi-Fi 名称最长 32 字节"
+  "trustedTooLong": "Wi-Fi 名称最长 32 字节",
+  "stateDirect": "全部直连",
+  "stateDirectSub": "VPN 不提供保护：除私有网络外，所有流量都直连",
+  "trustedOpen": "“{network}” 没有密码：它不算受信任的网络，VPN 保持开启。",
+  "trustedLockdown": "Android 已开启“屏蔽未使用 VPN 的连接”：没有 VPN 手机将无法上网，因此在受信任的网络中 VPN 不会暂停。若要使用受信任的网络，请在系统的 VPN 设置中关闭该选项。"
 }

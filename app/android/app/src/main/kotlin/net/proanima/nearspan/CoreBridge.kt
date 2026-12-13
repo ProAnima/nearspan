@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import net.proanima.nearspan.core.mobile.Mobile
 import net.proanima.nearspan.core.mobile.NetworkListener
 import net.proanima.nearspan.core.mobile.Platform
@@ -41,6 +42,10 @@ object CoreBridge : Platform {
         private set
 
     private val main = Handler(Looper.getMainLooper())
+
+    /** When the tile, widget and notification were last told (hold). */
+    @Volatile
+    private var lastQuick = 0L
 
     /**
      * Stops the foreground service once the core has had nothing on for a
@@ -123,10 +128,20 @@ object CoreBridge : Platform {
     }
 
     override fun hold(hold: Boolean) {
-        synchronized(lock) { held = hold }
-        // Said on every change and every few seconds: the tile and the
-        // widget follow the core's state.
-        QuickControls.changed(app)
+        val changed = synchronized(lock) {
+            val was = held
+            held = hold
+            was != hold
+        }
+        // Said on every change and every few seconds: the tile, the widget
+        // and the notification follow the core's state on a change, and at
+        // most every QUICK_HEARTBEAT_MS otherwise (a pause on a trusted
+        // network or a quick mode does not change the hold).
+        val now = SystemClock.elapsedRealtime()
+        if (changed || now - lastQuick >= QUICK_HEARTBEAT_MS) {
+            lastQuick = now
+            QuickControls.changed(app)
+        }
         main.removeCallbacks(stopIdle)
         // A short grace: a restart closes the interface and opens it again.
         if (!hold) main.postDelayed(stopIdle, IDLE_GRACE_MS)
@@ -198,4 +213,5 @@ object CoreBridge : Platform {
     }
 
     private const val IDLE_GRACE_MS = 3000L
+    private const val QUICK_HEARTBEAT_MS = 15_000L
 }

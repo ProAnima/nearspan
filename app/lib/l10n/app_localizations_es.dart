@@ -1825,7 +1825,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return 'Red de confianza: $network · la VPN se activa sola en otra red';
+    return 'Red de confianza: $network · la VPN está en pausa y vuelve sola en otra red';
   }
 
   @override
@@ -1833,7 +1833,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      'En estas redes la VPN se apaga sola, y con ella el kill switch; en cualquier otra red se vuelve a activar. Pulsar el botón vale hasta el siguiente cambio de red.';
+      'En estas redes la VPN se pausa sola, y con ella el kill switch: el tráfico va sin protección, como sin Nearspan. Añade solo redes que controles tú. Solo se confía en una red con contraseña, nunca en una abierta con el mismo nombre, pero cualquiera que conozca la contraseña puede crear una copia. En otras redes la VPN vuelve sola. Pulsar el botón vale hasta el siguiente cambio de red.';
 
   @override
   String get trustedHint => 'Nombre de la red, por ejemplo Home';
@@ -1873,4 +1873,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trustedTooLong => 'Un nombre de Wi-Fi tiene como máximo 32 bytes';
+
+  @override
+  String get stateDirect => 'Todo directo';
+
+  @override
+  String get stateDirectSub =>
+      'La VPN no protege: todo el tráfico va directo, salvo la red privada';
+
+  @override
+  String trustedOpen(String network) {
+    return '«$network» no tiene contraseña: no se considera de confianza y la VPN sigue activa.';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'En Android está activado «Bloquear conexiones sin VPN»: sin la VPN el teléfono se quedaría sin internet, así que la VPN no se pausa en las redes de confianza. Para usarlas, desactiva esa opción en los ajustes de VPN del sistema.';
 }

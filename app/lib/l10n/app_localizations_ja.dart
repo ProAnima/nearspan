@@ -1755,7 +1755,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return '信頼済みネットワーク：$network · 別のネットワークでは VPN が自動でオンになります';
+    return '信頼済みネットワーク：$network · VPN は一時停止中で、別のネットワークでは自動で戻ります';
   }
 
   @override
@@ -1763,7 +1763,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      'これらのネットワークでは VPN と kill switch が自動でオフになり、それ以外のネットワークでは再びオンになります。ボタンを押した操作は次にネットワークが変わるまで有効です。';
+      'これらのネットワークでは VPN と kill switch が自動で一時停止し、通信は Nearspan がないときと同じく保護されません。自分で管理しているネットワークだけを追加してください。信頼されるのはパスワードのあるネットワークだけで、同じ名前のオープンなネットワークは決して信頼されません。ただし、パスワードを知っている人なら誰でも同じネットワークを作れます。ほかのネットワークでは VPN が自動で戻ります。ボタンを押した操作は次にネットワークが変わるまで有効です。';
 
   @override
   String get trustedHint => 'ネットワーク名（例：Home）';
@@ -1803,4 +1803,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get trustedTooLong => 'Wi-Fi 名は 32 バイトまでです';
+
+  @override
+  String get stateDirect => 'すべて直接';
+
+  @override
+  String get stateDirectSub => 'VPN は保護していません。プライベートネットワーク以外の通信はすべて直接送られます';
+
+  @override
+  String trustedOpen(String network) {
+    return '「$network」にはパスワードがありません。信頼済みとは見なされず、VPN はオンのままです。';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android の「VPN なしの接続をブロック」がオンです。VPN がないとスマートフォンはインターネットに接続できないため、信頼済みネットワークでも VPN は一時停止しません。使うには、システムの VPN 設定でこのオプションをオフにしてください。';
 }

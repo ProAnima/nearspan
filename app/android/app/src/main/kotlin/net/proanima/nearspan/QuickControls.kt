@@ -57,18 +57,35 @@ object QuickControls {
     }
 
     /**
-     * The core's state may have changed: the tile asks for it when it is
-     * next shown, the widgets are drawn again. Called by the core's hold
-     * reports (every few seconds) and after a toggle.
+     * The core's state may have changed: the tile, if the person added it,
+     * asks for it when it is next shown; the widgets, if any are placed, and
+     * the notification are drawn again. Nothing is asked of the core when
+     * none of them is there. Called on a change of the core's hold (and
+     * every [CoreBridge] heartbeat) and after a toggle.
      */
     fun changed(context: Context) {
         val app = context.applicationContext
-        runCatching { TileService.requestListeningState(app, ComponentName(app, VpnTileService::class.java)) }
+        if (tileAdded(app)) {
+            runCatching { TileService.requestListeningState(app, ComponentName(app, VpnTileService::class.java)) }
+        }
+        val widgets = runCatching {
+            AppWidgetManager.getInstance(app).getAppWidgetIds(ComponentName(app, VpnWidget::class.java)).isNotEmpty()
+        }.getOrDefault(false)
+        if (!widgets && NearspanVpnService.current == null) return
         Thread {
             val state = CoreApi.status(app)
-            VpnWidget.drawAll(app, state)
-            main.post { NearspanVpnService.current?.showTrusted(state?.trustedNetwork.orEmpty()) }
+            if (widgets) VpnWidget.drawAll(app, state)
+            main.post { NearspanVpnService.current?.showState(state) }
         }.start()
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("quick", Context.MODE_PRIVATE)
+
+    /** The person added the tile to Quick Settings (VpnTileService says). */
+    fun tileAdded(context: Context): Boolean = prefs(context).getBoolean("tile_added", false)
+
+    fun setTileAdded(context: Context, added: Boolean) {
+        if (tileAdded(context) != added) prefs(context).edit().putBoolean("tile_added", added).apply()
     }
 
     fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
@@ -81,9 +98,10 @@ object QuickControls {
     fun describe(context: Context, state: CoreApi.State?): String = context.getString(
         when {
             state == null -> R.string.quick_unknown
+            state.allDirect -> R.string.quick_direct
             state.connected -> R.string.quick_on
+            state.paused -> R.string.quick_trusted
             state.wanted -> R.string.quick_connecting
-            state.trustedNetwork.isNotEmpty() -> R.string.quick_trusted
             else -> R.string.quick_off
         },
         state?.trustedNetwork ?: "",
@@ -96,8 +114,20 @@ object QuickControls {
  * so no other app can use it.
  */
 class VpnTileService : TileService() {
+    override fun onTileAdded() {
+        super.onTileAdded()
+        QuickControls.setTileAdded(this, true)
+    }
+
+    override fun onTileRemoved() {
+        super.onTileRemoved()
+        QuickControls.setTileAdded(this, false)
+    }
+
     override fun onStartListening() {
         super.onStartListening()
+        // Shown, so it is there (also one added before this was counted).
+        QuickControls.setTileAdded(this, true)
         Thread {
             val state = CoreApi.status(this)
             Handler(Looper.getMainLooper()).post { draw(state) }

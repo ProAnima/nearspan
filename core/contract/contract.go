@@ -758,8 +758,15 @@ func DefaultLocalSettings() LocalSettings {
 }
 
 // ValidSSID reports whether name can be a Wi-Fi network's name as the
-// system reports it: 1 to 32 bytes of UTF-8 without control characters.
+// system reports it: 1 to 32 bytes of UTF-8 without control characters, or
+// "hex:" and the 1 to 32 bytes of a name that is not text (wifi.SSIDFromBytes).
 func ValidSSID(name string) bool {
+	if digits, ok := strings.CutPrefix(name, "hex:"); ok {
+		if len(digits) < 2 || len(digits) > 64 || len(digits)%2 != 0 {
+			return false
+		}
+		return !strings.ContainsFunc(digits, func(r rune) bool { return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') })
+	}
 	if name == "" || len(name) > 32 || !utf8.ValidString(name) {
 		return false
 	}

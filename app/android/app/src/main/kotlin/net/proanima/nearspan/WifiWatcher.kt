@@ -14,17 +14,20 @@ import androidx.annotation.RequiresApi
 
 /**
  * Tells the core which Wi-Fi network the phone is on, for the trusted
- * networks: the name on every change, "" when it leaves Wi-Fi. Android
- * gives the name only to an app with the location permission (asked when
- * the person adds the first trusted network); without it nothing is sent,
- * so the core never takes an unknown network for "not trusted". The name
- * goes to the core on this phone and nowhere else.
+ * networks: the name and how it was joined (with a password or open) on
+ * every change, "" when it leaves Wi-Fi, and whether the system's always-on
+ * VPN blocks connections without it. Android gives the name only to an app
+ * with the location permission (asked when the person adds the first
+ * trusted network); without it nothing is sent, so the core never takes an
+ * unknown network for a trusted one. The name goes to the core on this
+ * phone and nowhere else.
  */
 class WifiWatcher(context: Context) {
     private val app = context.applicationContext
     private val cm = app.getSystemService(ConnectivityManager::class.java)
-    private val names = mutableMapOf<Network, String>()
-    private var last: String? = null
+    private val wm = app.getSystemService(WifiManager::class.java)
+    private val names = mutableMapOf<Network, Pair<String, String>>()
+    private var last: Triple<String, String, Boolean>? = null
     private var callback: Callback? = null
 
     private inner class Callback : ConnectivityManager.NetworkCallback {
@@ -34,8 +37,8 @@ class WifiWatcher(context: Context) {
         constructor(flags: Int) : super(flags)
 
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            val name = nameOf(caps) ?: return
-            synchronized(this@WifiWatcher) { names[network] = name }
+            val seen = networkOf(caps) ?: return
+            synchronized(this@WifiWatcher) { names[network] = seen }
             report()
         }
 
@@ -68,31 +71,85 @@ class WifiWatcher(context: Context) {
         start()
     }
 
+    /** The system's lockdown changed (NearspanVpnService): said again. */
+    fun lockdownChanged() = report()
+
     private fun allowed(): Boolean =
         app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** The network's name, or null when Android does not say it. */
-    private fun nameOf(caps: NetworkCapabilities): String? {
+    /** The network's name and security, or null when Android does not say the name. */
+    private fun networkOf(caps: NetworkCapabilities): Pair<String, String>? {
         if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
-        val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            (caps.transportInfo as? WifiInfo)?.ssid
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            caps.transportInfo as? WifiInfo
         } else {
             @Suppress("DEPRECATION")
-            app.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid
+            wm?.connectionInfo
         }
-        // "<unknown ssid>" without the permission; names come in quotes.
-        if (raw == null || raw == WifiManager.UNKNOWN_SSID || raw.isBlank()) return null
-        return raw.removeSurrounding("\"").take(32).ifEmpty { null }
+        val name = ssidKey(info?.ssid) ?: return null
+        return name to securityOf(info)
+    }
+
+    /**
+     * How the phone joined the network: "secured" (a password or a sign-in),
+     * "open" (none, WEP, or OWE, which anyone can join), "" when Android
+     * cannot say. Android 12 says it; before, the scan result of the access
+     * point does.
+     */
+    private fun securityOf(info: WifiInfo?): String {
+        if (info == null) return ""
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return when (info.currentSecurityType) {
+                WifiInfo.SECURITY_TYPE_OPEN, WifiInfo.SECURITY_TYPE_WEP, WifiInfo.SECURITY_TYPE_OWE -> "open"
+                WifiInfo.SECURITY_TYPE_UNKNOWN -> ""
+                else -> "secured"
+            }
+        }
+        val bssid = info.bssid ?: return ""
+        @Suppress("DEPRECATION")
+        val caps = runCatching { wm?.scanResults?.firstOrNull { it.BSSID == bssid }?.capabilities }.getOrNull() ?: return ""
+        return when {
+            caps.contains("PSK") || caps.contains("SAE") || caps.contains("EAP") -> "secured"
+            else -> "open"
+        }
     }
 
     private fun report() {
         if (!allowed()) return
+        val lockdown = NearspanVpnService.lockdownKnown(app)
         val now = synchronized(this) {
-            val name = names.values.firstOrNull() ?: ""
-            if (name == last) return
-            last = name
-            name
+            val (name, security) = names.values.firstOrNull() ?: ("" to "")
+            val next = Triple(name, security, lockdown)
+            if (next == last) return
+            last = next
+            next
         }
-        Thread { CoreApi.setWifi(app, now) }.start()
+        Thread { CoreApi.setWifi(app, now.first, now.second, now.third) }.start()
+    }
+
+    companion object {
+        /**
+         * The name the core keeps for an SSID as Android gives it: the text
+         * (Android puts it in quotes) when it is UTF-8 without control
+         * characters, otherwise "hex:" and its bytes (Android gives hex
+         * digits for a name that is not UTF-8), as the core's own
+         * wifi.SSIDFromBytes. Null when there is no name.
+         */
+        fun ssidKey(raw: String?): String? {
+            if (raw == null || raw == WifiManager.UNKNOWN_SSID || raw.isBlank()) return null
+            val bytes = if (raw.length >= 2 && raw.startsWith("\"") && raw.endsWith("\"")) {
+                raw.substring(1, raw.length - 1).toByteArray(Charsets.UTF_8)
+            } else {
+                val digits = raw.removePrefix("0x").lowercase()
+                if (digits.length % 2 != 0 || !digits.all { it in '0'..'9' || it in 'a'..'f' }) return null
+                digits.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            }
+            if (bytes.isEmpty() || bytes.size > 32) return null
+            val text = runCatching {
+                Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+            }.getOrNull()
+            if (text != null && text.none { Character.isISOControl(it) } && !text.startsWith("hex:")) return text
+            return "hex:" + bytes.joinToString("") { "%02x".format(it) }
+        }
     }
 }

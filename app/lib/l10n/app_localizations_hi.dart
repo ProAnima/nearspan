@@ -1811,7 +1811,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return 'भरोसेमंद नेटवर्क: $network · दूसरे नेटवर्क पर VPN अपने आप चालू होगा';
+    return 'भरोसेमंद नेटवर्क: $network · VPN रुका है और दूसरे नेटवर्क पर अपने आप लौट आएगा';
   }
 
   @override
@@ -1819,7 +1819,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      'इन नेटवर्क पर VPN अपने आप बंद होता है, और उसके साथ kill switch भी; किसी दूसरे नेटवर्क पर वह फिर चालू होता है। बटन दबाने का असर अगली बार नेटवर्क बदलने तक रहता है।';
+      'इन नेटवर्क पर VPN अपने आप रुक जाता है, और उसके साथ kill switch भी: ट्रैफ़िक बिना सुरक्षा के जाता है, जैसे Nearspan के बिना। केवल वही नेटवर्क जोड़ें जिन्हें आप स्वयं नियंत्रित करते हैं। केवल पासवर्ड वाला नेटवर्क भरोसेमंद माना जाता है, उसी नाम का खुला नेटवर्क कभी नहीं; पर जो भी पासवर्ड जानता है, वह उसकी नकल बना सकता है। दूसरे नेटवर्क पर VPN अपने आप लौट आता है। बटन दबाने का असर अगली बार नेटवर्क बदलने तक रहता है।';
 
   @override
   String get trustedHint => 'नेटवर्क का नाम, जैसे Home';
@@ -1859,4 +1859,20 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get trustedTooLong => 'Wi-Fi का नाम 32 बाइट से लंबा नहीं होता';
+
+  @override
+  String get stateDirect => 'सब सीधे';
+
+  @override
+  String get stateDirectSub =>
+      'VPN सुरक्षा नहीं दे रहा: निजी नेटवर्क को छोड़कर सारा ट्रैफ़िक सीधे जाता है';
+
+  @override
+  String trustedOpen(String network) {
+    return '“$network” पर पासवर्ड नहीं है: इसे भरोसेमंद नहीं माना जाता, और VPN चालू रहता है।';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android में “VPN के बिना कनेक्शन ब्लॉक करें” चालू है: VPN के बिना फ़ोन पर इंटरनेट नहीं होगा, इसलिए भरोसेमंद नेटवर्क पर VPN नहीं रुकता। इन्हें इस्तेमाल करने के लिए सिस्टम की VPN सेटिंग में यह विकल्प बंद करें।';
 }

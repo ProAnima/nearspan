@@ -1808,7 +1808,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return 'Trusted network: $network · the VPN turns on by itself on another network';
+    return 'Trusted network: $network · the VPN is paused and comes back by itself on another network';
   }
 
   @override
@@ -1816,7 +1816,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      'On these networks the VPN turns off by itself, and the kill switch with it; on any other network it turns on again. A press of the button holds until the network changes.';
+      'On these networks the VPN pauses by itself, and the kill switch with it: traffic goes unprotected, as without Nearspan. Add only networks you control. Only a network with a password is trusted, never an open one with the same name, but anyone who knows the password can set up a copy. On other networks the VPN comes back by itself. A press of the button holds until the network changes.';
 
   @override
   String get trustedHint => 'Network name, such as Home';
@@ -1856,4 +1856,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trustedTooLong => 'A Wi-Fi name is at most 32 bytes long';
+
+  @override
+  String get stateDirect => 'All direct';
+
+  @override
+  String get stateDirectSub =>
+      'The VPN does not protect: all traffic goes direct, except the private network';
+
+  @override
+  String trustedOpen(String network) {
+    return '“$network” has no password: it is not trusted, and the VPN stays on.';
+  }
+
+  @override
+  String get trustedLockdown =>
+      'Android\'s “Block connections without VPN” is on: without the VPN the phone would have no internet, so the VPN does not pause on trusted networks. To use them, turn that setting off in the system\'s VPN settings.';
 }
