@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_state.dart';
 import '../core/enroll_input.dart';
 import '../core/enroll_links.dart';
+import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
@@ -214,15 +215,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _pasted(text);
   }
 
-  /// A server's QR code (a link or a subscription) is added at once: the
-  /// person pointed the camera at it to add it.
-  Future<void> _scannedServer(String text) async {
-    _link.text = text;
-    await _addServer();
+  /// A server's QR code (a link or a subscription) fills the field; the
+  /// person sees it and presses Add. A relay's link opens the key step with
+  /// it instead: it is never fetched as a subscription.
+  void _scannedServer(String text) {
+    final enroll = enrollOffer(text);
+    setState(() {
+      if (enroll != null) {
+        _fillFromLink(enroll);
+        return;
+      }
+      _error = null;
+      _setField(_link, text);
+    });
   }
 
   Future<void> _addServer() async {
     final l = AppLocalizations.of(context);
+    // A relay's link with its key pasted here would go out in a GET as a
+    // subscription: it belongs on the key step.
+    final enroll = enrollOffer(_link.text);
+    if (enroll != null) {
+      setState(() => _fillFromLink(enroll));
+      return;
+    }
     final added = await widget.state.addRoutes(_link.text);
     if (!mounted) return;
     setState(() {

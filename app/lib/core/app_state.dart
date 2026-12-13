@@ -772,7 +772,9 @@ class AppState extends ChangeNotifier {
     if (text == null || status == null || !settingsLoaded || error == 'core-not-running') return;
     final t = text.trim();
     if (t.isEmpty || t.length > maxOfferLength || await offers.seen(t)) return;
-    if (enrollOffer(t) == null && !looksLikeLinks(t)) return;
+    // Stricter than a scanned code: web pages and local addresses are copied
+    // all day and are never offered (clipboardLinks).
+    if (enrollOffer(t) == null && !clipboardLinks(t)) return;
     LinkOffer? offer;
     try {
       offer = await readLink(t);

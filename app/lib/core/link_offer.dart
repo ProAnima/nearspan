@@ -49,18 +49,99 @@ String _scheme(String line) {
   return at <= 0 ? '' : line.substring(0, at).toLowerCase();
 }
 
+List<String> _lines(String text) => text.trim().split(RegExp(r'\s*\n\s*')).where((l) => l.isNotEmpty).toList();
+
 /// Whether [text] may be routes or a subscription: every line a link of a
-/// scheme the core reads, an https URL alone on its line. Anything else on
-/// the clipboard (a word, an address, a password) is never sent to the core
-/// to ask. A relay's link is [enrollOffer].
+/// scheme the core reads, an https URL alone on its line, and none aimed at
+/// this computer or the local network (a server is never there). Anything
+/// else (a word, an address, a password) is never sent to the core to ask.
+/// A relay's link is [enrollOffer].
 bool looksLikeLinks(String text) {
   final t = text.trim();
   if (t.isEmpty || t.length > maxOfferLength) return false;
-  final lines = t.split(RegExp(r'\s*\n\s*')).where((l) => l.isNotEmpty).toList();
+  final lines = _lines(t);
   final schemes = lines.map(_scheme).toList();
   if (schemes.any((s) => !_schemes.contains(s))) return false;
+  if (lines.any((l) => isLocalHost(_lineHost(l)))) return false;
   // A subscription is one URL; several http(s) lines are not anything.
   return lines.length == 1 || schemes.every((s) => s != 'http' && s != 'https');
+}
+
+/// Whether [text] from the clipboard is worth a question: [looksLikeLinks],
+/// and every http(s) line is clearly a proxy (a login, or an IP address and
+/// port with nothing after them) or clearly a subscription (its path says
+/// so: /sub/…, /subscribe…). People copy web addresses all day; a page is
+/// never offered as a server or a subscription. A QR code the person
+/// scanned to add something is read with [looksLikeLinks] alone.
+bool clipboardLinks(String text) {
+  if (!looksLikeLinks(text)) return false;
+  for (final line in _lines(text)) {
+    final scheme = _scheme(line);
+    if (scheme != 'http' && scheme != 'https') continue;
+    final uri = Uri.tryParse(line);
+    if (uri == null) return false;
+    final bare = (uri.path.isEmpty || uri.path == '/') && !uri.hasQuery && uri.fragment.isEmpty;
+    final proxy = uri.userInfo.isNotEmpty || (InternetAddress.tryParse(uri.host) != null && uri.hasPort && bare);
+    if (proxy) continue;
+    if (scheme == 'https' && _subscriptionPath(uri)) continue;
+    return false;
+  }
+  return true;
+}
+
+/// Path segments subscription services use (Marzban and 3x-ui /sub/…,
+/// V2Board /api/v1/client/subscribe, Remnawave /api/sub/…).
+const _subscriptionSegments = {'sub', 'subs', 'subscribe', 'subscription', 'subscriptions'};
+
+bool _subscriptionPath(Uri uri) => uri.pathSegments.any((s) => _subscriptionSegments.contains(s.toLowerCase()));
+
+/// The host a link line points at, or '' when it cannot be told without
+/// guessing (then the core decides).
+String _lineHost(String line) {
+  final scheme = _scheme(line);
+  if (scheme == 'vmess' && !line.contains('@')) {
+    // vmess://BASE64 of a JSON with the address in "add".
+    try {
+      var b64 = line.substring(8).split('#').first.trim();
+      b64 = b64.padRight((b64.length + 3) ~/ 4 * 4, '=');
+      final j = jsonDecode(utf8.decode(base64.decode(b64.replaceAll('-', '+').replaceAll('_', '/'))));
+      return j is Map && j['add'] is String ? (j['add'] as String).toLowerCase() : '';
+    } on Object {
+      return '';
+    }
+  }
+  if (!line.contains('@') && !scheme.startsWith('http') && !scheme.startsWith('socks')) return '';
+  return Uri.tryParse(line)?.host.toLowerCase() ?? '';
+}
+
+/// Whether [host] is this computer or the local network: localhost, a
+/// .local / .lan / .home.arpa / .internal name, a loopback, private,
+/// link-local or unspecified address.
+bool isLocalHost(String host) {
+  var h = host.toLowerCase();
+  if (h.startsWith('[') && h.endsWith(']')) h = h.substring(1, h.length - 1);
+  if (h.isEmpty) return false;
+  if (h == 'localhost' || h.endsWith('.localhost')) return true;
+  for (final suffix in const ['.local', '.lan', '.home.arpa', '.internal']) {
+    if (h.endsWith(suffix)) return true;
+  }
+  final ip = InternetAddress.tryParse(h);
+  if (ip == null) return false;
+  if (ip.isLoopback || ip.isLinkLocal) return true;
+  final b = ip.rawAddress;
+  if (ip.type == InternetAddressType.IPv4) {
+    return b[0] == 0 ||
+        b[0] == 10 ||
+        (b[0] == 172 && b[1] >= 16 && b[1] < 32) ||
+        (b[0] == 192 && b[1] == 168);
+    // 100.64/10 is left out: private networks (the mesh) give such addresses
+    // to servers that are reachable.
+  }
+  // fc00::/7 (unique local), :: (unspecified), ::ffff:a.b.c.d (mapped).
+  if ((b[0] & 0xfe) == 0xfc) return true;
+  if (b.every((x) => x == 0)) return true;
+  final mapped = b.sublist(0, 10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff;
+  return mapped && isLocalHost(b.sublist(12).join('.'));
 }
 
 /// A relay's connection link in [text] (the server and the key), or null:
