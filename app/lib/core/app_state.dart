@@ -632,7 +632,8 @@ class AppState extends ChangeNotifier {
     speedErrorCode = '';
     _notify();
     try {
-      speeds = {for (final r in await core.speedTest()) r.id: r};
+      final routes = status?.routes.length ?? 0;
+      speeds = {for (final r in await core.speedTest(routes: routes)) r.id: r};
     } on CoreException catch (e) {
       speedError = e.message;
       speedErrorCode = e.code;

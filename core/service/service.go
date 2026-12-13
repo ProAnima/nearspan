@@ -346,6 +346,10 @@ type Service struct {
 	wifiErr    string
 	wifiPolled time.Time
 	trustedOff string
+
+	// speedRun is the speed test under way (speedtest.go).
+	speedMu  sync.Mutex
+	speedRun *speedRun
 }
 
 // New loads saved state from opts.StateDir.

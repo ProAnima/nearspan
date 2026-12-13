@@ -32,7 +32,8 @@
 //	PUT    /v1/mode               {"mode": "rules|global|direct"}: the quick mode of this session (not stored)
 //	PUT    /v1/wifi               {"ssid": "Home"}: the Wi-Fi network the device is on ("" none; Android)
 //	POST   /v1/routes/speedtest   {"results": [{"id", "latency_ms", "error", "method": "vpn|request|tcp"}]}:
-//	                              every route of the ladder measured, also with the VPN off; nothing changes
+//	                              every route of the ladder measured, also with the VPN off; nothing changes;
+//	                              one test at a time (a second request gets its result), up to 6 s per 8 routes
 //	PUT    /v1/routes/custom/{id}        {"services": true, "direct": false}: what the route is for
 //	PUT    /v1/routes/custom/{id}/proxy  the same "proxy" fields: edit a proxy (an empty password keeps it)
 //	DELETE /v1/routes/custom/{id}
@@ -482,9 +483,9 @@ func Handler(core Core, token string) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /v1/routes/speedtest", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-		defer cancel()
-		results, err := core.SpeedTest(ctx)
+		// The test bounds itself by the number of routes (SpeedDeadline);
+		// a second request while one runs gets the same result.
+		results, err := core.SpeedTest(r.Context())
 		if errors.Is(err, service.ErrNoRoutes) {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": "no_routes"})
 			return
