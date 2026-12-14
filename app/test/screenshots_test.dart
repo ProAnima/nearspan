@@ -158,18 +158,27 @@ void _states() {
         final settings = find.byIcon(Icons.tune_rounded);
         await tester.tap(size.width >= 900 ? settings.first : settings.last);
         await settle(tester);
+        // Sharing is an icon of the row on a computer, an item of the row's
+        // menu on a phone.
         final share = find.byIcon(Icons.qr_code_2_rounded);
+        final menus = find.byKey(const Key('route-row-menu'));
         final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
         final position = tester.state<ScrollableState>(page).position;
-        while (share.evaluate().isEmpty && position.pixels < position.maxScrollExtent) {
+        while (share.evaluate().isEmpty && menus.evaluate().length < 2 && position.pixels < position.maxScrollExtent) {
           position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
           await tester.pump();
         }
-        for (final (button, name) in [(share.first, 'share_route'), (share.last, 'share_subscription')]) {
+        final viaMenu = share.evaluate().isEmpty;
+        final buttons = viaMenu ? menus : share;
+        for (final (button, name) in [(buttons.first, 'share_route'), (buttons.last, 'share_subscription')]) {
           await tester.ensureVisible(button);
           await tester.pump();
           await tester.tap(button);
           await settle(tester);
+          if (viaMenu) {
+            await tester.tap(find.byIcon(Icons.qr_code_2_rounded).last);
+            await settle(tester);
+          }
           await shot(tester, name);
           // On a short screen the dialog scrolls: the button may be below.
           await tester.ensureVisible(find.byKey(const Key('share-close')));
@@ -240,12 +249,14 @@ void _states() {
         await start(tester, () => setsState(SetCore(own: [work])));
         await openSets(tester);
         await shot(tester, 'sets_list');
-        tester.view.physicalSize = size;
-        await settle(tester);
+        // The sets come after the rules: open the editor on the tall canvas,
+        // where the card is built, then go back to the screen's own size.
         final edit = find.byTooltip(lang == 'ru' ? 'Изменить набор' : 'Edit set');
         await tester.ensureVisible(edit.first);
         await tester.pump();
         await tester.tap(edit.first);
+        await settle(tester);
+        tester.view.physicalSize = size;
         await settle(tester);
         await tester.enterText(
           find.byKey(const Key('set-entries')),

@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_info.dart' show appVersion, appPrivacyUrl;
 import '../core/app_state.dart';
+import '../core/core_client.dart' show CoreException;
 import '../core/locale_controller.dart';
 import '../core/models.dart';
 import 'dialogs.dart';
 import 'network_setup.dart';
+import 'notification_prompt.dart' show NotificationSwitch;
 import 'onboarding_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart' show fontMono, fontMonoFallback;
@@ -42,16 +46,23 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SectionTitle(l.settingsLanguage),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _langChip(l.languageSystem, null),
-                  for (final code in LocaleController.supported) _langChip(LocaleController.nativeNames[code]!, code),
-                ],
-              ),
+              // On a phone twelve chips take five rows: one row that opens
+              // the list instead.
+              if (layoutWidth(context) < 600)
+                _LanguageRow(locale: locale)
+              else ...[
+                SectionTitle(l.settingsLanguage),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _langChip(l.languageSystem, null),
+                    for (final code in LocaleController.supported)
+                      _langChip(LocaleController.nativeNames[code]!, code),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
               // Guided tours (ProAnima Brand `tours`, section General).
               _SwitchRow(
@@ -62,6 +73,21 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: locale.setTours,
                 last: true,
               ),
+              // The tour itself, at any time: under the switch that keeps it
+              // from opening by itself.
+              if (startTour != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: OutlinedButton.icon(
+                      key: const Key('settings-tour-again'),
+                      onPressed: startTour,
+                      icon: const Icon(Icons.explore_outlined, size: 18),
+                      label: Text(l.tourAgain),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -77,21 +103,19 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 4),
               _SwitchRow(
                 title: l.autoConnect,
-                body: l.autoConnectBody,
+                body: _mobile ? l.autoConnectBodyMobile : l.autoConnectBody,
                 value: state.settings.autoConnect,
                 onChanged: state.busy ? null : state.setAutoConnect,
-              ),
-              _SwitchRow(
-                title: l.meshAlways,
-                body: l.meshAlwaysBody,
-                value: state.settings.meshAlways,
-                onChanged: state.busy ? null : state.setMeshAlways,
+                report: state,
               ),
               _SwitchRow(
                 title: l.killSwitch,
-                body: l.killSwitchBody,
+                body: _mobile ? l.killSwitchBodyMobile : l.killSwitchBody,
                 value: state.settings.killSwitch,
                 onChanged: state.busy ? null : state.setKillSwitch,
+                report: state,
+                // The last row where nothing follows it.
+                last: !Platform.isWindows && !Platform.isAndroid,
               ),
               if (Platform.isWindows)
                 _SwitchRow(
@@ -99,8 +123,10 @@ class SettingsScreen extends StatelessWidget {
                   body: l.launchAtLoginBody,
                   value: state.launchAtLogin,
                   onChanged: state.setLaunchAtLogin,
+                  report: state,
                   last: true,
                 ),
+              if (Platform.isAndroid) const NotificationSwitch(),
             ],
           ),
         ),
@@ -116,6 +142,20 @@ class SettingsScreen extends StatelessWidget {
               Text(l.networkBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
               const SizedBox(height: 14),
               NetworkSetup(state: state),
+              // Belongs to the network in use; with none there is nothing
+              // to keep on.
+              if ((state.status?.network ?? state.mesh.network) != 'none') ...[
+                const SizedBox(height: 12),
+                Divider(height: 1, color: Pa.line),
+                _SwitchRow(
+                  key: const Key('settings-mesh-always'),
+                  title: l.meshAlways,
+                  body: Platform.isAndroid || Platform.isIOS ? l.meshAlwaysBodyMobile : l.meshAlwaysBody,
+                  value: state.settings.meshAlways,
+                  onChanged: state.busy ? null : state.setMeshAlways,
+                  last: true,
+                ),
+              ],
             ],
           ),
         ),
@@ -134,44 +174,23 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SectionTitle(l.diagnostics),
+              SectionTitle(l.debugLogTitle),
               const SizedBox(height: 6),
-              Text(l.diagnosticsBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
+              Text(l.debugLogBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
               const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: OutlinedButton.icon(
+                  key: const Key('settings-debug-log'),
                   onPressed: () =>
                       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _LogPage(state: state))),
                   icon: const Icon(Icons.description_outlined, size: 18),
-                  label: Text(l.showLog),
+                  label: Text(l.debugLogOpen),
                 ),
               ),
             ],
           ),
         ),
-        if (startTour != null) ...[
-          const SizedBox(height: Pa.gap),
-          PaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionTitle(l.tourAgainTitle),
-                const SizedBox(height: 6),
-                Text(l.tourAgainBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton.icon(
-                    onPressed: startTour,
-                    icon: const Icon(Icons.explore_outlined, size: 18),
-                    label: Text(l.tourAgain),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
         const SizedBox(height: Pa.gap),
         AboutCard(state: state),
       ],
@@ -189,6 +208,89 @@ class SettingsScreen extends StatelessWidget {
       side: BorderSide(color: selected ? Pa.accent : Pa.lineStrong),
       labelStyle: TextStyle(color: selected ? Pa.text : Pa.text2, fontSize: 15, fontWeight: FontWeight.w600),
       onSelected: (_) => locale.set(code),
+    );
+  }
+}
+
+/// [text] (an id, an address) kept left to right inside a sentence of any
+/// direction: Unicode's left-to-right isolate around it.
+String _ltrIsolate(String text) => '\u2066$text\u2069';
+
+/// A phone or a tablet: texts that speak of the computer and remote desktop
+/// have their own wording there.
+bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+/// "Language · Русский ›" on a phone: the list opens in a window.
+class _LanguageRow extends StatelessWidget {
+  const _LanguageRow({required this.locale});
+  final LocaleController locale;
+
+  Future<void> _pick(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final options = <(String?, String)>[
+      (null, l.languageSystem),
+      for (final code in LocaleController.supported) (code, LocaleController.nativeNames[code]!),
+    ];
+    // A picker without input: Esc, Back or a choice closes it.
+    final picked = await showPaDialog<(String?,)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        key: const Key('language-picker'),
+        backgroundColor: Pa.card,
+        title: Text(l.settingsLanguage),
+        children: [
+          for (final (code, name) in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop((code,)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: TextStyle(
+                        color: locale.code == code ? Pa.text : Pa.text2,
+                        fontSize: 16,
+                        fontWeight: locale.code == code ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                  if (locale.code == code) Icon(Icons.check_rounded, size: 20, color: Pa.accent),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) await locale.set(picked.$1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final current = locale.code == null ? l.languageSystem : LocaleController.nativeNames[locale.code]!;
+    return InkWell(
+      key: const Key('settings-language'),
+      borderRadius: BorderRadius.circular(Pa.radiusControl),
+      onTap: () => _pick(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(l.settingsLanguage, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                current,
+                textAlign: TextAlign.end,
+                style: TextStyle(color: Pa.text2, fontSize: 15),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Pa.muted, size: 22),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -223,16 +325,30 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
     final l = AppLocalizations.of(context);
     final e = widget.state.enrollment;
     final server = Uri.tryParse(e.panelBase)?.host ?? e.panelBase;
+    final name = widget.state.status?.deviceName ?? '';
     return PaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionTitle(l.settingsDevice),
+          // The product's name, never translated (ProAnima Brand `l10n-names`).
+          const SectionTitle('Nearspan Relay'),
           const SizedBox(height: 6),
           Text(
-            e.deviceId.isNotEmpty ? l.deviceIdentity(e.deviceId, server) : l.relayNotConnected,
+            e.deviceId.isNotEmpty
+                ? l.relayDeviceLine(name.isNotEmpty ? name : _ltrIsolate(e.deviceId), _ltrIsolate(server))
+                : l.relayNotConnected,
             style: TextStyle(color: Pa.text2, fontSize: 14),
           ),
+          if (e.deviceId.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            // An id is not text of the language: isolated left to right, so
+            // Arabic keeps its label and the id reads as it is.
+            SelectableText(
+              l.relayDeviceId(_ltrIsolate(e.deviceId)),
+              key: const Key('relay-device-id'),
+              style: TextStyle(color: Pa.muted, fontSize: 12),
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
@@ -244,16 +360,18 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => Scaffold(
-                      body: OnboardingScreen(state: widget.state, locale: widget.locale, startAtCode: true),
+                      body: SafeArea(
+                        child: OnboardingScreen(state: widget.state, locale: widget.locale, startAtCode: true),
+                      ),
                     ),
                   ),
                 ),
                 child: Text(e.deviceId.isNotEmpty ? l.enterNewCode : l.relayConnect),
               ),
               if (e.deviceId.isNotEmpty)
-                TextButton(
+                OutlinedButton(
                   onPressed: widget.state.busy ? null : () => confirmLeaveRelay(context, widget.state),
-                  child: Text(l.leaveRelay, style: TextStyle(color: Pa.text2)),
+                  child: Text(l.leaveRelay),
                 ),
             ],
           ),
@@ -268,43 +386,75 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
 }
 
 /// A setting with a switch, one row of the grouped card.
-class _SwitchRow extends StatelessWidget {
+class _SwitchRow extends StatefulWidget {
   const _SwitchRow({
     super.key,
     required this.title,
-    required this.body,
+    this.body,
     required this.value,
     required this.onChanged,
+    this.report,
     this.last = false,
   });
   final String title;
-  final String body;
+  final String? body;
   final bool value;
-  final ValueChanged<bool>? onChanged;
+  final FutureOr<void> Function(bool)? onChanged;
+
+  /// When set, the switch's action is an action of [report]: if it fails,
+  /// what went wrong is said under the row until the switch is used again.
+  final AppState? report;
   final bool last;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    decoration: BoxDecoration(
-      border: last ? null : Border(bottom: BorderSide(color: Pa.line)),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-              const SizedBox(height: 4),
-              Text(body, style: TextStyle(color: Pa.text2, fontSize: 14)),
-            ],
+  State<_SwitchRow> createState() => _SwitchRowState();
+}
+
+class _SwitchRowState extends State<_SwitchRow> {
+  String? _error;
+
+  Future<void> _changed(bool value) async {
+    final report = widget.report;
+    if (_error != null) setState(() => _error = null);
+    await widget.onChanged?.call(value);
+    if (report == null || !mounted) return;
+    final failed = report.actionError;
+    final l = AppLocalizations.of(context);
+    setState(() => _error = failed == null ? null : errorText(l, report.errorCode, failed));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final body = widget.body;
+    final error = _error;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: widget.last ? null : Border(bottom: BorderSide(color: Pa.line)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                if (body != null) ...[
+                  const SizedBox(height: 4),
+                  Text(body, style: TextStyle(color: Pa.text2, fontSize: 14)),
+                ],
+                if (error != null) ...[
+                  const SizedBox(height: 6),
+                  Text(error, style: TextStyle(color: Pa.critical, fontSize: 13)),
+                ],
+              ],
+            ),
           ),
-        ),
-        Switch(value: value, onChanged: onChanged),
-      ],
-    ),
-  );
+          Switch(value: widget.value, onChanged: widget.onChanged == null ? null : _changed),
+        ],
+      ),
+    );
+  }
 }
 
 /// The user's own routes and subscriptions: tried after ours, for example
@@ -331,11 +481,39 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   /// about them offers to use them for all traffic instead.
   List<String> _forServices = const [];
 
+  /// The list of formats that can be pasted is open.
+  bool _formats = false;
+
+  /// Takes a message that told of success away after a while.
+  Timer? _fade;
+
   @override
   void dispose() {
+    _fade?.cancel();
     _ctrl.dispose();
     super.dispose();
   }
+
+  /// Shows [message] under the buttons. Success fades after a few seconds
+  /// (unless it offers something to do); a failure stays until the next
+  /// action.
+  void _say(String? message, {bool failed = false, bool nothingDone = false, List<String> forServices = const []}) {
+    _fade?.cancel();
+    setState(() {
+      _message = message;
+      _failed = failed;
+      _nothingDone = nothingDone;
+      _forServices = forServices;
+    });
+    if (message != null && !failed && forServices.isEmpty) {
+      _fade = Timer(const Duration(seconds: 8), () {
+        if (mounted) setState(() => _message = null);
+      });
+    }
+  }
+
+  /// The failure of the last action, in words.
+  String _failure(AppLocalizations l) => errorText(l, widget.state.errorCode, widget.state.actionError);
 
   /// A scanned QR code: routes and a subscription are added as if pasted,
   /// a relay's link opens the connect step.
@@ -351,12 +529,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       },
     );
     if (message == null || !mounted) return;
-    setState(() {
-      _failed = false;
-      _nothingDone = true;
-      _forServices = const [];
-      _message = message;
-    });
+    _say(message, nothingDone: true);
   }
 
   Future<void> _add() async {
@@ -365,17 +538,15 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     final l = AppLocalizations.of(context);
     final added = await widget.state.addRoutes(input);
     if (!mounted) return;
-    setState(() {
-      _failed = added == null;
-      _nothingDone = false;
-      _forServices = added == null ? const [] : widget.state.lastAddedServiceIds;
-      _message = added == null
-          ? errorText(l, widget.state.errorCode, widget.state.error)
-          : widget.state.lastAddedServices > 0
-          ? l.proxyAddedForServices
-          : l.customRoutesAdded(added);
-      if (added != null) _ctrl.clear();
-    });
+    if (added == null) {
+      _say(errorText(l, widget.state.errorCode, widget.state.error), failed: true);
+      return;
+    }
+    _ctrl.clear();
+    _say(
+      widget.state.lastAddedServices > 0 ? l.proxyAddedForServices : l.customRoutesAdded(added),
+      forServices: widget.state.lastAddedServiceIds,
+    );
   }
 
   /// The proxies just added for chosen services become ordinary routes.
@@ -384,16 +555,14 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     final ids = _forServices;
     final ok = await widget.state.useForAllTraffic(ids);
     if (!mounted) return;
-    setState(() {
-      _failed = !ok;
-      _nothingDone = false;
-      _forServices = const [];
-      _message = !ok
+    _say(
+      !ok
           ? errorText(l, widget.state.errorCode, widget.state.error)
           : ids.length == 1
           ? l.proxyUsedForAll
-          : l.proxiesUsedForAll;
-    });
+          : l.proxiesUsedForAll,
+      failed: !ok,
+    );
   }
 
   Future<void> _addProxy() async {
@@ -401,16 +570,54 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     final ok = await showProxyForm(context, widget.state);
     if (!ok || !mounted) return;
     final state = widget.state;
-    setState(() {
-      _failed = false;
-      _nothingDone = state.lastProxyAdded == 0;
-      _forServices = const [];
-      _message = state.lastProxyAdded == 0
+    _say(
+      state.lastProxyAdded == 0
           ? l.proxyAlreadyAdded
           : state.lastProxyServices > 0
           ? l.proxyAddedForServices
-          : l.customRoutesAdded(state.lastProxyAdded);
-    });
+          : l.customRoutesAdded(state.lastProxyAdded),
+      nothingDone: state.lastProxyAdded == 0,
+    );
+  }
+
+  /// Removes an own route after asking: its link and password are gone
+  /// for good.
+  Future<void> _removeRoute(ExtraRoute r) async {
+    final l = AppLocalizations.of(context);
+    final ok = await _confirmRemove(
+      context,
+      key: const Key('route-remove-dialog'),
+      title: l.routeRemoveTitle(r.label),
+      body: l.routeRemoveBody,
+      action: l.routeRemove,
+    );
+    if (!ok || !mounted) return;
+    await widget.state.removeRoute(r.id);
+    if (!mounted) return;
+    if (widget.state.actionError != null) _say(_failure(l), failed: true);
+  }
+
+  /// Removes a subscription and the routes it brought, after asking.
+  Future<void> _removeSubscription(Subscription sub, String host, int count) async {
+    final l = AppLocalizations.of(context);
+    final ok = await _confirmRemove(
+      context,
+      key: const Key('subscription-remove-dialog'),
+      title: l.subscriptionRemoveTitle(_ltrIsolate(host)),
+      body: l.subscriptionRemoveBody(count),
+      action: l.subscriptionRemove,
+    );
+    if (!ok || !mounted) return;
+    await widget.state.removeSubscription(sub.url);
+    if (!mounted) return;
+    if (widget.state.actionError != null) _say(_failure(l), failed: true);
+  }
+
+  Future<void> _refreshSubscriptions() async {
+    final l = AppLocalizations.of(context);
+    await widget.state.refreshSubscriptions();
+    if (!mounted) return;
+    if (widget.state.actionError != null) _say(_failure(l), failed: true);
   }
 
   /// "For chosen services only · through the VPN", or null for a route of
@@ -430,6 +637,21 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     final state = widget.state;
     final s = state.settings;
     final manual = s.extraRoutes.where((r) => r.source.isEmpty).toList();
+    final compact = _compact(context);
+    final field = TextField(
+      key: const Key('custom-routes-input'),
+      controller: _ctrl,
+      minLines: 1,
+      maxLines: 3,
+      keyboardType: TextInputType.multiline,
+      decoration: InputDecoration(hintText: l.customRoutesHint),
+    );
+    final add = FilledButton(
+      key: const Key('custom-routes-add'),
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+      onPressed: state.busy ? null : _add,
+      child: Text(l.add),
+    );
     return PaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,27 +659,37 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
           SectionTitle(l.customRoutesTitle),
           const SizedBox(height: 6),
           Text(l.customRoutesBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _ctrl,
-                  minLines: 1,
-                  maxLines: 3,
-                  keyboardType: TextInputType.multiline,
-                  decoration: InputDecoration(hintText: l.customRoutesHint),
-                ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: state.busy ? null : _add,
-                child: Text(l.add),
-              ),
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('custom-routes-formats'),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              onPressed: () => setState(() => _formats = !_formats),
+              icon: Icon(_formats ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
+              label: Text(l.customRoutesFormatsTitle),
+            ),
           ),
+          if (_formats)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, bottom: 4),
+              child: Text(l.customRoutesFormats, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.45)),
+            ),
+          const SizedBox(height: 8),
+          // A phone or a large font: the field gets the whole width and the
+          // button goes under it.
+          if (compact) ...[
+            field,
+            const SizedBox(height: 10),
+            add,
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: field),
+                const SizedBox(width: 10),
+                add,
+              ],
+            ),
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -507,17 +739,23 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
               ),
               onEdit: r.proxy == null ? null : () => showProxyForm(context, state, route: r),
               onShare: () => showShareDialog(context, state, name: r.label, routeId: r.id),
-              onRemove: () => state.removeRoute(r.id),
+              onRemove: () => _removeRoute(r),
+              removeLabel: l.routeRemove,
+              compact: compact,
             ),
           if (s.subscriptions.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Row(
+            // The button goes under the heading when both do not fit,
+            // instead of squeezing the heading into syllables.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: [
-                Expanded(
-                  child: Text(l.subscriptionsTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
+                Text(l.subscriptionsTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
                 TextButton.icon(
-                  onPressed: state.busy ? null : state.refreshSubscriptions,
+                  key: const Key('subscriptions-refresh'),
+                  onPressed: state.busy ? null : _refreshSubscriptions,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: Text(l.refreshSubscriptions),
                 ),
@@ -541,8 +779,11 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       l,
       host,
       detail,
-      onShare: () => showShareDialog(context, widget.state, name: host, subscription: sub.url),
-      onRemove: () => widget.state.removeSubscription(sub.url),
+      onShare: () =>
+          showShareDialog(context, widget.state, name: host, subscription: sub.url, subscriptionError: sub.error),
+      onRemove: () => _removeSubscription(sub, host, count),
+      removeLabel: l.subscriptionRemove,
+      compact: _compact(context),
       failed: sub.error.isNotEmpty,
       extra: _usage(context, l, sub),
     );
@@ -599,78 +840,153 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     );
   }
 
+  /// A route or a subscription. On a computer its actions are icons beside
+  /// it; on a phone or with a large font the title keeps the whole width and
+  /// the actions are named items of one menu.
   Widget _row(
     AppLocalizations l,
     String title,
     String? detail, {
     required VoidCallback onShare,
     required VoidCallback onRemove,
+    required String removeLabel,
+    required bool compact,
     VoidCallback? onUse,
     VoidCallback? onEdit,
     String? badge,
     bool failed = false,
     Widget? extra,
-  }) =>
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Pa.line)),
+  }) {
+    final busy = widget.state.busy;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: compact ? 3 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w500),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                  if (detail != null)
-                    Text(detail, style: TextStyle(color: failed ? Pa.critical : Pa.muted, fontSize: 12)),
-                  ?extra,
-                  if (badge != null)
-                    Container(
-                      margin: const EdgeInsets.only(top: 3),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: Pa.warningSurface,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        badge,
-                        style: TextStyle(color: Pa.warning, fontSize: 11, fontWeight: FontWeight.w600),
-                      ),
+        if (detail != null) Text(detail, style: TextStyle(color: failed ? Pa.critical : Pa.muted, fontSize: 12)),
+        ?extra,
+        if (badge != null)
+          Container(
+            margin: const EdgeInsets.only(top: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: Pa.warningSurface,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              badge,
+              style: TextStyle(color: Pa.warning, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ],
+    );
+    final List<Widget> actions;
+    if (compact) {
+      final items = <(String, IconData, VoidCallback?)>[
+        if (onUse != null) (l.routeUse, Icons.settings_outlined, onUse),
+        if (onEdit != null) (l.proxyEdit, Icons.edit_outlined, busy ? null : onEdit),
+        (l.share, Icons.qr_code_2_rounded, onShare),
+        (removeLabel, Icons.delete_outline_rounded, busy ? null : onRemove),
+      ];
+      actions = [
+        PopupMenuButton<int>(
+          key: const Key('route-row-menu'),
+          tooltip: l.moreActions,
+          icon: Icon(Icons.more_vert_rounded, color: Pa.muted),
+          color: Pa.popover,
+          onSelected: (i) => items[i].$3?.call(),
+          itemBuilder: (context) => [
+            for (final (i, (label, icon, action)) in items.indexed)
+              PopupMenuItem<int>(
+                value: i,
+                enabled: action != null,
+                child: Row(
+                  children: [
+                    Icon(icon, size: 20, color: i == items.length - 1 ? Pa.critical : Pa.text2),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(label, style: TextStyle(color: i == items.length - 1 ? Pa.critical : Pa.text)),
                     ),
-                ],
+                  ],
+                ),
               ),
+          ],
+        ),
+      ];
+    } else {
+      // Targets of at least 40 px; what each does is in its tooltip.
+      Widget icon(String tooltip, IconData data, VoidCallback? onPressed) => IconButton(
+        tooltip: tooltip,
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        icon: Icon(data, size: 20, color: Pa.muted),
+        onPressed: onPressed,
+      );
+      actions = [
+        if (onEdit != null) icon(l.proxyEdit, Icons.edit_outlined, busy ? null : onEdit),
+        if (onUse != null) icon(l.routeUse, Icons.settings_outlined, onUse),
+        icon(l.share, Icons.qr_code_2_rounded, onShare),
+        icon(removeLabel, Icons.delete_outline_rounded, busy ? null : onRemove),
+      ];
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: Pa.line)),
+      ),
+      child: Row(
+        crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Expanded(child: text),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
+/// A phone, or a font so large that a row of a card no longer has room for
+/// a field and a button side by side, or a title and four icons.
+bool _compact(BuildContext context) => layoutWidth(context) < 600 || textScaleOf(context) >= 1.3;
+
+/// Asks before something is removed for good: [title] and [body] say what
+/// goes, Cancel has the focus and the destructive [action] is in the
+/// critical colour. True to remove.
+Future<bool> _confirmRemove(
+  BuildContext context, {
+  required Key key,
+  required String title,
+  required String body,
+  required String action,
+}) async {
+  final l = AppLocalizations.of(context);
+  return await showPaDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: key,
+          backgroundColor: Pa.card,
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              key: const Key('remove-cancel'),
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l.cancel),
             ),
-            if (onEdit != null)
-              IconButton(
-                tooltip: l.proxyEdit,
-                icon: Icon(Icons.edit_outlined, size: 18, color: Pa.muted),
-                onPressed: widget.state.busy ? null : onEdit,
-              ),
-            if (onUse != null)
-              IconButton(
-                tooltip: l.routeUse,
-                icon: Icon(Icons.settings_outlined, size: 18, color: Pa.muted),
-                onPressed: onUse,
-              ),
-            IconButton(
-              tooltip: l.share,
-              icon: Icon(Icons.qr_code_2_rounded, size: 18, color: Pa.muted),
-              onPressed: onShare,
-            ),
-            IconButton(
-              tooltip: l.remove,
-              icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
-              onPressed: widget.state.busy ? null : onRemove,
+            FilledButton(
+              key: const Key('remove-confirm'),
+              style: FilledButton.styleFrom(backgroundColor: Pa.critical),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(action),
             ),
           ],
         ),
-      );
+      ) ??
+      false;
 }
 
 /// What one own route is for: every site (a rung of the failover ladder) or
@@ -698,10 +1014,21 @@ class _RouteUseDialog extends StatelessWidget {
         final exitError = state.exitErrors[routeId];
         final asking = state.exitsAsked.contains(routeId);
         final failed = state.actionError != null && state.errorCode == 'last_route';
+        // The address sites see can only be asked through the tunnel.
+        final vpnOn = st?.connected ?? false;
+        final narrow = layoutWidth(context) < 600;
         return AlertDialog(
           backgroundColor: Pa.card,
-          title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
-          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 40, vertical: 24),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(l.routeUse, style: TextStyle(color: Pa.text2, fontSize: 14, fontWeight: FontWeight.w400)),
+            ],
+          ),
+          contentPadding: EdgeInsets.fromLTRB(narrow ? 16 : 24, 8, narrow ? 16 : 24, 0),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -731,10 +1058,17 @@ class _RouteUseDialog extends StatelessWidget {
                           ? null
                           : (v) => state.setRouteUse(routeId, services: true, direct: !v),
                     ),
+                  if (sets.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14, bottom: 2),
+                      child: Text(
+                        l.routeSetsTitle,
+                        style: TextStyle(color: Pa.text2, fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   for (final s in sets)
                     _SwitchRow(
                       title: s.label,
-                      body: l.routeSetBody,
                       value: s.enabled && s.route == routeId,
                       onChanged: state.busy ? null : (v) => state.setRuleSetRoute(s.id, v ? routeId : ''),
                       last: s == sets.last,
@@ -754,18 +1088,20 @@ class _RouteUseDialog extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: asking ? null : () => state.checkExit(routeId),
+                        key: const Key('route-exit-check'),
+                        onPressed: asking || !vpnOn ? null : () => state.checkExit(routeId),
                         icon: asking
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(Icons.travel_explore_rounded, size: 18),
                         label: Text(l.exitCheck),
                       ),
+                      if (!vpnOn) Text(l.exitVpnOff, style: TextStyle(color: Pa.muted, fontSize: 14)),
                       if (exit != null)
                         Text(
                           l.exitResult(exit.ip, exit.country.isEmpty ? '—' : exit.country, exit.latencyMs),
                           style: TextStyle(color: Pa.success, fontSize: 14),
                         ),
-                      if (exitError != null)
+                      if (exitError != null && (vpnOn || exitError != 'vpn_off'))
                         Text(
                           exitError == 'vpn_off' ? l.exitVpnOff : l.exitFailed,
                           style: TextStyle(color: Pa.critical, fontSize: 14),
@@ -802,10 +1138,11 @@ class _LogPageState extends State<_LogPage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Pa.bg,
-        title: Text(l.diagnostics),
+        title: Text(l.debugLogTitle),
         actions: [
           IconButton(
-            tooltip: l.showLog,
+            key: const Key('log-refresh'),
+            tooltip: l.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => setState(() => _log = widget.state.core.debugLog()),
           ),
@@ -815,32 +1152,69 @@ class _LogPageState extends State<_LogPage> {
         future: _log,
         builder: (context, snap) {
           if (!snap.hasData && !snap.hasError) return const Center(child: CircularProgressIndicator());
-          final text = snap.data ?? '${snap.error}';
+          final text = snap.data;
+          final error = snap.error;
+          // No log to show or copy: say why in words, not as an error code.
+          final problem = text != null
+              ? null
+              : error is CoreException && error.status != null
+              ? errorText(l, error.code, error.message)
+              : _mobile
+              ? l.logUnavailableMobile
+              : l.logUnavailable;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: FilledButton.icon(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: text));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.copied)));
-                    }
-                  },
+                  key: const Key('log-copy'),
+                  onPressed: text == null || text.isEmpty
+                      ? null
+                      : () async {
+                          await Clipboard.setData(ClipboardData(text: text));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.copied)));
+                          }
+                        },
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   label: Text(l.copyLog),
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  reverse: true,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  child: SelectableText(
-                    text,
-                    style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 11.5, color: Pa.text2, height: 1.35),
-                  ),
-                ),
+                child: problem != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 460),
+                            child: Text(
+                              problem,
+                              key: const Key('log-unavailable'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Pa.text2, fontSize: 15, height: 1.45),
+                            ),
+                          ),
+                        ),
+                      )
+                    : SingleChildScrollView(
+                        reverse: true,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        // A log reads left to right in every language.
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: SelectableText(
+                            text!,
+                            style: TextStyle(
+                              fontFamily: fontMono,
+                              fontFamilyFallback: fontMonoFallback,
+                              fontSize: 11.5,
+                              color: Pa.text2,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ),
               ),
             ],
           );
@@ -852,13 +1226,62 @@ class _LogPageState extends State<_LogPage> {
 
 /// Updates through ProAnima Hub: the state, check / install, the channel
 /// and the anonymous statistics; and the route reports to the relay.
-class _UpdatesCard extends StatelessWidget {
+class _UpdatesCard extends StatefulWidget {
   const _UpdatesCard({required this.state});
   final AppState state;
 
   @override
+  State<_UpdatesCard> createState() => _UpdatesCardState();
+}
+
+class _UpdatesCardState extends State<_UpdatesCard> {
+  /// The release notes are open in full.
+  bool _allNotes = false;
+
+  /// Why the last install or check did not start, in words.
+  String? _error;
+
+  Future<void> _act(Future<void> Function() action) async {
+    final l = AppLocalizations.of(context);
+    setState(() => _error = null);
+    await action();
+    if (!mounted) return;
+    final state = widget.state;
+    final failed = state.actionError;
+    setState(() => _error = failed == null ? null : errorText(l, state.errorCode, failed));
+  }
+
+  /// "You have 0.4.0 · checked at 14:06" (a date when not today).
+  String _installed(BuildContext context, AppLocalizations l, UpdateInfo u) {
+    final version = l.updateInstalledLine(u.current.isNotEmpty ? u.current : appVersion);
+    final at = u.checkedAt?.toLocal();
+    if (at == null) return version;
+    final now = DateTime.now();
+    final today = at.year == now.year && at.month == now.month && at.day == now.day;
+    final tag = Localizations.localeOf(context).toLanguageTag();
+    final when = today
+        ? l.updateCheckedAt(formatTime(context, at))
+        : l.updateCheckedOn('${DateFormat.MMMd(tag).format(at)}, ${formatTime(context, at)}');
+    return '$version · $when';
+  }
+
+  /// The notes do not fit in [lines] lines of [width].
+  static bool _long(BuildContext context, String text, TextStyle style, double width, int lines) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: lines,
+    )..layout(maxWidth: width);
+    final over = painter.didExceedMaxLines;
+    painter.dispose();
+    return over;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final state = widget.state;
     final u = state.update;
     final String line;
     switch (u.state) {
@@ -886,35 +1309,96 @@ class _UpdatesCard extends StatelessWidget {
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    line,
-                    style: TextStyle(color: u.state == 'error' ? Pa.critical : Pa.text2, fontSize: 14),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                if (u.ready)
-                  FilledButton.icon(
-                    onPressed: state.busy ? null : () => state.installUpdate(),
-                    icon: const Icon(Icons.system_update_alt_rounded, size: 18),
-                    label: Text(l.updateInstall),
-                  )
-                else
-                  OutlinedButton(
-                    onPressed: !u.enabled || state.busy || u.state == 'checking' || u.state == 'downloading'
-                        ? null
-                        : state.checkUpdate,
-                    child: Text(l.updateCheck),
-                  ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final status = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line,
+                      key: const Key('update-line'),
+                      style: TextStyle(color: u.state == 'error' ? Pa.critical : Pa.text2, fontSize: 14),
+                    ),
+                    if (u.enabled) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        _installed(context, l, u),
+                        key: const Key('update-installed'),
+                        style: TextStyle(color: Pa.muted, fontSize: 13),
+                      ),
+                    ],
+                  ],
+                );
+                final Widget button = u.ready
+                    ? FilledButton.icon(
+                        onPressed: state.busy ? null : () => _act(state.installUpdate),
+                        icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                        label: Text(l.updateInstall),
+                      )
+                    : OutlinedButton(
+                        onPressed: !u.enabled || state.busy || u.state == 'checking' || u.state == 'downloading'
+                            ? null
+                            : () => _act(state.checkUpdate),
+                        child: Text(l.updateCheck),
+                      );
+                // A narrow card or a large font: the button under the text,
+                // never a column of letters beside it.
+                if (c.maxWidth < 480 || textScaleOf(context) >= 1.3) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [status, const SizedBox(height: 10), button],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: status),
+                    const SizedBox(width: 12),
+                    button,
+                  ],
+                );
+              },
             ),
           ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 8, end: 6),
+              child: Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
+            ),
           if (u.ready && u.notes.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(u.notes, maxLines: 6, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.35)),
+            // The notes come from the release, in English: left to right
+            // in every language.
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final style = TextStyle(color: Pa.muted, fontSize: 13, height: 1.35);
+                  final long = _long(context, u.notes, style, c.maxWidth, 6);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        u.notes,
+                        key: const Key('update-notes'),
+                        maxLines: _allNotes ? null : 6,
+                        overflow: _allNotes ? null : TextOverflow.ellipsis,
+                        style: style,
+                      ),
+                      if (long)
+                        Directionality(
+                          textDirection: Directionality.of(this.context),
+                          child: TextButton(
+                            key: const Key('update-notes-more'),
+                            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                            onPressed: () => setState(() => _allNotes = !_allNotes),
+                            child: Text(_allNotes ? l.updateNotesLess : l.updateNotesMore),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ],
           const SizedBox(height: 8),
           _SwitchRow(
@@ -922,6 +1406,7 @@ class _UpdatesCard extends StatelessWidget {
             body: l.updateBetaBody,
             value: state.settings.updateChannel == 'beta',
             onChanged: state.busy ? null : state.setUpdateChannel,
+            report: state,
             last: true,
           ),
         ],
@@ -952,17 +1437,31 @@ class _PrivacyCard extends StatelessWidget {
             body: l.shareStatsBody,
             value: state.settings.statsAsked && !state.settings.noStats,
             onChanged: state.busy ? null : state.setShareStats,
+            report: state,
           ),
           _SwitchRow(
             title: l.serverReports,
             body: l.serverReportsBody,
             value: state.settings.serverReports,
             onChanged: state.busy ? null : state.setServerReports,
+            report: state,
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 12),
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 4),
             child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
+          // What is sent and kept, in full (ProAnima Brand `about-links`).
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('privacy-policy'),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              onPressed: () => openInBrowser(appPrivacyUrl(Localizations.localeOf(context).languageCode)),
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(l.privacyPolicyLink),
+            ),
+          ),
+          const SizedBox(height: 6),
         ],
       ),
     );

@@ -78,6 +78,12 @@ void main() {
     expect(appSiteUrl('ja'), 'https://proanima.net/en/products/nearspan/');
   });
 
+  test('privacy and the legal line are the studio\'s pages, in the interface language where it has them', () {
+    expect(appPrivacyUrl('ru'), 'https://proanima.net/ru/privacy/');
+    expect(appPrivacyUrl('ja'), 'https://proanima.net/en/privacy/');
+    expect(appLegalUrl('es'), 'https://proanima.net/es/privacy/#operator');
+  });
+
   test('the copied details name the build and nothing about the person', () {
     final details = appDetails(channel: 'beta', system: 'windows 10.0.22621', language: 'ru');
     expect(details, contains('Nearspan $appVersion ($appBuild) · beta'));
@@ -120,8 +126,11 @@ void main() {
         expect(inCard(find.text('by ProAnima')), findsOneWidget);
         expect(inCard(find.text('© 2026 ProAnima Studio')), findsOneWidget);
         expect(inCard(find.textContaining('$appVersion ($appBuild)')), findsOneWidget);
-        // Site, what is new, source, own licence, third-party licences, feedback, copy.
-        expect(inCard(find.byType(OutlinedButton)), findsNWidgets(7));
+        // Site, what is new, source, privacy, legal, own licence, third-party
+        // licences, feedback, copy.
+        expect(inCard(find.byType(OutlinedButton)), findsNWidgets(9));
+        expect(inCard(find.byKey(const Key('about-privacy'))), findsOneWidget);
+        expect(inCard(find.byKey(const Key('about-legal'))), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

@@ -118,7 +118,7 @@ flowchart LR
 2. **Install.**
    - Windows: run the installer. It asks for administrator rights once, because the core runs as a Windows service for every user of the computer. Silent install: `Nearspan-Setup-<version>.exe /S`.
    - Android: open the APK and allow your browser or file manager to install it.
-3. **Add the device.** At "How do you connect?" choose "Nearspan Relay server" and enter the server address and the connection key from your relay's panel, or open the `nearspan://` link from the panel, which fills in both. Then press "Connect device". A key works once and expires in 10 minutes.
+3. **Add the device.** At "How do you connect?" choose "Nearspan Relay server" and enter the server address and the connection key from your relay's panel, or open the `nearspan://` link from the panel, which fills in both. Then press "Add to relay". A key works once and expires in 10 minutes.
 4. **Answer one question.** Nearspan asks once whether to send anonymous usage statistics. Nothing is sent until you answer, and "Do not send" weighs the same as "Send statistics".
 5. **Connect.** Press the big button on the home screen. On Android, the system asks once for permission to set up a VPN.
 

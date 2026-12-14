@@ -41,8 +41,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   // ask for it again.
   late bool _tourOwed = widget.locale.tourPending && widget.locale.tours;
   bool _tourOpen = false;
+
+  /// The tour was asked for and opens after this frame: the statistics
+  /// question waits for it.
+  bool _tourStarting = false;
   int _tourRun = 0;
   final _anchors = TourAnchors();
+
+  /// The first start's setup is on screen. Once a way in has been chosen
+  /// (its step 3) it stays until its "Back to the app", although the core
+  /// reports the device set up before the setup shows "All set".
+  bool _inSetup = false;
+  int _setupStep = 1;
+
+  /// "Back to the app" was pressed: the app shows even while the state still
+  /// reports the device as new, until it reports it set up.
+  bool _setupDone = false;
 
   @override
   void initState() {
@@ -173,31 +187,52 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
     // First start: nothing to connect through and no private network yet
     // (no relay code, no own server, no Headscale or Tailscale).
-    if (st != null && !st.enrolled && !st.canConnect && st.network == 'none') {
+    final fresh = st != null && !st.enrolled && !st.canConnect && st.network == 'none';
+    if (st != null && !fresh) _setupDone = false;
+    if (fresh && !_setupDone) {
+      _inSetup = true;
       // The introduction follows the setup, once the app itself is on screen
       // (not for someone who has seen it and sets the device up again).
       if (!widget.locale.tourDone && widget.locale.tours) _tourOwed = true;
+    } else if (st != null && _inSetup && _setupStep < 3) {
+      // Set up from elsewhere while the setup was still at its start.
+      _inSetup = false;
+    }
+    if (_inSetup) {
       return Scaffold(
         body: NetworkBackdrop(
           child: SafeArea(
-            child: OnboardingScreen(state: widget.state, locale: widget.locale),
+            child: OnboardingScreen(
+              state: widget.state,
+              locale: widget.locale,
+              onStep: (step) => _setupStep = step,
+              onFinished: () => setState(() {
+                _inSetup = false;
+                _setupDone = true;
+              }),
+            ),
           ),
         ),
       );
     }
-    // Statistics: asked once, as the last step of the first start (and once
-    // on a device set up before the question existed). Nothing is sent until
-    // the answer; the tour waits for it.
-    if (st != null && widget.state.settingsLoaded && !widget.state.settings.statsAsked) {
-      return Scaffold(
-        body: NetworkBackdrop(child: SafeArea(child: StatsConsent(state: widget.state))),
-      );
-    }
     if (st != null && _tourOwed) {
       _tourOwed = false;
+      _tourStarting = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _startTour();
       });
+    }
+    // Statistics: asked once, after the first start's tour (right after the
+    // setup when the tour is off or was seen before; once on a device set up
+    // before the question existed). Nothing is sent until the answer.
+    if (st != null &&
+        widget.state.settingsLoaded &&
+        !widget.state.settings.statsAsked &&
+        !_tourOpen &&
+        !_tourStarting) {
+      return Scaffold(
+        body: NetworkBackdrop(child: SafeArea(child: StatsConsent(state: widget.state))),
+      );
     }
 
     final destinations = [
@@ -213,6 +248,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         locale: widget.locale,
         openActivity: () => setState(() => _index = 3),
         openSettings: () => setState(() => _index = 4),
+        openDevices: () => setState(() => _index = 1),
         anchors: _anchors,
       ),
       1 => DevicesScreen(state: widget.state, locale: widget.locale),
@@ -314,6 +350,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     setState(() {
       _index = 0;
       _tourOpen = true;
+      _tourStarting = false;
       _tourRun++;
     });
   }
@@ -329,6 +366,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   /// is where the tour can be asked for again.
   List<TourStep> _tourSteps(AppLocalizations l) {
     final canConnect = widget.state.status?.canConnect != false;
+    final connected = widget.state.status?.active == true;
     final wide = isWideLayout(context);
     // The card stands beside the sidebar on a wide window and above the
     // bottom bar on a phone; the sidebar's entries stand close, so their
@@ -336,8 +374,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final navSide = wide ? TourSide.end : TourSide.above;
     final navPad = wide ? 1.0 : 6.0;
     // The button with the line under it that says the state: the card must
-    // not cover what it talks about.
+    // not cover what it talks about. On a phone the place goes to the top of
+    // the screen and the card stands under it.
     final connectSide = wide ? TourSide.end : TourSide.below;
+    final align = wide ? 0.3 : 0.0;
     Rect? connect() => _anchors.rect('connect');
     void page(int i) {
       if (_index != i) setState(() => _index = i);
@@ -345,14 +385,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
     // The page may have just been opened: scroll once it is laid out.
     void showOnHome(String id) {
-      if (_index == 0) _anchors.reveal(id);
+      if (_index == 0) _anchors.reveal(id, alignment: align);
       page(0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _anchors.reveal(id);
+        if (mounted) _anchors.reveal(id, alignment: align);
       });
     }
 
     void showConnect() => showOnHome('connect');
+    // The routes card on a phone is taller than the screen leaves beside a
+    // card: only its top (the header and the first routes) is lit, and the
+    // card stands under it.
+    Rect? routes() {
+      final r = _anchors.rect('routes');
+      if (r == null || wide) return r;
+      final room = math.max(160.0, MediaQuery.sizeOf(context).height * 0.36);
+      return r.height <= room ? r : Rect.fromLTWH(r.left, r.top, r.width, room);
+    }
+
     List<String> points(String text) => text.split('\n');
     TourStep section(int i, String title, String body, [String? list]) => TourStep(
       title: title,
@@ -378,9 +428,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         title: l.routesTitle,
         body: l.tourRoutesBody,
         points: points(l.tourRoutesPoints),
-        target: () => _anchors.rect('routes'),
+        target: routes,
         reveal: () => showOnHome('routes'),
-        side: wide ? TourSide.below : TourSide.above,
+        side: TourSide.below,
         radius: Pa.radiusCard,
       ),
       section(1, l.navDevices, l.tourDevicesBody, l.tourDevicesPoints),
@@ -392,10 +442,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       TourStep(
         title: l.tourDoneTitle,
         body: [
-          canConnect ? l.tourDoneBody : l.tourDoneBodyNoRoutes,
+          if (!canConnect) l.tourDoneBodyNoRoutes else if (connected) l.tourDoneBodyConnected else l.tourDoneBody,
           // Android asks for the VPN permission at the first connect, not
           // before: say so, and the system's question is no surprise.
-          if (canConnect && Platform.isAndroid) l.tourDoneAndroid,
+          if (canConnect && !connected && Platform.isAndroid) l.tourDoneAndroid,
         ].join(' '),
         target: canConnect ? connect : null,
         reveal: canConnect ? showConnect : null,
@@ -478,7 +528,9 @@ class _Sidebar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
       decoration: BoxDecoration(
         color: Pa.sidebar,
-        border: Border(right: BorderSide(color: Pa.line)),
+        // The line between the sidebar and the page: on the right, and on
+        // the left in Arabic, where the sidebar stands on the right.
+        border: BorderDirectional(end: BorderSide(color: Pa.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -528,7 +580,8 @@ class _Sidebar extends StatelessWidget {
 }
 
 /// One sidebar entry: hover is a faint wash, the selection a raised fill with
-/// a mint marker, and both animate.
+/// a mint marker, and both animate. Tab reaches it, Enter or Space opens the
+/// section, and the focus shows as an accent outline.
 class _NavItem extends StatefulWidget {
   const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
   final IconData icon;
@@ -542,6 +595,7 @@ class _NavItem extends StatefulWidget {
 
 class _NavItemState extends State<_NavItem> {
   bool _hover = false;
+  bool _focus = false;
 
   @override
   Widget build(BuildContext context) {
@@ -549,10 +603,18 @@ class _NavItemState extends State<_NavItem> {
     return Semantics(
       selected: selected,
       button: true,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (on) => setState(() => _hover = on),
+        onShowFocusHighlight: (on) => setState(() => _focus = on),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
+          ),
+        },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
@@ -563,6 +625,11 @@ class _NavItemState extends State<_NavItem> {
             decoration: BoxDecoration(
               color: selected ? Pa.selected : (_hover ? Pa.raised.withValues(alpha: 0.55) : Colors.transparent),
               borderRadius: BorderRadius.circular(12),
+            ),
+            // Drawn over the entry, so it does not move its content.
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _focus ? Pa.accent : Colors.transparent, width: 2),
             ),
             child: Row(
               children: [

@@ -25,38 +25,12 @@ const maxRuleSetFileBytes = 2 * 1024 * 1024;
 const maxRuleSetEntries = 5000;
 const maxRuleSetName = 80;
 
-final _asciiLabel = RegExp(r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$');
-final _asciiZone = RegExp(r'^([a-z]{2,63}|xn--[a-z0-9-]{1,59})$');
-final _uniLabel = RegExp(r'^[\p{L}\p{N}]([\p{L}\p{N}\p{M}-]*[\p{L}\p{N}\p{M}])?$', unicode: true);
-final _uniZone = RegExp(r'^\p{L}[\p{L}\p{M}]*$', unicode: true);
-final _port = RegExp(r':(\d{1,5})$');
-
-/// A domain of a set as the core reads it (contract.NormalizeSetDomain): a
-/// pasted link becomes its host, "*." and outer dots and "www." go, upper
-/// case becomes lower. A whole top-level zone ("example") counts. A name in
-/// another script is kept as it is (the core turns it into punycode); null
-/// when the text is no domain.
-String? normalizeSetDomain(String raw) {
-  var s = raw.trim();
-  final scheme = s.indexOf('://');
-  if (scheme >= 0) s = s.substring(scheme + 3);
-  final cut = s.indexOf(RegExp(r'[/?#]'));
-  if (cut >= 0) s = s.substring(0, cut);
-  final at = s.lastIndexOf('@');
-  if (at >= 0) s = s.substring(at + 1);
-  final port = _port.firstMatch(s);
-  if (port != null && !s.substring(0, port.start).contains(':')) s = s.substring(0, port.start);
-  if (s.startsWith('*.')) s = s.substring(2);
-  s = s.replaceAll(RegExp(r'^\.+|\.+$'), '').toLowerCase();
-  if (s.isEmpty || s.length > 253) return null;
-  final rest = s.startsWith('www.') ? s.substring(4) : '';
-  if (rest.contains('.')) s = rest;
-  final labels = s.split('.');
-  bool label(String l) => l.length <= 63 && (_asciiLabel.hasMatch(l) || _uniLabel.hasMatch(l));
-  if (!labels.every(label)) return null;
-  final zone = labels.last;
-  return _asciiZone.hasMatch(zone) || (_uniZone.hasMatch(zone) && !_asciiLabel.hasMatch(zone)) ? s : null;
-}
+/// A domain of a set as the core reads it (contract.NormalizeSetDomain),
+/// in ASCII: see [normalizeDomain]. A whole top-level zone counts when it
+/// is written as one (".example" or "*.example"); a bare word does not,
+/// though the core would take it: it is far more often an app's name
+/// ("Telegram") than a zone. Null when the text is no domain.
+String? normalizeSetDomain(String raw) => normalizeDomain(raw, zone: true);
 
 /// An IP address or CIDR of a set, or null; an IPv6 address may come in
 /// brackets. The core writes it as a CIDR.
@@ -66,8 +40,16 @@ String? normalizeSetIp(String raw) {
     final end = s.indexOf(']');
     if (end > 0) s = s.substring(1, end) + s.substring(end + 1);
   }
-  final d = detectRule(s);
-  return d?.kind == RuleKind.ip ? d!.value : null;
+  return plainIp(s);
+}
+
+final _bareWord = RegExp(r'^[A-Za-z]{2,63}$');
+
+/// A wrong line that is one plain word ("Telegram"): an app or a zone
+/// meant, the editor says how to write either. Null for any other line.
+String? setBareWord(String line) {
+  final s = line.trim();
+  return _bareWord.hasMatch(s) ? s : null;
 }
 
 final _packagePrefix = RegExp(r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*\.\*$');
@@ -147,8 +129,13 @@ List<int> linesOf(String text, String entry) {
   ];
 }
 
-/// The text the editor shows for a stored set: domains, addresses, apps.
-String setText(OwnRuleSet set) => [...set.domains, ...set.ips.map(_shortIp), ...set.apps].join('\n');
+/// The text the editor shows for a stored set: domains (in their own
+/// script; a whole zone as ".zone", the way the editor takes it back),
+/// addresses, apps.
+String setText(OwnRuleSet set) =>
+    [...set.domains.map(_shownDomain), ...set.ips.map(_shortIp), ...set.apps].join('\n');
+
+String _shownDomain(String d) => d.contains('.') ? unicodeDomain(d) : '.${unicodeDomain(d)}';
 
 /// "192.0.2.1/32" reads as "192.0.2.1".
 String _shortIp(String cidr) => cidr.endsWith('/32') && !cidr.contains(':')
@@ -332,9 +319,10 @@ abstract class RuleSetIo {
   /// The files to import, read; null when the user chose nothing.
   Future<List<SetFileRead>?> pickImport();
 
-  /// Writes the sets; how many files were written, or null when the user
-  /// chose no folder.
-  Future<int?> export(List<OwnRuleSet> sets);
+  /// Writes the sets: how many files were written and into which folder
+  /// ('' when the system chose the place and does not say it), or null
+  /// when the user chose no folder.
+  Future<({int count, String folder})?> export(List<OwnRuleSet> sets);
 }
 
 class PlatformRuleSetIo implements RuleSetIo {
@@ -371,17 +359,18 @@ class PlatformRuleSetIo implements RuleSetIo {
   }
 
   @override
-  Future<int?> export(List<OwnRuleSet> sets) async {
+  Future<({int count, String folder})?> export(List<OwnRuleSet> sets) async {
     if (Platform.isAndroid) {
       // The Storage Access Framework: the system picks the folder and makes
       // the files, with its own suffix for a name that is taken.
       final names = setFileNames([for (final s in sets) s.name]);
-      return AndroidBridge.exportFiles([
+      final count = await AndroidBridge.exportFiles([
         for (var i = 0; i < sets.length; i++) (name: names[i], content: ruleSetFileJson(sets[i])),
       ]);
+      return count == null ? null : (count: count, folder: '');
     }
     final dir = await getDirectoryPath();
     if (dir == null) return null;
-    return writeSetFolder(Directory(dir), sets);
+    return (count: await writeSetFolder(Directory(dir), sets), folder: dir);
   }
 }

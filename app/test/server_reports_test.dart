@@ -77,14 +77,14 @@ void main() {
         ..settingsLoaded = true
         ..mesh = MeshInfo.fromJson(meshJson());
       await pumpApp(tester, state, 'ru', desktop);
-      expect(find.text('Помочь улучшить приложение Nearspan?'), findsOneWidget);
+      expect(find.text('Помочь улучшить Nearspan?'), findsOneWidget);
       expect(find.textContaining('Проверка обновлений работает отдельно'), findsOneWidget);
       expect(find.byIcon(Icons.tune_rounded), findsNothing, reason: 'the app waits for the answer');
       await tester.tap(find.byKey(Key(key)));
       await settle(tester);
       expect(core.saved?.statsAsked, isTrue);
       expect(core.saved?.noStats, !answer);
-      expect(find.text('Помочь улучшить приложение Nearspan?'), findsNothing);
+      expect(find.text('Помочь улучшить Nearspan?'), findsNothing);
       expect(find.byIcon(Icons.tune_rounded), findsWidgets);
       expect(tester.takeException(), isNull);
     });

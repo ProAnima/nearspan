@@ -71,7 +71,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get stateOff => 'Desconectado';
 
   @override
-  String get stateOffSub => 'Toca para conectar';
+  String get stateOffSub => 'Pulsa «Conectar» para activar la VPN';
 
   @override
   String get connect => 'Conectar';
@@ -154,7 +154,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String eventSwitched(String from, String to) {
-    return '$from → $to';
+    return 'Cambio: $from → $to';
   }
 
   @override
@@ -175,13 +175,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exceptionsSubtitle =>
-      'Lo que no pasa por la VPN. Todo lo demás se protege automáticamente.';
+      'Qué va directo, por la VPN o se bloquea. Todo lo demás va por la VPN';
 
   @override
   String get smartFieldLabel => 'Añadir una excepción';
 
   @override
-  String get smartFieldHint => 'Pega un enlace, dominio, IP o nombre de app';
+  String get smartFieldHint => 'Un enlace, dominio, IP o programa (steam.exe)';
 
   @override
   String get detectedEmpty => 'El tipo se detecta solo: sitio, IP o app';
@@ -202,7 +202,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get detectedNothing => 'No parece un sitio, una IP ni una app';
+  String get detectedNothing =>
+      'No parece un sitio, una IP ni una app. Ejemplos: youtube.com, 10.0.0.0/8, steam.exe';
 
   @override
   String get actionDirect => 'Directo';
@@ -234,8 +235,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count direcciones',
-      one: '$count dirección',
+      other: '$count entradas',
+      one: '$count entrada',
     );
     return '$_temp0';
   }
@@ -257,7 +258,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setExport => 'Exportar';
 
   @override
-  String get setFromRelay => 'Del servidor';
+  String get setFromRelay => 'Del relay';
 
   @override
   String get setMine => 'Mi conjunto';
@@ -278,7 +279,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get setDeleteBody =>
-      'Sus sitios y direcciones vuelven a la ruta habitual. No se puede deshacer: para guardar una copia, exporta primero el conjunto.';
+      'Sus sitios y direcciones vuelven a la ruta habitual. No se puede deshacer. Para guardar una copia, usa antes «Exportar».';
 
   @override
   String get delete => 'Eliminar';
@@ -342,7 +343,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errSetNotFound => 'Este conjunto ya no existe';
 
   @override
-  String get errSetRelayGone => 'El servidor ya no tiene este conjunto';
+  String get errSetRelayGone => 'El relay ya no tiene este conjunto';
 
   @override
   String get errSetSchema => 'No es un archivo de conjunto de Nearspan';
@@ -377,7 +378,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Estos conjuntos ya están en este dispositivo. Los archivos los reemplazarán:';
 
   @override
-  String get setImportReplace => 'Reemplazar';
+  String get setImportReplace => 'Reemplazar conjuntos';
 
   @override
   String setImportSummary(int added, int updated, int skipped) {
@@ -389,7 +390,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String setExportDone(int count) {
-    return 'Archivos escritos: $count';
+    return 'Archivos guardados: $count';
   }
 
   @override
@@ -428,7 +429,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get activitySubtitle => 'Qué app va a dónde, por qué ruta y por qué';
 
   @override
-  String get live => 'Actualizando en vivo';
+  String get live => 'En vivo';
 
   @override
   String get filterAll => 'Todo';
@@ -526,7 +527,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get killSwitchBody =>
-      'Si todas las rutas de la VPN caen, internet queda bloqueado hasta que vuelva. Apagado: mientras tanto el tráfico va directo. La red local y RDP siempre funcionan';
+      'Si todas las rutas caen, internet queda bloqueado hasta que vuelva la VPN. La red local y RDP siguen funcionando. Apagado: mientras tanto el tráfico va directo, sin protección.';
 
   @override
   String version(String version) {
@@ -538,7 +539,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get welcomeBody =>
-      'El idioma sigue al del sistema. Puedes cambiarlo cuando quieras.';
+      'Elige un idioma. Puedes cambiarlo cuando quieras en Ajustes.';
 
   @override
   String get next => 'Siguiente';
@@ -547,14 +548,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get back => 'Atrás';
 
   @override
-  String get enrollTitle => 'Conecta este dispositivo';
+  String get enrollTitle => 'Añade este dispositivo a tu relay';
 
   @override
   String get enrollBody =>
       'Escribe la dirección del servidor de tu relay y una clave de conexión. Las obtienes en el panel del relay o en cualquiera de tus dispositivos con Nearspan: Dispositivos → Añadir dispositivo. Un enlace con ambas rellena los dos campos a la vez.';
 
   @override
-  String get enrollButton => 'Conectar dispositivo';
+  String get enrollButton => 'Añadir al relay';
 
   @override
   String get doneTitle => 'Todo listo';
@@ -592,7 +593,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get meshStopped => 'Conéctate para ver tus dispositivos';
+  String get meshStopped =>
+      'La red privada está apagada: tus dispositivos no ven este PC.';
 
   @override
   String get deviceOnline => 'en línea';
@@ -610,7 +612,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return 'Vía relé $relay · $ms ms';
+    return '$ms ms · vía servidor ($relay)';
   }
 
   @override
@@ -639,7 +641,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get rdpPeerNotReady =>
-      'Este equipo no acepta conexiones. Abre allí Nearspan → Dispositivos → Permitir conexiones. Pulsa Conectar otra vez para intentarlo igualmente.';
+      'Este PC no acepta conexiones. En él: Nearspan → Dispositivos → «Permitir conexiones a este PC».';
 
   @override
   String rdpPeerNoPassword(String user) {
@@ -663,7 +665,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Las reglas integradas de Windows permiten RDP desde cualquier dirección, no solo desde tus dispositivos.';
 
   @override
-  String get rdpCloseBuiltin => 'Permitir solo la red mesh';
+  String get rdpCloseBuiltin => 'Permitir solo mis dispositivos';
 
   @override
   String get rdpSignInHint =>
@@ -809,14 +811,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      'El icono junto al reloj muestra la VPN: punto — activa, arco — conectando, cruz — internet bloqueado, anillo — apagada';
+      'Nearspan se inicia minimizado en el icono junto al reloj al iniciar sesión en Windows.';
 
   @override
   String get customRoutesTitle => 'Tus propias rutas';
 
   @override
   String get customRoutesBody =>
-      'Si nuestras rutas no están disponibles (por ejemplo, con listas blancas), Nearspan usa las tuyas. Pega un enlace VLESS, Hysteria, Trojan, VMess, TUIC o SS, una clave de Amnezia (vpn://), una configuración WireGuard/AmneziaWG, una configuración de sing-box, Hiddify, Xray o Clash, o una URL de suscripción. Un proxy comprado (SOCKS5, HTTP, HTTPS) se añade con el botón «Añadir proxy»; un enlace socks5:// o http:// o una línea como host:puerto:usuario:contraseña también se pueden pegar aquí.';
+      'Si nuestras rutas no están disponibles (por ejemplo, con listas blancas), Nearspan cambia a las tuyas. Pega un enlace, una clave, una configuración o una URL de suscripción.';
 
   @override
   String get customRoutesHint => 'vless://… o https://…/sub';
@@ -847,7 +849,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get refreshSubscriptions => 'Actualizar';
+  String get refreshSubscriptions => 'Actualizar suscripciones';
 
   @override
   String get remove => 'Eliminar';
@@ -879,7 +881,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Con un clic: activa el Escritorio remoto y NLA, inicia el servicio, abre el firewall solo a tus dispositivos y permite que tu cuenta inicie sesión.';
 
   @override
-  String get rdpRepair => 'Corregir';
+  String get rdpRepair => 'Corregir la configuración';
 
   @override
   String get rdpTurnOff => 'Desactivar el acceso';
@@ -892,7 +894,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get rdpCheckEnabled => 'Escritorio remoto activado';
 
   @override
-  String get rdpCheckNla => 'Autenticación a nivel de red (NLA)';
+  String get rdpCheckNla => 'NLA activada';
 
   @override
   String get rdpCheckService => 'El servicio de Escritorio remoto está activo';
@@ -920,7 +922,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get meshAlwaysBody =>
-      'Tus dispositivos pueden conectarse a este PC por RDP incluso con la VPN desactivada';
+      'Tus dispositivos pueden conectarse a este PC incluso con la VPN desactivada';
 
   @override
   String get stateOffMeshSub =>
@@ -939,7 +941,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get meshNeedsLogin =>
-      'La red privada no ha iniciado sesión: este PC necesita una clave de conexión nueva.';
+      'Este dispositivo salió de la red privada: introduce una clave de conexión nueva.';
 
   @override
   String get backToApp => 'Volver a la aplicación';
@@ -988,7 +990,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get agentsAllowChangesBody =>
-      'Fijar una ruta, añadir y quitar excepciones, activar y desactivar conjuntos de reglas. Desactivado: los agentes solo miran.';
+      'Podrán fijar una ruta, añadir y quitar excepciones, y activar y desactivar conjuntos de reglas.';
 
   @override
   String get agentsDesktopHint =>
@@ -1002,12 +1004,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String stateBlockingSub(int seconds) {
-    return 'Internet bloqueado hasta que vuelva la VPN · reintento en $seconds s';
+    return 'Hasta que vuelva la VPN · reintento en $seconds s';
   }
 
   @override
-  String get stateHeldSub =>
-      'Internet bloqueado por el kill switch · pulse Desconectar para abrirlo';
+  String get stateHeldSub => 'Pulsa «Desconectar» para abrirlo';
 
   @override
   String killSwitchFailed(String error) {
@@ -1095,7 +1096,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get consentBody =>
-      'Nearspan puede enviar estadísticas anónimas al estudio: versión, sistema, inicios y duración de las sesiones. Nunca se envían archivos, nombres ni direcciones. Puede cambiarlo en la configuración.';
+      'Nearspan puede enviar estadísticas anónimas al estudio: versión, sistema, inicios y duración de las sesiones. Nunca se envían archivos, nombres ni direcciones. Puede cambiarlo en Ajustes → Privacidad.';
 
   @override
   String get consentUpdates =>
@@ -1204,10 +1205,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get meshNeedsSignIn =>
-      'La red pide iniciar sesión de nuevo o una clave nueva.';
+      'La red pide iniciar sesión de nuevo o introducir una clave nueva.';
 
   @override
-  String get devicesSearch => 'Buscar por nombre o dirección';
+  String get devicesSearch => 'Buscar dispositivos';
 
   @override
   String get foldersRelay => 'Carpetas del relay';
@@ -1396,7 +1397,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'El proxy está en este dispositivo o en la red local: la conexión con él siempre es directa.';
 
   @override
-  String get exitCheck => 'Comprobar la salida';
+  String get exitCheck => 'Comprobar qué dirección ven los sitios';
 
   @override
   String exitResult(String ip, String country, int ms) {
@@ -1404,7 +1405,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get exitVpnOff => 'Activa la VPN para comprobar la salida.';
+  String get exitVpnOff => 'Activa la VPN para comprobar la dirección.';
 
   @override
   String get exitFailed =>
@@ -1483,15 +1484,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourExceptionsBody =>
-      'Aquí decides qué pasa por fuera de la VPN. Todo lo demás queda protegido solo.';
+      'Aquí decides qué va directo o se bloquea. Todo lo demás va por la VPN.';
 
   @override
   String get tourExceptionsPoints =>
-      'pega un sitio, una IP o una aplicación: el tipo se detecta solo\ntres acciones: directo, por la VPN o bloquear\nconjuntos de reglas, tuyos y del servidor, se activan con un interruptor';
+      'pega un sitio, una IP o una app: el tipo se detecta solo\ntres acciones: directo, por la VPN o bloquear\nlos conjuntos de reglas, tuyos y del relay, se activan con un interruptor';
 
   @override
   String get tourActivityBody =>
-      'Qué aplicación se conecta a dónde, por qué camino y por qué. Las entradas se guardan 24 horas y solo en este dispositivo.';
+      'Toca una entrada para ver por qué tomó ese camino y enviarla por otro. Las entradas se guardan 24 horas y solo en este dispositivo.';
 
   @override
   String get tourSettingsPoints =>
@@ -1501,8 +1502,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tourDoneTitle => 'Todo listo para empezar';
 
   @override
-  String get tourDoneBody =>
-      'Pulsa el botón de la pantalla de inicio para activar la VPN.';
+  String get tourDoneBody => 'Pulsa este botón para activar la VPN.';
 
   @override
   String get tourDoneBodyNoRoutes =>
@@ -1510,7 +1510,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourDoneAndroid =>
-      'Android pedirá una vez permiso para crear la VPN.';
+      'La primera vez, Android pide permiso para la VPN y Nearspan pregunta por la notificación.';
 
   @override
   String get tourAgainTitle => 'Introducción';
@@ -1580,10 +1580,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get proxyPort => 'Puerto';
 
   @override
-  String get proxyLogin => 'Usuario';
+  String get proxyLogin => 'Usuario (si lo hay)';
 
   @override
-  String get proxyPassword => 'Contraseña';
+  String get proxyPassword => 'Contraseña (si la hay)';
 
   @override
   String get proxyPasswordKeep =>
@@ -1610,7 +1610,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get proxyUseServicesBody =>
-      'Por el proxy va solo lo que le asignes: reglas y los servicios de Google.';
+      'Por el proxy va solo lo que le asignes: en Excepciones y en la ventana «Para qué sirve la ruta».';
 
   @override
   String get proxyPlainHint =>
@@ -1665,7 +1665,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get routeTcpOnlySocks =>
-      'Si el servidor del proxy admite UDP, pulsa «Comprobar la salida»: Nearspan se lo preguntará de nuevo.';
+      'Si el servidor del proxy admite UDP, comprueba la dirección con el botón de abajo: Nearspan se lo preguntará de nuevo.';
 
   @override
   String get errNotProxy =>
@@ -1684,7 +1684,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get feedbackScreenshot => 'Adjuntar una captura de pantalla';
 
   @override
-  String get feedbackLog => 'Adjuntar el registro';
+  String get feedbackLog => 'Adjuntar el registro técnico';
 
   @override
   String get feedbackMeta =>
@@ -1719,7 +1719,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifyAskBody =>
-      'Mientras Nearspan protege la conexión, Android muestra su notificación: indica que la VPN está activa y abre la aplicación. Sin el permiso todo funciona igual, solo que sin notificación. Nearspan lo pregunta una sola vez.';
+      'Mientras la VPN está activa, Android muestra una notificación de Nearspan: así ves que la protección funciona. Sin ella, la VPN funciona igual.';
 
   @override
   String get notifyAskContinue => 'Continuar';
@@ -1769,22 +1769,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get scanAlreadyAdded => 'Esto ya está añadido.';
 
   @override
-  String get speedTest => 'Probar la velocidad de las rutas';
+  String get speedTest => 'Medir la latencia de las rutas';
 
   @override
-  String get speedSortBySpeed => 'Las más rápidas primero';
+  String get speedSortBySpeed => 'latencia';
 
   @override
-  String get speedSortByOrder => 'Por prioridad';
+  String get speedSortByOrder => 'prioridad';
 
   @override
   String speedUseFastest(String route) {
-    return 'Usar la más rápida: $route';
+    return 'Fijar la más rápida: $route';
   }
 
   @override
   String speedPinned(String route) {
-    return '$route queda fijada';
+    return 'Ruta $route fijada. Cambio automático desactivado';
   }
 
   @override
@@ -1819,7 +1819,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get modeTitle => 'Modo para esta sesión';
+  String get modeTitle => 'Modo hasta apagar la VPN';
 
   @override
   String modeShown(String mode) {
@@ -1849,7 +1849,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return 'Red de confianza: $network · la VPN está en pausa y vuelve sola en otra red';
+    return 'Red de confianza $network: en otra red la VPN vuelve sola. «Conectar» la activa hasta que cambie la red.';
   }
 
   @override
@@ -1857,10 +1857,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      'En estas redes la VPN se pausa sola, y con ella el kill switch: el tráfico va sin protección, como sin Nearspan. Añade solo redes que controles tú. Solo se confía en una red con contraseña, nunca en una abierta con el mismo nombre, pero cualquiera que conozca la contraseña puede crear una copia. En otras redes la VPN vuelve sola. Pulsar el botón vale hasta el siguiente cambio de red.';
+      'En estas redes la VPN y el kill switch se pausan: el tráfico va sin protección. Añade solo tus propias redes con contraseña: una red abierta con el mismo nombre nunca se considera de confianza.';
 
   @override
-  String get trustedHint => 'Nombre de la red, por ejemplo Home';
+  String get trustedHint => 'Por ejemplo, Home';
 
   @override
   String trustedHere(String network) {
@@ -2019,7 +2019,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String routesGroupHint(String name) {
-    return 'se queda en $name';
+    return 'Grupo: $name';
   }
 
   @override
@@ -2045,10 +2045,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get groupSelected => 'elegido';
 
   @override
-  String get groupSelectHint => 'mantener la VPN en este grupo';
+  String get groupSelectHint =>
+      'El tráfico solo pasa por las rutas de este grupo';
 
   @override
-  String get groupSelect => 'Quedarse en este grupo';
+  String get groupSelect => 'Usar solo este grupo';
 
   @override
   String get groupUseAll => 'Todas las rutas (auto)';
@@ -2067,5 +2068,662 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get toursSettingBody =>
-      'La introducción a cada sección se abre sola tras la primera configuración. Puedes verla cuando quieras en «Introducción», más abajo.';
+      'Consejos para cada sección tras la primera configuración.';
+
+  @override
+  String get stateMeshOnly => 'Red privada activa';
+
+  @override
+  String get stateMeshOnlySub =>
+      'VPN sin configurar · RDP entre tus dispositivos disponible';
+
+  @override
+  String get cancel => 'Cancelar';
+
+  @override
+  String get networkOffTitle => '¿Apagar la red privada?';
+
+  @override
+  String get networkOffBody =>
+      'Tus dispositivos no podrán conectarse a este PC y las sesiones RDP abiertas se cortarán.';
+
+  @override
+  String get networkOffBodyMobile =>
+      'Los dispositivos de la red dejarán de estar accesibles y las sesiones RDP abiertas se cortarán.';
+
+  @override
+  String get networkOffConfirm => 'Apagar la red';
+
+  @override
+  String networkSwitchTitle(String network) {
+    return '¿Cambiar a «$network»?';
+  }
+
+  @override
+  String networkSwitchBody(String from) {
+    return 'Este dispositivo saldrá de «$from»: sus dispositivos dejarán de estar accesibles y las sesiones RDP abiertas se cortarán.';
+  }
+
+  @override
+  String networkSwitchTo(String network) {
+    return 'Cambiar a «$network»';
+  }
+
+  @override
+  String get networkCurrentMark => 'actual';
+
+  @override
+  String networkStatusUp(String network) {
+    return 'Ahora: $network · activa';
+  }
+
+  @override
+  String networkStatusConnecting(String network) {
+    return 'Ahora: $network · conectando…';
+  }
+
+  @override
+  String networkStatusSignIn(String network) {
+    return 'Ahora: $network · hay que iniciar sesión';
+  }
+
+  @override
+  String get networkStatusNone => 'Ahora no hay red privada';
+
+  @override
+  String get rdpTurnOffTitle => '¿Desactivar el acceso a este PC?';
+
+  @override
+  String get rdpTurnOffBody =>
+      'Tus dispositivos ya no podrán conectarse a este PC por RDP y las sesiones abiertas pueden cortarse.';
+
+  @override
+  String rdpNotReadyTitle(String name) {
+    return '$name no acepta conexiones';
+  }
+
+  @override
+  String get rdpNotReadyBody =>
+      'En ese PC abre Nearspan → Dispositivos → «Permitir conexiones a este PC».';
+
+  @override
+  String get rdpConnectAnyway => 'Conectar igualmente';
+
+  @override
+  String get pathNoReply => 'Sin respuesta';
+
+  @override
+  String get devicesEmpty =>
+      'Aún no hay otros dispositivos. Instala Nearspan en otro dispositivo y añádelo con una clave de conexión.';
+
+  @override
+  String get devicesEmptyOwn =>
+      'Aún no hay otros dispositivos. Instala Nearspan o Tailscale en otro dispositivo e inicia sesión en la misma red.';
+
+  @override
+  String devicesNoMatch(String query) {
+    return 'Nada coincide con «$query»';
+  }
+
+  @override
+  String get searchClear => 'Borrar la búsqueda';
+
+  @override
+  String get rdpOnIncomplete => 'Activado, pero sin configurar del todo';
+
+  @override
+  String rdpChecksPassed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Superadas las $count comprobaciones',
+      one: 'Comprobación superada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detailsShow => 'Detalles';
+
+  @override
+  String get detailsHide => 'Ocultar detalles';
+
+  @override
+  String get meshAlwaysBodyMobile =>
+      'Los dispositivos de la red siguen accesibles con la VPN desactivada';
+
+  @override
+  String get meshStoppedMobile =>
+      'La red privada está apagada: los dispositivos de la red no están accesibles.';
+
+  @override
+  String get meshTurnOn => 'Activar la red privada';
+
+  @override
+  String get connectVpn => 'Conectar la VPN';
+
+  @override
+  String get folderExists => 'Ya hay una carpeta con este nombre';
+
+  @override
+  String get folderEmpty => 'Vacía';
+
+  @override
+  String get folderActions => 'Acciones de la carpeta';
+
+  @override
+  String get folderDeleted => 'Carpeta eliminada';
+
+  @override
+  String get undo => 'Deshacer';
+
+  @override
+  String get folderCreate => 'Crear carpeta';
+
+  @override
+  String get rdpUnsupportedTitle => 'Conexiones a este PC';
+
+  @override
+  String get copyAddress => 'Copiar la dirección';
+
+  @override
+  String get rdpAddressCopied => 'Dirección copiada: añádela en Windows App';
+
+  @override
+  String get rdpPhoneStepsShort =>
+      'La dirección se copiará. En Windows App toca «+» → «Agregar PC» y pégala. Solo una vez: luego el PC queda en la lista.';
+
+  @override
+  String get rdpPhoneInstall =>
+      'Instala Windows App y vuelve a tocar «Conectar»';
+
+  @override
+  String get stateUnknown => 'Estado desconocido';
+
+  @override
+  String get stateUnknownSub => 'Sin contacto con el servicio Nearspan';
+
+  @override
+  String get stateBlocking => 'Internet bloqueado';
+
+  @override
+  String get stateHeld => 'Internet bloqueado por el kill switch';
+
+  @override
+  String get stateTrustedPaused => 'En pausa';
+
+  @override
+  String get killSwitchNotOn =>
+      'El kill switch no se activó: si la VPN se cae, el tráfico irá directo';
+
+  @override
+  String get statTitle => 'Tráfico en las últimas 24 horas';
+
+  @override
+  String statAsOf(String time) {
+    return 'datos de las $time';
+  }
+
+  @override
+  String get quickAddHintPhone => 'Dominio, enlace o IP';
+
+  @override
+  String get groupUse => 'Usar';
+
+  @override
+  String get groupNotAnswering => 'no responde';
+
+  @override
+  String get routesOrder => 'Orden:';
+
+  @override
+  String get routesDragOff => 'arrastre desactivado';
+
+  @override
+  String speedTestedAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'probado hace $count min',
+      one: 'probado hace $count min',
+      zero: 'probado ahora mismo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String latencyTested(int ms) {
+    return 'prueba: $ms ms';
+  }
+
+  @override
+  String get speedFailedGeneric =>
+      'No se pudieron probar las rutas: el servicio no respondió';
+
+  @override
+  String updateBanner(String version) {
+    return 'Nearspan $version está listo para instalar · la VPN se cortará unos segundos';
+  }
+
+  @override
+  String get updateInstallButton => 'Instalar la actualización';
+
+  @override
+  String get groupsTitleShort => 'Grupos';
+
+  @override
+  String get routesActions => 'Acciones de rutas';
+
+  @override
+  String get routeMoveUp => 'Subir';
+
+  @override
+  String get routeMoveDown => 'Bajar';
+
+  @override
+  String get smartFieldHintAndroid =>
+      'Un enlace, dominio, IP o paquete de app (com.example.app)';
+
+  @override
+  String detectedNothingAndroid(String section) {
+    return 'No parece un sitio, una IP ni una app. Ejemplos: youtube.com, 10.0.0.0/8, com.example.app. Es más fácil elegir una app en la lista de «$section»';
+  }
+
+  @override
+  String detectedSkippedNamed(int count, String list) {
+    return 'sin reconocer: $count ($list)';
+  }
+
+  @override
+  String ruleAddedWhere(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'direct': 'directo',
+      'proxy': 'por VPN',
+      'block': 'bloqueo',
+      'other': '$action',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String ruleAddedWhereVia(String route) {
+    return 'por VPN ($route)';
+  }
+
+  @override
+  String ruleAddedOne(String value, String where) {
+    return 'Añadido $value — $where';
+  }
+
+  @override
+  String rulesAddedCount(int count, String where) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Añadidas $count reglas — $where',
+      one: 'Añadida $count regla — $where',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rulesLeftInField(String list) {
+    return 'Sin reconocer, se quedan en el campo: $list';
+  }
+
+  @override
+  String exceptionsModeOff(String mode) {
+    return 'Modo «$mode»: las excepciones y los conjuntos no se aplican';
+  }
+
+  @override
+  String exceptionsModeBack(String mode) {
+    return 'Cambiar a «$mode»';
+  }
+
+  @override
+  String get ruleRemoved => 'Regla eliminada';
+
+  @override
+  String get ruleRemovedUndo => 'Deshacer';
+
+  @override
+  String get ruleRouteGone => 'ruta eliminada';
+
+  @override
+  String get setsOrderNote =>
+      'Tus reglas pesan más que los conjuntos; tus conjuntos, más que los del relay';
+
+  @override
+  String get setsMine => 'Mis conjuntos';
+
+  @override
+  String get setsFromRelay => 'Del relay';
+
+  @override
+  String get setCopyShort => 'Copiar a los míos';
+
+  @override
+  String setExportDoneIn(int count, String folder) {
+    return 'Archivos guardados: $count. Carpeta: $folder';
+  }
+
+  @override
+  String setImportAddedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importados $count conjuntos.',
+      one: 'Importado $count conjunto.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setImportReplacedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Reemplazados $count conjuntos.',
+      one: 'Reemplazado $count conjunto.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setImportSkippedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Omitidos $count archivos.',
+      one: 'Omitido $count archivo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setCreate => 'Crear conjunto';
+
+  @override
+  String setBadLinesAt(int count, String lines) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Líneas $lines: no son dominios, direcciones IP ni apps',
+      one: 'Línea $lines: no es un dominio, una dirección IP ni una app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setBareWord(String line, String word, String zone) {
+    return 'Línea $line: «$word» no es un sitio ni una app. Un programa: $word.exe; una app de Android: com.example.app; una zona entera: .$zone';
+  }
+
+  @override
+  String setGoToLine(String line) {
+    return 'Ir a la línea $line';
+  }
+
+  @override
+  String appBypassFromSet(String name) {
+    return 'del conjunto «$name»';
+  }
+
+  @override
+  String appBypassReplaceTitle(String app) {
+    return '¿Reemplazar la regla de $app?';
+  }
+
+  @override
+  String appBypassReplaceBody(String action) {
+    return 'Ahora tiene la regla «$action». La app saldrá de la VPN y esta regla se reemplazará.';
+  }
+
+  @override
+  String get appBypassReplace => 'Reemplazar';
+
+  @override
+  String get trustedMore =>
+      'Cualquiera que conozca la contraseña puede crear una copia de la red. En otras redes la VPN vuelve sola. Pulsar el botón vale hasta el siguiente cambio de red.';
+
+  @override
+  String trustedHerePaused(String network) {
+    return '$network · VPN en pausa';
+  }
+
+  @override
+  String get trustedDuplicate => 'Esta red ya está en la lista';
+
+  @override
+  String trustedRemove(String network) {
+    return 'Eliminar $network';
+  }
+
+  @override
+  String setBadLinesList(String several, String lines) {
+    String _temp0 = intl.Intl.selectLogic(several, {
+      'yes': 'Líneas $lines: no son dominios, direcciones IP ni apps',
+      'other': 'Línea $lines: no es un dominio, una dirección IP ni una app',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyAllow => 'Permitir notificaciones';
+
+  @override
+  String get notifyNoThanks => 'No, gracias';
+
+  @override
+  String get notifyAskLater => 'Puedes activarla más tarde en Ajustes.';
+
+  @override
+  String get notifySetting => 'Notificación mientras la VPN está activa';
+
+  @override
+  String get notifySettingBody =>
+      'Muestra que la protección funciona. Sin ella, la VPN funciona igual.';
+
+  @override
+  String get tourDoneBodyConnected =>
+      'La VPN ya está activa: el mismo botón la desactiva.';
+
+  @override
+  String get livePaused => 'En pausa: VPN desactivada';
+
+  @override
+  String get liveNoService => 'En pausa: el servicio no responde';
+
+  @override
+  String ruleNowDirect(String value) {
+    return '$value ahora va directo';
+  }
+
+  @override
+  String ruleNowVpn(String value) {
+    return '$value ahora va por la VPN';
+  }
+
+  @override
+  String ruleExplain(String what, String way) {
+    return 'Excepción: $what → $way';
+  }
+
+  @override
+  String ruleExplainSet(String what, String way) {
+    return 'Conjunto de reglas $what → $way';
+  }
+
+  @override
+  String get ruleExplainMesh =>
+      'Dirección de la red privada → entre dispositivos';
+
+  @override
+  String get ruleExplainLocal => 'Dirección local → directo';
+
+  @override
+  String get ruleWayDirect => 'directo';
+
+  @override
+  String get ruleWayVpn => 'por la VPN';
+
+  @override
+  String ruleWayRoute(String route) {
+    return 'por $route';
+  }
+
+  @override
+  String get ruleWayBlock => 'bloqueado';
+
+  @override
+  String get whyRuleRaw => 'Regla aplicada:';
+
+  @override
+  String get activityClosed => 'cerrada';
+
+  @override
+  String routeRemoveTitle(String name) {
+    return '¿Eliminar la ruta «$name»?';
+  }
+
+  @override
+  String get routeRemoveBody =>
+      'El enlace y la contraseña no se pueden recuperar: tendrías que volver a añadir la ruta.';
+
+  @override
+  String get routeRemove => 'Eliminar ruta';
+
+  @override
+  String subscriptionRemoveTitle(String host) {
+    return '¿Eliminar la suscripción $host?';
+  }
+
+  @override
+  String subscriptionRemoveBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'También se eliminarán sus $count rutas.',
+      one: 'También se eliminará su ruta.',
+      zero: 'Ahora no tiene rutas.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionRemove => 'Eliminar suscripción';
+
+  @override
+  String get moreActions => 'Más acciones';
+
+  @override
+  String get autoConnectBodyMobile =>
+      'Nearspan se conecta solo tras reiniciar el teléfono y tras los fallos';
+
+  @override
+  String get killSwitchBodyMobile =>
+      'Si todas las rutas caen, internet queda bloqueado hasta que vuelva la VPN. Apagado: mientras tanto el tráfico va directo, sin protección.';
+
+  @override
+  String get aboutPrivacy => 'Privacidad';
+
+  @override
+  String get aboutLegal => 'Información legal';
+
+  @override
+  String get privacyPolicyLink => 'Política de privacidad';
+
+  @override
+  String updateInstalledLine(String version) {
+    return 'Tienes la $version';
+  }
+
+  @override
+  String updateCheckedAt(String time) {
+    return 'comprobado a las $time';
+  }
+
+  @override
+  String updateCheckedOn(String date) {
+    return 'comprobado el $date';
+  }
+
+  @override
+  String get updateNotesMore => 'Leer más';
+
+  @override
+  String get updateNotesLess => 'Mostrar menos';
+
+  @override
+  String get agentsAccess => 'Acceso de los agentes';
+
+  @override
+  String get agentsReadOnly => 'Los agentes solo miran';
+
+  @override
+  String get agentsMayChange => 'Los agentes pueden cambiar ajustes';
+
+  @override
+  String get agentsChoiceNote =>
+      'No cambia a los agentes ya conectados: vuelve a pegar el comando.';
+
+  @override
+  String get debugLogTitle => 'Registro técnico';
+
+  @override
+  String get debugLogOpen => 'Abrir el registro técnico';
+
+  @override
+  String get debugLogBody =>
+      'Un registro detallado del servicio Nearspan para resolver problemas. Contiene direcciones, rutas y nombres de dispositivos, así que compártelo solo con personas de confianza. Con los comentarios se envía limpio.';
+
+  @override
+  String get logUnavailable =>
+      'El servicio Nearspan no responde, así que el registro no está disponible. Reinicia la app o el equipo.';
+
+  @override
+  String get logUnavailableMobile =>
+      'El servicio Nearspan no responde, así que el registro no está disponible. Reinicia la app o el teléfono.';
+
+  @override
+  String get refresh => 'Actualizar';
+
+  @override
+  String get feedbackLogUnavailable =>
+      'El registro no está disponible: el servicio Nearspan no responde.';
+
+  @override
+  String get feedbackMessageLabel => 'Mensaje';
+
+  @override
+  String get feedbackSendHint => 'Escribe un mensaje';
+
+  @override
+  String get customRoutesFormatsTitle => '¿Qué puedo pegar?';
+
+  @override
+  String get customRoutesFormats =>
+      '• enlaces VLESS, Hysteria, Trojan, VMess, TUIC y SS\n• una clave de Amnezia (vpn://)\n• una configuración de WireGuard o AmneziaWG\n• una configuración de sing-box, Hiddify, Xray o Clash\n• una URL de suscripción\n• un proxy comprado: un enlace socks5:// o http://, una línea como host:puerto:usuario:contraseña o el botón «Añadir proxy»';
+
+  @override
+  String get routeSetsTitle => 'Conjuntos de sitios por esta ruta';
+
+  @override
+  String relayDeviceLine(String name, String server) {
+    return 'Este dispositivo: $name · relay $server';
+  }
+
+  @override
+  String relayDeviceId(String id) {
+    return 'ID del dispositivo: $id';
+  }
+
+  @override
+  String shareSubscriptionFailing(String error) {
+    return 'La suscripción no se está actualizando ($error). Puede que el enlace ya no funcione.';
+  }
+
+  @override
+  String get homeOpenDevices => 'Abrir dispositivos';
 }

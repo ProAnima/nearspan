@@ -226,7 +226,13 @@ class _FeedbackPageState extends State<FeedbackPage> {
             maxLength: feedbackMaxMessage,
             maxLengthEnforcement: MaxLengthEnforcement.enforced,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: l.feedbackMessage, alignLabelWithHint: true, counterText: ''),
+            decoration: InputDecoration(
+              labelText: l.feedbackMessageLabel,
+              hintText: l.feedbackMessage,
+              hintMaxLines: 2,
+              alignLabelWithHint: true,
+              counterText: '',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -247,22 +253,38 @@ class _FeedbackPageState extends State<FeedbackPage> {
             future: _log,
             builder: (context, snap) {
               final log = snap.data;
-              final ready = snap.connectionState == ConnectionState.done && log != null && log.isNotEmpty;
-              return Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
+              final done = snap.connectionState == ConnectionState.done;
+              final ready = done && log != null && log.isNotEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Tick(
-                    key: const Key('feedback-log'),
-                    value: _attachLog && ready,
-                    label: l.feedbackLog,
-                    onChanged: ready && !_sending ? (v) => setState(() => _attachLog = v) : null,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    children: [
+                      _Tick(
+                        key: const Key('feedback-log'),
+                        value: _attachLog && ready,
+                        label: l.feedbackLog,
+                        onChanged: ready && !_sending ? (v) => setState(() => _attachLog = v) : null,
+                      ),
+                      if (ready)
+                        TextButton(
+                          key: const Key('feedback-show-log'),
+                          onPressed: () => _showLog(context, l, log),
+                          child: Text(l.showLog),
+                        ),
+                    ],
                   ),
-                  if (ready)
-                    TextButton(
-                      key: const Key('feedback-show-log'),
-                      onPressed: () => _showLog(context, l, log),
-                      child: Text(l.showLog),
+                  // A greyed tick says why: the service did not give its log.
+                  if (done && !ready)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 12, bottom: 4),
+                      child: Text(
+                        l.feedbackLogUnavailable,
+                        key: const Key('feedback-log-unavailable'),
+                        style: TextStyle(color: Pa.warning, fontSize: 13, height: 1.4),
+                      ),
                     ),
                 ],
               );
@@ -303,7 +325,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                 Text(l.feedbackMeta, style: hint),
                 const SizedBox(height: 4),
                 SelectableText(
-                  _meta(context).summary,
+                  readableMeta(_meta(context)),
                   key: const Key('feedback-meta'),
                   style: TextStyle(color: Pa.text2, fontSize: 12.5, height: 1.4),
                 ),
@@ -335,16 +357,24 @@ class _FeedbackPageState extends State<FeedbackPage> {
             ),
           ],
           const SizedBox(height: 16),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.icon(
-              key: const Key('feedback-send'),
-              onPressed: canSend ? _send : null,
-              icon: _sending
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.send_rounded, size: 18),
-              label: Text(l.feedbackSend),
-            ),
+          // A greyed Send says what it waits for.
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              if (_message.text.trim().isEmpty)
+                Text(l.feedbackSendHint, key: const Key('feedback-send-hint'), style: hint),
+              FilledButton.icon(
+                key: const Key('feedback-send'),
+                onPressed: canSend ? _send : null,
+                icon: _sending
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.send_rounded, size: 18),
+                label: Text(l.feedbackSend),
+              ),
+            ],
           ),
         ],
       ),
@@ -355,16 +385,26 @@ class _FeedbackPageState extends State<FeedbackPage> {
   void _showLog(BuildContext context, AppLocalizations l, String log) => showPaDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(l.feedbackLog),
+      title: Text(l.debugLogTitle),
       content: SizedBox(
         width: 720,
         height: 480,
         child: Scrollbar(
           child: SingleChildScrollView(
             reverse: true,
-            child: SelectableText(
-              log,
-              style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 11.5, color: Pa.text2, height: 1.35),
+            // A log reads left to right in every language.
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: SelectableText(
+                log,
+                style: TextStyle(
+                  fontFamily: fontMono,
+                  fontFamilyFallback: fontMonoFallback,
+                  fontSize: 11.5,
+                  color: Pa.text2,
+                  height: 1.35,
+                ),
+              ),
             ),
           ),
         ),
@@ -372,6 +412,37 @@ class _FeedbackPageState extends State<FeedbackPage> {
       actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close))],
     ),
   );
+}
+
+/// What goes with a message, as a person reads it: "Nearspan 0.4.0 (18) ·
+/// Windows 11 Pro · x64 · ru · settings". The same values as [FeedbackMeta]
+/// sends, only the system said by its name rather than as Dart reports it.
+String readableMeta(FeedbackMeta meta) =>
+    ['Nearspan ${meta.version}', readableSystem(meta.os), meta.arch, meta.lang, meta.screen]
+        .where((v) => v.trim().isNotEmpty)
+        .join(' · ');
+
+/// `windows "Microsoft Windows 11 Pro" 10.0 (Build 22621)` reads "Windows 11
+/// Pro"; a system without a product name in quotes reads "Android 14".
+String readableSystem(String os) {
+  final quoted = RegExp(r'"([^"]+)"').firstMatch(os)?.group(1)?.trim();
+  if (quoted != null && quoted.isNotEmpty) {
+    // Windows names itself with the vendor first, in the system's language.
+    final at = quoted.indexOf('Windows');
+    return at > 0 ? quoted.substring(at) : quoted;
+  }
+  final cut = os.indexOf(' ');
+  final name = cut < 0 ? os : os.substring(0, cut);
+  final version = cut < 0 ? '' : os.substring(cut + 1).trim();
+  final pretty = switch (name) {
+    'windows' => 'Windows',
+    'android' => 'Android',
+    'ios' => 'iOS',
+    'macos' => 'macOS',
+    'linux' => 'Linux',
+    _ => name,
+  };
+  return version.isEmpty ? pretty : '$pretty $version';
 }
 
 /// A checkbox with its label, the whole row a tap target.

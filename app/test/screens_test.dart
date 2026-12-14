@@ -12,6 +12,7 @@ import 'package:nearspan/core/locale_controller.dart';
 import 'package:nearspan/core/models.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
 import 'package:nearspan/main.dart';
+import 'package:nearspan/theme/tokens.dart';
 import 'package:nearspan/ui/common.dart';
 import 'package:nearspan/ui/share_dialog.dart';
 
@@ -194,11 +195,11 @@ void main() {
 
   String fieldText(WidgetTester tester, String key) => tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
 
-  /// Presses "Connect device" once the card has taken its new height, and
+  /// Presses "Add to relay" once the card has taken its new height, and
   /// lets the answer arrive.
   Future<void> connect(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Connect device'));
+    await tester.tap(find.text('Add to relay'));
     await afterAction(tester);
   }
 
@@ -580,11 +581,17 @@ void main() {
     state.notifyListeners();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('home-error')), findsOneWidget);
+    // Its close button hides it.
+    await tester.tap(find.byKey(const Key('home-error-close')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home-error')), findsNothing);
     core.pinFails = null;
     await tester.tap(find.byKey(const ValueKey('route-row-4')));
     await afterAction(tester);
     expect(core.pins, ['trojan-main']);
     expect(find.byKey(const ValueKey('home-error')), findsNothing);
+    // A press that pins says that automatic switching is now off.
+    expect(find.textContaining('Automatic switching is off'), findsOneWidget);
     // Pinned to the route in use: a press on it has nothing to do.
     state.status = CoreStatus.fromJson(statusJson(mode: 'pinned'));
     state.notifyListeners();
@@ -609,6 +616,12 @@ void main() {
     expect(find.text('VPN выключен · частная сеть работает, RDP доступен'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.tune_rounded).first);
     await settle(tester);
+    // In the private network's card, under its choice.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings-mesh-always')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Частная сеть всегда включена'), findsOneWidget);
   });
 
@@ -646,11 +659,13 @@ void main() {
       await pumpApp(tester, fakeState(), 'ru', desktop);
       await tester.tap(find.byIcon(Icons.desktop_windows_outlined).first);
       await settle(tester);
-      expect(find.text('Исправить'), findsOneWidget);
+      expect(find.text('Исправить настройку'), findsOneWidget);
       expect(find.textContaining(r'HOME-PC\Анна'), findsOneWidget);
       expect(find.text('Порт 3389 принимает подключения'), findsOneWidget);
-      expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsNWidgets(2));
-      expect(find.text('Оставить только mesh'), findsOneWidget);
+      // On, but two items fail: a warning, not the green "On".
+      expect(find.text('Включено, но не всё настроено'), findsOneWidget);
+      expect(find.byIcon(Icons.error_outline_rounded), findsNWidgets(2));
+      expect(find.text('Пускать только мои устройства'), findsOneWidget);
     });
   }
 
@@ -809,7 +824,7 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField).first, 'example.com, example.org\n192.0.2.4 ???');
     await tester.pump();
-    expect(find.text('Распознано: 3 · не распознано: 1'), findsOneWidget);
+    expect(find.text('Распознано: 3 · не распознано: 1 (???)'), findsOneWidget);
   });
 
   testWidgets('a verified update shows a one-tap banner on every size', (tester) async {
@@ -817,9 +832,117 @@ void main() {
       final state = fakeState()
         ..update = UpdateInfo.fromJson({'current': '0.1.1', 'state': 'ready', 'latest': '0.1.2', 'enabled': true});
       await pumpApp(tester, state, 'en', size);
-      expect(find.text('Version 0.1.2 is ready'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Install'), findsOneWidget);
+      expect(find.text('Nearspan 0.1.2 is ready to install · the VPN drops for a few seconds'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Install update'), findsOneWidget);
+      expect(find.byKey(const Key('update-notes')), findsOneWidget, reason: "what's new");
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('only a private network: no dead button, "Open devices" first, one "Add a server"', (tester) async {
+    final state = fakeState(enrolled: false)
+      ..status = CoreStatus.fromJson({
+        ...statusJson(enrolled: false, connected: false, meshOnly: true),
+        'can_connect': false,
+        'network': 'tailscale',
+        'routes': [],
+      });
+    await pumpApp(tester, state, 'en', desktop);
+    expect(find.text('Connect'), findsNothing, reason: 'a button that cannot be pressed is not shown');
+    expect(find.text('Add a server'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('homeOpenDevices')));
+    await settle(tester);
+    expect(find.byKey(const Key('homeOpenDevices')), findsNothing, reason: 'Devices is open');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the update cannot be installed while the service is gone', (tester) async {
+    final state = fakeState()
+      ..update = UpdateInfo.fromJson({'current': '0.1.1', 'state': 'ready', 'latest': '0.1.2', 'enabled': true})
+      ..error = 'core-not-running';
+    await pumpApp(tester, state, 'en', desktop);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('update-install'))).onPressed, isNull);
+  });
+
+  testWidgets('with the service gone the home screen shows no stale state', (tester) async {
+    for (final size in [desktop, phone]) {
+      final state = fakeState(mode: 'primary')..error = 'core-not-running';
+      state.statusAt = DateTime(2026, 12, 14, 9, 41);
+      await pumpApp(tester, state, 'ru', size);
+      expect(find.text('Состояние неизвестно'), findsOneWidget);
+      expect(find.text('Нет связи со службой Nearspan'), findsOneWidget);
+      expect(find.text('Защищено'), findsNothing);
+      expect(find.byIcon(Icons.verified_user_rounded), findsNothing, reason: 'no shield for a state not known');
+      expect(find.textContaining('активен'), findsNothing, reason: 'route states are old news');
+      final stats = find.byKey(const Key('home-stats-card'));
+      await tester.scrollUntilVisible(stats, 200, scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('данные на 09:41'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('the kill switch holding the internet looks alarming, not protected', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson({...statusJson(connected: false, wanted: true), 'blocking': true});
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Интернет закрыт'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.verified_user_rounded), findsNothing);
+  });
+
+  testWidgets('a kill switch that failed is a banner with "Report a problem"', (tester) async {
+    final state = fakeState(mode: 'primary');
+    state.status = CoreStatus.fromJson({...statusJson(mode: 'primary'), 'kill_switch_error': 'FwpmFilterAdd0: 0x80320006'});
+    await pumpApp(tester, state, 'ru', desktop);
+    final banner = find.byKey(const Key('kill-switch-failed'));
+    expect(banner, findsOneWidget);
+    expect(
+      find.descendant(of: banner, matching: find.textContaining('если VPN оборвётся, трафик пойдёт напрямую')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: banner, matching: find.text('Сообщить о проблеме')), findsOneWidget);
+    expect(find.textContaining('0x80320006'), findsNothing, reason: 'the raw text is in the tooltip');
+  });
+
+  testWidgets('everything direct shows no protected shield', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson({...statusJson(mode: 'primary'), 'mode': 'direct'});
+    await pumpApp(tester, state, 'en', desktop);
+    expect(find.byIcon(Icons.verified_user_rounded), findsNothing);
+    expect(find.byIcon(Icons.public_rounded), findsWidgets);
+  });
+
+  testWidgets('a trusted network pause says "Paused", and no mode chip shows', (tester) async {
+    final state = fakeState();
+    state.status = CoreStatus.fromJson({
+      ...statusJson(mode: 'primary', connected: false),
+      'wanted': true,
+      'trusted_network': 'Дом',
+    });
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('На паузе'), findsOneWidget);
+    expect(find.textContaining('Доверенная сеть Дом'), findsOneWidget);
+    expect(find.byKey(const Key('quick-mode')), findsNothing, reason: 'the mode matters only while the VPN is on');
+  });
+
+  testWidgets('quick add: unrecognised input is said in red, and phones stack the button', (tester) async {
+    for (final size in [desktop, phone]) {
+      await pumpApp(tester, fakeState(), 'ru', size);
+      final field = find.byKey(const Key('quick-add-field'));
+      await tester.scrollUntilVisible(field, 200, scrollable: find.byType(Scrollable).first);
+      await tester.enterText(field, '???');
+      await tester.pump();
+      final line = tester.widget<Text>(find.byKey(const Key('quick-add-line')));
+      expect(line.data, startsWith('Не похоже на сайт, IP или приложение'));
+      expect(line.style?.color, Pa.critical);
+      final fieldBox = tester.getRect(field);
+      final buttonBox = tester.getRect(find.byKey(const Key('quick-add-button')));
+      if (size == phone) {
+        expect(buttonBox.top, greaterThan(fieldBox.bottom - 1), reason: 'the button goes under the field');
+        expect(fieldBox.width, greaterThan(250));
+      } else {
+        expect(buttonBox.left, greaterThan(fieldBox.right - 1), reason: 'side by side on a desktop');
+      }
     }
   });
 
@@ -837,7 +960,9 @@ void main() {
       'can_connect': false,
     });
     await pumpApp(tester, state, 'en', desktop);
-    expect(find.text('Internet held by the kill switch · press Disconnect to open it'), findsOneWidget);
+    expect(find.text('Internet held by the kill switch'), findsOneWidget);
+    expect(find.text('Press Disconnect to open it'), findsOneWidget);
     expect(find.textContaining('retrying in'), findsNothing);
+    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
   });
 }

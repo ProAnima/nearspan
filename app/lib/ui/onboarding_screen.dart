@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -9,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart' show confirmDiscard;
 import 'feedback.dart' show openFeedback;
 import 'motion.dart';
 import 'network_setup.dart';
@@ -16,10 +19,13 @@ import 'qr_scan.dart';
 
 /// First start (T3): language → how to connect (a relay's server address
 /// and connection key, an own server or only a private network) → that
-/// step. Once something is set up the shell shows the app with the
-/// introduction tour over it (ui/tour.dart), so the "done" step is seen only
-/// with [startAtCode], which opens the screen on the key step (re-enrolling
-/// a revoked device).
+/// step → "All set". "Back to the app" ([onFinished]) hands over to the
+/// shell, which shows the introduction tour (ui/tour.dart) and then the
+/// statistics question. [startAtCode] opens the screen on the key step
+/// (re-enrolling a revoked device, another relay) as a page of its own.
+///
+/// Android's Back goes one step back and leaves the app only from the first
+/// step; on the page of its own it asks before typed input is thrown away.
 ///
 /// A nearspan://enroll link the system opened the app with ([link], or one
 /// that arrives while this screen is open, AppState.links) fills the key
@@ -32,11 +38,20 @@ class OnboardingScreen extends StatefulWidget {
     required this.locale,
     this.startAtCode = false,
     this.link,
+    this.onStep,
+    this.onFinished,
   });
   final AppState state;
   final LocaleController locale;
   final bool startAtCode;
   final EnrollInput? link;
+
+  /// The step on screen, told at every build (the shell keeps the first
+  /// start on screen once a way has been chosen, until [onFinished]).
+  final ValueChanged<int>? onStep;
+
+  /// "Back to the app" on the first start's last step.
+  final VoidCallback? onFinished;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -55,6 +70,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _link = TextEditingController();
   final _server = TextEditingController();
   String? _error;
+
+  /// What the relay said about a field, under that field.
+  String? _serverError;
+  String? _codeError;
 
   /// What the fields held before the last change: a change that adds more
   /// than one character at once is a paste.
@@ -114,7 +133,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _fillFromLink(EnrollInput link) {
     _way = 'code';
     _step = 3;
-    _error = null;
+    _error = _serverError = _codeError = null;
     _serverMissing = _codeMissing = false;
     _setField(_server, serverHost(link.server));
     _setField(_code, link.code);
@@ -149,22 +168,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() {
       _serverMissing = typed.isEmpty;
       _codeMissing = key.code.isEmpty;
-      _error = typed.isNotEmpty && server == null ? l.errInvalidServer : null;
+      _error = _codeError = null;
+      _serverError = typed.isNotEmpty && server == null ? l.errInvalidServer : null;
     });
     if (server == null || key.code.isEmpty) return;
     final via = serverHost(server) == _viaServer ? _via : const <String>[];
     final ok = await widget.state.enroll(key.code, server: server, via: via);
     if (!mounted) return;
     setState(() {
-      // Name the server the person typed: a key works only on the relay
-      // that issued it.
-      _error = ok
-          ? null
-          : switch (widget.state.errorCode) {
-              'invalid_code' => l.errKeyNotOnServer(serverHost(server)),
-              'panel_unavailable' => l.errServerUnreachable(serverHost(server)),
-              final code => errorText(l, code, widget.state.error),
-            };
+      // Under the field it is about, naming the server the person typed: a
+      // key works only on the relay that issued it.
+      final code = ok ? '' : widget.state.errorCode;
+      _codeError = code == 'invalid_code' ? l.errKeyNotOnServer(serverHost(server)) : null;
+      _serverError = switch (code) {
+        'panel_unavailable' => l.errServerUnreachable(serverHost(server)),
+        'invalid_server' => l.errInvalidServer,
+        _ => null,
+      };
+      _error = ok || _codeError != null || _serverError != null ? null : errorText(l, code, widget.state.error);
       if (ok) _step = 4;
     });
   }
@@ -172,14 +193,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _codeChanged(String text) {
     final pasted = text.length - _codeBefore.length > 1;
     _codeBefore = text;
-    setState(() => _codeMissing = false);
+    setState(() {
+      _codeMissing = false;
+      _codeError = null;
+    });
     if (pasted) _pasted(text);
   }
 
   void _serverChanged(String text) {
     final pasted = text.length - _serverBefore.length > 1;
     _serverBefore = text;
-    setState(() => _serverMissing = false);
+    setState(() {
+      _serverMissing = false;
+      _serverError = null;
+    });
     if (pasted) _pasted(text);
   }
 
@@ -190,6 +217,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!carriesBoth(input)) return;
     setState(() {
       _serverMissing = _codeMissing = false;
+      _serverError = _codeError = null;
       _setField(_server, serverHost(input.server));
       _setField(_code, input.code);
       _serverBefore = _server.text;
@@ -258,78 +286,129 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(_narrow ? 10 : 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Container(
-            padding: EdgeInsets.all(_narrow ? 20 : 40),
-            decoration: BoxDecoration(
-              color: Pa.card,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Pa.line),
-              boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 80, offset: Offset(0, 30))],
+    widget.onStep?.call(_step);
+    final pad = _narrow ? 10.0 : 24.0;
+    final card = LayoutBuilder(
+      builder: (context, viewport) => Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(pad),
+          child: ConstrainedBox(
+            // The language step stays within the window, its list scrolling
+            // inside, so Next is always on screen; the other steps grow and
+            // the page scrolls. (A finite bound either way: the step sits in
+            // a Flexible.)
+            constraints: BoxConstraints(
+              maxWidth: 560,
+              maxHeight: _step == 1 && viewport.hasBoundedHeight ? math.max(360, viewport.maxHeight - 2 * pad) : 1e6,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const BrandMark(size: 40),
-                    const SizedBox(width: 12),
-                    const Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Wordmark(size: 18),
-                      ),
-                    ),
-                    const Spacer(),
-                    for (var i = 1; i <= _marks; i++)
-                      AnimatedContainer(
-                        duration: Pa.motion,
-                        curve: Curves.easeOutCubic,
-                        margin: const EdgeInsetsDirectional.only(start: 6),
-                        width: i == _mark ? 28 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: i <= _mark ? Pa.accent : Pa.trackOff,
-                          borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: EdgeInsets.all(_narrow ? 20 : 40),
+              decoration: BoxDecoration(
+                color: Pa.card,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: Pa.line),
+                boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 80, offset: Offset(0, 30))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const BrandMark(size: 40),
+                      const SizedBox(width: 12),
+                      const Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Wordmark(size: 18),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-                if (widget.state.error == 'core-not-running') ...[
-          CoreUnavailable(onReport: () => openFeedback(context, widget.state, screen: 'onboarding')),
-          const SizedBox(height: 20),
-        ],
-                // A step fades in over the one before it, and the card takes
-                // its height smoothly.
-                StepSwitcher(
-                  child: Column(
-                    key: ValueKey(_step == 3 ? _way : '$_step'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: switch (_step) {
-                      1 => _language(l),
-                      2 => _choose(l),
-                      3 => switch (_way) {
-                        'server' => _serverStep(l),
-                        'network' => _networkStep(l),
-                        _ => _enrollStep(l),
-                      },
-                      _ => _done(l),
-                    },
+                      const Spacer(),
+                      for (var i = 1; i <= _marks; i++)
+                        AnimatedContainer(
+                          duration: Pa.motion,
+                          curve: Curves.easeOutCubic,
+                          margin: const EdgeInsetsDirectional.only(start: 6),
+                          width: i == _mark ? 28 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: i <= _mark ? Pa.accent : Pa.trackOff,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 28),
+                  if (widget.state.error == 'core-not-running') ...[
+                    CoreUnavailable(onReport: () => openFeedback(context, widget.state, screen: 'onboarding')),
+                    const SizedBox(height: 20),
+                  ],
+                  // A step fades in over the one before it, and the card takes
+                  // its height smoothly.
+                  Flexible(
+                    child: StepSwitcher(
+                      child: Column(
+                        key: ValueKey(_step == 3 ? _way : '$_step'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: switch (_step) {
+                          1 => _language(l),
+                          2 => _choose(l),
+                          3 => switch (_way) {
+                            'server' => _serverStep(l),
+                            'network' => _networkStep(l),
+                            _ => _enrollStep(l),
+                          },
+                          _ => _done(l),
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+    return PopScope(canPop: !widget.startAtCode && _step == 1, onPopInvokedWithResult: _back, child: card);
+  }
+
+  bool get _typed => _code.text.trim().isNotEmpty || _server.text.trim().isNotEmpty || _link.text.trim().isNotEmpty;
+
+  /// Back (Android's, Esc on the page of its own, the Back buttons): one
+  /// step back on the first start; the page of its own closes, asking first
+  /// when something typed would be lost.
+  Future<void> _back(bool didPop, Object? _) async {
+    if (didPop) return;
+    if (widget.startAtCode) {
+      if (_step != 4 && _typed && !await confirmDiscard(context)) return;
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    switch (_step) {
+      case 4:
+        _finish();
+      case 3:
+        setState(() => _step = 2);
+      default:
+        setState(() => _step = 1);
+    }
+  }
+
+  /// Back to the app from the last step: the page of its own closes; on the
+  /// first start the shell takes over (the tour, then the statistics
+  /// question).
+  Future<void> _finish() async {
+    if (widget.startAtCode) {
+      Navigator.of(context).pop();
+      return;
+    }
+    // The state first, so the app opens on the device as it is now; a core
+    // slow to answer does not hold the button.
+    await widget.state.refresh().timeout(const Duration(seconds: 2), onTimeout: () {});
+    if (mounted) widget.onFinished?.call();
   }
 
   List<Widget> _language(AppLocalizations l) => [
@@ -337,29 +416,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     const SizedBox(height: 6),
     Text(l.welcomeBody, style: TextStyle(color: Pa.text2)),
     const SizedBox(height: 20),
-    GridView(
-      // Three in a row; two when a large font leaves no room for three. A
-      // tile is as tall as its text needs, whatever its width.
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: layoutWidth(context) < 300 ? 2 : 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 28 + 24 * textScaleOf(context),
-      ),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: [
-        for (final code in LocaleController.supported)
-          _LangTile(
-            label: LocaleController.nativeNames[code]!,
-            selected: (widget.locale.code ?? LocaleController.codeOf(Localizations.localeOf(context))) == code,
-            onTap: () => widget.locale.set(code),
-          ),
-      ],
-    ),
+    // The languages scroll inside the card when the window is short: Next
+    // stays under them.
+    Flexible(child: SingleChildScrollView(child: _languages())),
     const SizedBox(height: 20),
-    FilledButton(onPressed: () => setState(() => _step = 2), child: Text(l.next)),
+    FilledButton(key: const Key('onboarding-next'), onPressed: () => setState(() => _step = 2), child: Text(l.next)),
   ];
+
+  /// The languages in rows: three on a wide card, two on a phone, one where
+  /// a large font leaves a tile no room for a word. A row is as tall as its
+  /// tallest name (two lines at most); nothing is shrunk.
+  Widget _languages() => LayoutBuilder(
+    builder: (context, c) {
+      final width = layoutWidth(context, c.maxWidth);
+      final columns = width < 200 ? 1 : (width < 400 || layoutWidth(context) < 480 ? 2 : 3);
+      // The system's language is picked until the person picks another.
+      final current = widget.locale.code ?? LocaleController.codeOf(Localizations.localeOf(context));
+      const codes = LocaleController.supported;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var row = 0; row < codes.length; row += columns)
+            Padding(
+              padding: EdgeInsets.only(top: row == 0 ? 0 : 10),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = row; i < row + columns; i++) ...[
+                      if (i > row) const SizedBox(width: 10),
+                      Expanded(
+                        child: i >= codes.length
+                            ? const SizedBox.shrink()
+                            : _LangTile(
+                                label: LocaleController.nativeNames[codes[i]]!,
+                                selected: current == codes[i],
+                                onTap: () => widget.locale.set(codes[i]),
+                              ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 
   List<Widget> _choose(AppLocalizations l) => [
     Text(l.chooseTitle, style: _title),
@@ -395,10 +498,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _backRow(AppLocalizations l, {required String action, required VoidCallback? onAction}) => Row(
     children: [
-      OutlinedButton(
-        onPressed: () => widget.startAtCode ? Navigator.of(context).maybePop() : setState(() => _step = 2),
-        child: Text(l.back),
-      ),
+      OutlinedButton(onPressed: () => _back(false, null), child: Text(l.back)),
       const SizedBox(width: 10),
       Expanded(child: FilledButton(onPressed: onAction, child: Text(action))),
     ],
@@ -463,7 +563,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         labelText: l.enrollServerLabel,
         hintText: 'relay.example.com',
         counterText: '',
-        errorText: _serverMissing ? l.enrollServerRequired : null,
+        errorText: _serverMissing ? l.enrollServerRequired : _serverError,
+        errorMaxLines: 5,
       ),
       onChanged: _serverChanged,
       onSubmitted: (_) => widget.state.busy ? null : _enroll(),
@@ -482,7 +583,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         labelText: l.enrollCodeLabel,
         hintText: 'XXXX-XXXX',
         counterText: '',
-        errorText: _codeMissing ? l.enrollKeyRequired : null,
+        errorText: _codeMissing ? l.enrollKeyRequired : _codeError,
+        errorMaxLines: 5,
       ),
       onChanged: _codeChanged,
       onSubmitted: (_) => widget.state.busy ? null : _enroll(),
@@ -501,10 +603,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     const SizedBox(height: 20),
     Row(
       children: [
-        OutlinedButton(
-          onPressed: () => widget.startAtCode ? Navigator.of(context).maybePop() : setState(() => _step = 2),
-          child: Text(l.back),
-        ),
+        OutlinedButton(onPressed: () => _back(false, null), child: Text(l.back)),
         const SizedBox(width: 10),
         Expanded(
           child: FilledButton(onPressed: widget.state.busy ? null : _enroll, child: Text(l.enrollButton)),
@@ -530,14 +629,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     const SizedBox(height: 24),
     // Back to the app, nothing else: the VPN stays as it was (connecting is
     // one tap on the home screen, and toggling here could turn it off).
-    FilledButton(
-      onPressed: () async {
-        if (await Navigator.of(context).maybePop()) return;
-        // First run: the shell shows the app once the core reports enrolled.
-        await widget.state.refresh();
-      },
-      child: Text(l.backToApp),
-    ),
+    FilledButton(key: const Key('onboarding-finish'), onPressed: _finish, child: Text(l.backToApp)),
   ];
 }
 
@@ -606,12 +698,20 @@ class _LangTile extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              // Full size, on two lines where it needs them ("Português
+              // (Brasil)" on a phone).
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ),

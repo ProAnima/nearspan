@@ -46,7 +46,21 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
   String _lastHost = '';
   bool _services = false;
   bool _show = false;
+
+  /// What is wrong with a field, shown under it ([InputDecoration.errorText]).
+  String? _hostError;
+  String? _portError;
+  String? _loginError;
+  String? _passwordError;
+
+  /// The core's refusal: at the bottom of the form, scrolled into view.
   String? _error;
+  final _errorKey = GlobalKey();
+
+  final _hostFocus = FocusNode();
+  final _portFocus = FocusNode();
+  final _loginFocus = FocusNode();
+  final _passwordFocus = FocusNode();
 
   bool get _editing => widget.route != null;
 
@@ -77,6 +91,16 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
     super.initState();
     _lastHost = _host.text;
     _initial = _fields;
+    // The note on plain-text credentials follows whether any are typed.
+    _login.addListener(_credentialsChanged);
+    _password.addListener(_credentialsChanged);
+  }
+
+  bool _hadCredentials = false;
+
+  void _credentialsChanged() {
+    final has = _login.text.isNotEmpty || _password.text.isNotEmpty;
+    if (has != _hadCredentials) setState(() => _hadCredentials = has);
   }
 
   @override
@@ -86,7 +110,17 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
     _login.dispose();
     _password.dispose();
     _name.dispose();
+    _hostFocus.dispose();
+    _portFocus.dispose();
+    _loginFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
+  }
+
+  /// Forgets what was said about the fields: they are being checked again.
+  void _clearErrors() {
+    _hostError = _portError = _loginError = _passwordError = null;
+    _error = null;
   }
 
   /// A seller's line or a link pasted into the address fills the form. Only
@@ -109,7 +143,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
         _password.text = p.password;
       }
       if (p.name.isNotEmpty && _name.text.trim().isEmpty) _name.text = p.name;
-      _error = null;
+      _clearErrors();
     });
   }
 
@@ -127,27 +161,48 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
         stored != null &&
         (stored.type != _type || stored.host.toLowerCase() != bare.toLowerCase() || stored.port != port);
     // The core's rules (links.Proxy), checked here so that what is wrong is
-    // said in the user's language.
-    final problem = host.isEmpty
+    // said in the user's language, under the field it is about.
+    final loginLong = utf8.encode(login).length > maxProxyCredential;
+    final passwordLong = utf8.encode(_password.text).length > maxProxyCredential;
+    final hostError = host.isEmpty
         ? l.proxyAddressRequired
         : !isProxyHost(host)
         ? l.proxyAddressInvalid
-        : port < 1 || port > 65535
-        ? l.proxyPortInvalid
-        : login.isEmpty && _password.text.isNotEmpty
+        : null;
+    final portError = port < 1 || port > 65535 ? l.proxyPortInvalid : null;
+    final loginError = login.isEmpty && _password.text.isNotEmpty
         ? l.proxyLoginRequired
-        : utf8.encode(login).length > maxProxyCredential || utf8.encode(_password.text).length > maxProxyCredential
+        : loginLong
         ? l.proxyCredentialsTooLong(maxProxyCredential)
         : _type != 'socks5' && login.contains(':')
         ? l.proxyLoginColon
+        : null;
+    final passwordError = passwordLong
+        ? l.proxyCredentialsTooLong(maxProxyCredential)
         : moved && stored.hasPassword && login.isNotEmpty && _password.text.isEmpty
         ? l.proxyPasswordAgain
         : null;
-    if (problem != null) {
-      setState(() => _error = problem);
+    setState(() {
+      _clearErrors();
+      _hostError = hostError;
+      _portError = portError;
+      _loginError = loginError;
+      _passwordError = passwordError;
+    });
+    // The first wrong field gets the focus, which also scrolls it into view.
+    final first = hostError != null
+        ? _hostFocus
+        : portError != null
+        ? _portFocus
+        : loginError != null
+        ? _loginFocus
+        : passwordError != null
+        ? _passwordFocus
+        : null;
+    if (first != null) {
+      first.requestFocus();
       return;
     }
-    setState(() => _error = null);
     // The password goes as typed, spaces and all.
     final input = ProxyInput(
       type: _type,
@@ -166,6 +221,11 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
       Navigator.of(context).pop(true);
     } else {
       setState(() => _error = _failure(l, state));
+      // The refusal is the last line of a form that may be scrolled.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _errorKey.currentContext;
+        if (target != null && target.mounted) Scrollable.ensureVisible(target, duration: Pa.motion, alignment: 1);
+      });
     }
   }
 
@@ -184,10 +244,13 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
       listenable: widget.state,
       builder: (context, _) {
         final busy = widget.state.busy;
+        // A phone: the window takes nearly the whole width, so the labels fit.
+        final narrow = layoutWidth(context) < 600;
         return AlertDialog(
           backgroundColor: Pa.card,
+          insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 40, vertical: 24),
           title: Text(_editing ? l.proxyEdit : l.proxyAdd),
-          contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          contentPadding: EdgeInsets.fromLTRB(narrow ? 16 : 24, 12, narrow ? 16 : 24, 0),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -219,12 +282,17 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                         child: TextField(
                           key: const ValueKey('proxy-host'),
                           controller: _host,
+                          focusNode: _hostFocus,
                           autofocus: !_editing,
                           autocorrect: false,
                           enableSuggestions: false,
                           keyboardType: TextInputType.url,
                           onChanged: _hostChanged,
-                          decoration: InputDecoration(labelText: l.proxyAddress),
+                          decoration: InputDecoration(
+                            labelText: l.proxyAddress,
+                            errorText: _hostError,
+                            errorMaxLines: 4,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -233,12 +301,13 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                         child: TextField(
                           key: const ValueKey('proxy-port'),
                           controller: _port,
+                          focusNode: _portFocus,
                           keyboardType: TextInputType.number,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
                             LengthLimitingTextInputFormatter(5),
                           ],
-                          decoration: InputDecoration(labelText: l.proxyPort),
+                          decoration: InputDecoration(labelText: l.proxyPort, errorText: _portError, errorMaxLines: 4),
                         ),
                       ),
                     ],
@@ -251,14 +320,16 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                   TextField(
                     key: const ValueKey('proxy-login'),
                     controller: _login,
+                    focusNode: _loginFocus,
                     autocorrect: false,
                     enableSuggestions: false,
-                    decoration: InputDecoration(labelText: l.proxyLogin),
+                    decoration: InputDecoration(labelText: l.proxyLogin, errorText: _loginError, errorMaxLines: 4),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     key: const ValueKey('proxy-password'),
                     controller: _password,
+                    focusNode: _passwordFocus,
                     obscureText: !_show,
                     autocorrect: false,
                     enableSuggestions: false,
@@ -266,6 +337,8 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                       labelText: l.proxyPassword,
                       helperText: keepsPassword ? l.proxyPasswordKeep : null,
                       helperMaxLines: 2,
+                      errorText: _passwordError,
+                      errorMaxLines: 4,
                       suffixIcon: IconButton(
                         tooltip: _show ? l.proxyPasswordHide : l.proxyPasswordShow,
                         icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
@@ -273,7 +346,8 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                       ),
                     ),
                   ),
-                  if (_type != 'https') ...[
+                  // Only worth saying when there is a login or a password.
+                  if (_type != 'https' && (_login.text.isNotEmpty || _password.text.isNotEmpty)) ...[
                     const SizedBox(height: 8),
                     Text(l.proxyPlainHint, style: TextStyle(color: Pa.warning, fontSize: 13)),
                   ],
@@ -300,14 +374,23 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 10),
-                    Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
+                    Text(
+                      _error!,
+                      key: _errorKey,
+                      style: TextStyle(color: Pa.critical, fontSize: 13),
+                    ),
                   ],
                 ],
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.close)),
+            // A plain no: closes at once, typed input and all (`dlg-keep`).
+            TextButton(
+              key: const Key('proxy-cancel'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l.cancel),
+            ),
             FilledButton(onPressed: busy ? null : _submit, child: Text(_editing ? l.save : l.add)),
           ],
         );

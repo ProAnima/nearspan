@@ -47,6 +47,11 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
   List<RouteGroup> _loaded = const [];
   List<RouteGroup> _draft = const [];
   final Map<String, TextEditingController> _labels = {};
+
+  /// The text each name field started with: a country's name the core gave
+  /// in English is shown in the app's language, and saved as it was unless
+  /// the person changes it.
+  final Map<String, String> _shownAs = {};
   String? _error;
   bool _tried = false;
 
@@ -58,7 +63,8 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
     _load();
   }
 
-  /// Takes the groups as the core has them.
+  /// Takes the groups as the core has them. The name fields are made when
+  /// they are first built: they need the app's language.
   void _load() {
     _loaded = state.settings.routeGroups;
     _draft = [..._loaded];
@@ -66,16 +72,24 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
       c.dispose();
     }
     _labels.clear();
-    for (final g in _draft) {
-      _label(g);
-    }
+    _shownAs.clear();
   }
 
-  TextEditingController _label(RouteGroup g) => _labels.putIfAbsent(g.id, () {
-    final c = TextEditingController(text: g.label);
+  TextEditingController _label(RouteGroup g, AppLocalizations l) => _labels.putIfAbsent(g.id, () {
+    final shown = groupLabel(g, l.localeName);
+    _shownAs[g.id] = shown;
+    final c = TextEditingController(text: shown);
     c.addListener(() => setState(() {}));
     return c;
   });
+
+  /// A group's name as typed; the name it was shown with stands for the one
+  /// it has.
+  String _typed(RouteGroup g) {
+    final text = _labels[g.id]?.text.trim();
+    if (text == null || text == _shownAs[g.id]) return g.label;
+    return text;
+  }
 
   @override
   void dispose() {
@@ -86,7 +100,7 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
   }
 
   /// The groups with the names as typed.
-  List<RouteGroup> _current() => [for (final g in _draft) g.copyWith(label: _labels[g.id]?.text.trim() ?? g.label)];
+  List<RouteGroup> _current() => [for (final g in _draft) g.copyWith(label: _typed(g))];
 
   bool _dirty() {
     final now = _current();
@@ -113,7 +127,7 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
     final g = RouteGroup(id: _newId(), label: l.groupNewName(_draft.length + 1));
     setState(() {
       _draft = [..._draft, g];
-      _label(g);
+      _label(g, l);
     });
   }
 
@@ -230,7 +244,7 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
               _GroupCard(
                 key: ValueKey(g.id),
                 group: g,
-                label: _label(g),
+                label: _label(g, l),
                 labelError: _tried ? _labelProblem(l, g.id) : null,
                 routes: [for (final id in g.routes) byId[id]].whereType<RouteInfo>().toList(),
                 missing: g.routes.where((id) => !byId.containsKey(id)).length,
@@ -278,7 +292,8 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
             backgroundColor: Pa.bg,
             appBar: AppBar(
               backgroundColor: Pa.bg,
-              title: Text(l.groupsTitle),
+              // Short, so Save beside it does not cut it on a phone.
+              title: Text(l.groupsTitleShort),
               actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: save)],
             ),
             body: SafeArea(
@@ -292,7 +307,12 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
           contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
           content: SizedBox(width: 560, child: SingleChildScrollView(child: form)),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close)),
+            // Close, not Cancel: it asks before typed changes are thrown away.
+            TextButton(
+              key: const Key('groups-close'),
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: Text(l.close),
+            ),
             save,
           ],
         );
@@ -343,10 +363,12 @@ class _GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final flag = countryFlag(group.country);
+    // Whole tap targets on a phone; compact in the desktop window.
+    final compact = layoutWidth(context) >= 600;
     Widget icon(IconData i, String tip, VoidCallback? onTap, {Key? key}) => IconButton(
       key: key,
       tooltip: tip,
-      visualDensity: VisualDensity.compact,
+      visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
       icon: Icon(i, size: 19, color: onTap == null ? Pa.off : Pa.text2),
       onPressed: onTap,
     );
@@ -362,7 +384,7 @@ class _GroupCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (flag.isNotEmpty) ...[Text(flag, style: const TextStyle(fontSize: 18)), const SizedBox(width: 8)],
+              if (flag.isNotEmpty) ...[CountryTag(group.country), const SizedBox(width: 8)],
               Expanded(
                 child: TextField(
                   key: ValueKey('group-name-${group.id}'),
@@ -384,9 +406,39 @@ class _GroupCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(l.groupWhenDownLabel, style: TextStyle(color: Pa.text2, fontSize: 12.5)),
           const SizedBox(height: 6),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FitWidth(
+          // A phone or a large font: two choices one under the other, each
+          // with what it does, at full size; never a shrunken segmented row.
+          if (layoutWidth(context) < 600 || textScaleOf(context) > 1.3)
+            RadioGroup<WhenDown>(
+              groupValue: group.whenDown,
+              onChanged: (w) {
+                if (w != null) onWhenDown(w);
+              },
+              // The tiles' ink needs a Material above the card's fill.
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  key: ValueKey('group-when-down-${group.id}'),
+                  children: [
+                    for (final (w, title, hint) in [
+                      (WhenDown.next, l.groupWhenDownNext, l.groupWhenDownNextHint),
+                      (WhenDown.wait, l.groupWhenDownWait, l.groupWhenDownWaitHint),
+                    ])
+                      RadioListTile<WhenDown>(
+                        value: w,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        activeColor: Pa.accent,
+                        title: Text(title, style: const TextStyle(fontSize: 14)),
+                        subtitle: Text(hint, style: TextStyle(color: Pa.muted, fontSize: 12, height: 1.3)),
+                      ),
+                  ],
+                ),
+              ),
+            )
+          else ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
               child: SegmentedButton<WhenDown>(
                 key: ValueKey('group-when-down-${group.id}'),
                 showSelectedIcon: false,
@@ -405,12 +457,12 @@ class _GroupCard extends StatelessWidget {
                 onSelectionChanged: (s) => onWhenDown(s.first),
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            group.whenDown == WhenDown.wait ? l.groupWhenDownWaitHint : l.groupWhenDownNextHint,
-            style: TextStyle(color: Pa.muted, fontSize: 12, height: 1.3),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              group.whenDown == WhenDown.wait ? l.groupWhenDownWaitHint : l.groupWhenDownNextHint,
+              style: TextStyle(color: Pa.muted, fontSize: 12, height: 1.3),
+            ),
+          ],
           const SizedBox(height: 8),
           if (routes.isEmpty)
             Padding(
@@ -556,7 +608,7 @@ class _RouteLine extends StatelessWidget {
               color: Pa.popover,
               padding: EdgeInsets.zero,
               style: IconButton.styleFrom(
-                minimumSize: const Size(32, 32),
+                minimumSize: layoutWidth(context) < 600 ? const Size(48, 48) : const Size(32, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               icon: Icon(Icons.drive_file_move_outline, size: 18, color: Pa.text2),
@@ -566,7 +618,7 @@ class _RouteLine extends StatelessWidget {
                   PopupMenuItem(
                     value: g.id,
                     child: Text(
-                      l.groupMoveTo(groupName(g.copyWith(label: labelOf(g)))),
+                      l.groupMoveTo(groupName(g.copyWith(label: labelOf(g)), l)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

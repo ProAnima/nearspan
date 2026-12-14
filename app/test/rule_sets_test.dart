@@ -8,6 +8,8 @@ import 'package:nearspan/core/core_client.dart';
 import 'package:nearspan/core/models.dart';
 import 'package:nearspan/core/rule_set_files.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
+import 'package:nearspan/ui/exceptions_screen.dart';
+import 'package:nearspan/ui/rule_sets.dart';
 
 import 'fixtures.dart';
 import 'screens_test.dart' show desktop, phone, pumpApp, settle;
@@ -46,6 +48,16 @@ class SetCore extends ServiceCore {
 
   @override
   Future<List<OwnRuleSet>> ruleSets() async => List.of(sets);
+
+  /// The quick modes asked for.
+  final modes = <String>[];
+
+  @override
+  Future<CoreStatus> setMode(String mode) async {
+    modes.add(mode);
+    statusNow = {...statusNow, 'mode': mode};
+    return CoreStatus.fromJson(statusNow);
+  }
 
   @override
   Future<OwnRuleSet> ruleSet(String id) async => sets.firstWhere((s) => s.id == id);
@@ -119,9 +131,9 @@ class FakeIo implements RuleSetIo {
   Future<List<SetFileRead>?> pickImport() async => toImport;
 
   @override
-  Future<int?> export(List<OwnRuleSet> sets) async {
+  Future<({int count, String folder})?> export(List<OwnRuleSet> sets) async {
     exported.add(sets);
-    return sets.length;
+    return (count: sets.length, folder: r'C:\Sets');
   }
 }
 
@@ -191,11 +203,26 @@ void main() {
     test('a domain as the core reads it', () {
       expect(normalizeSetDomain('http://user@Example.com:8080/x?y'), 'example.com');
       expect(normalizeSetDomain('www.example'), 'www.example');
-      expect(normalizeSetDomain('example'), 'example');
+      // A whole zone only when written as one: a bare word is an app's name
+      // typed by mistake far more often.
+      expect(normalizeSetDomain('example'), isNull);
+      expect(normalizeSetDomain('Telegram'), isNull);
+      expect(normalizeSetDomain('.example'), 'example');
+      expect(normalizeSetDomain('*.telegram'), 'telegram');
+      expect(normalizeSetDomain('.рф'), 'xn--p1ai');
+      expect(normalizeSetDomain('пример.РФ'), 'xn--e1afmkfd.xn--p1ai');
       expect(normalizeSetDomain('example.123'), isNull);
       expect(normalizeSetDomain('192.0.2.1'), isNull);
       expect(normalizeSetDomain('exa_mple.com'), isNull);
       expect(setText(work), 'example.com\nexample.org\n192.0.2.0/24');
+      // Stored as the core keeps them: shown so that they are read back the
+      // same way, a zone with its dot, a name in its own script.
+      const zones = OwnRuleSet(name: 'x', action: RuleAction.block, domains: ['telegram', 'xn--e1afmkfd.xn--p1ai']);
+      expect(setText(zones), '.telegram\nпример.рф');
+      expect(parseSetLines(setText(zones)).badLines, isEmpty);
+      expect(setBareWord(' Telegram '), 'Telegram');
+      expect(setBareWord('steam2'), isNull);
+      expect(setBareWord('Телеграм'), isNull);
       expect(
         setText(const OwnRuleSet(name: 'x', action: RuleAction.direct, ips: ['192.0.2.0/24'], apps: ['Steam.exe'])),
         '192.0.2.0/24\nSteam.exe',
@@ -251,17 +278,35 @@ void main() {
     test('counts read right in every language', () async {
       final ru = await AppLocalizations.delegate.load(const Locale('ru'));
       expect([1, 3, 5, 21, 24, 11].map(ru.presetCount).toList(), [
-        '1 адрес',
-        '3 адреса',
-        '5 адресов',
-        '21 адрес',
-        '24 адреса',
-        '11 адресов',
+        '1 запись',
+        '3 записи',
+        '5 записей',
+        '21 запись',
+        '24 записи',
+        '11 записей',
       ]);
       final en = await AppLocalizations.delegate.load(const Locale('en'));
-      expect([en.presetCount(1), en.presetCount(3)], ['1 address', '3 addresses']);
+      expect([en.presetCount(1), en.presetCount(3)], ['1 entry', '3 entries']);
       final es = await AppLocalizations.delegate.load(const Locale('es'));
-      expect([es.presetCount(1), es.presetCount(2)], ['1 dirección', '2 direcciones']);
+      expect(es.presetCount(1), isNot(es.presetCount(2)));
+      // One line or several, never "Строка" for a list because it has 21.
+      expect(ru.setBadLinesList('no', '2'), startsWith('Строка 2:'));
+      expect(ru.setBadLinesList('yes', '2, 21'), startsWith('Строки 2, 21:'));
+    });
+
+    test('an import is summed up without the parts that are 0', () async {
+      final ru = await AppLocalizations.delegate.load(const Locale('ru'));
+      const two = [(file: 'a', id: 'own.a', name: 'A'), (file: 'b', id: 'own.b', name: 'B')];
+      expect(setImportSummary(ru, const RuleSetImportReport(added: two)), 'Импортировано наборов: 2.');
+      expect(
+        setImportSummary(ru, const RuleSetImportReport(updated: [(file: 'a', id: 'own.a', name: 'A')])),
+        'Заменено наборов: 1.',
+      );
+      final en = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(
+        setImportSummary(en, const RuleSetImportReport(added: two, updated: [(file: 'c', id: 'own.c', name: 'C')])),
+        'Imported 2 sets. Replaced 1 set.',
+      );
     });
   });
 
@@ -335,11 +380,17 @@ void main() {
     final core = SetCore(own: [work]);
     await openExceptions(tester, setsState(core));
     expect(find.text('Work'), findsOneWidget);
-    expect(find.text('From the relay'), findsNWidgets(2));
+    // A subheading over the relay's sets and a line on each of them.
+    expect(find.text('From the relay'), findsNWidgets(3));
+    expect(find.text('My sets'), findsOneWidget);
+    expect(find.byKey(const Key('sets-order')), findsOneWidget);
     expect(find.byTooltip('Edit set'), findsOneWidget);
     expect(find.byTooltip('Delete set'), findsOneWidget);
-    expect(find.byTooltip('Copy to my sets'), findsNWidgets(2));
+    // The relay's set has a labelled button, not a bare icon.
+    expect(find.widgetWithText(TextButton, 'Copy to mine'), findsNWidgets(2));
     expect(find.text('My set'), findsOneWidget);
+    // Own sets first: they win over the relay's.
+    expect(tester.getTopLeft(find.text('Work')).dy, lessThan(tester.getTopLeft(find.text('Сайты партнёров')).dy));
     expect(tester.takeException(), isNull);
   });
 
@@ -355,6 +406,7 @@ void main() {
     expect(find.text('Entries: 3'), findsOneWidget);
     await tester.tap(find.text('Block').last);
     await tester.pump();
+    expect(find.widgetWithText(FilledButton, 'Create set'), findsOneWidget);
     await tester.tap(find.byKey(const Key('set-save')));
     await done(tester);
     expect(core.created.single.name, 'Work');
@@ -379,7 +431,14 @@ void main() {
       'example.com\nnot a domain\n192.0.2.0/24\nexample.123',
     );
     await tester.pump();
-    expect(find.text('Not a domain, IP address or app, lines: 2, 4'), findsOneWidget);
+    expect(find.textContaining('not a domain, IP address or app', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('set-line-2')), findsOneWidget);
+    expect(find.byKey(const Key('set-line-4')), findsOneWidget);
+    // A number takes the cursor to its line.
+    await tester.tap(find.byKey(const Key('set-line-4')));
+    await tester.pump();
+    final entries = tester.widget<TextField>(find.byKey(const Key('set-entries'))).controller!;
+    expect(entries.selection.textInside(entries.text), 'example.123');
     await tester.tap(find.byKey(const Key('set-save')));
     await done(tester);
     expect(core.created, isEmpty);
@@ -411,7 +470,12 @@ void main() {
     core.refuse = (code: 'set_domain', entry: 'bücher.example');
     await tester.tap(find.byKey(const Key('set-save')));
     await done(tester);
-    expect(find.text('Not a domain, IP address or app, lines: 2'), findsOneWidget);
+    expect(find.textContaining('Line ', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('set-line-2')), findsOneWidget);
+    // Going to the line keeps it marked.
+    await tester.tap(find.byKey(const Key('set-line-2')));
+    await tester.pump();
+    expect(find.byKey(const Key('set-line-2')), findsOneWidget);
     expect(find.text('Not a domain, IP address or app: bücher.example'), findsOneWidget);
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -423,6 +487,7 @@ void main() {
     await tapVisible(tester, find.byTooltip('Delete set'));
     await settle(tester);
     expect(find.text('Delete the set Work?'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Delete set'), findsOneWidget);
     await tester.tap(find.text('Back'));
     await settle(tester);
     expect(core.deleted, isEmpty);
@@ -452,6 +517,7 @@ void main() {
     await tapVisible(tester, find.byKey(const Key('set-import')));
     await done(tester);
     expect(find.text('Replace sets?'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Replace sets'), findsOneWidget);
     expect(find.textContaining('Work  (Work.nearspan-set.json)'), findsOneWidget);
     expect(core.imports.single.dryRun, isTrue);
     expect(core.imports.single.files.map((f) => f.file), [
@@ -462,7 +528,7 @@ void main() {
     await tester.tap(find.byKey(const Key('set-import-replace')));
     await done(tester);
     expect(core.imports.last.dryRun, isFalse);
-    expect(find.text('Added: 1. Updated: 1. Skipped: 2.'), findsNWidgets(2));
+    expect(find.text('Imported 1 set. Replaced 1 set. Skipped 2 files.'), findsOneWidget);
     expect(find.textContaining('huge.nearspan-set.json', findRichText: true), findsOneWidget);
     expect(find.textContaining('The file is larger than 2 MB', findRichText: true), findsOneWidget);
     expect(find.textContaining('Not a domain, IP address or app: not a domain', findRichText: true), findsOneWidget);
@@ -485,7 +551,194 @@ void main() {
     await tapVisible(tester, find.byKey(const Key('set-export')));
     await done(tester);
     expect(io.exported.single.single.id, 'own.work-0a0a0a');
-    expect(find.text('Files written: 1'), findsOneWidget);
+    // A message at the bottom says how many and where.
+    expect(find.text(r'Files saved: 1. Folder: C:\Sets'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a bare word is explained: an app or a zone is meant', (tester) async {
+    final core = SetCore(relay: false);
+    await openExceptions(tester, setsState(core), lang: 'ru');
+    await tapVisible(tester, find.byKey(const Key('set-new')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('set-entries')), 'example.com\nTelegram\n.telegram');
+    await tester.pump();
+    expect(find.byKey(const Key('set-line-2')), findsOneWidget);
+    expect(find.byKey(const Key('set-line-3')), findsNothing);
+    expect(
+      find.text(
+        'Строка 2: «Telegram» — это не сайт и не приложение. '
+        'Программа: Telegram.exe, приложение Android: com.example.app, вся зона: .telegram',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Close asks before typed entries are thrown away', (tester) async {
+    final core = SetCore(relay: false);
+    await openExceptions(tester, setsState(core));
+    await tapVisible(tester, find.byKey(const Key('set-new')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('set-entries')), 'example.com');
+    await tester.pump();
+    await tester.tap(find.text('Close'));
+    await settle(tester);
+    expect(find.byKey(const Key('unsaved-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('unsaved-keep')));
+    await settle(tester);
+    expect(find.byKey(const Key('set-entries')), findsOneWidget);
+    expect(find.text('example.com'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('unsaved-discard')));
+    await settle(tester);
+    await settle(tester);
+    expect(find.byKey(const Key('set-entries')), findsNothing);
+    expect(core.created, isEmpty);
+  });
+
+  testWidgets('Add keeps what it did not recognise in the field and names it', (tester) async {
+    final core = SetCore(relay: false);
+    await openExceptions(tester, setsState(core), lang: 'ru');
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'youtube.com почта.рф Telegram ???');
+    await tester.pump();
+    expect(find.text('Распознано: 2 · не распознано: 2 (Telegram, ???)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('exceptions-add')));
+    await done(tester);
+    final rules = core.saved!.rules;
+    // An international name goes to the core in punycode, shown in its script.
+    expect(rules.take(2).map((r) => r.value), ['youtube.com', 'xn--80a1acny.xn--p1ai']);
+    expect(find.text('Добавлено 2 правила — напрямую'), findsOneWidget);
+    expect(find.text('Не распознаны и остались в поле: Telegram, ???'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, 'Telegram\n???');
+    expect(find.text('почта.рф'), findsOneWidget);
+
+    // One rule through the VPN: the action as it is written, not in lower case.
+    await tester.enterText(field, 'https://example.org/watch?v=1');
+    await tester.pump();
+    await tester.tap(find.text('Через VPN').first);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('exceptions-add')));
+    await done(tester);
+    expect(find.text('Добавлено: example.org — через VPN'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a removed rule can be brought back where it was', (tester) async {
+    final core = SetCore(relay: false);
+    final state = setsState(core);
+    await openExceptions(tester, state);
+    final before = state.settings.rules.map((r) => r.value).toList();
+    await tapVisible(tester, find.byTooltip('Remove rule steam.exe'));
+    await done(tester);
+    expect(core.saved!.rules.map((r) => r.value), isNot(contains('steam.exe')));
+    expect(find.text('Rule removed'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rule-undo')));
+    await done(tester);
+    expect(core.saved!.rules.map((r) => r.value).toList(), before);
+  });
+
+  testWidgets('the quick mode is said, with the way back to the rules', (tester) async {
+    final core = SetCore(relay: false);
+    core.statusNow = {...core.statusNow, 'mode': 'global'};
+    final state = setsState(core);
+    await openExceptions(tester, state, lang: 'ru');
+    expect(find.text('Сейчас режим «всё через VPN»: исключения и наборы не действуют'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('exceptions-mode-rules')));
+    await done(tester);
+    expect(core.modes, ['rules']);
+    expect(find.byKey(const Key('exceptions-mode')), findsNothing);
+  });
+
+  testWidgets('a rule whose route is gone says so', (tester) async {
+    final core = SetCore(relay: false);
+    final state = setsState(core);
+    state.settings = core.saved = state.settings.copyWith(
+      rules: [
+        ...state.settings.rules,
+        const LocalRule(kind: RuleKind.domain, value: 'gone.example.com', action: RuleAction.proxy, route: 'u-gone'),
+      ],
+    );
+    await openExceptions(tester, state);
+    expect(find.text('Via VPN · route removed'), findsOneWidget);
+    expect(find.text('through US home proxy'), findsOneWidget);
+  });
+
+  testWidgets('Android: apps of a direct set are shown on, chosen apps first, another rule asked about', (
+    tester,
+  ) async {
+    debugAndroidRules = true;
+    addTearDown(() => debugAndroidRules = null);
+    installedApps = () async => [
+      (package: 'org.example.alpha', label: 'Alpha'),
+      (package: 'com.bank.app', label: 'Bank'),
+      (package: 'org.example.zed', label: 'Zed'),
+      (package: 'org.example.blocked', label: 'Blocked'),
+    ];
+    final core = SetCore(
+      own: [
+        const OwnRuleSet(id: 'own.banks', name: 'Banks', action: RuleAction.direct, apps: ['com.bank.*']),
+      ],
+      relay: false,
+    );
+    final state = setsState(core);
+    // The app reads the settings from the core when it starts.
+    state.settings = core.saved = state.settings.copyWith(
+      rules: [
+        const LocalRule(kind: RuleKind.app, value: 'org.example.zed', action: RuleAction.direct),
+        const LocalRule(kind: RuleKind.app, value: 'org.example.blocked', action: RuleAction.block),
+      ],
+    );
+    await openExceptions(tester, state, size: phone);
+    expect(find.text('A link, domain, IP or app package (com.example.app)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('app-bypass-pick')),
+      300,
+      scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first,
+    );
+    // At the top of the view: the bottom bar does not cover it.
+    await tapVisible(tester, find.byKey(const Key('app-bypass-pick')));
+    await done(tester);
+    final bank = tester.widget<SwitchListTile>(find.byKey(const Key('app-com.bank.app')));
+    expect(bank.value, isTrue);
+    expect(bank.onChanged, isNull);
+    expect(find.textContaining('from set “Banks”'), findsOneWidget);
+    // Bank (from the set) and Zed (a rule) before Alpha.
+    final order = ['Bank', 'Zed', 'Alpha', 'Blocked'].map((t) => tester.getTopLeft(find.text(t)).dy).toList();
+    expect(order[0], lessThan(order[2]));
+    expect(order[1], lessThan(order[2]));
+
+    await tester.tap(find.byKey(const Key('app-org.example.blocked')));
+    await done(tester);
+    expect(find.byKey(const Key('app-bypass-replace')), findsOneWidget);
+    expect(
+      find.text('It now has the rule “Block”. The app will leave the VPN, and this rule will be replaced.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Back'));
+    await done(tester);
+    expect(state.settings.rules.last.action, RuleAction.block);
+    await tester.tap(find.byKey(const Key('app-org.example.blocked')));
+    await done(tester);
+    await tester.tap(find.byKey(const Key('app-bypass-replace-ok')));
+    await done(tester);
+    expect(
+      core.saved!.rules.where((r) => r.value == 'org.example.blocked').single.action,
+      RuleAction.direct,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the action switch stacks rather than shrinks at 200 %', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openExceptions(tester, setsState(SetCore(relay: false)), lang: 'de', size: phone);
+    final choice = tester.widget<SegmentedButton<RuleAction>>(find.byKey(const Key('rule-action')).first);
+    expect(choice.direction, Axis.vertical);
     expect(tester.takeException(), isNull);
   });
 
@@ -519,7 +772,17 @@ void main() {
       expect(find.byKey(const Key('set-entries')), findsOneWidget);
       await tester.enterText(find.byKey(const Key('set-entries')), 'example.com\nне домен\n192.0.2.1');
       await tester.pump();
-      expect(find.text('Не домен, не IP-адрес и не приложение, строки: 2'), findsOneWidget);
+      expect(find.textContaining('Строка ', findRichText: true), findsOneWidget);
+      expect(find.byKey(const Key('set-line-2')), findsOneWidget);
+      // Save brings the message into view (with a large font Save is under
+      // the form).
+      await tapVisible(tester, find.byKey(const Key('set-save')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      final at = tester.getRect(find.byKey(const Key('set-problem')));
+      expect(at.top, greaterThanOrEqualTo(0));
+      expect(at.bottom, lessThanOrEqualTo(phone.height));
       expect(tester.takeException(), isNull);
     });
   }

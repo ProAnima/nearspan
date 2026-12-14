@@ -15,6 +15,7 @@ class FakeAccess {
   final bool fails;
   int requests = 0;
   int declines = 0;
+  int settings = 0;
 
   NotificationAccess get access => NotificationAccess(
     state: () async {
@@ -30,6 +31,7 @@ class FakeAccess {
       declines++;
       current = 'off';
     },
+    openSettings: () async => settings++,
   );
 }
 
@@ -97,7 +99,7 @@ void main() {
     expect((fake.requests, fake.declines, done[0]), (0, 1, 2));
   });
 
-  testWidgets('a tap outside keeps the explanation; closing it with Esc counts as no', (tester) async {
+  testWidgets('a tap outside keeps the explanation; Esc closes it without an answer', (tester) async {
     final fake = FakeAccess('ask');
     final done = await pumpAsker(tester, fake);
     await tester.tap(find.text('connect'));
@@ -109,7 +111,62 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(NotificationPrompt), findsNothing);
-    expect((fake.requests, fake.declines, done[0]), (0, 1, 1));
+    // Not a no: the next connect explains again.
+    expect((fake.requests, fake.declines, done[0]), (0, 0, 1));
+    await tester.tap(find.text('connect'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationPrompt), findsOneWidget);
+  });
+
+  testWidgets('the explanation says where to turn it on later and names its buttons plainly', (tester) async {
+    await pumpAsker(tester, FakeAccess('ask'), lang: 'ru');
+    await tester.tap(find.text('connect'));
+    await tester.pumpAndSettle();
+    expect(find.text('Включить его можно потом в настройках.'), findsOneWidget);
+    expect(find.text('Разрешить уведомления'), findsOneWidget);
+    expect(find.text('Не нужно'), findsOneWidget);
+  });
+
+  testWidgets('the Settings switch asks once, then opens the system settings', (tester) async {
+    Future<void> pumpSwitch(FakeAccess fake) => tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        locale: const Locale('en'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: NotificationSwitch(key: UniqueKey(), access: fake.access)),
+      ),
+    );
+
+    // Not asked yet: the switch brings the system's question.
+    final ask = FakeAccess('ask');
+    await pumpSwitch(ask);
+    await tester.pumpAndSettle();
+    expect(find.text('Notification while the VPN is on'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect((ask.requests, ask.settings), (1, 0));
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    // Declined before, or on: only the system turns it on or off.
+    for (final fake in [FakeAccess('off'), FakeAccess('granted')]) {
+      await pumpSwitch(fake);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect((fake.requests, fake.settings), (0, 1), reason: fake.current);
+    }
+
+    // No platform side: no row.
+    await pumpSwitch(FakeAccess('ask', fails: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
   });
 
   testWidgets('allowed, refused before, or no platform side: nothing is shown', (tester) async {
@@ -169,6 +226,7 @@ void main() {
     expect(await AndroidBridge.notifications(), 'ask');
     expect(await AndroidBridge.requestNotifications(), isTrue);
     await AndroidBridge.declineNotifications();
-    expect(calls, ['notifications', 'requestNotifications', 'declineNotifications']);
+    await AndroidBridge.openNotificationSettings();
+    expect(calls, ['notifications', 'requestNotifications', 'declineNotifications', 'openNotificationSettings']);
   });
 }

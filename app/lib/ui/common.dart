@@ -5,7 +5,10 @@ import '../core/app_state.dart';
 import '../core/models.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
+import 'country.dart';
 import 'dialogs.dart';
+
+export 'country.dart' show CountryTag, groupLabel, showFlagEmoji;
 
 /// The user's text scale (1.0 = 100 %), within the range the layouts are
 /// checked for (test/layout_sweep_test.dart goes up to 200 %).
@@ -224,19 +227,23 @@ class PageHeader extends StatelessWidget {
 
 /// Small rounded label, e.g. a route or an action.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, required this.fg, required this.bg});
+  const Pill(this.text, {super.key, required this.fg, required this.bg, this.maxLines = 1});
   final String text;
   final Color fg;
   final Color bg;
 
+  /// More than one lets a long label (a rule's route) wrap instead of
+  /// losing its end when the text is large.
+  final int maxLines;
+
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(maxLines > 1 ? 12 : 999)),
     child: Text(
       text,
-      maxLines: 1,
-      softWrap: false,
+      maxLines: maxLines,
+      softWrap: maxLines > 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600),
     ),
@@ -262,16 +269,21 @@ class Dot extends StatelessWidget {
   RuleAction.block => (fg: Pa.critical, bg: Pa.criticalSurface, label: l.actionBlock),
 };
 
-/// The name a group goes by: its flag, when it is a country's, and label.
-String groupName(RouteGroup g) {
-  final flag = countryFlag(g.country);
-  return flag.isEmpty ? g.label : '$flag ${g.label}';
+/// The name a group goes by: its flag, when it is a country's (not on
+/// Windows, which cannot draw flags: see [CountryTag]), and label. With [l]
+/// a country's name the core gave in English is in the app's language.
+String groupName(RouteGroup g, [AppLocalizations? l]) {
+  final label = l == null ? g.label : groupLabel(g, l.localeName);
+  final flag = showFlagEmoji ? countryFlag(g.country) : '';
+  return flag.isEmpty ? label : '$flag $label';
 }
 
 /// Picks the route some traffic takes: '' is the VPN's own route (whichever
 /// one it is on). With [onGroup] a group of routes can be picked instead
 /// ([group] is the one picked): the traffic then has a failover of its own
-/// over the group's routes.
+/// over the group's routes. The menu marks the current choice; a route or
+/// group that no longer exists is said in a warning colour rather than
+/// passed off as the VPN's own route.
 class RoutePicker extends StatelessWidget {
   const RoutePicker({
     super.key,
@@ -298,11 +310,25 @@ class RoutePicker extends StatelessWidget {
     final shownGroups = onGroup == null ? const <RouteGroup>[] : groups;
     final currentGroup = shownGroups.where((g) => g.id == group).firstOrNull;
     final current = currentGroup != null ? null : routes.where((r) => r.id == value).firstOrNull;
-    final name = currentGroup != null ? groupName(currentGroup) : current?.label;
+    final name = currentGroup != null ? l.groupPickItem(groupName(currentGroup, l)) : current?.label;
+    // A route or group was given, and it is gone (a subscription dropped
+    // the route, the group was deleted): the traffic takes the VPN's route.
+    final gone = name == null && (value.isNotEmpty || (group.isNotEmpty && onGroup != null));
+    final chosen = currentGroup != null ? '$_groupMark${currentGroup.id}' : (current?.id ?? (gone ? null : ''));
+    Widget item(String text, String v) => Row(
+      children: [
+        SizedBox(
+          width: 26,
+          child: v == chosen ? Icon(Icons.check_rounded, size: 18, color: Pa.accent) : null,
+        ),
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+    );
     return PopupMenuButton<String>(
       tooltip: l.ruleRouteLabel,
       color: Pa.popover,
       enabled: onChanged != null,
+      initialValue: chosen,
       onSelected: (v) {
         if (v.startsWith(_groupMark)) {
           onGroup?.call(v.substring(1));
@@ -311,21 +337,17 @@ class RoutePicker extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
-        PopupMenuItem(value: '', child: Text(l.ruleRouteAuto)),
+        PopupMenuItem(value: '', child: item(l.ruleRouteAuto, '')),
         if (shownGroups.isNotEmpty) ...[
           const PopupMenuDivider(),
           for (final g in shownGroups)
             PopupMenuItem(
               value: '$_groupMark${g.id}',
-              child: Text(l.groupPickItem(groupName(g)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: item(l.groupPickItem(groupName(g, l)), '$_groupMark${g.id}'),
             ),
           const PopupMenuDivider(),
         ],
-        for (final r in routes)
-          PopupMenuItem(
-            value: r.id,
-            child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
+        for (final r in routes) PopupMenuItem(value: r.id, child: item(r.label, r.id)),
       ],
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 6, 6),
@@ -339,10 +361,17 @@ class RoutePicker extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                name ?? l.ruleRouteAuto,
+                name ?? (gone ? l.ruleRouteGone : l.ruleRouteAuto),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: name == null ? Pa.text2 : Pa.info, fontSize: 13),
+                style: TextStyle(
+                  color: gone
+                      ? Pa.warning
+                      : name == null
+                      ? Pa.text2
+                      : Pa.info,
+                  fontSize: 13,
+                ),
               ),
             ),
             const SizedBox(width: 2),
@@ -364,52 +393,111 @@ String formatBytes(AppLocalizations l, int bytes) {
   return l.unitGB(n(bytes / (1024 * 1024 * 1024), 1));
 }
 
+/// A time of day in the current locale, in the digits [formatBytes] uses
+/// (intl's numbers are Latin; its Arabic dates would be Arabic-Indic), so
+/// one row of the log never mixes two digit systems.
 String formatTime(BuildContext context, DateTime t) =>
-    DateFormat.Hm(Localizations.localeOf(context).toLanguageTag()).format(t);
+    (DateFormat.Hm(Localizations.localeOf(context).toLanguageTag())..useNativeDigits = false).format(t);
 
 /// What the big status shows for the current connection state.
 class StateLook {
-  const StateLook(this.title, this.subtitle, this.accent, this.glow, {this.pulsing = false});
+  const StateLook(
+    this.title,
+    this.subtitle,
+    this.accent,
+    this.glow, {
+    this.pulsing = false,
+    this.icon = Icons.power_settings_new_rounded,
+  });
   final String title;
   final String subtitle;
   final Color accent;
   final Color glow;
   final bool pulsing;
+
+  /// The mark in the connect button while the VPN is on or wanted: the
+  /// shield with a check only where traffic is protected.
+  final IconData icon;
 }
 
-StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool connectPending = false}) {
+/// [coreDown]: the service does not answer, so whatever [st] says is old
+/// news; the look is neutral instead of a state that may no longer hold.
+StateLook describeState(
+  AppLocalizations l,
+  CoreStatus? st,
+  DateTime now, {
+  bool connectPending = false,
+  bool coreDown = false,
+}) {
+  if (coreDown) {
+    return StateLook(l.stateUnknown, l.stateUnknownSub, Pa.off, Colors.transparent);
+  }
   if (st != null && st.trustedPause && !connectPending) {
-    // Paused by the trusted Wi-Fi: say why, and that it comes back.
-    return StateLook(l.stateOff, l.stateTrustedSub(st.trustedNetwork), Pa.off, Colors.transparent);
+    // Paused by the trusted Wi-Fi: say why, that it comes back, and what
+    // the button does meanwhile.
+    return StateLook(
+      l.stateTrustedPaused,
+      l.stateTrustedSub(st.trustedNetwork),
+      Pa.off,
+      Colors.transparent,
+      icon: Icons.pause_circle_outline_rounded,
+    );
   }
   if (st != null && st.allDirect) {
     // The VPN runs, but everything goes direct: not protected.
-    return StateLook(l.stateDirect, l.stateDirectSub, Pa.warning, Pa.warning.withValues(alpha: 0.14));
+    return StateLook(
+      l.stateDirect,
+      l.stateDirectSub,
+      Pa.warning,
+      Pa.warning.withValues(alpha: 0.14),
+      icon: Icons.public_rounded,
+    );
   }
   if (st != null && !st.connected && (connectPending || (st.wanted && st.starting))) {
     // The adapter is coming up right now (or the press that asks for it has
     // just been made): not a failure, nothing to count down to.
-    return StateLook(l.stateStarting, l.stateStartingNow, Pa.info, Pa.info.withValues(alpha: 0.12), pulsing: true);
+    return StateLook(
+      l.stateStarting,
+      l.stateStartingNow,
+      Pa.info,
+      Pa.info.withValues(alpha: 0.12),
+      pulsing: true,
+      icon: Icons.sync_rounded,
+    );
+  }
+  if (st != null && !st.connected && st.wanted && st.blocking) {
+    // The kill switch holds the internet closed: nothing calm about it.
+    // With nothing to retry through (the relay revoked this device) it
+    // stays so until the user turns the VPN off, and nothing runs.
+    final held = !st.canConnect;
+    final wait = st.nextRetryAt == null ? 0 : st.nextRetryAt!.difference(now).inSeconds.clamp(0, 3600);
+    return StateLook(
+      held ? l.stateHeld : l.stateBlocking,
+      held ? l.stateHeldSub : l.stateBlockingSub(wait),
+      Pa.critical,
+      Pa.critical.withValues(alpha: 0.14),
+      pulsing: !held,
+      icon: Icons.lock_rounded,
+    );
   }
   if (st != null && !st.connected && st.wanted) {
     // The start failed; the core retries on its own until it works.
     final wait = st.nextRetryAt == null ? 0 : st.nextRetryAt!.difference(now).inSeconds.clamp(0, 3600);
     return StateLook(
       l.stateRetrying,
-      // Nothing to retry through (the relay revoked this device): the kill
-      // switch holds the internet until the user turns the VPN off.
-      st.blocking && !st.canConnect
-          ? l.stateHeldSub
-          : st.blocking
-          ? l.stateBlockingSub(wait)
-          : (st.meshOnly ? l.stateRetryingMeshSub(wait) : l.stateRetryingSub(wait)),
+      st.meshOnly ? l.stateRetryingMeshSub(wait) : l.stateRetryingSub(wait),
       Pa.info,
       Pa.info.withValues(alpha: 0.12),
       pulsing: true,
+      icon: Icons.sync_rounded,
     );
   }
   if (st != null && !st.connected && !st.canConnect) {
-    // Nothing to connect through yet (only a private network so far).
+    // Nothing to connect through yet. Someone who chose only a private
+    // network has what they asked for: say that it runs, not "off".
+    if (st.meshOnly) {
+      return StateLook(l.stateMeshOnly, l.stateMeshOnlySub, Pa.mesh, Pa.mesh.withValues(alpha: 0.12));
+    }
     return StateLook(l.stateOff, l.noRoutesHint, Pa.off, Colors.transparent);
   }
   if (st == null || !st.connected) {
@@ -418,9 +506,16 @@ StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool 
   }
   final f = st.failover;
   final active = st.labelFor(f.active);
+  const shield = Icons.verified_user_rounded;
   switch (f.mode) {
     case Mode.primary:
-      return StateLook(l.stateProtected, l.statePrimarySub(active), Pa.success, Pa.success.withValues(alpha: 0.14));
+      return StateLook(
+        l.stateProtected,
+        l.statePrimarySub(active),
+        Pa.success,
+        Pa.success.withValues(alpha: 0.14),
+        icon: shield,
+      );
     case Mode.reserve:
       final minutes = f.reserveSince == null ? 0 : now.difference(f.reserveSince!).inMinutes;
       return StateLook(
@@ -428,9 +523,16 @@ StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool 
         l.stateReserveSub(active, minutes),
         Pa.warning,
         Pa.warning.withValues(alpha: 0.14),
+        icon: shield,
       );
     case Mode.pinned:
-      return StateLook(l.statePinned, l.statePinnedSub(active), Pa.success, Pa.success.withValues(alpha: 0.12));
+      return StateLook(
+        l.statePinned,
+        l.statePinnedSub(active),
+        Pa.success,
+        Pa.success.withValues(alpha: 0.12),
+        icon: shield,
+      );
     case Mode.reconnecting:
       final wait = f.nextAttemptAt == null ? 0 : f.nextAttemptAt!.difference(now).inSeconds.clamp(0, 3600);
       return StateLook(
@@ -439,10 +541,18 @@ StateLook describeState(AppLocalizations l, CoreStatus? st, DateTime now, {bool 
         Pa.info,
         Pa.info.withValues(alpha: 0.12),
         pulsing: true,
+        icon: Icons.sync_rounded,
       );
     case Mode.starting:
     case Mode.off:
-      return StateLook(l.stateStarting, l.stateStartingSub, Pa.info, Pa.info.withValues(alpha: 0.12), pulsing: true);
+      return StateLook(
+        l.stateStarting,
+        l.stateStartingSub,
+        Pa.info,
+        Pa.info.withValues(alpha: 0.12),
+        pulsing: true,
+        icon: Icons.sync_rounded,
+      );
   }
 }
 
@@ -478,7 +588,10 @@ class NoticeRow extends StatelessWidget {
           ),
         ],
       );
-      if (layoutWidth(context, c.maxWidth) >= 620) {
+      // A large font: the action takes its own full-width line, so a long
+      // label stays on one line inside its button.
+      final large = textScaleOf(context) > 1.2;
+      if (!large && layoutWidth(context, c.maxWidth) >= 620) {
         return Row(
           children: [
             Expanded(child: body),
@@ -488,7 +601,7 @@ class NoticeRow extends StatelessWidget {
         );
       }
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: large ? CrossAxisAlignment.stretch : CrossAxisAlignment.end,
         children: [body, const SizedBox(height: 10), action],
       );
     },
@@ -577,9 +690,21 @@ Future<void> confirmLeaveRelay(BuildContext context, AppState state) async {
       backgroundColor: Pa.card,
       title: Text(l.leaveRelayTitle),
       content: Text(l.leaveRelayBody),
+      // The safe answer has the focus; the one that takes the relay away is
+      // in the critical colour, not the accent.
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.back)),
-        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l.leaveRelay)),
+        TextButton(
+          key: const Key('leave-relay-cancel'),
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l.cancel),
+        ),
+        FilledButton(
+          key: const Key('leave-relay-confirm'),
+          style: FilledButton.styleFrom(backgroundColor: Pa.critical),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.leaveRelay),
+        ),
       ],
     ),
   );

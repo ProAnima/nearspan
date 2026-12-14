@@ -383,7 +383,7 @@ abstract class AppLocalizations {
   /// No description provided for @eventSwitched.
   ///
   /// In ru, this message translates to:
-  /// **'{from} → {to}'**
+  /// **'Переключились: {from} → {to}'**
   String eventSwitched(String from, String to);
 
   /// No description provided for @eventAllDown.
@@ -419,7 +419,7 @@ abstract class AppLocalizations {
   /// No description provided for @exceptionsSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Что идёт мимо VPN. Всё остальное защищено автоматически.'**
+  /// **'Что идёт напрямую, через VPN или блокируется. Остальное идёт через VPN'**
   String get exceptionsSubtitle;
 
   /// No description provided for @smartFieldLabel.
@@ -431,7 +431,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartFieldHint.
   ///
   /// In ru, this message translates to:
-  /// **'Вставьте ссылку, домен, IP или имя приложения'**
+  /// **'Ссылка, домен, IP или программа (steam.exe)'**
   String get smartFieldHint;
 
   /// No description provided for @detectedEmpty.
@@ -461,7 +461,7 @@ abstract class AppLocalizations {
   /// No description provided for @detectedNothing.
   ///
   /// In ru, this message translates to:
-  /// **'Не похоже на сайт, IP или приложение'**
+  /// **'Не похоже на сайт, IP или приложение. Примеры: youtube.com, 10.0.0.0/8, steam.exe'**
   String get detectedNothing;
 
   /// No description provided for @actionDirect.
@@ -515,7 +515,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetCount.
   ///
   /// In ru, this message translates to:
-  /// **'{count, plural, one{{count} адрес} few{{count} адреса} many{{count} адресов} other{{count} адресов}}'**
+  /// **'{count, plural, one{{count} запись} few{{count} записи} many{{count} записей} other{{count} записи}}'**
   String presetCount(int count);
 
   /// No description provided for @setsEmpty.
@@ -551,7 +551,7 @@ abstract class AppLocalizations {
   /// No description provided for @setFromRelay.
   ///
   /// In ru, this message translates to:
-  /// **'От сервера'**
+  /// **'От релея'**
   String get setFromRelay;
 
   /// No description provided for @setMine.
@@ -587,7 +587,7 @@ abstract class AppLocalizations {
   /// No description provided for @setDeleteBody.
   ///
   /// In ru, this message translates to:
-  /// **'Его сайты и адреса пойдут обычным маршрутом. Отменить это нельзя: чтобы сохранить копию, сначала экспортируйте набор.'**
+  /// **'Его сайты и адреса пойдут обычным маршрутом. Отменить это нельзя. Чтобы сохранить копию, сначала нажмите «Экспорт».'**
   String get setDeleteBody;
 
   /// No description provided for @delete.
@@ -683,7 +683,7 @@ abstract class AppLocalizations {
   /// No description provided for @errSetRelayGone.
   ///
   /// In ru, this message translates to:
-  /// **'На сервере больше нет этого набора'**
+  /// **'На релее больше нет этого набора'**
   String get errSetRelayGone;
 
   /// No description provided for @errSetSchema.
@@ -749,7 +749,7 @@ abstract class AppLocalizations {
   /// No description provided for @setImportReplace.
   ///
   /// In ru, this message translates to:
-  /// **'Заменить'**
+  /// **'Заменить наборы'**
   String get setImportReplace;
 
   /// No description provided for @setImportSummary.
@@ -767,7 +767,7 @@ abstract class AppLocalizations {
   /// No description provided for @setExportDone.
   ///
   /// In ru, this message translates to:
-  /// **'Записано файлов: {count}'**
+  /// **'Сохранено файлов: {count}'**
   String setExportDone(int count);
 
   /// No description provided for @setExportUnavailable.
@@ -833,7 +833,7 @@ abstract class AppLocalizations {
   /// No description provided for @live.
   ///
   /// In ru, this message translates to:
-  /// **'Обновляется вживую'**
+  /// **'В реальном времени'**
   String get live;
 
   /// No description provided for @filterAll.
@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @killSwitchBody.
   ///
   /// In ru, this message translates to:
-  /// **'Если все маршруты VPN недоступны, интернет закрыт, пока VPN не вернётся. Выключен — трафик на это время идёт напрямую. Локальная сеть и RDP работают всегда'**
+  /// **'Если все маршруты недоступны, интернет закрывается, пока VPN не вернётся. Локальная сеть и RDP работают. Если выключить — на это время трафик идёт напрямую, без защиты.'**
   String get killSwitchBody;
 
   /// No description provided for @version.
@@ -1019,7 +1019,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeBody.
   ///
   /// In ru, this message translates to:
-  /// **'Язык определён по системе. Его можно поменять в любой момент.'**
+  /// **'Выберите язык. Сменить его можно в любой момент в настройках.'**
   String get welcomeBody;
 
   /// No description provided for @next.
@@ -1037,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @enrollTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Подключите устройство'**
+  /// **'Добавьте это устройство в релей'**
   String get enrollTitle;
 
   /// No description provided for @enrollBody.
@@ -1049,7 +1049,7 @@ abstract class AppLocalizations {
   /// No description provided for @enrollButton.
   ///
   /// In ru, this message translates to:
-  /// **'Подключить устройство'**
+  /// **'Добавить в релей'**
   String get enrollButton;
 
   /// No description provided for @doneTitle.
@@ -1103,7 +1103,7 @@ abstract class AppLocalizations {
   /// No description provided for @meshStopped.
   ///
   /// In ru, this message translates to:
-  /// **'Подключитесь, чтобы увидеть свои устройства'**
+  /// **'Частная сеть выключена: устройства не видят этот ПК.'**
   String get meshStopped;
 
   /// No description provided for @deviceOnline.
@@ -1133,7 +1133,7 @@ abstract class AppLocalizations {
   /// No description provided for @pathRelayMs.
   ///
   /// In ru, this message translates to:
-  /// **'Через ретранслятор {relay} · {ms} мс'**
+  /// **'{ms} мс · через сервер ({relay})'**
   String pathRelayMs(String relay, int ms);
 
   /// No description provided for @pathFailed.
@@ -1175,7 +1175,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdpPeerNotReady.
   ///
   /// In ru, this message translates to:
-  /// **'На этом компьютере подключения не разрешены. Откройте там Nearspan → «Устройства» → «Разрешить подключения». Нажмите «Подключиться» ещё раз, чтобы всё равно попробовать.'**
+  /// **'Этот ПК не принимает подключения. На нём: Nearspan → «Устройства» → «Разрешить подключаться к этому ПК».'**
   String get rdpPeerNotReady;
 
   /// No description provided for @rdpPeerNoPassword.
@@ -1211,7 +1211,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdpCloseBuiltin.
   ///
   /// In ru, this message translates to:
-  /// **'Оставить только mesh'**
+  /// **'Пускать только мои устройства'**
   String get rdpCloseBuiltin;
 
   /// No description provided for @rdpSignInHint.
@@ -1451,7 +1451,7 @@ abstract class AppLocalizations {
   /// No description provided for @launchAtLoginBody.
   ///
   /// In ru, this message translates to:
-  /// **'Значок у часов показывает состояние VPN: точка — включён, дуга — подключается, крестик — интернет закрыт, кольцо — выключен'**
+  /// **'Nearspan запустится свёрнутым в значок у часов, когда вы входите в Windows.'**
   String get launchAtLoginBody;
 
   /// No description provided for @customRoutesTitle.
@@ -1463,7 +1463,7 @@ abstract class AppLocalizations {
   /// No description provided for @customRoutesBody.
   ///
   /// In ru, this message translates to:
-  /// **'Если наши маршруты недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку VLESS, Hysteria, Trojan, VMess, TUIC, SS, ключ Amnezia (vpn://), конфиг WireGuard/AmneziaWG, конфиг sing-box, Hiddify, Xray или Clash, или адрес подписки. Купленный прокси (SOCKS5, HTTP, HTTPS) добавляется кнопкой «Добавить прокси»; ссылку socks5://, http:// или строку вида хост:порт:логин:пароль можно вставить и сюда.'**
+  /// **'Если наши маршруты недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.'**
   String get customRoutesBody;
 
   /// No description provided for @customRoutesHint.
@@ -1511,7 +1511,7 @@ abstract class AppLocalizations {
   /// No description provided for @refreshSubscriptions.
   ///
   /// In ru, this message translates to:
-  /// **'Обновить'**
+  /// **'Обновить подписки'**
   String get refreshSubscriptions;
 
   /// No description provided for @remove.
@@ -1559,7 +1559,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdpRepair.
   ///
   /// In ru, this message translates to:
-  /// **'Исправить'**
+  /// **'Исправить настройку'**
   String get rdpRepair;
 
   /// No description provided for @rdpTurnOff.
@@ -1583,7 +1583,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdpCheckNla.
   ///
   /// In ru, this message translates to:
-  /// **'Проверка подлинности на уровне сети (NLA)'**
+  /// **'NLA включена'**
   String get rdpCheckNla;
 
   /// No description provided for @rdpCheckService.
@@ -1601,7 +1601,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdpCheckPing.
   ///
   /// In ru, this message translates to:
-  /// **'Брандмауэр: проверка связи с ваших устройств'**
+  /// **'Брандмауэр: ping с ваших устройств'**
   String get rdpCheckPing;
 
   /// No description provided for @rdpCheckUser.
@@ -1631,7 +1631,7 @@ abstract class AppLocalizations {
   /// No description provided for @meshAlwaysBody.
   ///
   /// In ru, this message translates to:
-  /// **'Даже с выключенным VPN ваши устройства могут подключаться к этому ПК по RDP'**
+  /// **'Устройства могут подключаться к этому ПК, даже когда VPN выключен'**
   String get meshAlwaysBody;
 
   /// No description provided for @stateOffMeshSub.
@@ -1661,7 +1661,7 @@ abstract class AppLocalizations {
   /// No description provided for @meshNeedsLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Частная сеть не вошла в систему: этому ПК нужен новый ключ подключения.'**
+  /// **'Это устройство вышло из частной сети: введите новый ключ подключения.'**
   String get meshNeedsLogin;
 
   /// No description provided for @backToApp.
@@ -1745,7 +1745,7 @@ abstract class AppLocalizations {
   /// No description provided for @agentsAllowChangesBody.
   ///
   /// In ru, this message translates to:
-  /// **'Закреплять маршрут, добавлять и убирать исключения, включать и выключать наборы правил. Выключено: агенты только смотрят.'**
+  /// **'Смогут закреплять маршрут, добавлять и убирать исключения, включать и выключать наборы правил.'**
   String get agentsAllowChangesBody;
 
   /// No description provided for @agentsDesktopHint.
@@ -1769,13 +1769,13 @@ abstract class AppLocalizations {
   /// No description provided for @stateBlockingSub.
   ///
   /// In ru, this message translates to:
-  /// **'Интернет закрыт до подключения VPN · повтор через {seconds} с'**
+  /// **'До подключения VPN · повтор через {seconds} с'**
   String stateBlockingSub(int seconds);
 
   /// The VPN is wanted but has nothing to connect through (the relay revoked this device); the kill switch keeps the internet closed until the user turns the VPN off.
   ///
   /// In ru, this message translates to:
-  /// **'Интернет закрыт защитой · нажмите «Отключить», чтобы открыть его'**
+  /// **'Нажмите «Отключить», чтобы открыть его'**
   String get stateHeldSub;
 
   /// No description provided for @killSwitchFailed.
@@ -1907,13 +1907,13 @@ abstract class AppLocalizations {
   /// No description provided for @consentTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Помочь улучшить приложение Nearspan?'**
+  /// **'Помочь улучшить Nearspan?'**
   String get consentTitle;
 
   /// No description provided for @consentBody.
   ///
   /// In ru, this message translates to:
-  /// **'Nearspan может отправлять в студию обезличенную статистику: версию, систему, запуски и длительность сеансов. Файлы, имена и адреса не отправляются. Решение можно изменить в настройках.'**
+  /// **'Nearspan может отправлять в студию обезличенную статистику: версию, систему, запуски и длительность сеансов. Файлы, имена и адреса не отправляются. Решение можно изменить в Настройках → Конфиденциальность.'**
   String get consentBody;
 
   /// No description provided for @consentUpdates.
@@ -2057,7 +2057,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkJoin.
   ///
   /// In ru, this message translates to:
-  /// **'Подключить'**
+  /// **'Присоединиться'**
   String get networkJoin;
 
   /// No description provided for @networkJoined.
@@ -2099,13 +2099,13 @@ abstract class AppLocalizations {
   /// No description provided for @meshNeedsSignIn.
   ///
   /// In ru, this message translates to:
-  /// **'Сеть просит войти заново или новый ключ.'**
+  /// **'Сеть просит войти заново или ввести новый ключ.'**
   String get meshNeedsSignIn;
 
   /// No description provided for @devicesSearch.
   ///
   /// In ru, this message translates to:
-  /// **'Поиск по имени или адресу'**
+  /// **'Поиск устройств'**
   String get devicesSearch;
 
   /// No description provided for @foldersRelay.
@@ -2441,7 +2441,7 @@ abstract class AppLocalizations {
   /// No description provided for @exitCheck.
   ///
   /// In ru, this message translates to:
-  /// **'Проверить выход'**
+  /// **'Проверить, какой адрес видят сайты'**
   String get exitCheck;
 
   /// No description provided for @exitResult.
@@ -2453,7 +2453,7 @@ abstract class AppLocalizations {
   /// No description provided for @exitVpnOff.
   ///
   /// In ru, this message translates to:
-  /// **'Включите VPN, чтобы проверить выход.'**
+  /// **'Включите VPN, чтобы проверить адрес.'**
   String get exitVpnOff;
 
   /// No description provided for @exitFailed.
@@ -2585,19 +2585,19 @@ abstract class AppLocalizations {
   /// No description provided for @tourExceptionsBody.
   ///
   /// In ru, this message translates to:
-  /// **'Здесь решается, что идёт мимо VPN. Всё остальное защищено само.'**
+  /// **'Здесь решается, что идёт напрямую или блокируется. Всё остальное — через VPN.'**
   String get tourExceptionsBody;
 
   /// No description provided for @tourExceptionsPoints.
   ///
   /// In ru, this message translates to:
-  /// **'вставьте сайт, IP или приложение, тип определится сам\nтри действия: напрямую, через VPN или блокировать\nнаборы правил, свои и от сервера, включаются одним переключателем'**
+  /// **'вставьте сайт, IP или приложение, тип определится сам\nтри действия: напрямую, через VPN или блокировать\nнаборы правил, свои и от релея, включаются одним переключателем'**
   String get tourExceptionsPoints;
 
   /// No description provided for @tourActivityBody.
   ///
   /// In ru, this message translates to:
-  /// **'Какое приложение куда ходит, каким путём и почему. Записи хранятся сутки и только на этом устройстве.'**
+  /// **'Нажмите на запись — увидите, почему она пошла этим путём, и сможете пустить её иначе. Записи хранятся сутки и только на этом устройстве.'**
   String get tourActivityBody;
 
   /// No description provided for @tourSettingsPoints.
@@ -2615,7 +2615,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourDoneBody.
   ///
   /// In ru, this message translates to:
-  /// **'Нажмите кнопку на главном экране, чтобы включить VPN.'**
+  /// **'Нажмите эту кнопку, чтобы включить VPN.'**
   String get tourDoneBody;
 
   /// No description provided for @tourDoneBodyNoRoutes.
@@ -2627,7 +2627,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourDoneAndroid.
   ///
   /// In ru, this message translates to:
-  /// **'Android один раз спросит разрешение на VPN.'**
+  /// **'При первом включении Android спросит разрешение на VPN, а Nearspan — про уведомление.'**
   String get tourDoneAndroid;
 
   /// No description provided for @tourAgainTitle.
@@ -2759,13 +2759,13 @@ abstract class AppLocalizations {
   /// No description provided for @proxyLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Логин'**
+  /// **'Логин (если есть)'**
   String get proxyLogin;
 
   /// No description provided for @proxyPassword.
   ///
   /// In ru, this message translates to:
-  /// **'Пароль'**
+  /// **'Пароль (если есть)'**
   String get proxyPassword;
 
   /// No description provided for @proxyPasswordKeep.
@@ -2813,7 +2813,7 @@ abstract class AppLocalizations {
   /// No description provided for @proxyUseServicesBody.
   ///
   /// In ru, this message translates to:
-  /// **'Через прокси идёт только то, что вы ему назначите: правила и сервисы Google.'**
+  /// **'Через прокси идёт только то, что вы ему назначите: в «Исключениях» и в окне «Для чего маршрут».'**
   String get proxyUseServicesBody;
 
   /// No description provided for @proxyPlainHint.
@@ -2903,7 +2903,7 @@ abstract class AppLocalizations {
   /// No description provided for @routeTcpOnlySocks.
   ///
   /// In ru, this message translates to:
-  /// **'Если сервер прокси поддерживает UDP, нажмите «Проверить выход»: Nearspan спросит его ещё раз.'**
+  /// **'Если сервер прокси поддерживает UDP, проверьте адрес кнопкой ниже: Nearspan спросит его ещё раз.'**
   String get routeTcpOnlySocks;
 
   /// No description provided for @errNotProxy.
@@ -2939,7 +2939,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedbackLog.
   ///
   /// In ru, this message translates to:
-  /// **'Приложить журнал работы'**
+  /// **'Приложить технический журнал'**
   String get feedbackLog;
 
   /// No description provided for @feedbackMeta.
@@ -2993,7 +2993,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifyAskBody.
   ///
   /// In ru, this message translates to:
-  /// **'Пока Nearspan защищает соединение, Android показывает его уведомление: по нему видно, что VPN работает, и из него открывается приложение. Без разрешения всё работает так же, только без уведомления. Nearspan спрашивает об этом один раз.'**
+  /// **'Пока VPN включён, Android показывает уведомление Nearspan: по нему видно, что защита работает. Без него VPN работает так же.'**
   String get notifyAskBody;
 
   /// No description provided for @notifyAskContinue.
@@ -3077,31 +3077,31 @@ abstract class AppLocalizations {
   /// No description provided for @speedTest.
   ///
   /// In ru, this message translates to:
-  /// **'Проверить скорость маршрутов'**
+  /// **'Проверить отклик маршрутов'**
   String get speedTest;
 
   /// No description provided for @speedSortBySpeed.
   ///
   /// In ru, this message translates to:
-  /// **'Сначала быстрые'**
+  /// **'по отклику'**
   String get speedSortBySpeed;
 
   /// No description provided for @speedSortByOrder.
   ///
   /// In ru, this message translates to:
-  /// **'По приоритету'**
+  /// **'по приоритету'**
   String get speedSortByOrder;
 
   /// No description provided for @speedUseFastest.
   ///
   /// In ru, this message translates to:
-  /// **'Выбрать самый быстрый: {route}'**
+  /// **'Закрепить самый быстрый: {route}'**
   String speedUseFastest(String route);
 
   /// No description provided for @speedPinned.
   ///
   /// In ru, this message translates to:
-  /// **'Закреплён маршрут {route}'**
+  /// **'Закреплён маршрут {route}. Автопереключение выключено'**
   String speedPinned(String route);
 
   /// No description provided for @speedNoAnswer.
@@ -3113,7 +3113,7 @@ abstract class AppLocalizations {
   /// No description provided for @speedNeedsVpn.
   ///
   /// In ru, this message translates to:
-  /// **'замеряется с включённым VPN'**
+  /// **'проверка — только с включённым VPN'**
   String get speedNeedsVpn;
 
   /// No description provided for @speedFailed.
@@ -3149,7 +3149,7 @@ abstract class AppLocalizations {
   /// No description provided for @modeTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Режим на этот сеанс'**
+  /// **'Режим до выключения VPN'**
   String get modeTitle;
 
   /// No description provided for @modeShown.
@@ -3197,7 +3197,7 @@ abstract class AppLocalizations {
   /// No description provided for @stateTrustedSub.
   ///
   /// In ru, this message translates to:
-  /// **'Доверенная сеть: {network} · VPN на паузе, в другой сети он вернётся сам'**
+  /// **'Доверенная сеть {network}: в другой сети VPN включится сам. «Подключить» включит его до смены сети.'**
   String stateTrustedSub(String network);
 
   /// No description provided for @trustedTitle.
@@ -3209,13 +3209,13 @@ abstract class AppLocalizations {
   /// No description provided for @trustedBody.
   ///
   /// In ru, this message translates to:
-  /// **'В этих сетях VPN встаёт на паузу сам, а вместе с ним и kill switch: трафик идёт без защиты, как без Nearspan. Добавляйте только сети, которыми управляете вы. Доверенной считается только сеть с паролем, открытая сеть с тем же именем — никогда, но копию сети может поднять любой, кто знает её пароль. В других сетях VPN вернётся сам. Ваше нажатие кнопки действует до следующей смены сети.'**
+  /// **'В этих сетях VPN и kill switch встают на паузу: трафик идёт без защиты. Добавляйте только свои сети с паролем — открытая сеть с тем же именем доверенной не считается.'**
   String get trustedBody;
 
   /// No description provided for @trustedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Имя сети, например Home'**
+  /// **'Например, Home'**
   String get trustedHint;
 
   /// No description provided for @trustedHere.
@@ -3461,7 +3461,7 @@ abstract class AppLocalizations {
   /// No description provided for @routesGroupHint.
   ///
   /// In ru, this message translates to:
-  /// **'держится группы {name}'**
+  /// **'Группа: {name}'**
   String routesGroupHint(String name);
 
   /// No description provided for @groupDownWaiting.
@@ -3491,13 +3491,13 @@ abstract class AppLocalizations {
   /// No description provided for @groupSelectHint.
   ///
   /// In ru, this message translates to:
-  /// **'держать VPN в этой группе'**
+  /// **'Трафик пойдёт только через маршруты этой группы'**
   String get groupSelectHint;
 
   /// No description provided for @groupSelect.
   ///
   /// In ru, this message translates to:
-  /// **'Держаться этой группы'**
+  /// **'Использовать только эту группу'**
   String get groupSelect;
 
   /// No description provided for @groupUseAll.
@@ -3533,8 +3533,950 @@ abstract class AppLocalizations {
   /// Under toursSetting. Names the tourAgain button.
   ///
   /// In ru, this message translates to:
-  /// **'Знакомство с разделами открывается само после первой настройки. В «Знакомстве с приложением» ниже его можно пройти в любой момент.'**
+  /// **'Подсказки по разделам после первой настройки.'**
   String get toursSettingBody;
+
+  /// Home: big status title when no VPN server is set up yet but the private network runs
+  ///
+  /// In ru, this message translates to:
+  /// **'Частная сеть работает'**
+  String get stateMeshOnly;
+
+  /// Home: subtitle under stateMeshOnly
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN не настроен · RDP между устройствами доступен'**
+  String get stateMeshOnlySub;
+
+  /// Dialog button that closes the window and does nothing
+  ///
+  /// In ru, this message translates to:
+  /// **'Отмена'**
+  String get cancel;
+
+  /// Confirmation dialog title before the private network is turned off (Settings / Devices)
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключить частную сеть?'**
+  String get networkOffTitle;
+
+  /// Confirmation dialog body before the private network is turned off, on a computer
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройства не смогут подключаться к этому ПК, открытые сеансы RDP оборвутся.'**
+  String get networkOffBody;
+
+  /// Confirmation dialog body before the private network is turned off, on a phone or tablet
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройства сети станут недоступны, открытые сеансы RDP оборвутся.'**
+  String get networkOffBodyMobile;
+
+  /// Confirm button of the dialog that turns the private network off
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключить сеть'**
+  String get networkOffConfirm;
+
+  /// Confirmation dialog title before switching to another kind of private network; network is its name (Tailscale, Own Headscale, Nearspan Relay)
+  ///
+  /// In ru, this message translates to:
+  /// **'Перейти на «{network}»?'**
+  String networkSwitchTitle(String network);
+
+  /// Confirmation dialog body before switching private networks; from is the network left
+  ///
+  /// In ru, this message translates to:
+  /// **'Это устройство выйдет из сети «{from}»: её устройства станут недоступны, открытые сеансы RDP оборвутся.'**
+  String networkSwitchBody(String from);
+
+  /// Button that switches to another kind of private network (and its dialog's confirm button)
+  ///
+  /// In ru, this message translates to:
+  /// **'Перейти на «{network}»'**
+  String networkSwitchTo(String network);
+
+  /// Added after the name of the private network chip that is active right now: 'Tailscale · current'
+  ///
+  /// In ru, this message translates to:
+  /// **'сейчас'**
+  String get networkCurrentMark;
+
+  /// Settings, private network card: the active network runs
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас: {network} · работает'**
+  String networkStatusUp(String network);
+
+  /// Settings, private network card: the active network is starting
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас: {network} · подключается…'**
+  String networkStatusConnecting(String network);
+
+  /// Settings, private network card: the active network waits for a sign-in
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас: {network} · нужен вход'**
+  String networkStatusSignIn(String network);
+
+  /// Settings, private network card: no private network is used
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас частной сети нет'**
+  String get networkStatusNone;
+
+  /// Confirmation dialog title before remote desktop access to this PC is turned off
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключить доступ к этому ПК?'**
+  String get rdpTurnOffTitle;
+
+  /// Confirmation dialog body before remote desktop access to this PC is turned off
+  ///
+  /// In ru, this message translates to:
+  /// **'С ваших устройств больше нельзя будет подключиться к этому ПК по RDP, открытые сеансы могут оборваться.'**
+  String get rdpTurnOffBody;
+
+  /// Dialog title when the PC the user connects to says it does not accept remote desktop connections; name is that PC
+  ///
+  /// In ru, this message translates to:
+  /// **'{name} не принимает подключения'**
+  String rdpNotReadyTitle(String name);
+
+  /// Dialog body: how to allow connections on the other PC (quotes the exact card title allowRdp)
+  ///
+  /// In ru, this message translates to:
+  /// **'Откройте Nearspan на том ПК → «Устройства» → «Разрешить подключаться к этому ПК».'**
+  String get rdpNotReadyBody;
+
+  /// Dialog button: connect over RDP although the PC says it does not accept connections
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключиться всё равно'**
+  String get rdpConnectAnyway;
+
+  /// Devices: the path check got no answer from the device (the technical error is in a tooltip)
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отвечает'**
+  String get pathNoReply;
+
+  /// Devices: empty state in the relay's network (no other device yet)
+  ///
+  /// In ru, this message translates to:
+  /// **'Других устройств пока нет. Установите Nearspan на другом устройстве и добавьте его ключом подключения.'**
+  String get devicesEmpty;
+
+  /// Devices: empty state in an own Headscale or Tailscale network
+  ///
+  /// In ru, this message translates to:
+  /// **'Других устройств пока нет. Установите Nearspan или Tailscale на другом устройстве и войдите в ту же сеть.'**
+  String get devicesEmptyOwn;
+
+  /// Devices: the search found no device
+  ///
+  /// In ru, this message translates to:
+  /// **'По запросу «{query}» ничего не найдено'**
+  String devicesNoMatch(String query);
+
+  /// Tooltip of the (x) button in a search field
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить поиск'**
+  String get searchClear;
+
+  /// Devices, this PC's card: access is on but some checks fail
+  ///
+  /// In ru, this message translates to:
+  /// **'Включено, но не всё настроено'**
+  String get rdpOnIncomplete;
+
+  /// Devices, this PC's card: one line instead of the checklist when every check is green
+  ///
+  /// In ru, this message translates to:
+  /// **'Все проверки пройдены ({count})'**
+  String rdpChecksPassed(int count);
+
+  /// Disclosure button that shows hidden details
+  ///
+  /// In ru, this message translates to:
+  /// **'Подробнее'**
+  String get detailsShow;
+
+  /// Disclosure button that hides the details again
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть'**
+  String get detailsHide;
+
+  /// Settings, private network card: what 'Private network always on' does, on a phone or tablet
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройства сети доступны, даже когда VPN выключен'**
+  String get meshAlwaysBodyMobile;
+
+  /// Devices page on a phone or tablet when the private network is stopped
+  ///
+  /// In ru, this message translates to:
+  /// **'Частная сеть выключена: устройства сети недоступны.'**
+  String get meshStoppedMobile;
+
+  /// Devices page: button that keeps the private network on even with the VPN off
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить частную сеть'**
+  String get meshTurnOn;
+
+  /// Devices page: button that connects the VPN (the private network starts with it)
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключить VPN'**
+  String get connectVpn;
+
+  /// Folder name dialog: error under the field
+  ///
+  /// In ru, this message translates to:
+  /// **'Папка с таким названием уже есть'**
+  String get folderExists;
+
+  /// Devices: folder header of a folder with no devices
+  ///
+  /// In ru, this message translates to:
+  /// **'Пусто'**
+  String get folderEmpty;
+
+  /// Tooltip of a folder's '…' menu
+  ///
+  /// In ru, this message translates to:
+  /// **'Действия с папкой'**
+  String get folderActions;
+
+  /// Snackbar after a device folder was deleted
+  ///
+  /// In ru, this message translates to:
+  /// **'Папка удалена'**
+  String get folderDeleted;
+
+  /// Snackbar action that undoes what was just done
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть'**
+  String get undo;
+
+  /// Confirm button of the new folder dialog
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать папку'**
+  String get folderCreate;
+
+  /// Devices, this PC's card title when the Windows edition cannot accept RDP (Home)
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключения к этому ПК'**
+  String get rdpUnsupportedTitle;
+
+  /// Devices: button that copies a device's private network address
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать адрес'**
+  String get copyAddress;
+
+  /// Snackbar after a Windows PC's address was copied on macOS or iOS
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес скопирован: добавьте его в Windows App'**
+  String get rdpAddressCopied;
+
+  /// Phone RDP sheet: the steps when the sign-in line is shown separately under them
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес скопируется. В Windows App нажмите «+» → «Добавить ПК» и вставьте его. Это нужно один раз, дальше ПК будет в списке.'**
+  String get rdpPhoneStepsShort;
+
+  /// Snackbar on Android when Windows App could not be opened
+  ///
+  /// In ru, this message translates to:
+  /// **'Установите Windows App и нажмите «Подключиться» ещё раз'**
+  String get rdpPhoneInstall;
+
+  /// Home, big status title while the app cannot reach the Nearspan service: what is shown below may be stale.
+  ///
+  /// In ru, this message translates to:
+  /// **'Состояние неизвестно'**
+  String get stateUnknown;
+
+  /// Home, big status subtitle under stateUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет связи со службой Nearspan'**
+  String get stateUnknownSub;
+
+  /// Home, big status title: the VPN is down and the kill switch keeps the internet closed while it retries.
+  ///
+  /// In ru, this message translates to:
+  /// **'Интернет закрыт'**
+  String get stateBlocking;
+
+  /// Home, big status title: the kill switch keeps the internet closed and there is nothing to retry through (device revoked).
+  ///
+  /// In ru, this message translates to:
+  /// **'Интернет закрыт защитой'**
+  String get stateHeld;
+
+  /// Home, big status title: the VPN is paused because the device is on a trusted Wi-Fi network.
+  ///
+  /// In ru, this message translates to:
+  /// **'На паузе'**
+  String get stateTrustedPaused;
+
+  /// Home, critical banner when the kill switch could not be set; the system's own error text is in a tooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Защита от утечек не включилась: если VPN оборвётся, трафик пойдёт напрямую'**
+  String get killSwitchNotOn;
+
+  /// Home, title of the card with the three traffic counters (via VPN, direct, between devices).
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик за 24 часа'**
+  String get statTitle;
+
+  /// Home, next to statTitle while the service does not answer: the time of the last data (HH:MM).
+  ///
+  /// In ru, this message translates to:
+  /// **'данные на {time}'**
+  String statAsOf(String time);
+
+  /// Home, quick-add card on phones: what can be typed (no apps there).
+  ///
+  /// In ru, this message translates to:
+  /// **'Домен, ссылка или IP'**
+  String get quickAddHintPhone;
+
+  /// Home, routes card: text button on a group's line that makes the VPN use only that group.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать'**
+  String get groupUse;
+
+  /// Home, routes card: on a group's line when none of its routes answers.
+  ///
+  /// In ru, this message translates to:
+  /// **'не отвечает'**
+  String get groupNotAnswering;
+
+  /// Home, routes card: label before the two order choices (priority, latency).
+  ///
+  /// In ru, this message translates to:
+  /// **'Порядок:'**
+  String get routesOrder;
+
+  /// Home, routes card: while sorted by latency the routes cannot be dragged to change priority.
+  ///
+  /// In ru, this message translates to:
+  /// **'перетаскивание выключено'**
+  String get routesDragOff;
+
+  /// Home, routes card: how long ago the latency test ran (minutes).
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =0{проверено только что} other{проверено {count} мин назад}}'**
+  String speedTestedAgo(int count);
+
+  /// Home, route row: latency measured by the last test (not live).
+  ///
+  /// In ru, this message translates to:
+  /// **'тест: {ms} мс'**
+  String latencyTested(int ms);
+
+  /// Home, routes card: the latency test failed without a known reason; the raw text is in a tooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось проверить маршруты: служба не ответила'**
+  String get speedFailedGeneric;
+
+  /// Home, update banner: a verified update is downloaded; installing briefly stops the VPN.
+  ///
+  /// In ru, this message translates to:
+  /// **'Nearspan {version} готов к установке · VPN прервётся на несколько секунд'**
+  String updateBanner(String version);
+
+  /// Home, update banner button.
+  ///
+  /// In ru, this message translates to:
+  /// **'Установить обновление'**
+  String get updateInstallButton;
+
+  /// Title of the route groups editor as a full page on phones (short to fit next to Save).
+  ///
+  /// In ru, this message translates to:
+  /// **'Группы'**
+  String get groupsTitleShort;
+
+  /// Home, routes card on phones: tooltip of the menu with 'Test route latency' and 'Groups of routes'.
+  ///
+  /// In ru, this message translates to:
+  /// **'Действия с маршрутами'**
+  String get routesActions;
+
+  /// Home, route row menu: raise the route's priority by one place.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поднять выше'**
+  String get routeMoveUp;
+
+  /// Home, route row menu: lower the route's priority by one place.
+  ///
+  /// In ru, this message translates to:
+  /// **'Опустить ниже'**
+  String get routeMoveDown;
+
+  /// Exceptions screen on Android: hint inside the single field where people paste sites, addresses and apps. An Android app is written as its package name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка, домен, IP или пакет приложения (com.example.app)'**
+  String get smartFieldHintAndroid;
+
+  /// Exceptions screen on Android: under the single field when nothing typed is recognised. {section} is the title of the section with the list of installed apps (appBypassTitle).
+  ///
+  /// In ru, this message translates to:
+  /// **'Не похоже на сайт, IP или приложение. Примеры: youtube.com, 10.0.0.0/8, com.example.app. Приложение проще выбрать из списка в разделе «{section}»'**
+  String detectedNothingAndroid(String section);
+
+  /// Exceptions screen: under the field, after 'Recognised: N ·', how many pasted pieces were not recognised and the first few of them, separated by commas.
+  ///
+  /// In ru, this message translates to:
+  /// **'не распознано: {count} ({list})'**
+  String detectedSkippedNamed(int count, String list);
+
+  /// Exceptions screen: where newly added rules send traffic, used inside ruleAddedOne and rulesAddedCount after a dash (lower case, mid-sentence).
+  ///
+  /// In ru, this message translates to:
+  /// **'{action, select, direct{напрямую} proxy{через VPN} block{блокируется} other{{action}}}'**
+  String ruleAddedWhere(String action);
+
+  /// Exceptions screen: newly added rules go through the VPN by a chosen route or group of routes; used inside ruleAddedOne and rulesAddedCount after a dash.
+  ///
+  /// In ru, this message translates to:
+  /// **'через VPN ({route})'**
+  String ruleAddedWhereVia(String route);
+
+  /// Exceptions screen: after one rule was added. {value} is the site, IP or app; {where} is ruleAddedWhere or ruleAddedWhereVia.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавлено: {value} — {where}'**
+  String ruleAddedOne(String value, String where);
+
+  /// Exceptions screen: after several rules were added from a pasted list. {where} is ruleAddedWhere or ruleAddedWhereVia.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Добавлено {count} правило — {where}} few{Добавлено {count} правила — {where}} many{Добавлено {count} правил — {where}} other{Добавлено {count} правила — {where}}}'**
+  String rulesAddedCount(int count, String where);
+
+  /// Exceptions screen: after adding, the pasted pieces that were not recognised stay in the field; {list} names them, separated by commas.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не распознаны и остались в поле: {list}'**
+  String rulesLeftInField(String list);
+
+  /// Exceptions screen: notice at the top while the quick mode of this session is not 'rules'. {mode} is modeGlobal or modeDirect.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас режим «{mode}»: исключения и наборы не действуют'**
+  String exceptionsModeOff(String mode);
+
+  /// Exceptions screen: button in the quick-mode notice that turns the rules back on. {mode} is modeRules ('по правилам' / 'rules').
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить режим «{mode}»'**
+  String exceptionsModeBack(String mode);
+
+  /// Exceptions screen: message after one of the user's rules was removed with its X button.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правило удалено'**
+  String get ruleRemoved;
+
+  /// Exceptions screen: action in the 'Rule removed' message that puts the rule back.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть'**
+  String get ruleRemovedUndo;
+
+  /// Route picker and rule rows: the route or group a rule or set was given no longer exists (its traffic goes the VPN's usual way). Lower case.
+  ///
+  /// In ru, this message translates to:
+  /// **'маршрут удалён'**
+  String get ruleRouteGone;
+
+  /// Exceptions screen: one line under the Sets title on which wins when a site is in several places.
+  ///
+  /// In ru, this message translates to:
+  /// **'Правила важнее наборов, ваши наборы — важнее наборов релея'**
+  String get setsOrderNote;
+
+  /// Exceptions screen: subheading over the user's own rule sets.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои наборы'**
+  String get setsMine;
+
+  /// Exceptions screen: subheading over the rule sets that come from the relay (Nearspan Relay).
+  ///
+  /// In ru, this message translates to:
+  /// **'От релея'**
+  String get setsFromRelay;
+
+  /// Exceptions screen: button on a relay's rule set card that makes an own copy of it (short, fits a card footer).
+  ///
+  /// In ru, this message translates to:
+  /// **'Копировать в мои'**
+  String get setCopyShort;
+
+  /// Exceptions screen: message after the user's rule sets were exported, one file each, into the folder {folder} (a path).
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранено файлов: {count}. Папка: {folder}'**
+  String setExportDoneIn(int count, String folder);
+
+  /// Exceptions screen: part of the message after importing rule set files: how many new sets were added. Parts that would say 0 are left out.
+  ///
+  /// In ru, this message translates to:
+  /// **'Импортировано наборов: {count}.'**
+  String setImportAddedPart(int count);
+
+  /// Exceptions screen: part of the message after importing rule set files: how many existing sets the files replaced.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменено наборов: {count}.'**
+  String setImportReplacedPart(int count);
+
+  /// Exceptions screen: part of the message after importing rule set files: how many files could not be imported (the reasons follow in a window).
+  ///
+  /// In ru, this message translates to:
+  /// **'Пропущено файлов: {count}.'**
+  String setImportSkippedPart(int count);
+
+  /// Rule set editor: the button that saves a new set.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать набор'**
+  String get setCreate;
+
+  /// Rule set editor: the lines (their numbers, comma-separated in {lines}; each number can be tapped to go to it) that are none of a domain, IP or app. {count} is how many lines.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =1{Строка {lines}: не домен, не IP-адрес и не приложение} other{Строки {lines}: не домен, не IP-адрес и не приложение}}'**
+  String setBadLinesAt(int count, String lines);
+
+  /// Rule set editor: a wrong line that is one plain word (such as Telegram), with how to write a Windows program, an Android app (its package name) or a whole top-level zone. {zone} is the word in lower case.
+  ///
+  /// In ru, this message translates to:
+  /// **'Строка {line}: «{word}» — это не сайт и не приложение. Программа: {word}.exe, приложение Android: com.example.app, вся зона: .{zone}'**
+  String setBareWord(String line, String word, String zone);
+
+  /// Rule set editor: tooltip of a wrong line's number; tapping it selects that line in the text.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перейти к строке {line}'**
+  String setGoToLine(String line);
+
+  /// Android, list of apps outside the VPN: an app that is already outside because a 'direct' rule set holds it; its switch is on and cannot be changed here.
+  ///
+  /// In ru, this message translates to:
+  /// **'из набора «{name}»'**
+  String appBypassFromSet(String name);
+
+  /// Android, list of apps outside the VPN: question when the app chosen already has a rule with another action (block or via VPN).
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить правило для {app}?'**
+  String appBypassReplaceTitle(String app);
+
+  /// Android, list of apps outside the VPN: body of the question; {action} is the current rule's action (Block, Via VPN).
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас для него действует правило «{action}». Приложение выйдет из VPN, а это правило заменится.'**
+  String appBypassReplaceBody(String action);
+
+  /// Android, list of apps outside the VPN: button that replaces the app's other rule.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить'**
+  String get appBypassReplace;
+
+  /// Settings, trusted Wi-Fi networks: the details under 'Details', after the short explanation.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копию сети может поднять любой, кто знает её пароль. В других сетях VPN вернётся сам. Ваше нажатие кнопки действует до следующей смены сети.'**
+  String get trustedMore;
+
+  /// Settings, trusted Wi-Fi networks: the network this device is on now, where the VPN is paused (shown in a warning colour).
+  ///
+  /// In ru, this message translates to:
+  /// **'{network} · VPN на паузе'**
+  String trustedHerePaused(String network);
+
+  /// Settings, trusted Wi-Fi networks: error in the window for a network's name when that name is already trusted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта сеть уже в списке'**
+  String get trustedDuplicate;
+
+  /// Settings, trusted Wi-Fi networks: tooltip of the X button of one network.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить {network}'**
+  String trustedRemove(String network);
+
+  /// Rule set editor: the wrong lines, none of a domain, IP or app. {lines} is their numbers, comma-separated (each can be tapped to go to it); {several} is 'yes' when there is more than one line, otherwise 'no'.
+  ///
+  /// In ru, this message translates to:
+  /// **'{several, select, yes{Строки {lines}: не домен, не IP-адрес и не приложение} other{Строка {lines}: не домен, не IP-адрес и не приложение}}'**
+  String setBadLinesList(String several, String lines);
+
+  /// Android notification question: the button that brings the system's permission dialog
+  ///
+  /// In ru, this message translates to:
+  /// **'Разрешить уведомления'**
+  String get notifyAllow;
+
+  /// Android notification question: the button that goes on without notifications
+  ///
+  /// In ru, this message translates to:
+  /// **'Не нужно'**
+  String get notifyNoThanks;
+
+  /// Android notification question: small line under the explanation, the switch in Settings turns it on later
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить его можно потом в настройках.'**
+  String get notifyAskLater;
+
+  /// Android, Settings: switch for the ongoing notification shown while the VPN runs
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомление, пока VPN включён'**
+  String get notifySetting;
+
+  /// Android, Settings: under the notification switch
+  ///
+  /// In ru, this message translates to:
+  /// **'По нему видно, что защита работает. Без него VPN работает так же.'**
+  String get notifySettingBody;
+
+  /// Introduction tour, last card, pointing at the connect button while the VPN is already on
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN уже включён: эта же кнопка его выключает.'**
+  String get tourDoneBodyConnected;
+
+  /// Activity: the log does not update because the VPN is off
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза: VPN выключен'**
+  String get livePaused;
+
+  /// Activity: the log does not update because the Nearspan service does not answer
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза: служба не отвечает'**
+  String get liveNoService;
+
+  /// Activity: confirmation after a quick rule; value is a site, an address or an app
+  ///
+  /// In ru, this message translates to:
+  /// **'{value} теперь идёт напрямую'**
+  String ruleNowDirect(String value);
+
+  /// Activity: confirmation after a quick rule; value is a site, an address or an app
+  ///
+  /// In ru, this message translates to:
+  /// **'{value} теперь идёт через VPN'**
+  String ruleNowVpn(String value);
+
+  /// Activity, an opened entry: which rule sent it; what is a list of sites, addresses or apps, way is one of the ruleWay* texts
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключение: {what} → {way}'**
+  String ruleExplain(String what, String way);
+
+  /// Activity, an opened entry: the rule set that sent it; way is one of the ruleWay* texts
+  ///
+  /// In ru, this message translates to:
+  /// **'Набор правил {what} → {way}'**
+  String ruleExplainSet(String what, String way);
+
+  /// Activity, an opened entry: it went to another device of the private network
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес в частной сети → между устройствами'**
+  String get ruleExplainMesh;
+
+  /// Activity, an opened entry: a local (LAN) address always goes direct
+  ///
+  /// In ru, this message translates to:
+  /// **'Локальный адрес → напрямую'**
+  String get ruleExplainLocal;
+
+  /// Activity, inside ruleExplain after the arrow: the traffic goes direct (lower case, mid-sentence)
+  ///
+  /// In ru, this message translates to:
+  /// **'напрямую'**
+  String get ruleWayDirect;
+
+  /// Activity, inside ruleExplain after the arrow: the traffic goes through the VPN
+  ///
+  /// In ru, this message translates to:
+  /// **'через VPN'**
+  String get ruleWayVpn;
+
+  /// Activity, inside ruleExplain after the arrow: through one route or group of routes, named
+  ///
+  /// In ru, this message translates to:
+  /// **'через {route}'**
+  String ruleWayRoute(String route);
+
+  /// Activity, inside ruleExplain after the arrow: the traffic is blocked
+  ///
+  /// In ru, this message translates to:
+  /// **'блокируется'**
+  String get ruleWayBlock;
+
+  /// Activity, an opened entry: label before a rule shown in its technical form
+  ///
+  /// In ru, this message translates to:
+  /// **'Сработало правило:'**
+  String get whyRuleRaw;
+
+  /// Activity: tooltip of the mark of a connection that has ended (the ongoing one says inProgress)
+  ///
+  /// In ru, this message translates to:
+  /// **'завершено'**
+  String get activityClosed;
+
+  /// Settings, Own routes: title of the confirmation before an own route is removed. {name} is the route's name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить маршрут «{name}»?'**
+  String routeRemoveTitle(String name);
+
+  /// Settings, Own routes: body of the confirmation before an own route is removed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылку и пароль не вернуть — маршрут придётся добавить заново.'**
+  String get routeRemoveBody;
+
+  /// Settings, Own routes: the destructive button of the remove confirmation and the item of a route's menu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить маршрут'**
+  String get routeRemove;
+
+  /// Settings, Own routes: title of the confirmation before a subscription is removed. {host} is the subscription's server name.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить подписку {host}?'**
+  String subscriptionRemoveTitle(String host);
+
+  /// Settings, Own routes: body of the confirmation before a subscription is removed; the routes it brought go with it.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =0{В ней сейчас нет маршрутов.} one{{count} маршрут из неё тоже пропадёт.} few{{count} маршрута из неё тоже пропадут.} many{{count} маршрутов из неё тоже пропадут.} other{{count} маршрута из неё тоже пропадут.}}'**
+  String subscriptionRemoveBody(int count);
+
+  /// Settings, Own routes: the destructive button of the subscription remove confirmation and the item of a subscription's menu.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить подписку'**
+  String get subscriptionRemove;
+
+  /// Tooltip of the three-dot menu button of a route or a subscription row on phones.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё действия'**
+  String get moreActions;
+
+  /// Settings, Connection: body of the auto-connect switch on Android and iOS.
+  ///
+  /// In ru, this message translates to:
+  /// **'Nearspan подключится сам после перезагрузки телефона и после сбоев'**
+  String get autoConnectBodyMobile;
+
+  /// Settings, Connection: body of the kill switch on Android and iOS (no remote desktop there).
+  ///
+  /// In ru, this message translates to:
+  /// **'Если все маршруты недоступны, интернет закрывается, пока VPN не вернётся. Если выключить — на это время трафик идёт напрямую, без защиты.'**
+  String get killSwitchBodyMobile;
+
+  /// Settings, About: link to the studio's privacy policy page (brand about.privacy).
+  ///
+  /// In ru, this message translates to:
+  /// **'Конфиденциальность'**
+  String get aboutPrivacy;
+
+  /// Settings, About: link to the legal information on the studio's site (brand about.legal).
+  ///
+  /// In ru, this message translates to:
+  /// **'Правовая информация'**
+  String get aboutLegal;
+
+  /// Settings, Privacy card: link to the studio's privacy policy page at the bottom of the card.
+  ///
+  /// In ru, this message translates to:
+  /// **'Политика конфиденциальности'**
+  String get privacyPolicyLink;
+
+  /// Settings, Updates: the installed version, followed by when updates were last checked.
+  ///
+  /// In ru, this message translates to:
+  /// **'У вас {version}'**
+  String updateInstalledLine(String version);
+
+  /// Settings, Updates: after the installed version, when updates were last checked today. {time} is like 14:06.
+  ///
+  /// In ru, this message translates to:
+  /// **'проверено в {time}'**
+  String updateCheckedAt(String time);
+
+  /// Settings, Updates: after the installed version, when updates were last checked on an earlier day. {date} is a short date with time.
+  ///
+  /// In ru, this message translates to:
+  /// **'проверено {date}'**
+  String updateCheckedOn(String date);
+
+  /// Settings, Updates: opens the full release notes of the waiting update.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подробнее'**
+  String get updateNotesMore;
+
+  /// Settings, Updates: folds the release notes back.
+  ///
+  /// In ru, this message translates to:
+  /// **'Свернуть'**
+  String get updateNotesLess;
+
+  /// Settings, AI agents: label above the choice of what the commands below allow agents to do.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступ агентов'**
+  String get agentsAccess;
+
+  /// Settings, AI agents: the read-only choice for the commands below.
+  ///
+  /// In ru, this message translates to:
+  /// **'Агенты только смотрят'**
+  String get agentsReadOnly;
+
+  /// Settings, AI agents: the choice that adds --allow-changes to the commands below.
+  ///
+  /// In ru, this message translates to:
+  /// **'Агенты могут менять настройки'**
+  String get agentsMayChange;
+
+  /// Settings, AI agents: the choice only changes the commands shown; agents added before keep what they had.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уже подключённых агентов это не меняет — вставьте команду заново.'**
+  String get agentsChoiceNote;
+
+  /// Settings: title of the card and of the page with the service's detailed log (not the activity log of the main tabs).
+  ///
+  /// In ru, this message translates to:
+  /// **'Технический журнал'**
+  String get debugLogTitle;
+
+  /// Settings, Debug log card: the button that opens the log page.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть технический журнал'**
+  String get debugLogOpen;
+
+  /// Settings, Debug log card: what the log is and what is in it (the page shows it uncleaned; feedback cleans it).
+  ///
+  /// In ru, this message translates to:
+  /// **'Подробная запись работы службы Nearspan для разбора проблем. В ней есть адреса, маршруты и имена устройств, поэтому делитесь ею только с теми, кому доверяете. В обратную связь журнал уходит очищенным.'**
+  String get debugLogBody;
+
+  /// Debug log page on a computer: the service does not answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Служба Nearspan не отвечает, поэтому журнал недоступен. Перезапустите приложение или компьютер.'**
+  String get logUnavailable;
+
+  /// Debug log page on Android and iOS: the service does not answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Служба Nearspan не отвечает, поэтому журнал недоступен. Перезапустите приложение или телефон.'**
+  String get logUnavailableMobile;
+
+  /// Tooltip of a refresh button that reloads what a page shows (the debug log).
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get refresh;
+
+  /// Feedback form: under the disabled 'Attach the debug log' tick when the service does not answer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал недоступен: служба Nearspan не отвечает.'**
+  String get feedbackLogUnavailable;
+
+  /// Feedback form: label of the message field (its hint is feedbackMessage).
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщение'**
+  String get feedbackMessageLabel;
+
+  /// Feedback form: beside the disabled Send button while the message is empty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напишите сообщение'**
+  String get feedbackSendHint;
+
+  /// Settings, Own routes: opens the list of formats that can be pasted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Что можно вставить?'**
+  String get customRoutesFormatsTitle;
+
+  /// Settings, Own routes: the formats that can be pasted, one per line with a bullet. Protocol and product names stay as they are.
+  ///
+  /// In ru, this message translates to:
+  /// **'• ссылки VLESS, Hysteria, Trojan, VMess, TUIC и SS\n• ключ Amnezia (vpn://)\n• конфиг WireGuard или AmneziaWG\n• конфиг sing-box, Hiddify, Xray или Clash\n• адрес подписки\n• купленный прокси: ссылка socks5:// или http://, строка вида хост:порт:логин:пароль или кнопка «Добавить прокси»'**
+  String get customRoutesFormats;
+
+  /// Route dialog: heading above the switches of the rule sets that can go through this route.
+  ///
+  /// In ru, this message translates to:
+  /// **'Наборы сайтов через этот маршрут'**
+  String get routeSetsTitle;
+
+  /// Settings, Nearspan Relay card: this device's name and the relay's server.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это устройство: {name} · релей {server}'**
+  String relayDeviceLine(String name, String server);
+
+  /// Settings, Nearspan Relay card: the device's id at the relay, small and copyable.
+  ///
+  /// In ru, this message translates to:
+  /// **'ID устройства: {id}'**
+  String relayDeviceId(String id);
+
+  /// Share dialog of a subscription whose last update failed. {error} is the provider's answer, like HTTP 404.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подписка сейчас не обновляется ({error}). Возможно, ссылка уже не работает.'**
+  String shareSubscriptionFailing(String error);
+
+  /// Home, main button when only the private network runs (no VPN server yet): goes to the Devices section.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть устройства'**
+  String get homeOpenDevices;
 }
 
 class _AppLocalizationsDelegate

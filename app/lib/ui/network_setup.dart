@@ -7,6 +7,7 @@ import '../core/app_state.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'dialogs.dart';
 
 /// Opens a web page in the system browser (Tailscale's sign-in). The address
 /// comes from the network's control server, so only a web address is opened:
@@ -60,8 +61,28 @@ class _NetworkSetupState extends State<NetworkSetup> {
     super.dispose();
   }
 
-  Future<void> _join() async {
+  /// Joins [_kind]. Leaving a network in use (another kind, or none) cuts
+  /// its devices off, RDP sessions into this device included: asked first.
+  Future<void> _join(String active, String Function(String) label) async {
     final l = AppLocalizations.of(context);
+    final leaving = active.isNotEmpty && active != 'none' && active != _kind;
+    if (leaving) {
+      final mobile = Platform.isAndroid || Platform.isIOS;
+      final ok = _kind == 'none'
+          ? await confirmAction(
+              context,
+              title: l.networkOffTitle,
+              body: mobile ? l.networkOffBodyMobile : l.networkOffBody,
+              confirm: l.networkOffConfirm,
+            )
+          : await confirmAction(
+              context,
+              title: l.networkSwitchTitle(label(_kind)),
+              body: l.networkSwitchBody(label(active)),
+              confirm: l.networkSwitchTo(label(_kind)),
+            );
+      if (!ok || !mounted) return;
+    }
     final ok = await widget.state.setNetwork(_kind, controlUrl: _url.text.trim(), authKey: _key.text.trim());
     if (!mounted) return;
     setState(() => _error = ok ? null : errorText(l, widget.state.errorCode, widget.state.error));
@@ -83,7 +104,35 @@ class _NetworkSetupState extends State<NetworkSetup> {
       ('tailscale', l.networkTailscale, Icons.cloud_outlined),
       if (widget.allowNone) ('none', l.networkNone, Icons.block_rounded),
     ];
+    String label(String kind) => switch (kind) {
+      'relay' => l.networkRelay,
+      'headscale' => l.networkHeadscale,
+      'tailscale' => l.networkTailscale,
+      _ => l.networkNone,
+    };
     final joinedHere = active == _kind;
+    // What runs now, apart from the chip being looked at.
+    final (String, Color)? status = switch (active) {
+      '' => null,
+      'none' => widget.allowNone ? (l.networkStatusNone, Pa.muted) : null,
+      _ when mesh.state == 'Running' => (
+        [l.networkStatusUp(label(active)), if (mesh.name.isNotEmpty) mesh.name].join(' · '),
+        Pa.success,
+      ),
+      _ when mesh.authUrl.isNotEmpty || mesh.state == 'NeedsLogin' => (l.networkStatusSignIn(label(active)), Pa.warning),
+      _ => (l.networkStatusConnecting(label(active)), Pa.muted),
+    };
+    // The button for the chip being looked at: none for the network in use
+    // (its status says it runs), but an own Headscale may get a new key and
+    // a network that lost its sign-in with no page to open is joined again.
+    final rejoin = _kind == 'headscale' || (_kind != 'none' && mesh.state == 'NeedsLogin' && mesh.authUrl.isEmpty);
+    final String? action = switch (_kind) {
+      _ when joinedHere && !rejoin => null,
+      'none' => l.networkTurnOff,
+      _ when active.isNotEmpty && active != 'none' && !joinedHere => l.networkSwitchTo(label(_kind)),
+      _ => l.networkJoin,
+    };
+    final signIn = joinedHere && _kind != 'none' && mesh.authUrl.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,10 +140,21 @@ class _NetworkSetupState extends State<NetworkSetup> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (kind, label, icon) in kinds)
+            for (final (kind, text, icon) in kinds)
               ChoiceChip(
+                key: Key('network-chip-$kind'),
                 avatar: Icon(icon, size: 18, color: _kind == kind ? Pa.accent : Pa.text2),
-                label: Text(label),
+                // The network in use keeps its mark whichever chip is looked at.
+                label: kind == active
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(child: Text('$text · ${l.networkCurrentMark}', overflow: TextOverflow.ellipsis)),
+                          const SizedBox(width: 6),
+                          Dot(kind == 'none' ? Pa.muted : Pa.success, size: 7),
+                        ],
+                      )
+                    : Text(text),
                 selected: _kind == kind,
                 showCheckmark: false,
                 backgroundColor: Pa.well,
@@ -108,6 +168,19 @@ class _NetworkSetupState extends State<NetworkSetup> {
               ),
           ],
         ),
+        if (status != null) ...[
+          const SizedBox(height: 10),
+          Row(
+            key: const Key('network-status'),
+            children: [
+              Dot(status.$2),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(status.$1, style: TextStyle(color: status.$2, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         Text(
           switch (_kind) {
@@ -136,38 +209,61 @@ class _NetworkSetupState extends State<NetworkSetup> {
           const SizedBox(height: 10),
           Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
         ],
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            FilledButton(
-              onPressed: widget.state.busy || (joinedHere && _kind != 'headscale') ? null : _join,
-              child: Text(switch ((_kind, joinedHere)) {
-                ('none', true) => l.networkIsOff,
-                ('none', false) => l.networkTurnOff,
-                ('headscale', _) => l.networkJoin,
-                (_, true) => l.networkJoined,
-                _ => l.networkJoin,
-              }),
-            ),
-            if (joinedHere && mesh.authUrl.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => openInBrowser(mesh.authUrl),
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                label: Text(_kind == 'tailscale' ? l.tailscaleSignIn : l.signInPage),
-              ),
-            if (joinedHere && _kind != 'none')
-              Text(
-                mesh.state == 'Running'
-                    ? (mesh.name.isEmpty ? l.networkUnnamed : l.networkOnline(mesh.name))
-                    : (mesh.authUrl.isNotEmpty ? l.tailscaleSignInBody : l.networkConnecting),
-                style: TextStyle(color: mesh.state == 'Running' ? Pa.success : Pa.muted, fontSize: 13),
-              ),
-          ],
-        ),
+        if (action != null || signIn) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (action != null)
+                FilledButton(
+                  key: const Key('network-join'),
+                  onPressed: widget.state.busy ? null : () => _join(active, label),
+                  child: Text(action),
+                ),
+              if (signIn) ...[
+                OutlinedButton.icon(
+                  onPressed: () => openInBrowser(mesh.authUrl),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: Text(_kind == 'tailscale' ? l.tailscaleSignIn : l.signInPage),
+                ),
+                Text(l.tailscaleSignInBody, style: TextStyle(color: Pa.muted, fontSize: 13)),
+              ],
+            ],
+          ),
+        ],
       ],
     );
   }
+}
+
+/// Asks before an action that cuts devices off (RDP sessions into this one
+/// included); [confirm] names the action. Cancel has the focus. True to go
+/// ahead.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String confirm,
+}) async {
+  final l = AppLocalizations.of(context);
+  return await showPaDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('confirm-dialog'),
+          backgroundColor: Pa.card,
+          title: Text(title),
+          content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
+          actions: [
+            TextButton(autofocus: true, onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+            FilledButton(
+              key: const Key('confirm-ok'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(confirm),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 }

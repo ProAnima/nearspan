@@ -71,7 +71,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stateOff => '未连接';
 
   @override
-  String get stateOffSub => '点击连接';
+  String get stateOffSub => '点击“连接”开启 VPN';
 
   @override
   String get connect => '连接';
@@ -154,7 +154,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String eventSwitched(String from, String to) {
-    return '$from → $to';
+    return '已切换：$from → $to';
   }
 
   @override
@@ -173,13 +173,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coreNotRunningBody => '应用无法连接到客户端核心。请启动 Nearspan 服务并稍等几秒。';
 
   @override
-  String get exceptionsSubtitle => '哪些流量不走 VPN。其余流量自动受保护。';
+  String get exceptionsSubtitle => '哪些流量直连、经 VPN 或被拦截。其余流量都走 VPN';
 
   @override
   String get smartFieldLabel => '添加例外';
 
   @override
-  String get smartFieldHint => '粘贴链接、域名、IP 或应用名称';
+  String get smartFieldHint => '链接、域名、IP 或程序（steam.exe）';
 
   @override
   String get detectedEmpty => '类型会自动识别：网站、IP 或应用';
@@ -200,7 +200,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get detectedNothing => '看起来不是网站、IP 或应用';
+  String get detectedNothing =>
+      '看起来不是网站、IP 或应用。示例：youtube.com、10.0.0.0/8、steam.exe';
 
   @override
   String get actionDirect => '直连';
@@ -228,7 +229,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String presetCount(int count) {
-    return '$count 个地址';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个条目',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -248,7 +254,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setExport => '导出';
 
   @override
-  String get setFromRelay => '来自服务器';
+  String get setFromRelay => '来自中继';
 
   @override
   String get setMine => '我的规则集';
@@ -268,7 +274,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get setDeleteBody => '其中的网站和地址将恢复走常规路线。此操作无法撤销：如需保留副本，请先导出该规则集。';
+  String get setDeleteBody => '其中的网站和地址将恢复走常规线路。此操作无法撤销。如需保留副本，请先点击“导出”。';
 
   @override
   String get delete => '删除';
@@ -330,7 +336,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errSetNotFound => '该规则集已不存在';
 
   @override
-  String get errSetRelayGone => '服务器上已没有该规则集';
+  String get errSetRelayGone => '中继上已没有该规则集';
 
   @override
   String get errSetSchema => '不是 Nearspan 规则集文件';
@@ -363,7 +369,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setImportConfirmBody => '以下规则集已在此设备上，文件将替换它们：';
 
   @override
-  String get setImportReplace => '替换';
+  String get setImportReplace => '替换规则集';
 
   @override
   String setImportSummary(int added, int updated, int skipped) {
@@ -375,7 +381,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String setExportDone(int count) {
-    return '已写入文件：$count';
+    return '已保存文件：$count';
   }
 
   @override
@@ -413,7 +419,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get activitySubtitle => '哪个应用访问了哪里、走哪条线路、为什么';
 
   @override
-  String get live => '实时更新';
+  String get live => '实时';
 
   @override
   String get filterAll => '全部';
@@ -508,7 +514,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get killSwitchBody =>
-      '所有 VPN 线路都不可用时，在 VPN 恢复前阻止上网。关闭时，期间流量直连。本地网络和 RDP 始终可用';
+      '所有线路都不可用时，在 VPN 恢复前阻止上网。本地网络和 RDP 照常可用。关闭时，期间流量直连，不受保护。';
 
   @override
   String version(String version) {
@@ -519,7 +525,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get welcomeTitle => '欢迎';
 
   @override
-  String get welcomeBody => '语言跟随系统设置，可随时更改。';
+  String get welcomeBody => '选择语言。可以随时在设置中更改。';
 
   @override
   String get next => '下一步';
@@ -528,14 +534,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get back => '返回';
 
   @override
-  String get enrollTitle => '连接此设备';
+  String get enrollTitle => '将此设备添加到你的中继';
 
   @override
   String get enrollBody =>
       '输入中继服务器地址和连接密钥。可在中继的管理面板或任意已安装 Nearspan 的设备上获取：设备 → 添加设备。粘贴包含两者的链接可一次填好两个字段。';
 
   @override
-  String get enrollButton => '连接设备';
+  String get enrollButton => '添加到中继';
 
   @override
   String get doneTitle => '全部就绪';
@@ -572,7 +578,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get meshStopped => '连接后即可看到你的设备';
+  String get meshStopped => '私有网络已关闭：你的设备看不到这台电脑。';
 
   @override
   String get deviceOnline => '在线';
@@ -590,7 +596,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return '经中继 $relay · $ms 毫秒';
+    return '$ms 毫秒 · 经服务器（$relay）';
   }
 
   @override
@@ -616,8 +622,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rdpPeerSignInUnknown => '登录：那台电脑的 Windows 账户及其密码（PIN 不可用）';
 
   @override
-  String get rdpPeerNotReady =>
-      '这台电脑未允许连接。请在那台电脑上打开 Nearspan →“设备”→“允许连接”。再次点击“连接”可仍然尝试。';
+  String get rdpPeerNotReady => '这台电脑不接受连接。请在那台电脑上：Nearspan →“设备”→“允许连接到这台电脑”。';
 
   @override
   String rdpPeerNoPassword(String user) {
@@ -639,7 +644,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rdpBuiltinOpen => 'Windows 内置规则允许来自任何地址的 RDP，而不仅是你的设备。';
 
   @override
-  String get rdpCloseBuiltin => '仅允许网状网络';
+  String get rdpCloseBuiltin => '仅允许我的设备';
 
   @override
   String get rdpSignInHint => '请使用 Windows 账户密码登录：RDP 不支持 PIN 登录。';
@@ -772,15 +777,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get launchAtLogin => '登录 Windows 时在托盘中启动';
 
   @override
-  String get launchAtLoginBody =>
-      '时钟旁的图标显示 VPN 状态：圆点 — 已开启，弧线 — 正在连接，叉号 — 网络已拦截，圆环 — 已关闭';
+  String get launchAtLoginBody => '登录 Windows 时，Nearspan 会最小化到时钟旁的图标中启动。';
 
   @override
   String get customRoutesTitle => '自定义线路';
 
   @override
   String get customRoutesBody =>
-      '如果我们的线路不可用（例如在白名单限制下），Nearspan 会切换到你的线路。粘贴 VLESS、Hysteria、Trojan、VMess、TUIC 或 SS 链接、Amnezia 密钥（vpn://）、WireGuard/AmneziaWG 配置、sing-box、Hiddify、Xray 或 Clash 配置，或订阅地址。购买的代理（SOCKS5、HTTP、HTTPS）用“添加代理”按钮添加；socks5://、http:// 链接或形如 主机:端口:用户名:密码 的一行也可以粘贴到这里。';
+      '如果我们的线路不可用（例如在白名单限制下），Nearspan 会切换到你的线路。粘贴链接、密钥、配置或订阅地址。';
 
   @override
   String get customRoutesHint => 'vless://… 或 https://…/sub';
@@ -810,7 +814,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get refreshSubscriptions => '更新';
+  String get refreshSubscriptions => '更新订阅';
 
   @override
   String get remove => '删除';
@@ -840,7 +844,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rdpSetupBody => '一键完成：开启远程桌面和 NLA，启动服务，仅对你的设备开放防火墙，并允许你的账户登录。';
 
   @override
-  String get rdpRepair => '修复';
+  String get rdpRepair => '修复设置';
 
   @override
   String get rdpTurnOff => '关闭访问';
@@ -852,7 +856,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rdpCheckEnabled => '远程桌面已开启';
 
   @override
-  String get rdpCheckNla => '网络级别身份验证 (NLA)';
+  String get rdpCheckNla => 'NLA 已开启';
 
   @override
   String get rdpCheckService => '远程桌面服务正在运行';
@@ -878,7 +882,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get meshAlways => '私有网络始终开启';
 
   @override
-  String get meshAlwaysBody => '即使关闭 VPN，你的设备也能通过 RDP 连接到这台电脑';
+  String get meshAlwaysBody => '即使关闭 VPN，你的设备也能连接到这台电脑';
 
   @override
   String get stateOffMeshSub => 'VPN 已关闭 · 私有网络运行中，可使用 RDP';
@@ -895,7 +899,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDevice => '此设备';
 
   @override
-  String get meshNeedsLogin => '私有网络未登录：这台电脑需要新的连接密钥。';
+  String get meshNeedsLogin => '此设备已退出私有网络：请输入新的连接密钥。';
 
   @override
   String get backToApp => '返回应用';
@@ -941,7 +945,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentsAllowChanges => '允许智能体更改设置';
 
   @override
-  String get agentsAllowChangesBody => '固定线路、添加和删除例外、开关规则集。关闭时，智能体只能查看。';
+  String get agentsAllowChangesBody => '可以固定线路、添加和删除例外、开关规则集。';
 
   @override
   String get agentsDesktopHint =>
@@ -955,11 +959,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stateBlockingSub(int seconds) {
-    return '在 VPN 恢复前已阻止上网 · $seconds 秒后重试';
+    return '直到 VPN 恢复 · $seconds 秒后重试';
   }
 
   @override
-  String get stateHeldSub => 'Kill switch 已阻止上网 · 点击“断开”即可恢复';
+  String get stateHeldSub => '点击“断开”即可恢复上网';
 
   @override
   String killSwitchFailed(String error) {
@@ -1044,7 +1048,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get consentBody =>
-      'Nearspan 可以向工作室发送匿名统计：版本、系统、启动次数和会话时长。绝不发送文件、姓名和地址。您可以在设置中更改此选项。';
+      'Nearspan 可以向工作室发送匿名统计：版本、系统、启动次数和会话时长。绝不发送文件、姓名和地址。您可以在“设置”→“隐私”中更改此选项。';
 
   @override
   String get consentUpdates => '更新检查独立运行，会发送版本、系统和一个随机安装编号。';
@@ -1145,10 +1149,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkConnecting => '正在加入网络…';
 
   @override
-  String get meshNeedsSignIn => '网络要求重新登录或提供新密钥。';
+  String get meshNeedsSignIn => '网络要求重新登录或输入新密钥。';
 
   @override
-  String get devicesSearch => '按名称或地址搜索';
+  String get devicesSearch => '搜索设备';
 
   @override
   String get foldersRelay => '中继的文件夹';
@@ -1325,7 +1329,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get routeThroughVpnLocal => '代理位于本设备或局域网内：与它的连接始终是直连。';
 
   @override
-  String get exitCheck => '检查出口';
+  String get exitCheck => '检查网站看到的地址';
 
   @override
   String exitResult(String ip, String country, int ms) {
@@ -1333,7 +1337,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get exitVpnOff => '请先开启 VPN 再检查出口。';
+  String get exitVpnOff => '请先开启 VPN 再检查地址。';
 
   @override
   String get exitFailed => '线路没有响应。请检查地址、用户名和密码。';
@@ -1405,14 +1409,15 @@ class AppLocalizationsZh extends AppLocalizations {
       '每台设备都有自己的地址和路径：直连或经服务器\n一键使用 Windows 远程桌面\n设备多时可用文件夹和搜索';
 
   @override
-  String get tourExceptionsBody => '在这里决定哪些流量绕过 VPN。其余的一切自动受保护。';
+  String get tourExceptionsBody => '在这里决定哪些流量直连或被拦截。其余一切都走 VPN。';
 
   @override
   String get tourExceptionsPoints =>
-      '粘贴网站、IP 或应用，类型会自动识别\n三种操作：直连、经 VPN 或拦截\n规则集（自己的和服务器的）一个开关即可启用';
+      '粘贴网站、IP 或应用，类型会自动识别\n三种操作：直连、经 VPN 或拦截\n规则集（自己的和中继的）一个开关即可启用';
 
   @override
-  String get tourActivityBody => '哪个应用访问了哪里、走哪条路径、原因是什么。记录只保留 24 小时，且仅存于本设备。';
+  String get tourActivityBody =>
+      '点按一条记录，即可查看它为何走这条路径，并改走其他路径。记录只保留 24 小时，且仅存于本设备。';
 
   @override
   String get tourSettingsPoints =>
@@ -1422,13 +1427,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourDoneTitle => '可以开始了';
 
   @override
-  String get tourDoneBody => '在首页按下按钮即可开启 VPN。';
+  String get tourDoneBody => '按下此按钮开启 VPN。';
 
   @override
   String get tourDoneBodyNoRoutes => '要开启 VPN，请先在设置中添加服务器。';
 
   @override
-  String get tourDoneAndroid => 'Android 会询问一次 VPN 权限。';
+  String get tourDoneAndroid => '首次开启时，Android 会请求 VPN 权限，Nearspan 会询问是否显示通知。';
 
   @override
   String get tourAgainTitle => '应用介绍';
@@ -1494,10 +1499,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proxyPort => '端口';
 
   @override
-  String get proxyLogin => '用户名';
+  String get proxyLogin => '用户名（如有）';
 
   @override
-  String get proxyPassword => '密码';
+  String get proxyPassword => '密码（如有）';
 
   @override
   String get proxyPasswordKeep => '留空则保留当前密码。';
@@ -1521,7 +1526,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proxyUseServices => '仅用于所选服务';
 
   @override
-  String get proxyUseServicesBody => '只有你指定给它的内容才走这个代理：规则和 Google 服务。';
+  String get proxyUseServicesBody => '只有你指定给它的内容才走这个代理：在“例外”和“线路用途”窗口中指定。';
 
   @override
   String get proxyPlainHint => '用户名和密码会以未加密的方式发送给这个代理。HTTPS 类型的代理会保护它们。';
@@ -1571,7 +1576,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '这条线路只传输 TCP：使用它时，应用的 UDP（QUIC、通话）会立即被拒绝，并改用 TCP。';
 
   @override
-  String get routeTcpOnlySocks => '如果代理服务器支持 UDP，请点击“检查出口”：Nearspan 会再询问一次。';
+  String get routeTcpOnlySocks => '如果代理服务器支持 UDP，请用下方按钮检查地址：Nearspan 会再询问一次。';
 
   @override
   String get errNotProxy => '这条线路不能作为代理修改。请删除后重新添加。';
@@ -1589,7 +1594,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedbackScreenshot => '附加屏幕截图';
 
   @override
-  String get feedbackLog => '附加运行日志';
+  String get feedbackLog => '附加技术日志';
 
   @override
   String get feedbackMeta => '消息会附带版本、系统、语言和界面名称。';
@@ -1621,7 +1626,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notifyAskBody =>
-      'Nearspan 保护连接期间，Android 会显示它的通知：表明 VPN 已开启，点按即可打开应用。不授予权限也一样正常工作，只是没有通知。Nearspan 只会询问一次。';
+      'VPN 开启期间，Android 会显示 Nearspan 的通知，让你看到保护正在运行。没有通知，VPN 也照常工作。';
 
   @override
   String get notifyAskContinue => '继续';
@@ -1669,29 +1674,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanAlreadyAdded => '已经添加过了。';
 
   @override
-  String get speedTest => '测试线路速度';
+  String get speedTest => '测试线路延迟';
 
   @override
-  String get speedSortBySpeed => '最快的在前';
+  String get speedSortBySpeed => '延迟';
 
   @override
-  String get speedSortByOrder => '按优先级';
+  String get speedSortByOrder => '优先级';
 
   @override
   String speedUseFastest(String route) {
-    return '使用最快的：$route';
+    return '固定最快的：$route';
   }
 
   @override
   String speedPinned(String route) {
-    return '已固定 $route';
+    return '已固定线路 $route。自动切换已关闭';
   }
 
   @override
   String get speedNoAnswer => '无响应';
 
   @override
-  String get speedNeedsVpn => '需开启 VPN 后测量';
+  String get speedNeedsVpn => '需开启 VPN 才能测试';
 
   @override
   String speedFailed(String error) {
@@ -1719,7 +1724,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get modeTitle => '本次会话的模式';
+  String get modeTitle => '关闭 VPN 前的模式';
 
   @override
   String modeShown(String mode) {
@@ -1746,7 +1751,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return '受信任的网络：$network · VPN 已暂停，在其他网络中会自动恢复';
+    return '受信任的网络 $network：在其他网络中 VPN 会自动恢复。点击“连接”可开启，直到网络切换。';
   }
 
   @override
@@ -1754,10 +1759,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      '在这些网络中 VPN 会自动暂停，kill switch 也随之关闭：流量不受保护，就像没有 Nearspan 一样。只添加由你自己管理的网络。只有设有密码的网络才算受信任，同名的开放网络永远不算；但任何知道密码的人都能搭建一个副本。在其他网络中 VPN 会自动恢复。手动按下按钮的选择会保持到下一次网络切换。';
+      '在这些网络中，VPN 和断网保护会暂停：流量不受保护。只添加你自己的有密码的网络——同名的开放网络永远不算受信任。';
 
   @override
-  String get trustedHint => '网络名称，例如 Home';
+  String get trustedHint => '例如 Home';
 
   @override
   String trustedHere(String network) {
@@ -1908,7 +1913,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String routesGroupHint(String name) {
-    return '固定使用 $name';
+    return '分组：$name';
   }
 
   @override
@@ -1933,10 +1938,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get groupSelected => '已选';
 
   @override
-  String get groupSelectHint => '让 VPN 固定使用此分组';
+  String get groupSelectHint => '流量只经过此分组的线路';
 
   @override
-  String get groupSelect => '固定使用此分组';
+  String get groupSelect => '仅使用此分组';
 
   @override
   String get groupUseAll => '全部线路（自动）';
@@ -1954,5 +1959,631 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toursSetting => '显示引导导览';
 
   @override
-  String get toursSettingBody => '首次设置后，各部分的介绍会自动打开。也可以随时在下方的“应用介绍”中查看。';
+  String get toursSettingBody => '首次设置后，显示各部分的提示。';
+
+  @override
+  String get stateMeshOnly => '私有网络运行中';
+
+  @override
+  String get stateMeshOnlySub => '未设置 VPN · 设备之间可使用 RDP';
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get networkOffTitle => '关闭私有网络？';
+
+  @override
+  String get networkOffBody => '你的设备将无法连接到这台电脑，已打开的 RDP 会话会断开。';
+
+  @override
+  String get networkOffBodyMobile => '网络中的设备将无法访问，已打开的 RDP 会话会断开。';
+
+  @override
+  String get networkOffConfirm => '关闭网络';
+
+  @override
+  String networkSwitchTitle(String network) {
+    return '切换到“$network”？';
+  }
+
+  @override
+  String networkSwitchBody(String from) {
+    return '此设备将退出“$from”：其中的设备将无法访问，已打开的 RDP 会话会断开。';
+  }
+
+  @override
+  String networkSwitchTo(String network) {
+    return '切换到“$network”';
+  }
+
+  @override
+  String get networkCurrentMark => '当前';
+
+  @override
+  String networkStatusUp(String network) {
+    return '当前：$network · 运行中';
+  }
+
+  @override
+  String networkStatusConnecting(String network) {
+    return '当前：$network · 正在连接…';
+  }
+
+  @override
+  String networkStatusSignIn(String network) {
+    return '当前：$network · 需要登录';
+  }
+
+  @override
+  String get networkStatusNone => '当前未使用私有网络';
+
+  @override
+  String get rdpTurnOffTitle => '关闭对这台电脑的访问？';
+
+  @override
+  String get rdpTurnOffBody => '你的设备将无法再通过 RDP 连接到这台电脑，已打开的会话可能会断开。';
+
+  @override
+  String rdpNotReadyTitle(String name) {
+    return '$name 不接受连接';
+  }
+
+  @override
+  String get rdpNotReadyBody => '在那台电脑上打开 Nearspan →“设备”→“允许连接到这台电脑”。';
+
+  @override
+  String get rdpConnectAnyway => '仍然连接';
+
+  @override
+  String get pathNoReply => '无响应';
+
+  @override
+  String get devicesEmpty => '还没有其他设备。在另一台设备上安装 Nearspan，并用连接密钥添加它。';
+
+  @override
+  String get devicesEmptyOwn =>
+      '还没有其他设备。在另一台设备上安装 Nearspan 或 Tailscale，并登录同一网络。';
+
+  @override
+  String devicesNoMatch(String query) {
+    return '没有与“$query”匹配的结果';
+  }
+
+  @override
+  String get searchClear => '清除搜索';
+
+  @override
+  String get rdpOnIncomplete => '已开启，但未完全设置';
+
+  @override
+  String rdpChecksPassed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '全部 $count 项检查已通过',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detailsShow => '详情';
+
+  @override
+  String get detailsHide => '收起详情';
+
+  @override
+  String get meshAlwaysBodyMobile => '即使关闭 VPN，网络中的设备也可访问';
+
+  @override
+  String get meshStoppedMobile => '私有网络已关闭：网络中的设备无法访问。';
+
+  @override
+  String get meshTurnOn => '开启私有网络';
+
+  @override
+  String get connectVpn => '连接 VPN';
+
+  @override
+  String get folderExists => '已有同名文件夹';
+
+  @override
+  String get folderEmpty => '空';
+
+  @override
+  String get folderActions => '文件夹操作';
+
+  @override
+  String get folderDeleted => '文件夹已删除';
+
+  @override
+  String get undo => '撤销';
+
+  @override
+  String get folderCreate => '创建文件夹';
+
+  @override
+  String get rdpUnsupportedTitle => '连接到这台电脑';
+
+  @override
+  String get copyAddress => '复制地址';
+
+  @override
+  String get rdpAddressCopied => '地址已复制：请在 Windows App 中添加';
+
+  @override
+  String get rdpPhoneStepsShort =>
+      '地址将被复制。在 Windows App 中点击“+”→“添加电脑”并粘贴。只需一次，之后电脑会留在列表中。';
+
+  @override
+  String get rdpPhoneInstall => '请安装 Windows App，然后再次点击“连接”';
+
+  @override
+  String get stateUnknown => '状态未知';
+
+  @override
+  String get stateUnknownSub => '无法联系 Nearspan 服务';
+
+  @override
+  String get stateBlocking => '已阻止上网';
+
+  @override
+  String get stateHeld => '断网保护已阻止上网';
+
+  @override
+  String get stateTrustedPaused => '已暂停';
+
+  @override
+  String get killSwitchNotOn => '断网保护未开启：如果 VPN 中断，流量将直连';
+
+  @override
+  String get statTitle => '最近 24 小时流量';
+
+  @override
+  String statAsOf(String time) {
+    return '数据截至 $time';
+  }
+
+  @override
+  String get quickAddHintPhone => '域名、链接或 IP';
+
+  @override
+  String get groupUse => '使用';
+
+  @override
+  String get groupNotAnswering => '无响应';
+
+  @override
+  String get routesOrder => '排序：';
+
+  @override
+  String get routesDragOff => '无法拖动';
+
+  @override
+  String speedTestedAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 分钟前测试',
+      zero: '刚刚测试',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String latencyTested(int ms) {
+    return '测试：$ms 毫秒';
+  }
+
+  @override
+  String get speedFailedGeneric => '无法测试线路：服务没有响应';
+
+  @override
+  String updateBanner(String version) {
+    return 'Nearspan $version 可以安装了 · VPN 会中断几秒';
+  }
+
+  @override
+  String get updateInstallButton => '安装更新';
+
+  @override
+  String get groupsTitleShort => '分组';
+
+  @override
+  String get routesActions => '线路操作';
+
+  @override
+  String get routeMoveUp => '上移';
+
+  @override
+  String get routeMoveDown => '下移';
+
+  @override
+  String get smartFieldHintAndroid => '链接、域名、IP 或应用包名（com.example.app）';
+
+  @override
+  String detectedNothingAndroid(String section) {
+    return '看起来不是网站、IP 或应用。示例：youtube.com、10.0.0.0/8、com.example.app。应用更容易在“$section”的列表中选择';
+  }
+
+  @override
+  String detectedSkippedNamed(int count, String list) {
+    return '未识别：$count（$list）';
+  }
+
+  @override
+  String ruleAddedWhere(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'direct': '直连',
+      'proxy': '经 VPN',
+      'block': '拦截',
+      'other': '$action',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String ruleAddedWhereVia(String route) {
+    return '经 VPN（$route）';
+  }
+
+  @override
+  String ruleAddedOne(String value, String where) {
+    return '已添加：$value — $where';
+  }
+
+  @override
+  String rulesAddedCount(int count, String where) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已添加 $count 条规则 — $where',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rulesLeftInField(String list) {
+    return '未识别，保留在输入框中：$list';
+  }
+
+  @override
+  String exceptionsModeOff(String mode) {
+    return '当前为“$mode”模式：例外和规则集不生效';
+  }
+
+  @override
+  String exceptionsModeBack(String mode) {
+    return '切换到“$mode”';
+  }
+
+  @override
+  String get ruleRemoved => '规则已删除';
+
+  @override
+  String get ruleRemovedUndo => '撤销';
+
+  @override
+  String get ruleRouteGone => '线路已删除';
+
+  @override
+  String get setsOrderNote => '你的规则优先于规则集，你的规则集优先于中继的规则集';
+
+  @override
+  String get setsMine => '我的规则集';
+
+  @override
+  String get setsFromRelay => '来自中继';
+
+  @override
+  String get setCopyShort => '复制到我的';
+
+  @override
+  String setExportDoneIn(int count, String folder) {
+    return '已保存文件：$count。文件夹：$folder';
+  }
+
+  @override
+  String setImportAddedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已导入 $count 个规则集。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setImportReplacedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已替换 $count 个规则集。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setImportSkippedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已跳过 $count 个文件。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setCreate => '创建规则集';
+
+  @override
+  String setBadLinesAt(int count, String lines) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '第 $lines 行：不是域名、IP 地址或应用',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setBareWord(String line, String word, String zone) {
+    return '第 $line 行：“$word”不是网站或应用。程序：$word.exe；Android 应用：com.example.app；整个域：.$zone';
+  }
+
+  @override
+  String setGoToLine(String line) {
+    return '转到第 $line 行';
+  }
+
+  @override
+  String appBypassFromSet(String name) {
+    return '来自规则集“$name”';
+  }
+
+  @override
+  String appBypassReplaceTitle(String app) {
+    return '替换 $app 的规则？';
+  }
+
+  @override
+  String appBypassReplaceBody(String action) {
+    return '它目前适用规则“$action”。该应用将不走 VPN，此规则会被替换。';
+  }
+
+  @override
+  String get appBypassReplace => '替换';
+
+  @override
+  String get trustedMore =>
+      '任何知道密码的人都能搭建该网络的副本。在其他网络中 VPN 会自动恢复。手动按下按钮的选择会保持到下一次网络切换。';
+
+  @override
+  String trustedHerePaused(String network) {
+    return '$network · VPN 已暂停';
+  }
+
+  @override
+  String get trustedDuplicate => '该网络已在列表中';
+
+  @override
+  String trustedRemove(String network) {
+    return '删除 $network';
+  }
+
+  @override
+  String setBadLinesList(String several, String lines) {
+    String _temp0 = intl.Intl.selectLogic(several, {
+      'yes': '第 $lines 行：不是域名、IP 地址或应用',
+      'other': '第 $lines 行：不是域名、IP 地址或应用',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyAllow => '允许通知';
+
+  @override
+  String get notifyNoThanks => '不用了';
+
+  @override
+  String get notifyAskLater => '之后可以在设置中开启。';
+
+  @override
+  String get notifySetting => 'VPN 开启时显示通知';
+
+  @override
+  String get notifySettingBody => '显示保护正在运行。没有通知，VPN 也照常工作。';
+
+  @override
+  String get tourDoneBodyConnected => 'VPN 已开启：同一个按钮可将其关闭。';
+
+  @override
+  String get livePaused => '已暂停：VPN 已关闭';
+
+  @override
+  String get liveNoService => '已暂停：服务无响应';
+
+  @override
+  String ruleNowDirect(String value) {
+    return '$value 现在直连';
+  }
+
+  @override
+  String ruleNowVpn(String value) {
+    return '$value 现在走 VPN';
+  }
+
+  @override
+  String ruleExplain(String what, String way) {
+    return '例外：$what → $way';
+  }
+
+  @override
+  String ruleExplainSet(String what, String way) {
+    return '规则集 $what → $way';
+  }
+
+  @override
+  String get ruleExplainMesh => '私有网络地址 → 设备之间';
+
+  @override
+  String get ruleExplainLocal => '本地地址 → 直连';
+
+  @override
+  String get ruleWayDirect => '直连';
+
+  @override
+  String get ruleWayVpn => '经 VPN';
+
+  @override
+  String ruleWayRoute(String route) {
+    return '经 $route';
+  }
+
+  @override
+  String get ruleWayBlock => '拦截';
+
+  @override
+  String get whyRuleRaw => '匹配规则：';
+
+  @override
+  String get activityClosed => '已结束';
+
+  @override
+  String routeRemoveTitle(String name) {
+    return '删除线路“$name”？';
+  }
+
+  @override
+  String get routeRemoveBody => '链接和密码无法找回——需要重新添加该线路。';
+
+  @override
+  String get routeRemove => '删除线路';
+
+  @override
+  String subscriptionRemoveTitle(String host) {
+    return '删除订阅 $host？';
+  }
+
+  @override
+  String subscriptionRemoveBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '其中的 $count 条线路也会一并删除。',
+      zero: '其中目前没有线路。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionRemove => '删除订阅';
+
+  @override
+  String get moreActions => '更多操作';
+
+  @override
+  String get autoConnectBodyMobile => '手机重启后和出现故障后，Nearspan 会自动连接';
+
+  @override
+  String get killSwitchBodyMobile => '所有线路都不可用时，在 VPN 恢复前阻止上网。关闭时，期间流量直连，不受保护。';
+
+  @override
+  String get aboutPrivacy => '隐私';
+
+  @override
+  String get aboutLegal => '法律信息';
+
+  @override
+  String get privacyPolicyLink => '隐私政策';
+
+  @override
+  String updateInstalledLine(String version) {
+    return '已安装 $version';
+  }
+
+  @override
+  String updateCheckedAt(String time) {
+    return '检查于 $time';
+  }
+
+  @override
+  String updateCheckedOn(String date) {
+    return '检查于 $date';
+  }
+
+  @override
+  String get updateNotesMore => '查看更多';
+
+  @override
+  String get updateNotesLess => '收起';
+
+  @override
+  String get agentsAccess => '智能体权限';
+
+  @override
+  String get agentsReadOnly => '智能体只能查看';
+
+  @override
+  String get agentsMayChange => '智能体可以更改设置';
+
+  @override
+  String get agentsChoiceNote => '已连接的智能体不受影响——请重新粘贴命令。';
+
+  @override
+  String get debugLogTitle => '技术日志';
+
+  @override
+  String get debugLogOpen => '打开技术日志';
+
+  @override
+  String get debugLogBody =>
+      'Nearspan 服务的详细运行记录，用于排查问题。其中包含地址、线路和设备名称，请只分享给你信任的人。随反馈发送时，日志会先经过清理。';
+
+  @override
+  String get logUnavailable => 'Nearspan 服务没有响应，因此无法查看日志。请重新启动应用或电脑。';
+
+  @override
+  String get logUnavailableMobile => 'Nearspan 服务没有响应，因此无法查看日志。请重新启动应用或手机。';
+
+  @override
+  String get refresh => '刷新';
+
+  @override
+  String get feedbackLogUnavailable => '日志不可用：Nearspan 服务没有响应。';
+
+  @override
+  String get feedbackMessageLabel => '消息';
+
+  @override
+  String get feedbackSendHint => '请输入消息';
+
+  @override
+  String get customRoutesFormatsTitle => '可以粘贴什么？';
+
+  @override
+  String get customRoutesFormats =>
+      '• VLESS、Hysteria、Trojan、VMess、TUIC 和 SS 链接\n• Amnezia 密钥（vpn://）\n• WireGuard 或 AmneziaWG 配置\n• sing-box、Hiddify、Xray 或 Clash 配置\n• 订阅地址\n• 购买的代理：socks5:// 或 http:// 链接、形如 主机:端口:用户名:密码 的一行，或“添加代理”按钮';
+
+  @override
+  String get routeSetsTitle => '经此线路的网站规则集';
+
+  @override
+  String relayDeviceLine(String name, String server) {
+    return '此设备：$name · 中继 $server';
+  }
+
+  @override
+  String relayDeviceId(String id) {
+    return '设备 ID：$id';
+  }
+
+  @override
+  String shareSubscriptionFailing(String error) {
+    return '订阅目前无法更新（$error）。链接可能已失效。';
+  }
+
+  @override
+  String get homeOpenDevices => '打开设备';
 }

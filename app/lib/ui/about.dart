@@ -126,7 +126,8 @@ class AboutCard extends StatelessWidget {
     final language = Localizations.localeOf(context).languageCode;
     final channel = state.settings.updateChannel;
     void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-    Widget link(String label, String url) => OutlinedButton.icon(
+    Widget link(String label, String url, {Key? key}) => OutlinedButton.icon(
+      key: key,
       onPressed: () => openInBrowser(url),
       icon: const Icon(Icons.open_in_new_rounded, size: 18),
       label: Text(label),
@@ -171,6 +172,9 @@ class AboutCard extends StatelessWidget {
               link(l.aboutSite, appSiteUrl(language)),
               link(l.aboutWhatsNew, appReleasesUrl),
               link(l.aboutSource, appSourceUrl),
+              // ProAnima Brand `about-content`: privacy and the legal line.
+              link(l.aboutPrivacy, appPrivacyUrl(language), key: const Key('about-privacy')),
+              link(l.aboutLegal, appLegalUrl(language), key: const Key('about-legal')),
               OutlinedButton.icon(
                 onPressed: () => open(const LicenceTextPage.product()),
                 icon: const Icon(Icons.description_outlined, size: 18),
