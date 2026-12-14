@@ -222,7 +222,7 @@
   "autoConnect": "अपने-आप कनेक्ट करें",
   "autoConnectBody": "कंप्यूटर चालू होने पर और गड़बड़ी के बाद Nearspan खुद कनेक्ट हो जाएगा",
   "launchAtLogin": "Windows में साइन इन करने पर ट्रे में शुरू करें",
-  "launchAtLoginBody": "घड़ी के पास का आइकन VPN दिखाता है: हरा — चालू, पीला — जुड़ रहा है, लाल — इंटरनेट बंद, धूसर — बंद",
+  "launchAtLoginBody": "घड़ी के पास का आइकन VPN दिखाता है: बिंदु — चालू, चाप — कनेक्ट हो रहा है, क्रॉस — इंटरनेट रुका है, छल्ला — बंद",
   "customRoutesTitle": "आपके अपने रूट",
   "customRoutesBody": "अगर हमारे रूट उपलब्ध न हों (जैसे व्हाइटलिस्ट में), Nearspan आपके रूट पर चला जाएगा। VLESS, Hysteria, Trojan, VMess, TUIC या SS लिंक, Amnezia कुंजी (vpn://), WireGuard/AmneziaWG कॉन्फ़िग, sing-box, Hiddify, Xray या Clash कॉन्फ़िग, या सदस्यता URL चिपकाएँ। खरीदा हुआ प्रॉक्सी (SOCKS5, HTTP, HTTPS) «प्रॉक्सी जोड़ें» बटन से जोड़ा जाता है; socks5:// या http:// लिंक या host:port:login:password जैसी पंक्ति यहाँ भी चिपकाई जा सकती है।",
   "customRoutesHint": "vless://… या https://…/sub",
@@ -566,5 +566,8 @@
   "groupSelect": "इस समूह पर रहें",
   "groupUseAll": "सभी रूट (अपने-आप)",
   "groupOpen": "रूट दिखाएँ",
-  "groupClose": "रूट छिपाएँ"
+  "groupClose": "रूट छिपाएँ",
+  "reportProblem": "समस्या की रिपोर्ट करें",
+  "toursSetting": "गाइडेड टूर दिखाएँ",
+  "toursSettingBody": "पहली सेटिंग के बाद हर हिस्से का परिचय अपने आप खुलता है। इसे नीचे \"ऐप का परिचय\" से कभी भी देख सकते हैं।"
 }

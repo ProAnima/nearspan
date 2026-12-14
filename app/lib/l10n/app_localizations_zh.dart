@@ -773,7 +773,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      '时钟旁的图标显示 VPN 状态：绿色—已开启，黄色—连接中，红色—已阻止上网，灰色—已关闭';
+      '时钟旁的图标显示 VPN 状态：圆点 — 已开启，弧线 — 正在连接，叉号 — 网络已拦截，圆环 — 已关闭';
 
   @override
   String get customRoutesTitle => '自定义线路';
@@ -1946,4 +1946,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get groupClose => '隐藏线路';
+
+  @override
+  String get reportProblem => '报告问题';
+
+  @override
+  String get toursSetting => '显示引导导览';
+
+  @override
+  String get toursSettingBody => '首次设置后，各部分的介绍会自动打开。也可以随时在下方的“应用介绍”中查看。';
 }

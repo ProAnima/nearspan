@@ -382,7 +382,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
                       AnimatedContainer(
                         duration: _time(Pa.motion),
                         curve: Curves.easeOutCubic,
-                        margin: const EdgeInsets.only(right: 6),
+                        margin: const EdgeInsetsDirectional.only(end: 6),
                         width: i == _index ? 20 : 6,
                         height: 6,
                         decoration: BoxDecoration(
@@ -406,11 +406,11 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (step.hero == TourHero.mark) ...[
-                          const Align(alignment: Alignment.centerLeft, child: BrandMark(size: 48)),
+                          const Align(alignment: AlignmentDirectional.centerStart, child: BrandMark(size: 48)),
                           const SizedBox(height: 14),
                         ],
                         if (step.hero == TourHero.done) ...[
-                          const Align(alignment: Alignment.centerLeft, child: _DoneBadge()),
+                          const Align(alignment: AlignmentDirectional.centerStart, child: _DoneBadge()),
                           const SizedBox(height: 14),
                         ],
                         Text(
@@ -432,7 +432,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Container(
-                                  margin: const EdgeInsets.only(top: 7, right: 10),
+                                  margin: const EdgeInsetsDirectional.only(top: 7, end: 10),
                                   width: 6,
                                   height: 6,
                                   decoration: BoxDecoration(color: Pa.accent, shape: BoxShape.circle),

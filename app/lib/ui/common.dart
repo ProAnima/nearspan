@@ -30,7 +30,7 @@ class FitWidth extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: child);
 }
 
 /// Page margins: generous on desktop, compact on phones.
@@ -328,7 +328,7 @@ class RoutePicker extends StatelessWidget {
           ),
       ],
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 6, 6),
         decoration: BoxDecoration(
           color: Pa.well,
           borderRadius: BorderRadius.circular(10),
@@ -495,9 +495,14 @@ class NoticeRow extends StatelessWidget {
   );
 }
 
-/// Banner shown when the UI cannot reach the core.
+/// Banner shown when the UI cannot reach the core, with "Report a problem"
+/// (ProAnima Brand, `fb-entry`): the feedback form talks to the Hub itself,
+/// so it works with the core down.
 class CoreUnavailable extends StatelessWidget {
-  const CoreUnavailable({super.key});
+  const CoreUnavailable({super.key, this.onReport});
+
+  /// Opens the feedback form; null shows no button.
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -520,6 +525,15 @@ class CoreUnavailable extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(l.coreNotRunningBody, style: TextStyle(color: Pa.text2)),
+                if (onReport != null) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    key: const Key('core-report'),
+                    onPressed: onReport,
+                    icon: const Icon(Icons.feedback_outlined, size: 18),
+                    label: Text(l.reportProblem),
+                  ),
+                ],
               ],
             ),
           ),

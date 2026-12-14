@@ -128,7 +128,7 @@ void main() {
     addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    for (final lang in ['ru', 'en', 'es', 'zh', 'ja', 'hi']) {
+    for (final lang in ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar']) {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),

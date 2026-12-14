@@ -673,7 +673,7 @@ class _DeviceRow extends StatelessWidget {
       // name, the button keeps its own size at the right.
       return Container(
         margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
         decoration: decoration,
         child: Row(
           children: [
@@ -701,13 +701,13 @@ class _DeviceRow extends StatelessWidget {
       // the whole width.
       return Container(
         margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.fromLTRB(12, 10, 4, 6),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 6),
         decoration: decoration,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [avatar, const SizedBox(width: 12), Expanded(child: info)]),
-            if (pathPill != null) Padding(padding: const EdgeInsets.only(top: 8, left: 50), child: Align(alignment: Alignment.centerLeft, child: pathPill)),
+            if (pathPill != null) Padding(padding: const EdgeInsetsDirectional.only(top: 8, start: 50), child: Align(alignment: AlignmentDirectional.centerStart, child: pathPill)),
             const SizedBox(height: 6),
             Row(
               children: [
@@ -722,7 +722,7 @@ class _DeviceRow extends StatelessWidget {
     }
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
       decoration: decoration,
       child: Row(
         children: [
@@ -799,7 +799,7 @@ class _NewDeviceKeyState extends State<_NewDeviceKey> {
   }
 
   Widget _value(String what, String label, String value, String tooltip, Widget text) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+    padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 8),
     decoration: BoxDecoration(color: Pa.well, borderRadius: BorderRadius.circular(Pa.radiusControl)),
     child: Row(
       children: [
@@ -846,7 +846,7 @@ class _NewDeviceKeyState extends State<_NewDeviceKey> {
           l.copyKey,
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
               share.code,
               maxLines: 1,

@@ -39,7 +39,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   // The introduction tour (ui/tour.dart). It is owed after the first start's
   // setup, or when the previous run closed in the middle of it; Settings can
   // ask for it again.
-  late bool _tourOwed = widget.locale.tourPending;
+  late bool _tourOwed = widget.locale.tourPending && widget.locale.tours;
   bool _tourOpen = false;
   int _tourRun = 0;
   final _anchors = TourAnchors();
@@ -176,7 +176,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (st != null && !st.enrolled && !st.canConnect && st.network == 'none') {
       // The introduction follows the setup, once the app itself is on screen
       // (not for someone who has seen it and sets the device up again).
-      if (!widget.locale.tourDone) _tourOwed = true;
+      if (!widget.locale.tourDone && widget.locale.tours) _tourOwed = true;
       return Scaffold(
         body: NetworkBackdrop(
           child: SafeArea(
@@ -495,7 +495,7 @@ class _Sidebar extends StatelessWidget {
                     children: [
                       const FittedBox(
                         fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Wordmark(size: 15),
                       ),
                       if (deviceName.isNotEmpty)
@@ -559,7 +559,7 @@ class _NavItemState extends State<_NavItem> {
           child: AnimatedContainer(
             duration: Pa.motion,
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 10, 12, 10),
             decoration: BoxDecoration(
               color: selected ? Pa.selected : (_hover ? Pa.raised.withValues(alpha: 0.55) : Colors.transparent),
               borderRadius: BorderRadius.circular(12),
@@ -571,7 +571,7 @@ class _NavItemState extends State<_NavItem> {
                   curve: Curves.easeOutCubic,
                   width: 3,
                   height: selected ? 18 : 0,
-                  margin: const EdgeInsets.only(right: 9),
+                  margin: const EdgeInsetsDirectional.only(end: 9),
                   decoration: BoxDecoration(color: Pa.accent, borderRadius: BorderRadius.circular(2)),
                 ),
                 TweenAnimationBuilder<Color?>(

@@ -11,10 +11,19 @@ const _fonts = {
   'Microsoft YaHei UI': ['msyh.ttc', 'msyhbd.ttc'],
   'Yu Gothic UI': ['YuGothR.ttc', 'YuGothB.ttc'],
   'Nirmala UI': ['Nirmala.ttc', 'Nirmala.ttf', 'NirmalaB.ttf'],
+  'Malgun Gothic': ['malgun.ttf', 'malgunbd.ttf'],
+  'Consolas': ['consola.ttf'],
   'MaterialIcons': [],
 };
 
+// The brand's fonts the app bundles (pubspec.yaml).
+const _bundled = {'Inter': 'assets/fonts/Inter-opsz-wght.ttf', 'JetBrains Mono': 'assets/fonts/JetBrainsMono-wght.ttf'};
+
 Future<void> loadRealFonts() async {
+  for (final entry in _bundled.entries) {
+    final loader = FontLoader(entry.key)..addFont(Future.value(ByteData.view(File(entry.value).readAsBytesSync().buffer)));
+    await loader.load();
+  }
   final dir = Platform.environment['WINDIR'] ?? r'C:\Windows';
   for (final entry in _fonts.entries) {
     final loader = FontLoader(entry.key);

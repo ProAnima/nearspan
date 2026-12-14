@@ -6,8 +6,10 @@ import '../core/enroll_links.dart';
 import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'feedback.dart' show openFeedback;
 import 'motion.dart';
 import 'network_setup.dart';
 import 'qr_scan.dart';
@@ -279,7 +281,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Wordmark(size: 18),
                       ),
                     ),
@@ -288,7 +290,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       AnimatedContainer(
                         duration: Pa.motion,
                         curve: Curves.easeOutCubic,
-                        margin: const EdgeInsets.only(left: 6),
+                        margin: const EdgeInsetsDirectional.only(start: 6),
                         width: i == _mark ? 28 : 8,
                         height: 8,
                         decoration: BoxDecoration(
@@ -299,7 +301,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ],
                 ),
                 const SizedBox(height: 28),
-                if (widget.state.error == 'core-not-running') ...[const CoreUnavailable(), const SizedBox(height: 20)],
+                if (widget.state.error == 'core-not-running') ...[
+          CoreUnavailable(onReport: () => openFeedback(context, widget.state, screen: 'onboarding')),
+          const SizedBox(height: 20),
+        ],
                 // A step fades in over the one before it, and the card takes
                 // its height smoothly.
                 StepSwitcher(
@@ -347,7 +352,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         for (final code in LocaleController.supported)
           _LangTile(
             label: LocaleController.nativeNames[code]!,
-            selected: (widget.locale.locale?.languageCode ?? Localizations.localeOf(context).languageCode) == code,
+            selected: (widget.locale.code ?? LocaleController.codeOf(Localizations.localeOf(context))) == code,
             onTap: () => widget.locale.set(code),
           ),
       ],
@@ -383,7 +388,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ],
     const SizedBox(height: 6),
     Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child: OutlinedButton(onPressed: () => setState(() => _step = 1), child: Text(l.back)),
     ),
   ];
@@ -409,7 +414,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       autofocus: true,
       minLines: 3,
       maxLines: 8,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+      style: const TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 13),
       decoration: InputDecoration(labelText: l.serverField, alignLabelWithHint: true),
     ),
     if (canScanQr) ...[
@@ -435,7 +440,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     NetworkSetup(state: widget.state, allowNone: false, onJoined: () => setState(() => _step = 4)),
     const SizedBox(height: 16),
     Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child: OutlinedButton(onPressed: () => setState(() => _step = 2), child: Text(l.back)),
     ),
   ];

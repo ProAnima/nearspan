@@ -319,7 +319,7 @@ class _AppBypassCard extends StatelessWidget {
           Text(l.appBypassBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
           const SizedBox(height: 12),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               onPressed: () => showPaDialog<void>(
                 context: context,

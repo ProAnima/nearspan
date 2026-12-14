@@ -804,7 +804,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      'The icon by the clock shows the VPN: green — on, yellow — connecting, red — internet held, grey — off';
+      'The icon by the clock shows the VPN: a dot — on, an arc — connecting, a cross — internet held, a ring — off';
 
   @override
   String get customRoutesTitle => 'Your own routes';
@@ -2041,4 +2041,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupClose => 'Hide the routes';
+
+  @override
+  String get reportProblem => 'Report a problem';
+
+  @override
+  String get toursSetting => 'Show guided tours';
+
+  @override
+  String get toursSettingBody =>
+      'The introduction to each section opens by itself after the first setup. It can be shown at any time from \"Introduction\" below.';
 }

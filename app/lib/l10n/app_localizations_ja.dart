@@ -784,7 +784,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      '時計の横のアイコンで VPN の状態がわかります：緑—オン、黄—接続中、赤—インターネット遮断中、灰—オフ';
+      '時計の横のアイコンが VPN の状態を示します：点 — オン、弧 — 接続中、× — インターネット遮断中、輪 — オフ';
 
   @override
   String get customRoutesTitle => '自分のルート';
@@ -1981,4 +1981,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get groupClose => 'ルートを隠す';
+
+  @override
+  String get reportProblem => '問題を報告';
+
+  @override
+  String get toursSetting => 'ガイドツアーを表示';
+
+  @override
+  String get toursSettingBody =>
+      '最初の設定のあと、各画面の案内が自動で開きます。下の「アプリの案内」からいつでも見られます。';
 }

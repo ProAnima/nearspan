@@ -222,7 +222,7 @@
   "autoConnect": "自动连接",
   "autoConnectBody": "开机时和出现故障后，Nearspan 会自动连接",
   "launchAtLogin": "登录 Windows 时在托盘中启动",
-  "launchAtLoginBody": "时钟旁的图标显示 VPN 状态：绿色—已开启，黄色—连接中，红色—已阻止上网，灰色—已关闭",
+  "launchAtLoginBody": "时钟旁的图标显示 VPN 状态：圆点 — 已开启，弧线 — 正在连接，叉号 — 网络已拦截，圆环 — 已关闭",
   "customRoutesTitle": "自定义线路",
   "customRoutesBody": "如果我们的线路不可用（例如在白名单限制下），Nearspan 会切换到你的线路。粘贴 VLESS、Hysteria、Trojan、VMess、TUIC 或 SS 链接、Amnezia 密钥（vpn://）、WireGuard/AmneziaWG 配置、sing-box、Hiddify、Xray 或 Clash 配置，或订阅地址。购买的代理（SOCKS5、HTTP、HTTPS）用“添加代理”按钮添加；socks5://、http:// 链接或形如 主机:端口:用户名:密码 的一行也可以粘贴到这里。",
   "customRoutesHint": "vless://… 或 https://…/sub",
@@ -566,5 +566,8 @@
   "groupSelect": "固定使用此分组",
   "groupUseAll": "全部线路（自动）",
   "groupOpen": "显示线路",
-  "groupClose": "隐藏线路"
+  "groupClose": "隐藏线路",
+  "reportProblem": "报告问题",
+  "toursSetting": "显示引导导览",
+  "toursSettingBody": "首次设置后，各部分的介绍会自动打开。也可以随时在下方的“应用介绍”中查看。"
 }

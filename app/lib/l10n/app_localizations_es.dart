@@ -809,7 +809,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      'El icono junto al reloj muestra la VPN: verde — activa, amarillo — conectando, rojo — internet bloqueado, gris — apagada';
+      'El icono junto al reloj muestra la VPN: punto — activa, arco — conectando, cruz — internet bloqueado, anillo — apagada';
 
   @override
   String get customRoutesTitle => 'Tus propias rutas';
@@ -2058,4 +2058,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get groupClose => 'Ocultar las rutas';
+
+  @override
+  String get reportProblem => 'Informar de un problema';
+
+  @override
+  String get toursSetting => 'Mostrar recorridos guiados';
+
+  @override
+  String get toursSettingBody =>
+      'La introducción a cada sección se abre sola tras la primera configuración. Puedes verla cuando quieras en «Introducción», más abajo.';
 }

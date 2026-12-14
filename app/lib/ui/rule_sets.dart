@@ -391,7 +391,7 @@ class _SetCard extends StatelessWidget {
       onPressed: busy ? null : onTap,
     );
     return PaCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 10, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 10, 6),
       borderColor: on ? look.fg.withValues(alpha: 0.45) : Pa.line,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -749,7 +749,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
             appBar: AppBar(
               backgroundColor: Pa.bg,
               title: Text(title),
-              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: save)],
+              actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: save)],
             ),
             body: SafeArea(
               child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), child: form),

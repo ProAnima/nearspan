@@ -31,3 +31,16 @@ flutter:
     - assets/tray/overlay/
     # Licences of the network core's modules (core/cmd/nearspan-licenses).
     - assets/licenses/
+    # The brand's fonts' licences (SIL OFL 1.1), shown in About.
+    - assets/fonts/OFL-Inter.txt
+    - assets/fonts/OFL-JetBrainsMono.txt
+  # The brand's fonts (ProAnima Brand, font.body and font.mono), copied
+  # unchanged from its fonts/ folder. Both are variable fonts: Flutter sets
+  # their weight axis from FontWeight.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-opsz-wght.ttf
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-wght.ttf

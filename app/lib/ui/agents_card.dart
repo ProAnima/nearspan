@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'common.dart';
 
@@ -112,7 +113,7 @@ class _Snippet extends StatelessWidget {
         Text(hint, style: TextStyle(color: Pa.text2, fontSize: 14)),
         const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
           decoration: BoxDecoration(
             color: Pa.well,
             borderRadius: BorderRadius.circular(Pa.radiusControl),
@@ -124,7 +125,7 @@ class _Snippet extends StatelessWidget {
               Expanded(
                 child: SelectableText(
                   text,
-                  style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: Pa.text2, height: 1.35),
+                  style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 12.5, color: Pa.text2, height: 1.35),
                 ),
               ),
               IconButton(
