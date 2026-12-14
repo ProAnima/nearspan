@@ -801,7 +801,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      'घड़ी के पास का आइकन VPN दिखाता है: हरा — चालू, पीला — जुड़ रहा है, लाल — इंटरनेट बंद, धूसर — बंद';
+      'घड़ी के पास का आइकन VPN दिखाता है: बिंदु — चालू, चाप — कनेक्ट हो रहा है, क्रॉस — इंटरनेट रुका है, छल्ला — बंद';
 
   @override
   String get customRoutesTitle => 'आपके अपने रूट';
@@ -2044,4 +2044,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get groupClose => 'रूट छिपाएँ';
+
+  @override
+  String get reportProblem => 'समस्या की रिपोर्ट करें';
+
+  @override
+  String get toursSetting => 'गाइडेड टूर दिखाएँ';
+
+  @override
+  String get toursSettingBody =>
+      'पहली सेटिंग के बाद हर हिस्से का परिचय अपने आप खुलता है। इसे नीचे \"ऐप का परिचय\" से कभी भी देख सकते हैं।';
 }

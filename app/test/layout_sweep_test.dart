@@ -23,7 +23,7 @@ import 'fixtures.dart';
 import 'real_fonts.dart';
 import 'screens_test.dart' show fakeState;
 
-const _languages = ['ru', 'en', 'es', 'zh', 'ja', 'hi'];
+const _languages = ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar'];
 
 /// Phones from the narrowest still sold to a large one, the points where
 /// the layout changes (600, 720, 900) and their neighbours, the smallest
@@ -399,6 +399,10 @@ void main() {
           // First start: language, the choice, each way in.
           sweep.where = '$at onboarding language';
           await sweep.pump(fakeState(enrolled: false), lang, size, scale);
+          // Eleven languages: on a narrow phone with large text "Next" is
+          // below the fold.
+          await tester.ensureVisible(find.byType(FilledButton).first);
+          await tester.pump();
           await tester.tap(find.byType(FilledButton).first);
           await sweep.settle();
           sweep.where = '$at onboarding choose';

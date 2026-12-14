@@ -116,11 +116,12 @@ Reach your Windows computers from your other devices over RDP, through the priva
 
 ## Interface, languages and themes
 
-- **Languages.** Russian, English, Spanish, Chinese, Japanese and Hindi. The language follows the system and can be changed in Settings without a restart.
+- **Languages.** Russian, English, German, French, Spanish, Portuguese (Brazil), Chinese (Simplified), Japanese, Korean, Hindi and Arabic, with the whole interface mirrored for Arabic. The language follows the system (English when the system's is not one of these) and can be changed in Settings without a restart. The Windows installer speaks six of them for now: the brand's shared installer has no German, French, Portuguese, Korean or Arabic yet.
+- **Fonts.** Inter for the interface and JetBrains Mono for keys, links and logs, both from the brand and bundled with the app; Chinese, Japanese, Korean, Hindi and Arabic use the system's fonts.
 - **Themes.** Dark, light or the system's, in two palettes of the ProAnima brand: Graphite (the default, "Frost" in its light mode) and ProAnima. Settings → "Appearance" shows each palette as a small preview. The window frame on Windows and the system bars on Android follow the theme. Colour always comes with an icon and words.
-- **Introduction.** After the first setup, a tour opens each section in turn: the connect button and what its ring says, the routes, Devices, Exceptions, Activity and Settings, each with what can be done there. "Show the introduction again" in Settings.
+- **Introduction.** After the first setup, a tour opens each section in turn: the connect button and what its ring says, the routes, Devices, Exceptions, Activity and Settings, each with what can be done there. "Show the introduction again" in Settings; "Show guided tours" in Settings → Language keeps it from opening by itself.
 - **Statistics question.** The last step of the first start asks once whether to send anonymous usage statistics, with two answers of equal weight; nothing is sent before the answer. Settings → "Privacy" changes it later.
 - **Shortcut.** Ctrl+, opens Settings.
-- **Tray** (Windows). "Start in the tray when you sign in to Windows". The icon by the clock shows the state of the VPN by the colour of its dot.
+- **Tray** (Windows). "Start in the tray when you sign in to Windows". The icon by the clock shows the state of the VPN by the shape of its mark: a dot (on), an arc (connecting), a cross (internet held), a ring (off).
 - **AI agents** (Windows). Claude Desktop, Claude Code and other MCP clients can look at the VPN and, if you allow it, pin a route or choose a group of routes, change exceptions and turn rule sets on or off; through this server they can never turn the VPN on or off or see route secrets (an agent that runs programs on this computer can reach the core around it, so connect only agents you trust). Settings → "AI agents" shows what to copy; details in [docs/mcp.md](mcp.md).
 - **About.** The version, the licence, the licences of everything the app is built from, a link to the source code and "Copy details" for a support request.

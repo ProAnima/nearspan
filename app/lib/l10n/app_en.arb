@@ -222,7 +222,7 @@
   "autoConnect": "Connect automatically",
   "autoConnectBody": "Nearspan connects on its own when the computer starts and after failures",
   "launchAtLogin": "Start in the tray when you sign in to Windows",
-  "launchAtLoginBody": "The icon by the clock shows the VPN: green — on, yellow — connecting, red — internet held, grey — off",
+  "launchAtLoginBody": "The icon by the clock shows the VPN: a dot — on, an arc — connecting, a cross — internet held, a ring — off",
   "customRoutesTitle": "Your own routes",
   "customRoutesBody": "If our routes are unreachable (for example, under whitelists), Nearspan switches to yours. Paste a VLESS, Hysteria, Trojan, VMess, TUIC or SS link, an Amnezia key (vpn://), a WireGuard/AmneziaWG config, a sing-box, Hiddify, Xray or Clash config, or a subscription URL. A proxy you bought (SOCKS5, HTTP, HTTPS) is added with the “Add proxy” button; a socks5:// or http:// link or a line like host:port:login:password can be pasted here too.",
   "customRoutesHint": "vless://… or https://…/sub",
@@ -569,5 +569,8 @@
   "groupSelect": "Keep to this group",
   "groupUseAll": "All routes (auto)",
   "groupOpen": "Show the routes",
-  "groupClose": "Hide the routes"
+  "groupClose": "Hide the routes",
+  "reportProblem": "Report a problem",
+  "toursSetting": "Show guided tours",
+  "toursSettingBody": "The introduction to each section opens by itself after the first setup. It can be shown at any time from \"Introduction\" below."
 }

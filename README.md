@@ -83,7 +83,7 @@ A short overview; every feature in detail is in [docs/features.md](docs/features
   <img src="docs/images/home-light.png" alt="The Nearspan home screen in the light theme" width="880">
 </p>
 
-- Russian, English, Spanish, Chinese, Japanese and Hindi; the language follows the system and changes without a restart.
+- Russian, English, German, French, Spanish, Portuguese (Brazil), Chinese (Simplified), Japanese, Korean, Hindi and Arabic (right to left), the eleven languages of the ProAnima brand; the language follows the system and changes without a restart.
 - **Dark and light themes**, or the system's, in two ProAnima palettes: Graphite (the default) and ProAnima. Settings → "Appearance".
 - A **guided tour** of every section after the first setup, and again from Settings at any time.
 - A tray icon on Windows that shows the state of the VPN; Ctrl+, opens Settings.

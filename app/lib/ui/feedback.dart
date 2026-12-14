@@ -9,6 +9,7 @@ import '../core/app_info.dart';
 import '../core/app_state.dart';
 import '../core/feedback.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'common.dart';
 import 'dialogs.dart';
@@ -363,7 +364,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
             reverse: true,
             child: SelectableText(
               log,
-              style: TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Pa.text2, height: 1.35),
+              style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 11.5, color: Pa.text2, height: 1.35),
             ),
           ),
         ),

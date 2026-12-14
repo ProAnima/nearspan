@@ -32,7 +32,7 @@ const _screens = [
 void main() {
   setUpAll(loadRealFonts);
 
-  for (final lang in ['ru', 'en', 'es', 'zh', 'ja', 'hi']) {
+  for (final lang in ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar']) {
     for (final size in _sizes) {
       testWidgets('main screens fit $lang ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
         tester.view.physicalSize = size;

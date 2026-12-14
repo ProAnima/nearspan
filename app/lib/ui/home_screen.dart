@@ -11,6 +11,7 @@ import '../core/rule_input.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'feedback.dart' show openFeedback;
 import 'motion.dart';
 import 'onboarding_screen.dart';
 import 'qr_scan.dart' show openConnectStep;
@@ -65,7 +66,10 @@ class HomeScreen extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: Pa.headerGap),
-        if (state.error == 'core-not-running') ...[const CoreUnavailable(), const SizedBox(height: 20)],
+        if (state.error == 'core-not-running') ...[
+          CoreUnavailable(onReport: () => openFeedback(context, state, screen: 'home')),
+          const SizedBox(height: 20),
+        ],
         if (state.update.ready) ...[_UpdateBanner(state: state), const SizedBox(height: Pa.gap)],
         if (state.clipboardOffer != null) ...[
           _ClipboardBanner(state: state, locale: locale),
@@ -1004,7 +1008,7 @@ class _GroupHeader extends StatelessWidget {
             hint: onSelect != null ? l.groupSelectHint : null,
             selected: selected,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 0, 2),
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 2),
               child: Row(
                 children: [
                   Dot(color),
@@ -1174,7 +1178,7 @@ class _RouteRow extends StatelessWidget {
           child: Semantics(
             hint: canSwitch ? l.routeSwitchHint : null,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 2, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 2, 4),
               child: _row(context, l, word, color, detail, compact),
             ),
           ),
@@ -1408,7 +1412,7 @@ class _RecentEvents extends StatelessWidget {
                     width: 52 * textScaleOf(context),
                     child: Text(formatTime(context, e.at), style: TextStyle(color: Pa.muted, fontSize: 13)),
                   ),
-                  Padding(padding: const EdgeInsets.only(top: 6, right: 8), child: Dot(eventColor(state.status, e))),
+                  Padding(padding: const EdgeInsetsDirectional.only(top: 6, end: 8), child: Dot(eventColor(state.status, e))),
                   Expanded(child: Text(eventText(l, state.status, e), style: const TextStyle(fontSize: 14))),
                 ],
               ),
@@ -1457,7 +1461,7 @@ class _UpdateBanner extends StatelessWidget {
       child: Text(l.updateInstall),
     );
     return PaCard(
-      padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 12, 12),
       child: LayoutBuilder(
         builder: (context, c) {
           // A narrow phone or a large font: the button goes under the text.
@@ -1637,7 +1641,7 @@ class _ClipboardBanner extends StatelessWidget {
     };
     return PaCard(
       key: const Key('clipboard-offer'),
-      padding: const EdgeInsets.fromLTRB(18, 14, 12, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -574,7 +574,7 @@
   "autoConnect": "Подключаться автоматически",
   "autoConnectBody": "При включении компьютера и после сбоев Nearspan подключится автоматически",
   "launchAtLogin": "Запускать в трее при входе в Windows",
-  "launchAtLoginBody": "Значок у часов показывает состояние VPN: зелёный — включён, жёлтый — подключается, красный — интернет закрыт, серый — выключен",
+  "launchAtLoginBody": "Значок у часов показывает состояние VPN: точка — включён, дуга — подключается, крестик — интернет закрыт, кольцо — выключен",
   "customRoutesTitle": "Свои маршруты",
   "customRoutesBody": "Если наши маршруты недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку VLESS, Hysteria, Trojan, VMess, TUIC, SS, ключ Amnezia (vpn://), конфиг WireGuard/AmneziaWG, конфиг sing-box, Hiddify, Xray или Clash, или адрес подписки. Купленный прокси (SOCKS5, HTTP, HTTPS) добавляется кнопкой «Добавить прокси»; ссылку socks5://, http:// или строку вида хост:порт:логин:пароль можно вставить и сюда.",
   "customRoutesHint": "vless://… или https://…/sub",
@@ -1138,5 +1138,11 @@
   "groupSelect": "Держаться этой группы",
   "groupUseAll": "Все маршруты (авто)",
   "groupOpen": "Показать маршруты",
-  "groupClose": "Скрыть маршруты"
+  "groupClose": "Скрыть маршруты",
+  "reportProblem": "Сообщить о проблеме",
+  "@reportProblem": {"description": "Button next to \"the core is not running\": opens the feedback form (brand string feedback.problem)."},
+  "toursSetting": "Показывать туры знакомства",
+  "@toursSetting": {"description": "Settings, General: switch for guided tours (brand setting tours, string settings.tours.label)."},
+  "toursSettingBody": "Знакомство с разделами открывается само после первой настройки. В «Знакомстве с приложением» ниже его можно пройти в любой момент.",
+  "@toursSettingBody": {"description": "Under toursSetting. Names the tourAgain button."}
 }

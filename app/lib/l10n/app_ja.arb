@@ -222,7 +222,7 @@
   "autoConnect": "自動的に接続",
   "autoConnectBody": "コンピューターの起動時や障害の後に Nearspan が自動で接続します",
   "launchAtLogin": "Windows へのサインイン時にトレイで起動",
-  "launchAtLoginBody": "時計の横のアイコンで VPN の状態がわかります：緑—オン、黄—接続中、赤—インターネット遮断中、灰—オフ",
+  "launchAtLoginBody": "時計の横のアイコンが VPN の状態を示します：点 — オン、弧 — 接続中、× — インターネット遮断中、輪 — オフ",
   "customRoutesTitle": "自分のルート",
   "customRoutesBody": "当社のルートが使えない場合（ホワイトリスト規制など）、Nearspan はあなたのルートに切り替えます。VLESS、Hysteria、Trojan、VMess、TUIC、SS のリンク、Amnezia のキー（vpn://）、WireGuard/AmneziaWG の設定、sing-box・Hiddify・Xray・Clash の設定、または購読 URL を貼り付けてください。購入したプロキシ（SOCKS5、HTTP、HTTPS）は「プロキシを追加」ボタンで追加します。socks5:// や http:// のリンク、ホスト:ポート:ユーザー名:パスワード の形式の行は、ここにも貼り付けられます。",
   "customRoutesHint": "vless://… または https://…/sub",
@@ -566,5 +566,8 @@
   "groupSelect": "このグループを使う",
   "groupUseAll": "すべてのルート（自動）",
   "groupOpen": "ルートを表示",
-  "groupClose": "ルートを隠す"
+  "groupClose": "ルートを隠す",
+  "reportProblem": "問題を報告",
+  "toursSetting": "ガイドツアーを表示",
+  "toursSettingBody": "最初の設定のあと、各画面の案内が自動で開きます。下の「アプリの案内」からいつでも見られます。"
 }

@@ -16,18 +16,54 @@ class LocaleController extends ChangeNotifier {
     return LocaleController(File('$base${sep}Nearspan${sep}ui.json'));
   }
 
-  static const supported = ['ru', 'en', 'es', 'zh', 'ja', 'hi'];
+  /// The brand's language set (ProAnima Brand, `standard.languages`), in its
+  /// order and with its BCP 47 codes (`l10n-codes`). Flutter names the
+  /// translation files by the base language: `zh-Hans` is app_zh.arb,
+  /// `pt-BR` app_pt.arb.
+  static const supported = ['ru', 'en', 'de', 'fr', 'es', 'pt-BR', 'zh-Hans', 'ja', 'ko', 'hi', 'ar'];
+
+  /// Each language named in itself (`l10n-complete`), from the brand's
+  /// dist/l10n/languages.json.
   static const nativeNames = {
     'ru': 'Русский',
     'en': 'English',
+    'de': 'Deutsch',
+    'fr': 'Français',
     'es': 'Español',
-    'zh': '中文',
+    'pt-BR': 'Português (Brasil)',
+    'zh-Hans': '简体中文',
     'ja': '日本語',
+    'ko': '한국어',
     'hi': 'हिन्दी',
+    'ar': 'العربية',
   };
 
+  /// Older codes of the same language: what earlier versions stored.
+  static const _aliases = {'zh': 'zh-Hans', 'pt': 'pt-BR'};
+
+  /// The Flutter locale of a code of [supported].
+  static Locale localeOf(String code) => Locale(code.split('-').first);
+
   final File _file;
-  Locale? locale;
+
+  /// The person's choice (`language`): a code of [supported], or null to
+  /// follow the system.
+  String? code;
+
+  Locale? get locale => code == null ? null : localeOf(code!);
+
+  /// Chooses by a Flutter locale (tests, and a locale from the system).
+  set locale(Locale? l) => code = l == null ? null : codeOf(l);
+
+  /// The code of [supported] for a locale, by its base language; null for
+  /// a language outside the set.
+  static String? codeOf(Locale l) {
+    final base = l.languageCode.split(RegExp('[-_]')).first;
+    for (final c in supported) {
+      if (c.split('-').first == base) return c;
+    }
+    return null;
+  }
 
   /// The modes of `theme.mode`: as the system (the default), dark, light.
   static const themeModes = ['system', 'dark', 'light'];
@@ -47,13 +83,21 @@ class LocaleController extends ChangeNotifier {
   /// not bring it back by itself (Settings still can).
   bool tourDone = false;
 
+  /// `tours`: guided tours open by themselves (ProAnima Brand 2.13.9). Off,
+  /// the introduction is not shown after the first setup; "Show the
+  /// introduction" in Settings works either way.
+  bool tours = true;
+
   Future<void> load() async {
     try {
       final j = jsonDecode(await _file.readAsString()) as Map<String, dynamic>;
       tourPending = j['tour'] == 'pending';
       tourDone = j['tour'] == 'done';
-      final code = j['locale'];
-      if (code is String && supported.contains(code)) locale = Locale(code);
+      // `language` since 0.5; `locale` (a base language) before.
+      var lang = j['language'] ?? j['locale'];
+      if (lang is String) lang = _aliases[lang] ?? lang;
+      if (lang is String && supported.contains(lang)) code = lang;
+      if (j['tours'] == false) tours = false;
       final mode = j['theme.mode'];
       if (mode is String && themeModes.contains(mode)) themeMode = mode;
       final pal = j['theme.palette'];
@@ -64,7 +108,15 @@ class LocaleController extends ChangeNotifier {
   }
 
   Future<void> set(String? code) async {
-    locale = code == null ? null : Locale(code);
+    if (code != null && !supported.contains(code)) return;
+    this.code = code;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setTours(bool on) async {
+    if (on == tours) return;
+    tours = on;
     notifyListeners();
     await _save();
   }
@@ -109,7 +161,8 @@ class LocaleController extends ChangeNotifier {
       await _file.parent.create(recursive: true);
       await _file.writeAsString(
         jsonEncode({
-          'locale': locale?.languageCode,
+          'language': code ?? 'system',
+          'tours': tours,
           'theme.mode': themeMode,
           'theme.palette': palette,
           if (tourPending) 'tour': 'pending' else if (tourDone) 'tour': 'done',

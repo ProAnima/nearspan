@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show LicenseEntry, LicenseRegistry;
+import 'package:flutter/foundation.dart' show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart';
 import '../core/app_state.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'common.dart';
 import 'feedback.dart';
@@ -60,6 +61,20 @@ const _coreNotices = 'assets/licenses/core.json';
     product: item(j['product'] as Map<String, dynamic>),
     core: [for (final m in j['modules'] as List) item(m as Map<String, dynamic>)],
   );
+}
+
+/// The brand's fonts bundled with the app (pubspec.yaml, assets/fonts),
+/// each under the SIL Open Font License; About lists them with the Dart
+/// packages. Called once at start.
+void registerFontLicences() {
+  LicenseRegistry.addLicense(() async* {
+    for (final (family, file) in const [
+      ('Inter', 'assets/fonts/OFL-Inter.txt'),
+      ('JetBrains Mono', 'assets/fonts/OFL-JetBrainsMono.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString(file));
+    }
+  });
 }
 
 /// The licences of the Dart side, one item per package.
@@ -408,7 +423,7 @@ class _LicenceReader extends StatelessWidget {
                         ),
                         child: Text(
                           b.text,
-                          style: TextStyle(color: Pa.text2, fontSize: 13, height: 1.5, fontFamily: 'Consolas'),
+                          style: TextStyle(color: Pa.text2, fontSize: 13, height: 1.5, fontFamily: fontMono, fontFamilyFallback: fontMonoFallback),
                         ),
                       ),
                     },

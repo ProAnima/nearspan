@@ -2,7 +2,28 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
-const fontFallback = ['Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Yu Gothic UI', 'Nirmala UI', 'Noto Sans'];
+/// The brand's interface font (ProAnima Brand, `font.body`), bundled with
+/// the app (assets/fonts).
+const fontBody = 'Inter';
+
+/// The brand's monospace font (`font.mono`), for keys, links and logs.
+const fontMono = 'JetBrains Mono';
+
+/// Inter has Latin, Cyrillic and Greek. The scripts it lacks fall back to
+/// the system's UI fonts: Arabic (Segoe UI), Chinese, Japanese, Korean and
+/// Devanagari; Windows ships all of these, Android finds its own.
+const fontFallback = [
+  'Segoe UI',
+  'Microsoft YaHei UI',
+  'Microsoft YaHei',
+  'Yu Gothic UI',
+  'Malgun Gothic',
+  'Nirmala UI',
+  'Noto Sans',
+];
+
+/// [fontMono] with what to use where it lacks a glyph.
+const fontMonoFallback = ['Cascadia Mono', 'Consolas', 'monospace', ...fontFallback];
 
 ThemeData buildTheme() {
   final scheme = (Pa.dark ? ColorScheme.dark : ColorScheme.light)(
@@ -14,10 +35,21 @@ ThemeData buildTheme() {
     error: Pa.critical,
     outline: Pa.lineStrong,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Pa.dark ? Brightness.dark : Brightness.light);
-  // Explicit fallbacks so Chinese, Japanese and Hindi never render as
-  // missing glyphs (spike C11); Windows ships all of these.
-  final text = base.textTheme.apply(bodyColor: Pa.text, displayColor: Pa.text, fontFamilyFallback: fontFallback);
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    brightness: Pa.dark ? Brightness.dark : Brightness.light,
+    fontFamily: fontBody,
+    fontFamilyFallback: fontFallback,
+  );
+  // Explicit fallbacks so Arabic, Chinese, Japanese, Korean and Hindi never
+  // render as missing glyphs (spike C11).
+  final text = base.textTheme.apply(
+    bodyColor: Pa.text,
+    displayColor: Pa.text,
+    fontFamily: fontBody,
+    fontFamilyFallback: fontFallback,
+  );
   // Buttons and chips take their style from here, so they keep the fallbacks.
   final label = text.labelLarge!.copyWith(fontWeight: FontWeight.w700, fontSize: 15);
   return base.copyWith(

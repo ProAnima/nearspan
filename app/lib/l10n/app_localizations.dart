@@ -5,10 +5,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_ar.dart';
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
 import 'app_localizations_hi.dart';
 import 'app_localizations_ja.dart';
+import 'app_localizations_ko.dart';
+import 'app_localizations_pt.dart';
 import 'app_localizations_ru.dart';
 import 'app_localizations_zh.dart';
 
@@ -98,10 +103,15 @@ abstract class AppLocalizations {
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('de'),
     Locale('en'),
     Locale('es'),
+    Locale('fr'),
     Locale('hi'),
     Locale('ja'),
+    Locale('ko'),
+    Locale('pt'),
     Locale('ru'),
     Locale('zh'),
   ];
@@ -1441,7 +1451,7 @@ abstract class AppLocalizations {
   /// No description provided for @launchAtLoginBody.
   ///
   /// In ru, this message translates to:
-  /// **'Значок у часов показывает состояние VPN: зелёный — включён, жёлтый — подключается, красный — интернет закрыт, серый — выключен'**
+  /// **'Значок у часов показывает состояние VPN: точка — включён, дуга — подключается, крестик — интернет закрыт, кольцо — выключен'**
   String get launchAtLoginBody;
 
   /// No description provided for @customRoutesTitle.
@@ -3507,6 +3517,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Скрыть маршруты'**
   String get groupClose;
+
+  /// Button next to "the core is not running": opens the feedback form (brand string feedback.problem).
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщить о проблеме'**
+  String get reportProblem;
+
+  /// Settings, General: switch for guided tours (brand setting tours, string settings.tours.label).
+  ///
+  /// In ru, this message translates to:
+  /// **'Показывать туры знакомства'**
+  String get toursSetting;
+
+  /// Under toursSetting. Names the tourAgain button.
+  ///
+  /// In ru, this message translates to:
+  /// **'Знакомство с разделами открывается само после первой настройки. В «Знакомстве с приложением» ниже его можно пройти в любой момент.'**
+  String get toursSettingBody;
 }
 
 class _AppLocalizationsDelegate
@@ -3520,10 +3548,15 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
+    'ar',
+    'de',
     'en',
     'es',
+    'fr',
     'hi',
     'ja',
+    'ko',
+    'pt',
     'ru',
     'zh',
   ].contains(locale.languageCode);
@@ -3535,14 +3568,24 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'ar':
+      return AppLocalizationsAr();
+    case 'de':
+      return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
     case 'es':
       return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
     case 'hi':
       return AppLocalizationsHi();
     case 'ja':
       return AppLocalizationsJa();
+    case 'ko':
+      return AppLocalizationsKo();
+    case 'pt':
+      return AppLocalizationsPt();
     case 'ru':
       return AppLocalizationsRu();
     case 'zh':

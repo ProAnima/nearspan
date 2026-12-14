@@ -279,7 +279,7 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
             appBar: AppBar(
               backgroundColor: Pa.bg,
               title: Text(l.groupsTitle),
-              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: save)],
+              actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: save)],
             ),
             body: SafeArea(
               child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), child: form),
@@ -351,7 +351,7 @@ class _GroupCard extends StatelessWidget {
       onPressed: onTap,
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 10),
       decoration: BoxDecoration(
         color: Pa.well,
         borderRadius: BorderRadius.circular(14),
@@ -385,7 +385,7 @@ class _GroupCard extends StatelessWidget {
           Text(l.groupWhenDownLabel, style: TextStyle(color: Pa.text2, fontSize: 12.5)),
           const SizedBox(height: 6),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: FitWidth(
               child: SegmentedButton<WhenDown>(
                 key: ValueKey('group-when-down-${group.id}'),
@@ -464,7 +464,7 @@ class _LooseRoutes extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Pa.line),
@@ -518,7 +518,7 @@ class _RouteLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final handle = Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsetsDirectional.only(end: 8),
       child: Icon(Icons.drag_indicator_rounded, size: 18, color: draggable ? Pa.muted : Colors.transparent),
     );
     return Material(

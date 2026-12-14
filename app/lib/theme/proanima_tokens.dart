@@ -1,7 +1,7 @@
 // Copied unchanged from ProAnima Brand, dist/flutter/proanima_tokens.dart
 // (https://github.com/ProAnima/proanima-brand). Not edited in this repository:
 // a colour changes in the brand first, then the file is copied again.
-// ProAnima Brand 2.13.6 — generated. Do not edit.
+// ProAnima Brand 2.13.9 — generated. Do not edit.
 import 'package:flutter/animation.dart';
 
 class ProAnimaDark {
@@ -170,6 +170,7 @@ class ProAnimaStandard {
   static const settingNotifications = 'notifications';
   static const settingSoundSignals = 'sound.signals';
   static const settingSoundEffects = 'sound.effects';
+  static const settingTours = 'tours';
   static const settingHaptics = 'haptics';
   static const eventLaunch = 'launch';
   static const eventSession = 'session';
@@ -263,6 +264,13 @@ class ProAnimaStandard {
     'dialog.unsaved.body': {'ru': 'То, что вы ввели в этом окне, пропадёт.', 'en': 'What you entered in this window will be lost.'},
     'dialog.unsaved.keep': {'ru': 'Продолжить ввод', 'en': 'Keep editing'},
     'dialog.unsaved.discard': {'ru': 'Закрыть без сохранения', 'en': 'Close without saving'},
+    'tour.start': {'ru': 'Показать тур', 'en': 'Take the tour'},
+    'tour.next': {'ru': 'Дальше', 'en': 'Next'},
+    'tour.back': {'ru': 'Назад', 'en': 'Back'},
+    'tour.skip': {'ru': 'Пропустить', 'en': 'Skip'},
+    'tour.done': {'ru': 'Готово', 'en': 'Done'},
+    'tour.step': {'ru': 'Шаг {n} из {total}', 'en': 'Step {n} of {total}'},
+    'tour.restart': {'ru': 'Показать туры заново', 'en': 'Show tours again'},
     'settings.section.general': {'ru': 'Общие', 'en': 'General'},
     'settings.section.appearance': {'ru': 'Внешний вид', 'en': 'Appearance'},
     'settings.section.product': {'ru': 'Разделы продукта', 'en': 'Product sections'},
@@ -284,6 +292,7 @@ class ProAnimaStandard {
     'settings.notifications.label': {'ru': 'Уведомления', 'en': 'Notifications'},
     'settings.sound.signals.label': {'ru': 'Звуковые сигналы', 'en': 'Sound signals'},
     'settings.sound.effects.label': {'ru': 'Звуки интерфейса', 'en': 'Interface sounds'},
+    'settings.tours.label': {'ru': 'Показывать туры знакомства', 'en': 'Show guided tours'},
     'settings.haptics.label': {'ru': 'Вибрация', 'en': 'Haptics'},
     'licence.state.none': {'ru': 'Без лицензии', 'en': 'No licence'},
     'licence.state.trial': {'ru': 'Пробный период', 'en': 'Trial'},

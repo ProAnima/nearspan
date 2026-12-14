@@ -11,6 +11,7 @@ import 'dialogs.dart';
 import 'network_setup.dart';
 import 'onboarding_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'about.dart';
 import 'agents_card.dart';
@@ -51,6 +52,16 @@ class SettingsScreen extends StatelessWidget {
                   for (final code in LocaleController.supported) _langChip(LocaleController.nativeNames[code]!, code),
                 ],
               ),
+              const SizedBox(height: 8),
+              // Guided tours (ProAnima Brand `tours`, section General).
+              _SwitchRow(
+                key: const Key('settings-tours'),
+                title: l.toursSetting,
+                body: l.toursSettingBody,
+                value: locale.tours,
+                onChanged: locale.setTours,
+                last: true,
+              ),
             ],
           ),
         ),
@@ -58,7 +69,7 @@ class SettingsScreen extends StatelessWidget {
         AppearanceCard(locale: locale),
         const SizedBox(height: Pa.gap),
         PaCard(
-          padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -128,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
               Text(l.diagnosticsBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
               const SizedBox(height: 12),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: OutlinedButton.icon(
                   onPressed: () =>
                       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _LogPage(state: state))),
@@ -150,7 +161,7 @@ class SettingsScreen extends StatelessWidget {
                 Text(l.tourAgainBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
                 const SizedBox(height: 12),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: OutlinedButton.icon(
                     onPressed: startTour,
                     icon: const Icon(Icons.explore_outlined, size: 18),
@@ -168,7 +179,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _langChip(String label, String? code) {
-    final selected = locale.locale?.languageCode == code;
+    final selected = locale.code == code;
     return ChoiceChip(
       label: Text(label),
       selected: selected,
@@ -259,6 +270,7 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
 /// A setting with a switch, one row of the grouped card.
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.title,
     required this.body,
     required this.value,
@@ -562,7 +574,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
         : l.subscriptionExpired(date);
     return Padding(
       key: ValueKey('usage-${sub.url}'),
-      padding: const EdgeInsets.only(top: 4, right: 8),
+      padding: const EdgeInsetsDirectional.only(top: 4, end: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -826,7 +838,7 @@ class _LogPageState extends State<_LogPage> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   child: SelectableText(
                     text,
-                    style: TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Pa.text2, height: 1.35),
+                    style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 11.5, color: Pa.text2, height: 1.35),
                   ),
                 ),
               ),
@@ -866,14 +878,14 @@ class _UpdatesCard extends StatelessWidget {
         line = u.enabled ? l.updateUpToDate : l.updateDevBuild;
     }
     return PaCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(l.updatesTitle),
           const SizedBox(height: 6),
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsetsDirectional.only(end: 6),
             child: Row(
               children: [
                 Expanded(
@@ -929,7 +941,7 @@ class _PrivacyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return PaCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 12, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -948,7 +960,7 @@ class _PrivacyCard extends StatelessWidget {
             onChanged: state.busy ? null : state.setServerReports,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(0, 12, 6, 12),
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 12),
             child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
         ],

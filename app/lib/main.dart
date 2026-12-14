@@ -18,6 +18,7 @@ import 'core/window_frame.dart';
 import 'theme/tokens.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/theme.dart';
+import 'ui/about.dart' show registerFontLicences;
 import 'ui/feedback.dart' show appScreenKey;
 import 'ui/notification_prompt.dart';
 import 'ui/shell.dart';
@@ -70,6 +71,7 @@ Future<String> _startCoreOnAndroid() async {
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicences();
   final AppState state;
   final LocaleController locale;
   final coreInApp = Platform.isAndroid || Platform.isIOS || Platform.isMacOS;

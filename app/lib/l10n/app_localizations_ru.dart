@@ -806,7 +806,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      'Значок у часов показывает состояние VPN: зелёный — включён, жёлтый — подключается, красный — интернет закрыт, серый — выключен';
+      'Значок у часов показывает состояние VPN: точка — включён, дуга — подключается, крестик — интернет закрыт, кольцо — выключен';
 
   @override
   String get customRoutesTitle => 'Свои маршруты';
@@ -2055,4 +2055,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get groupClose => 'Скрыть маршруты';
+
+  @override
+  String get reportProblem => 'Сообщить о проблеме';
+
+  @override
+  String get toursSetting => 'Показывать туры знакомства';
+
+  @override
+  String get toursSettingBody =>
+      'Знакомство с разделами открывается само после первой настройки. В «Знакомстве с приложением» ниже его можно пройти в любой момент.';
 }

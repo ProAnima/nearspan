@@ -24,7 +24,7 @@ Product requirements every version is also accepted against:
 - **T3. A stylish, pleasant interface; connecting without thinking.** See [Design and UX](#design-and-ux).
 - **T4. Adding an exception is as simple as it gets**: one field, or one tap straight from the traffic log.
 - **T5. The traffic log is informative and clear**: which app goes where, by which path, and why.
-- **T6. Languages: Russian, English, Spanish, Chinese, Japanese, Hindi**, from the first public version, with no "partial" translations.
+- **T6. Languages: the eleven of the ProAnima brand** (Russian, English, German, French, Spanish, Portuguese (Brazil), Chinese (Simplified), Japanese, Korean, Hindi, Arabic; six until 0.5), with no "partial" translations. Arabic runs right to left: paddings and alignments are directional.
 
 ## Settled decisions
 
@@ -229,7 +229,7 @@ Each entry is one connection, in plain words:
 - Strings live in Flutter ARB files (`intl`); dates, numbers and sizes are formatted per locale. **The build fails if a language is missing a key.**
 - The es/zh/ja/hi translations are machine-assisted but **proofread by a native speaker** before a release; a language does not ship before that.
 - The layout is checked on a pseudo-locale with lengthened strings and on Hindi: no clipped text anywhere in the interface.
-- **Fonts**: Inter for Latin and Cyrillic; Noto Sans SC / JP / Devanagari for Chinese, Japanese and Hindi. Whether to embed the full CJK fonts (tens of MB) or use the system ones (Microsoft YaHei, Yu Gothic, Nirmala UI on Windows) is decided in a spike by quality and build size.
+- **Fonts**: Inter (the brand's variable font, bundled; Flutter drives its weight axis from FontWeight) for Latin, Cyrillic and Greek, JetBrains Mono for code-like text. Chinese, Japanese, Korean, Hindi and Arabic use the system's fonts (Microsoft YaHei, Yu Gothic, Malgun Gothic, Nirmala UI, Segoe UI on Windows) rather than tens of MB of embedded CJK fonts.
 
 ## Server side (in `nearspan-relay`)
 

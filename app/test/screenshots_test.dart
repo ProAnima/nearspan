@@ -39,7 +39,7 @@ void main() {
   _states();
   _themes();
 
-  for (final lang in ['ru', 'en', 'es', 'zh', 'ja', 'hi']) {
+  for (final lang in ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar']) {
     for (final size in [const Size(1280, 800), const Size(390, 844)]) {
       testWidgets('screenshots $lang ${size.width.toInt()}', (tester) async {
         tester.view.physicalSize = size;

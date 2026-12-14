@@ -62,7 +62,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
             children: [
               Dot(Pa.success),
               const SizedBox(width: 8),
-              Text(l.live, style: TextStyle(color: Pa.success, fontSize: 13)),
+              // Wraps rather than overflows on a narrow phone with large text.
+              Flexible(child: Text(l.live, style: TextStyle(color: Pa.success, fontSize: 13))),
             ],
           ),
         ),
@@ -332,11 +333,11 @@ class _ConnectionRow extends StatelessWidget {
                       // Fixed columns: pills start and traffic ends at the same place on every row.
                       SizedBox(
                         width: 230 * scale,
-                        child: Align(alignment: Alignment.centerLeft, child: pill),
+                        child: Align(alignment: AlignmentDirectional.centerStart, child: pill),
                       ),
                       SizedBox(
                         width: 160 * scale,
-                        child: Align(alignment: Alignment.centerRight, child: bytes),
+                        child: Align(alignment: AlignmentDirectional.centerEnd, child: bytes),
                       ),
                       SizedBox(width: 28, child: Center(child: state)),
                     ],
@@ -352,7 +353,7 @@ class _ConnectionRow extends StatelessWidget {
             child: !expanded
                 ? const SizedBox(width: double.infinity)
                 : Padding(
-                    padding: EdgeInsets.fromLTRB(isWideLayout(context) ? 92 : 18, 0, 18, 16),
+                    padding: EdgeInsetsDirectional.fromSTEB(isWideLayout(context) ? 92 : 18, 0, 18, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -445,7 +446,7 @@ class _ByApp extends StatelessWidget {
                   );
                   final total = Text(
                     formatBytes(l, e.value.vpn + e.value.direct + e.value.mesh),
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.end,
                     style: TextStyle(color: Pa.text2, fontSize: 13),
                   );
                   final bar = ClipRRect(

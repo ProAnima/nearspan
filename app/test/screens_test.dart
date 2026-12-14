@@ -129,7 +129,7 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pump(); // the old page leaves
 }
 
-const languages = ['ru', 'en', 'es', 'zh', 'ja', 'hi'];
+const languages = ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar'];
 const desktop = Size(1280, 800);
 const phone = Size(390, 844);
 
