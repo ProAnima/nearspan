@@ -44,10 +44,17 @@ const _siteLanguages = {'en', 'ru', 'es', 'zh'};
 
 /// The product's page on the studio's site, in the interface language
 /// (ProAnima Brand, `about-links`).
-String appSiteUrl(String languageCode) {
-  final lang = _siteLanguages.contains(languageCode) ? languageCode : 'en';
-  return 'https://proanima.net/$lang/products/nearspan/';
-}
+String appSiteUrl(String languageCode) => 'https://proanima.net/${_siteLanguage(languageCode)}/products/nearspan/';
+
+/// The studio's privacy policy, one page for all its products (ProAnima
+/// Brand, `about-links`: every product that sends anything has one).
+String appPrivacyUrl(String languageCode) => 'https://proanima.net/${_siteLanguage(languageCode)}/privacy/';
+
+/// The legal information: the brand's legal line (`name.legal`) lives on the
+/// privacy page of the site, in its "Operator and contact" section.
+String appLegalUrl(String languageCode) => '${appPrivacyUrl(languageCode)}#operator';
+
+String _siteLanguage(String languageCode) => _siteLanguages.contains(languageCode) ? languageCode : 'en';
 
 /// "0.1.14 (15)", with the channel when it is not the stable one
 /// (ProAnima Brand, `about-version`).

@@ -12,6 +12,22 @@ import 'screens_test.dart' show FakeCore, desktop, languages, phone, pumpApp, se
 
 const proxyId = 'u-00000000b1';
 
+/// Opens an action of the own route or subscription titled [title]: its
+/// icon (by the tooltip [action]) on a desktop, the item of its menu on a
+/// phone or with a large font.
+Future<void> rowAction(WidgetTester tester, String title, String action) async {
+  final row = find.ancestor(of: find.text(title), matching: find.byType(Row)).first;
+  final menu = find.descendant(of: row, matching: find.byKey(const Key('route-row-menu')));
+  final target = menu.evaluate().isEmpty ? find.descendant(of: row, matching: find.byTooltip(action)) : menu;
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target);
+  await settle(tester);
+  if (menu.evaluate().isEmpty) return;
+  await tester.tap(find.text(action).last);
+  await settle(tester);
+}
+
 /// The usual status plus a bought proxy kept for chosen services and a
 /// relay's "through the VPN" set.
 Map<String, dynamic> serviceStatusJson({String setRoute = '', bool throughVpn = true}) {
@@ -165,13 +181,9 @@ void main() {
           size == desktop ? find.byIcon(Icons.tune_rounded).first : find.byIcon(Icons.tune_rounded).last,
         );
         await settle(tester);
-        final gear = find.byIcon(Icons.settings_outlined);
         // The list builds its rows as they scroll in: the row first.
         await tester.scrollUntilVisible(find.text('US home proxy'), 300, scrollable: find.byType(Scrollable).last);
-        await tester.ensureVisible(gear.first);
-        await tester.pump();
-        await tester.tap(gear.first);
-        await settle(tester);
+        await rowAction(tester, 'US home proxy', lookupAppLocalizations(Locale(lang)).routeUse);
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(find.byType(Switch), findsAtLeastNWidgets(3));
         expect(find.textContaining('203.0.113.77'), findsOneWidget);
@@ -198,7 +210,9 @@ void main() {
     await settle(tester);
     expect(find.text('Подключаться к нему через VPN'), findsOneWidget);
     expect(find.text('Media sites'), findsOneWidget);
-    expect(find.text('Сайты этого набора идут через этот маршрут.'), findsOneWidget);
+    // The sets under one heading, not each with the same line.
+    expect(find.text('Наборы сайтов через этот маршрут'), findsOneWidget);
+    expect(find.text('Для чего маршрут'), findsOneWidget, reason: 'the subtitle under the route name');
 
     // A "through the VPN" set through this proxy: one switch.
     final set = find.widgetWithText(Row, 'Media sites');
@@ -216,12 +230,12 @@ void main() {
     expect(core.uses.last, '$proxyId services=true direct=true');
 
     // The exit, with the VPN off.
-    await tester.ensureVisible(find.text('Проверить выход'));
+    await tester.ensureVisible(find.text('Проверить, какой адрес видят сайты'));
     await tester.pump();
-    await tester.tap(find.text('Проверить выход'));
+    await tester.tap(find.text('Проверить, какой адрес видят сайты'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Включите VPN, чтобы проверить выход.'), findsOneWidget);
+    expect(find.text('Включите VPN, чтобы проверить адрес.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -233,14 +247,17 @@ void main() {
     await settle(tester);
 
     expect(find.text('Media sites'), findsOneWidget);
-    expect(find.text('От сервера'), findsNWidgets(3));
+    // A subheading over the relay's sets and a line on each of them.
+    expect(find.text('От релея'), findsNWidgets(4));
     // The set's picker shows the proxy.
     expect(find.byType(RoutePicker), findsOneWidget);
     await tester.scrollUntilVisible(find.text('ai.example.com'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('через US home proxy'), findsOneWidget);
 
-    // Taking the set off the proxy.
-    await tester.scrollUntilVisible(find.byType(RoutePicker), -300, scrollable: find.byType(Scrollable).last);
+    // Taking the set off the proxy: the sets come after the rules.
+    await tester.scrollUntilVisible(find.byType(RoutePicker), 300, scrollable: find.byType(Scrollable).last);
+    await tester.ensureVisible(find.byType(RoutePicker));
+    await tester.pump();
     await tester.tap(find.byType(RoutePicker));
     await settle(tester);
     await tester.tap(find.text('Маршрут VPN (авто)').last);

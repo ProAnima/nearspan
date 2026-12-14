@@ -85,7 +85,8 @@ void main() {
       };
     final s = _state(core);
     await pumpApp(tester, s, 'en', const Size(1264, 900));
-    expect(find.textContaining('Trusted network: Home'), findsOneWidget);
+    expect(find.text('Paused'), findsOneWidget);
+    expect(find.textContaining('Trusted network Home'), findsOneWidget);
     expect(find.textContaining('Retrying'), findsNothing, reason: 'a pause is not a failure');
     expect(s.status!.active, isFalse, reason: 'the button connects: the press wins until the network changes');
     final tray = trayStateFor(s.status, coreDown: false);
@@ -138,9 +139,39 @@ void main() {
     expect(core.saved.last.trustedWifi, ['Home', 'Office']);
     expect(find.text('Office · you are here'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Remove').first);
+    // A name already in the list is said in the window, not dropped.
+    await tester.tap(find.byKey(const Key('trusted-add')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byKey(const Key('trusted-name')), 'Home');
+    await tester.tap(find.byKey(const Key('trusted-name-add')));
+    await tester.pump();
+    expect(find.text('This network is already in the list'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('unsaved-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('unsaved-discard')));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byKey(const Key('trusted-name-dialog')), findsNothing);
+
+    await tester.tap(find.byTooltip('Remove Home'));
     await afterAction(tester);
     expect(core.saved.last.trustedWifi, ['Office']);
+  });
+
+  testWidgets('on a trusted network the card says the VPN is paused', (tester) async {
+    final core = _AutoCore()
+      ..current = {...statusJson(connected: false, wanted: true), 'wifi': 'Home', 'trusted_network': 'Home'};
+    final s = _state(core);
+    s.settings = s.settings.copyWith(trustedWifi: ['Home']);
+    await pumpApp(tester, s, 'en', const Size(1264, 900));
+    await _openSettingsAt(tester, find.byKey(const Key('trusted-add')));
+    expect(find.text('Home · VPN paused'), findsOneWidget);
+    expect(find.textContaining('Anyone who knows the password'), findsNothing);
+    await tester.tap(find.byKey(const Key('trusted-more')));
+    await tester.pump();
+    expect(find.textContaining('Anyone who knows the password'), findsOneWidget);
   });
 
   testWidgets('Android explains the location permission before the first network', (tester) async {

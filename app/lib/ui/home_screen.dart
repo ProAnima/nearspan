@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_info.dart' show appReleasesUrl;
 import '../core/app_state.dart';
 import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
@@ -13,6 +14,7 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'feedback.dart' show openFeedback;
 import 'motion.dart';
+import 'network_setup.dart' show openInBrowser;
 import 'onboarding_screen.dart';
 import 'qr_scan.dart' show openConnectStep;
 import 'route_groups.dart';
@@ -25,6 +27,7 @@ class HomeScreen extends StatelessWidget {
     required this.locale,
     required this.openActivity,
     required this.openSettings,
+    this.openDevices,
     this.anchors,
   });
   final AppState state;
@@ -34,6 +37,9 @@ class HomeScreen extends StatelessWidget {
   /// Settings: where own servers and the relay are added.
   final VoidCallback openSettings;
 
+  /// Devices: what someone with only a private network came for.
+  final VoidCallback? openDevices;
+
   /// Where the introduction tour finds the connect button.
   final TourAnchors? anchors;
 
@@ -41,12 +47,15 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final st = state.status;
+    final coreDown = state.error == 'core-not-running';
+    final killSwitchError = coreDown ? '' : (st?.killSwitchError ?? '');
     return ListView(
       padding: pagePadding(context),
       children: [
         PageHeader(
           title: l.navHome,
-          trailing: st == null || st.deviceName.isEmpty
+          // A phone has no row to spare for the device's name: Devices has it.
+          trailing: st == null || st.deviceName.isEmpty || layoutWidth(context) < 600
               ? null
               : Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -58,7 +67,8 @@ class HomeScreen extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Dot(st.connected ? Pa.success : (st.meshOnly ? Pa.mesh : Pa.off)),
+                      // With the service gone the state is not known.
+                      Dot(coreDown ? Pa.off : (st.connected ? Pa.success : (st.meshOnly ? Pa.mesh : Pa.off))),
                       const SizedBox(width: 8),
                       Text(st.deviceName, style: TextStyle(color: Pa.text2, fontSize: 13)),
                     ],
@@ -66,9 +76,33 @@ class HomeScreen extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: Pa.headerGap),
-        if (state.error == 'core-not-running') ...[
+        if (coreDown) ...[
           CoreUnavailable(onReport: () => openFeedback(context, state, screen: 'home')),
           const SizedBox(height: 20),
+        ],
+        // The kill switch could not be set: the VPN works, but a drop would
+        // let traffic out. Said at the top, not as a line under the button.
+        if (killSwitchError.isNotEmpty) ...[
+          PaCard(
+            key: const Key('kill-switch-failed'),
+            color: Pa.criticalSurface,
+            borderColor: Pa.critical.withValues(alpha: 0.4),
+            child: Tooltip(
+              // The system's own words: for support.
+              message: killSwitchError,
+              child: NoticeRow(
+                icon: Icons.gpp_maybe_rounded,
+                color: Pa.critical,
+                text: l.killSwitchNotOn,
+                action: OutlinedButton.icon(
+                  onPressed: () => openFeedback(context, state, screen: 'home'),
+                  icon: const Icon(Icons.feedback_outlined, size: 18),
+                  label: Text(l.reportProblem),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: Pa.gap),
         ],
         if (state.update.ready) ...[_UpdateBanner(state: state), const SizedBox(height: Pa.gap)],
         if (state.clipboardOffer != null) ...[
@@ -118,7 +152,7 @@ class HomeScreen extends StatelessWidget {
         Reveal(
           key: const ValueKey('home-main'),
           child: _wrap([
-            _StatusCard(state: state, openSettings: openSettings, anchors: anchors),
+            _StatusCard(state: state, openSettings: openSettings, openDevices: openDevices, anchors: anchors),
             TourAnchor(
               anchors: anchors,
               id: 'routes',
@@ -176,18 +210,43 @@ Widget _wrap(List<Widget> children, {required double minWidth}) => LayoutBuilder
 );
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.state, required this.openSettings, required this.anchors});
+  const _StatusCard({required this.state, required this.openSettings, this.openDevices, required this.anchors});
   final AppState state;
   final VoidCallback openSettings;
+  final VoidCallback? openDevices;
   final TourAnchors? anchors;
+
+  Widget _connectButton(AppLocalizations l, StateLook look, bool connected, bool coreDown) => _ConnectButton(
+    look: look,
+    // The service gone: what the state was is old news, so the disc does
+    // not light up for it.
+    on: connected && !coreDown,
+    label: connected ? l.disconnect : l.connect,
+    busy: state.toggling,
+    // On, it can always be turned off - also while its own connect is
+    // still being answered.
+    enabled: (state.status?.canConnect == true || connected) && !coreDown && (!state.toggling || state.connectPending),
+    onPressed: state.toggleConnection,
+  );
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final look = describeState(l, state.status, DateTime.now(), connectPending: state.connectPending);
+    final coreDown = state.error == 'core-not-running';
+    final look = describeState(
+      l,
+      state.status,
+      DateTime.now(),
+      connectPending: state.connectPending,
+      coreDown: coreDown,
+    );
     // A connect being asked for already counts: the button reads
     // "disconnect" from the first moment, and pressing it calls the start off.
     final connected = state.status?.active == true || state.connectPending;
+    // Nothing to connect through (no server yet): no button that cannot be
+    // pressed, only what can be done instead.
+    final nothing = state.status != null && !state.status!.canConnect && !connected;
+    final meshOnly = nothing && state.status!.meshOnly && openDevices != null;
     return PaCard(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
@@ -201,21 +260,10 @@ class _StatusCard extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _ConnectButton(
-                  look: look,
-                  on: connected,
-                  label: connected ? l.disconnect : l.connect,
-                  busy: state.toggling,
-                  // Off with nothing to go through (only a private network so far);
-                  // on, it can always be turned off - also while its own connect
-                  // is still being answered.
-                  enabled:
-                      (state.status?.canConnect == true || connected) &&
-                      state.error != 'core-not-running' &&
-                      (!state.toggling || state.connectPending),
-                  onPressed: state.toggleConnection,
-                ),
-                const SizedBox(height: 14),
+                if (!nothing) ...[
+                  _connectButton(l, look, connected, coreDown),
+                  const SizedBox(height: 14),
+                ],
                 Semantics(
                   liveRegion: true,
                   child: AnimatedSwitcher(
@@ -241,19 +289,37 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
           ),
-          if (state.status?.canConnect == true) ...[
+          // The mode of this session matters only while the VPN is on.
+          if (state.status?.canConnect == true && state.status?.active == true && !coreDown) ...[
             const SizedBox(height: 10),
             _QuickMode(state: state),
           ],
-          if (state.status != null && !state.status!.canConnect && !connected) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: openSettings,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(l.addServer),
+          if (nothing) ...[
+            const SizedBox(height: 14),
+            // Only a private network: the devices are what it is for; a
+            // server for the VPN is the second thing to offer.
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (meshOnly)
+                  FilledButton.icon(
+                    key: const Key('homeOpenDevices'),
+                    onPressed: openDevices,
+                    icon: const Icon(Icons.desktop_windows_outlined, size: 18),
+                    label: Text(l.homeOpenDevices),
+                  ),
+                OutlinedButton.icon(
+                  key: const Key('home-add-server'),
+                  onPressed: openSettings,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l.addServer),
+                ),
+              ],
             ),
           ],
-          if ((state.status?.lastError ?? '').isNotEmpty) ...[
+          if ((state.status?.lastError ?? '').isNotEmpty && !coreDown) ...[
             const SizedBox(height: 12),
             Text(
               state.status!.lastError,
@@ -263,22 +329,29 @@ class _StatusCard extends StatelessWidget {
           ],
           // What came of the last press of the button or on a route, when it
           // failed (no VPN permission, no route, a refused pin): the refresh
-          // every two seconds does not wipe it.
-          if (state.homeError != null && state.error != 'core-not-running') ...[
-            const SizedBox(height: 12),
-            Text(
-              errorText(l, state.homeErrorCode, state.homeError),
-              key: const ValueKey('home-error'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Pa.critical, fontSize: 13),
-            ),
-          ],
-          if ((state.status?.killSwitchError ?? '').isNotEmpty) ...[
+          // every two seconds does not wipe it, its close button does (or the
+          // next such action that works).
+          if (state.homeError != null && !coreDown) ...[
             const SizedBox(height: 8),
-            Text(
-              AppLocalizations.of(context).killSwitchFailed(state.status!.killSwitchError),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Pa.critical, fontSize: 13),
+            Row(
+              children: [
+                // As wide as the close button, so the text stays centred.
+                const SizedBox(width: 48),
+                Expanded(
+                  child: Text(
+                    errorText(l, state.homeErrorCode, state.homeError),
+                    key: const ValueKey('home-error'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Pa.critical, fontSize: 13),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('home-error-close'),
+                  tooltip: l.close,
+                  onPressed: state.dismissHomeError,
+                  icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
+                ),
+              ],
             ),
           ],
         ],
@@ -311,9 +384,10 @@ class _ConnectButton extends StatefulWidget {
 
 /// The big button: a ring in the state's colour around a disc. Off, the ring
 /// is a thin neutral track and the disc holds the power mark; on, the ring is
-/// whole and glows, the disc takes a tint of the colour and the shield; while
-/// it connects, an arc runs round the track and the glow breathes. Hovered it
-/// lifts a little, pressed it gives.
+/// whole and glows, the disc takes a tint of the colour and the state's mark
+/// (the shield only where traffic is protected); while it connects, an arc
+/// runs round the track and the glow breathes. Hovered its edge brightens
+/// (nothing moves, as the brand has it); pressed it gives a little.
 class _ConnectButtonState extends State<_ConnectButton> with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(vsync: this, duration: Pa.tourPulse);
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
@@ -361,7 +435,7 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
     // A larger font gets a somewhat larger button, and whatever still does
     // not fit the disc shrinks into it instead of spilling out.
     final size = 172.0 * textScaleOf(context).clamp(1.0, 1.2);
-    final scale = !widget.enabled ? 1.0 : (_down ? 0.97 : (_hover ? 1.03 : 1.0));
+    final scale = widget.enabled && _down ? 0.98 : 1.0;
     return Semantics(
       button: true,
       label: widget.label,
@@ -447,10 +521,10 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
                                           child: CircularProgressIndicator(color: accent, strokeWidth: 2.5),
                                         )
                                       : Icon(
-                                          // A shield with a check: protected,
-                                          // not an empty shape.
-                                          on ? Icons.verified_user_rounded : Icons.power_settings_new_rounded,
-                                          key: ValueKey(on),
+                                          // On: the state's own mark (a shield
+                                          // with a check only when protected).
+                                          on ? widget.look.icon : Icons.power_settings_new_rounded,
+                                          key: ValueKey(on ? widget.look.icon : null),
                                           size: 52,
                                           color: on ? accent : (widget.enabled ? Pa.text : Pa.off),
                                         ),
@@ -461,7 +535,7 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
                                 widget.label,
                                 maxLines: 1,
                                 style: TextStyle(
-                                  color: on ? Pa.text2 : Pa.text,
+                                  color: !widget.enabled ? Pa.off : (on ? Pa.text2 : Pa.text),
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
                                   letterSpacing: 0.2,
@@ -553,6 +627,18 @@ class _RoutesCardState extends State<_RoutesCard> {
     final pinned = st?.failover.mode == Mode.pinned;
     final statuses = {for (final r in st?.failover.routes ?? const <RouteStatus>[]) r.id: r};
     final selected = state.settings.routeGroups.where((g) => g.id == st?.selectedGroup).firstOrNull;
+    final hasRoutes = (st?.routes ?? const []).isNotEmpty;
+    final phone = layoutWidth(context) < 600;
+    // The status card asks for a server already (nothing to connect
+    // through): the routes card does not ask a second time.
+    final askedAbove = st != null && !st.canConnect && !st.active;
+    final hint = !hasRoutes
+        ? null
+        : pinned
+        ? null
+        : selected != null
+        ? l.routesGroupHint(groupName(selected, l))
+        : l.routesAuto;
     return PaCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -560,41 +646,41 @@ class _RoutesCardState extends State<_RoutesCard> {
         children: [
           SectionTitle(
             l.routesTitle,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Wraps on a narrow phone with a large font, beside the button.
-                Flexible(
-                  child: Text(
-                    pinned
-                        ? l.routesPinnedHint
-                        : selected != null
-                        ? l.routesGroupHint(groupName(selected))
-                        : l.routesAuto,
-                    style: TextStyle(color: Pa.muted, fontSize: 12),
+            trailing: !hasRoutes
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Wraps on a narrow phone with a large font, beside the buttons.
+                      if (hint != null)
+                        Flexible(
+                          child: Text(hint, style: TextStyle(color: Pa.muted, fontSize: 12)),
+                        ),
+                      // Pinned by hand: one press brings the automatic switching back.
+                      if (pinned) Flexible(child: _UnpinHint(state: state)),
+                      const SizedBox(width: 4),
+                      if (phone)
+                        _RoutesMenu(state: state)
+                      else ...[
+                        _SpeedButton(state: state),
+                        IconButton(
+                          key: const Key('groups-edit'),
+                          tooltip: l.groupsEdit,
+                          onPressed: () => showRouteGroupsEditor(context, state),
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(30, 30),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          padding: const EdgeInsets.all(4),
+                          icon: Icon(Icons.folder_copy_outlined, size: 18, color: Pa.muted),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-                if ((st?.routes ?? const []).isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  _SpeedButton(state: state),
-                  IconButton(
-                    key: const Key('groups-edit'),
-                    tooltip: l.groupsEdit,
-                    onPressed: () => showRouteGroupsEditor(context, state),
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(30, 30),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    icon: Icon(Icons.folder_copy_outlined, size: 18, color: Pa.muted),
-                  ),
-                ],
-              ],
-            ),
           ),
           if (state.speeds.isNotEmpty || state.speedError != null) _speedBar(context, l, st),
           const SizedBox(height: 10),
-          if ((st?.routes ?? const []).isEmpty)
+          if (!hasRoutes)
             // No relay and no own server yet.
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -602,12 +688,14 @@ class _RoutesCardState extends State<_RoutesCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(l.routesEmpty, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.35)),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: openSettings,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(l.addServer),
-                  ),
+                  if (!askedAbove) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: openSettings,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(l.addServer),
+                    ),
+                  ],
                 ],
               ),
             )
@@ -618,6 +706,25 @@ class _RoutesCardState extends State<_RoutesCard> {
         ],
       ),
     );
+  }
+
+  /// The service does not answer: the routes' states are old news.
+  bool get _stale => state.error == 'core-not-running';
+
+  /// Pins a route (a press on it, its menu, "pin the quickest") and says
+  /// that automatic switching is now off, with the way back.
+  Future<void> _pin(BuildContext context, AppLocalizations l, String id, String label) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await state.pin(id);
+    if (state.homeError != null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l.speedPinned(label)),
+          action: SnackBarAction(label: l.routeUnpin, onPressed: () => state.pin(null)),
+        ),
+      );
   }
 
   /// Some group holds a route there is now.
@@ -658,22 +765,6 @@ class _RoutesCardState extends State<_RoutesCard> {
     final reconnecting = st.failover.mode == Mode.reconnecting;
     bool down(RouteInfo r) => connected && statuses[r.id]?.health == Health.down;
 
-    Widget row(RouteInfo r, int index, String? dragId) => _RouteRow(
-      index: index,
-      label: r.label,
-      custom: r.custom,
-      protocol: r.protocol,
-      error: r.error,
-      status: statuses[r.id],
-      speed: state.speeds[r.id],
-      connected: connected,
-      reconnecting: reconnecting,
-      onPin: () => state.pin(r.id),
-      onUnpin: pinned ? () => state.pin(null) : null,
-      dragId: dragId,
-      dragHint: l.routesDragHint,
-    );
-
     // A route's number dropped on another route of the same section takes
     // that route's place: in its group, or among the routes in no group.
     void drop(RouteGroup? g, List<RouteInfo> members, String id, RouteInfo target) {
@@ -691,6 +782,31 @@ class _RoutesCardState extends State<_RoutesCard> {
       state.setRouteGroups([
         for (final other in groups) other.id == g.id ? g.copyWith(routes: [...moved, ...gone]) : other,
       ]);
+    }
+
+    Widget row(RouteGroup? g, List<RouteInfo> members, RouteInfo r, int index, String? dragId) {
+      final at = members.indexOf(r);
+      void moveBy(int step) => drop(g, members, r.id, members[at + step]);
+      return _RouteRow(
+        index: index,
+        label: r.label,
+        custom: r.custom,
+        protocol: r.protocol,
+        error: r.error,
+        status: statuses[r.id],
+        speed: state.speeds[r.id],
+        connected: connected,
+        reconnecting: reconnecting,
+        stale: _stale,
+        onPin: () => _pin(context, l, r.id, r.label),
+        onUnpin: pinned ? () => state.pin(null) : null,
+        // The same moves as a drag, for those who cannot drag (a screen
+        // reader, a phone that scrolls instead).
+        onMoveUp: dragId == null || at <= 0 ? null : () => moveBy(-1),
+        onMoveDown: dragId == null || at >= members.length - 1 ? null : () => moveBy(1),
+        dragId: dragId,
+        dragHint: l.routesDragHint,
+      );
     }
 
     final out = <Widget>[];
@@ -711,16 +827,19 @@ class _RoutesCardState extends State<_RoutesCard> {
       out.add(
         _GroupHeader(
           key: ValueKey('group-$key'),
-          name: g == null ? l.groupsUngrouped : groupName(g),
+          id: key,
+          name: g == null ? l.groupsUngrouped : groupLabel(g, l.localeName),
+          country: g?.country ?? '',
           count: members.length,
           selected: isSelected,
           hasActive: hasActive,
-          allDown: allDown,
-          note: note,
+          allDown: allDown && !_stale,
+          note: _stale ? '' : note,
           open: open,
+          // A press on the line only opens or closes it: choosing a group
+          // may move the tunnel to another country, so it has its own button.
           onToggle: () => setState(() => _groupOpen[key] = !open),
-          // The group the VPN keeps to: a press opens or closes it.
-          onSelect: g == null || isSelected ? null : () => state.selectGroup(g.id),
+          onSelect: g == null || isSelected || _stale ? null : () => state.selectGroup(g.id),
           onAuto: isSelected ? () => state.selectGroup('') : null,
           onEdit: () => showRouteGroupsEditor(context, state),
         ),
@@ -743,8 +862,8 @@ class _RoutesCardState extends State<_RoutesCard> {
                 border: Border.all(color: candidates.isEmpty ? Colors.transparent : Pa.accent, width: 1.5),
               ),
               child: Opacity(
-                opacity: down(r) ? 0.6 : 1,
-                child: row(r, j + 1, draggable ? r.id : null),
+                opacity: down(r) && !_stale ? 0.6 : 1,
+                child: row(g, members, r, j + 1, draggable ? r.id : null),
               ),
             ),
           ),
@@ -771,50 +890,66 @@ class _RoutesCardState extends State<_RoutesCard> {
     return out;
   }
 
-  /// What the last speed test came to: its failure, or the order to list
-  /// the routes in and "use the fastest" (it pins that route, as a tap on
-  /// it does).
+  /// What the last latency test came to: its failure, or how long ago it ran,
+  /// the order to list the routes in and "pin the quickest" (it pins that
+  /// route, as a press on it does).
   Widget _speedBar(BuildContext context, AppLocalizations l, CoreStatus? st) {
     final error = state.speedError;
     if (error != null) {
+      // A reason the app knows is said; anything else once, in plain words,
+      // with the service's own text on hover for support.
+      final known = errorText(l, state.speedErrorCode, error);
       return Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Text(
-          l.speedFailed(errorText(l, state.speedErrorCode, error)),
-          style: TextStyle(color: Pa.critical, fontSize: 12.5),
+        child: Tooltip(
+          message: error,
+          child: Text(
+            known == l.errGeneric(error) ? l.speedFailedGeneric : l.speedFailed(known),
+            key: const Key('speed-error'),
+            style: TextStyle(color: Pa.critical, fontSize: 12.5),
+          ),
         ),
       );
     }
     final fastest = state.fastestRoute;
     final name = (st?.routes ?? const <RouteInfo>[]).where((r) => r.id == fastest).firstOrNull?.label ?? '';
     final pinnedTo = st?.failover.mode == Mode.pinned ? st?.failover.active : state.settings.pinnedRoute;
+    final at = state.speedsAt;
+    final muted = TextStyle(color: Pa.muted, fontSize: 12);
+    Widget choice(String label, bool on, bool latency) => ChoiceChip(
+      key: Key(latency ? 'routes-order-latency' : 'routes-order-priority'),
+      label: Text(label),
+      selected: on,
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      backgroundColor: Pa.well,
+      selectedColor: Pa.accentSurface,
+      side: BorderSide(color: on ? Pa.accent : Pa.line),
+      labelStyle: TextStyle(color: on ? Pa.accent : Pa.text2, fontSize: 12.5),
+      onSelected: (_) {
+        if (state.sortBySpeed != latency) state.setSortBySpeed(latency);
+      },
+    );
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: 6),
       child: Wrap(
-        spacing: 4,
-        runSpacing: 0,
+        spacing: 6,
+        runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          TextButton.icon(
-            key: const Key('speed-sort'),
-            onPressed: () => state.setSortBySpeed(!state.sortBySpeed),
-            icon: Icon(state.sortBySpeed ? Icons.format_list_numbered_rounded : Icons.sort_rounded, size: 17),
-            label: Text(state.sortBySpeed ? l.speedSortByOrder : l.speedSortBySpeed),
-          ),
-          if (fastest != null && fastest != pinnedTo)
+          Text(l.routesOrder, style: TextStyle(color: Pa.text2, fontSize: 12.5)),
+          choice(l.speedSortByOrder, !state.sortBySpeed, false),
+          choice(l.speedSortBySpeed, state.sortBySpeed, true),
+          // Sorted by the test, the priority cannot be dragged: say so
+          // instead of a drag hint that does nothing.
+          if (state.sortBySpeed) Text(l.routesDragOff, style: muted),
+          if (at != null) Text(l.speedTestedAgo(DateTime.now().difference(at).inMinutes), style: muted),
+          if (fastest != null && fastest != pinnedTo && !_stale)
             TextButton.icon(
               key: const Key('speed-use-fastest'),
-              onPressed: state.busy
-                  ? null
-                  : () async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      await state.useFastest();
-                      if (state.homeError == null) {
-                        messenger.showSnackBar(SnackBar(content: Text(l.speedPinned(name))));
-                      }
-                    },
+              onPressed: state.busy ? null : () => _pin(context, l, fastest, name),
               icon: const Icon(Icons.bolt_rounded, size: 17),
-              label: Text(l.speedUseFastest(name), overflow: TextOverflow.ellipsis),
+              label: Text(l.speedUseFastest(name), maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
         ],
       ),
@@ -833,7 +968,8 @@ class _RoutesCardState extends State<_RoutesCard> {
   ) {
     final routes = st?.routes ?? const <RouteInfo>[];
     final index = {for (final (i, r) in routes.indexed) r.id: i + 1};
-    bool down(RouteInfo r) => st?.connected == true && statuses[r.id]?.health == Health.down;
+    // With the service gone nothing is known to be down: nothing sinks.
+    bool down(RouteInfo r) => st?.connected == true && !_stale && statuses[r.id]?.health == Health.down;
     final up = [for (final r in routes) if (!down(r)) r];
     final sunk = [for (final r in routes) if (down(r)) r];
     // By the last speed test, fastest first, those without an answer last;
@@ -847,21 +983,6 @@ class _RoutesCardState extends State<_RoutesCard> {
 
       mergeSort(up, compare: (a, b) => rank(a).compareTo(rank(b)));
     }
-    Widget row(RouteInfo r, {bool draggable = false}) => _RouteRow(
-      index: index[r.id] ?? 0,
-      label: r.label,
-      custom: r.custom,
-      protocol: r.protocol,
-      error: r.error,
-      status: statuses[r.id],
-      speed: state.speeds[r.id],
-      connected: st?.connected == true,
-      reconnecting: st?.failover.mode == Mode.reconnecting,
-      onPin: () => state.pin(r.id),
-      onUnpin: pinned ? () => state.pin(null) : null,
-      dragId: draggable ? r.id : null,
-      dragHint: l.routesDragHint,
-    );
     // Drop a route's number on another route: it takes that route's place.
     // (No ReorderableListView: the home cards size by their content, which
     // a scrollable list cannot report.)
@@ -872,6 +993,29 @@ class _RoutesCardState extends State<_RoutesCard> {
       final moved = [...up];
       moved.insert(to, moved.removeAt(from));
       state.setRouteOrder(_mergeOrder(routes, sunk, moved));
+    }
+
+    Widget row(RouteInfo r, {bool draggable = false}) {
+      final at = up.indexOf(r);
+      return _RouteRow(
+        index: index[r.id] ?? 0,
+        label: r.label,
+        custom: r.custom,
+        protocol: r.protocol,
+        error: r.error,
+        status: statuses[r.id],
+        speed: state.speeds[r.id],
+        connected: st?.connected == true,
+        reconnecting: st?.failover.mode == Mode.reconnecting,
+        stale: _stale,
+        onPin: () => _pin(context, l, r.id, r.label),
+        onUnpin: pinned ? () => state.pin(null) : null,
+        // The same moves as a drag, for those who cannot drag.
+        onMoveUp: !draggable || at <= 0 ? null : () => drop(r.id, up[at - 1]),
+        onMoveDown: !draggable || at < 0 || at >= up.length - 1 ? null : () => drop(r.id, up[at + 1]),
+        dragId: draggable ? r.id : null,
+        dragHint: l.routesDragHint,
+      );
     }
 
     // Rows sit 6 px apart with nothing after the last one, and the drop
@@ -952,12 +1096,14 @@ List<String> _mergeOrder(List<RouteInfo> routes, List<RouteInfo> down, List<Rout
 }
 
 /// A group's line on the routes card: its name, how many routes it has and
-/// how they are doing. A press has the VPN keep to the group ([onSelect]);
-/// the arrow opens or closes it.
+/// how they are doing. A press opens or closes it; "Use" ([onSelect]) has
+/// the VPN keep to the group.
 class _GroupHeader extends StatelessWidget {
   const _GroupHeader({
     super.key,
+    required this.id,
     required this.name,
+    required this.country,
     required this.count,
     required this.selected,
     required this.hasActive,
@@ -969,7 +1115,13 @@ class _GroupHeader extends StatelessWidget {
     required this.onAuto,
     required this.onEdit,
   });
+
+  /// The group's id ('' for the routes in no group): the keys of its buttons.
+  final String id;
   final String name;
+
+  /// The ISO code of the group's country, or ''.
+  final String country;
   final int count;
 
   /// The VPN keeps to this group.
@@ -994,6 +1146,13 @@ class _GroupHeader extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final color = allDown ? Pa.critical : (hasActive ? Pa.success : Pa.off);
     final border = selected ? Pa.accent.withValues(alpha: 0.55) : Colors.transparent;
+    // A phone gets whole tap targets; a desktop keeps the line compact.
+    final target = layoutWidth(context) < 600 ? const Size(48, 48) : const Size(32, 32);
+    final status = note.isNotEmpty
+        ? Text(note, style: TextStyle(color: Pa.warning, fontSize: 12))
+        : allDown
+        ? Text(l.groupNotAnswering, style: TextStyle(color: Pa.critical, fontSize: 12))
+        : null;
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
@@ -1002,10 +1161,12 @@ class _GroupHeader extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
+          key: ValueKey('group-toggle-$id'),
           borderRadius: BorderRadius.circular(12),
-          onTap: onSelect ?? onToggle,
+          onTap: onToggle,
           child: Semantics(
-            hint: onSelect != null ? l.groupSelectHint : null,
+            button: true,
+            hint: open ? l.groupClose : l.groupOpen,
             selected: selected,
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 0, 2),
@@ -1013,6 +1174,7 @@ class _GroupHeader extends StatelessWidget {
                 children: [
                   Dot(color),
                   const SizedBox(width: 10),
+                  if (country.isNotEmpty) ...[CountryTag(country), const SizedBox(width: 8)],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1028,29 +1190,50 @@ class _GroupHeader extends StatelessWidget {
                                 text: '  ${l.groupRouteCount(count)}',
                                 style: TextStyle(color: Pa.muted, fontSize: 12),
                               ),
-                              if (selected)
-                                TextSpan(
-                                  text: '  · ${l.groupSelected}',
-                                  style: TextStyle(color: Pa.accent, fontSize: 12),
-                                ),
                             ],
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (note.isNotEmpty)
-                          Text(note, style: TextStyle(color: Pa.warning, fontSize: 12)),
+                        ?status,
                       ],
                     ),
                   ),
+                  // Chosen: a mark that is never cut, whatever the font size.
+                  if (selected)
+                    Container(
+                      margin: const EdgeInsetsDirectional.only(start: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Pa.accentSurface,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        l.groupSelected,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(color: Pa.accent, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  if (onSelect != null)
+                    Tooltip(
+                      message: l.groupSelectHint,
+                      child: TextButton(
+                        key: ValueKey('group-use-$id'),
+                        onPressed: onSelect,
+                        style: TextButton.styleFrom(
+                          minimumSize: target,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        child: Text(l.groupUse),
+                      ),
+                    ),
                   PopupMenuButton<String>(
                     tooltip: name,
                     color: Pa.popover,
                     padding: EdgeInsets.zero,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(32, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
+                    style: IconButton.styleFrom(minimumSize: target, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     icon: Icon(Icons.more_vert_rounded, color: Pa.muted, size: 19),
                     onSelected: (v) => switch (v) {
                       'select' => onSelect?.call(),
@@ -1063,15 +1246,10 @@ class _GroupHeader extends StatelessWidget {
                       PopupMenuItem(value: 'edit', child: Text(l.groupsEdit)),
                     ],
                   ),
-                  IconButton(
-                    key: ValueKey('group-toggle-$name'),
-                    tooltip: open ? l.groupClose : l.groupOpen,
-                    onPressed: onToggle,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(32, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: AnimatedRotation(
+                  // The whole line opens and closes; the arrow says which.
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: AnimatedRotation(
                       turns: open ? 0.5 : 0,
                       duration: Pa.motion,
                       child: Icon(Icons.expand_more_rounded, size: 19, color: Pa.muted),
@@ -1100,13 +1278,24 @@ class _RouteRow extends StatelessWidget {
     this.speed,
     required this.connected,
     required this.reconnecting,
+    this.stale = false,
     required this.onPin,
     required this.onUnpin,
+    this.onMoveUp,
+    this.onMoveDown,
   });
   final int index;
   final String label;
   final bool custom;
   final String protocol;
+
+  /// The service does not answer: the route's state is not known now.
+  final bool stale;
+
+  /// Raise or lower the route's priority by one place; null when it cannot
+  /// move that way (or is not ordered by priority now).
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
 
   /// Why the core left this own route out (it cannot build it); empty for a
   /// route in use.
@@ -1127,8 +1316,10 @@ class _RouteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final s = status;
-    final (String word, Color color) = error.isNotEmpty
+    final s = stale ? null : status;
+    final (String word, Color color) = stale
+        ? ('—', Pa.off)
+        : error.isNotEmpty
         ? (l.routeBroken, Pa.critical)
         : !connected
         ? (l.routeIdle, Pa.muted)
@@ -1141,10 +1332,11 @@ class _RouteRow extends StatelessWidget {
         : s.health == Health.up
         ? (l.routeReady, Pa.text2)
         : (l.routeChecking, Pa.info);
-    final measured = speed;
+    final measured = stale ? null : speed;
+    // A test's result says so ("test: 212 ms"): it is not the live latency.
     final detail = measured != null
         ? (measured.ok
-              ? l.latencyMs(measured.latencyMs)
+              ? l.latencyTested(measured.latencyMs)
               : measured.needsVpn
               ? l.speedNeedsVpn
               : l.speedNoAnswer)
@@ -1160,7 +1352,7 @@ class _RouteRow extends StatelessWidget {
     // the VPN is off, for a route measured as down or one the core cannot
     // build: a stray press must not take the connection somewhere that does
     // not work (its menu can still pin it).
-    final canSwitch = connected && error.isEmpty && !active && s?.health != Health.down;
+    final canSwitch = connected && !stale && error.isEmpty && !active && s?.health != Health.down;
     return AnimatedContainer(
       duration: Pa.motion,
       curve: Curves.easeOutCubic,
@@ -1197,7 +1389,7 @@ class _RouteRow extends StatelessWidget {
   ) =>
       Row(
         children: [
-          _DragNumber(index: index, dragId: dragId, label: label, hint: dragHint),
+          _DragNumber(index: index, dragId: stale ? null : dragId, label: label, hint: dragHint),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -1249,24 +1441,37 @@ class _RouteRow extends StatelessWidget {
             ),
           ],
           PopupMenuButton<String>(
+            key: ValueKey('route-menu-$index'),
             tooltip: label,
             color: Pa.popover,
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
-              minimumSize: const Size(34, 34),
+              minimumSize: compact ? const Size(48, 48) : const Size(34, 34),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             icon: Icon(Icons.more_vert_rounded, color: Pa.muted, size: 20),
-            onSelected: (v) => v == 'pin' ? onPin() : onUnpin?.call(),
+            onSelected: (v) => switch (v) {
+              'pin' => onPin(),
+              'up' => onMoveUp?.call(),
+              'down' => onMoveDown?.call(),
+              _ => onUnpin?.call(),
+            },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'pin', enabled: connected && error.isEmpty, child: Text(l.routePin)),
+              PopupMenuItem(value: 'pin', enabled: connected && !stale && error.isEmpty, child: Text(l.routePin)),
               if (onUnpin != null) PopupMenuItem(value: 'unpin', child: Text(l.routeUnpin)),
+              if (!stale && (onMoveUp != null || onMoveDown != null)) ...[
+                const PopupMenuDivider(),
+                PopupMenuItem(value: 'up', enabled: onMoveUp != null, child: Text(l.routeMoveUp)),
+                PopupMenuItem(value: 'down', enabled: onMoveDown != null, child: Text(l.routeMoveDown)),
+              ],
             ],
           ),
         ],
       );
 }
 
+/// The traffic of the last 24 hours in one card: through the VPN, direct
+/// and between devices side by side, the period said once in its title.
 class _Stats extends StatelessWidget {
   const _Stats({required this.state});
   final AppState state;
@@ -1288,27 +1493,92 @@ class _Stats extends StatelessWidget {
           vpn += total;
       }
     }
-    Widget tile(String label, int bytes, Color color) => PaCard(
+    // The service gone: the counters stand still, as of its last answer.
+    final at = state.statusAt;
+    final asOf = state.error == 'core-not-running' && at != null ? l.statAsOf(formatTime(context, at)) : null;
+    final items = [(l.statVpn, vpn, Pa.info), (l.statDirect, direct, Pa.success), (l.statMesh, mesh, Pa.mesh)];
+    Widget number(int bytes, Color color) => RunningNumber(
+      value: bytes,
+      format: (v) => formatBytes(l, v),
+      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: color),
+    );
+    final label = TextStyle(color: Pa.muted, fontSize: 13);
+    return PaCard(
+      key: const Key('home-stats-card'),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: Pa.muted, fontSize: 13)),
-          const SizedBox(height: 2),
-          RunningNumber(
-            value: bytes,
-            format: (v) => formatBytes(l, v),
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: color),
-          ),
-          Text(l.statWindow, style: TextStyle(color: Pa.muted, fontSize: 12)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final width = layoutWidth(context, c.maxWidth);
+          // A small title: the card stays as low as the three tiles it replaced.
+          final title = Wrap(
+            spacing: 10,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(l.statTitle, style: TextStyle(color: Pa.text2, fontSize: 13, fontWeight: FontWeight.w600)),
+              if (asOf != null) Text(asOf, style: TextStyle(color: Pa.muted, fontSize: 12)),
+            ],
+          );
+          // Too narrow for three columns (a small phone, a large font):
+          // one line each, the figure at the end.
+          if (width < 330) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                title,
+                const SizedBox(height: 6),
+                for (final (text, bytes, color) in items)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(text, style: label)),
+                        const SizedBox(width: 12),
+                        number(bytes, color),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          }
+          final columns = [
+            for (final (i, (text, bytes, color)) in items.indexed) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(text, style: label),
+                    const SizedBox(height: 2),
+                    number(bytes, color),
+                  ],
+                ),
+              ),
+            ],
+          ];
+          // A wide card (the desktop window): the title is a column of its
+          // own, so the card is no taller than one row of figures.
+          if (width >= 640) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 16),
+                ...columns,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              const SizedBox(height: 6),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: columns),
+            ],
+          );
+        },
       ),
     );
-    return _wrap([
-      tile(l.statVpn, vpn, Pa.info),
-      tile(l.statDirect, direct, Pa.success),
-      tile(l.statMesh, mesh, Pa.mesh),
-    ], minWidth: 200);
   }
 }
 
@@ -1322,7 +1592,25 @@ class _QuickAdd extends StatefulWidget {
 
 class _QuickAddState extends State<_QuickAdd> {
   final _ctrl = TextEditingController();
-  String? _done;
+
+  /// What came of the last Add: its words and whether it worked. Typing
+  /// again puts the live reading of the field in its place.
+  (String, bool)? _result;
+  String _text = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_changed);
+  }
+
+  void _changed() {
+    if (_ctrl.text == _text) return;
+    setState(() {
+      _text = _ctrl.text;
+      _result = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -1332,48 +1620,90 @@ class _QuickAddState extends State<_QuickAdd> {
 
   Future<void> _add() async {
     final l = AppLocalizations.of(context);
+    if (_ctrl.text.trim().isEmpty) return;
     final detected = detectRule(_ctrl.text);
-    if (detected == null) return;
+    if (detected == null) {
+      // Not silently: the line under the field says it in red.
+      setState(() => _result = (l.detectedNothing, false));
+      return;
+    }
     await widget.state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
     if (!mounted) return;
     final state = widget.state;
+    final failed = state.actionError != null;
+    if (!failed) _ctrl.clear();
     setState(() {
-      _done = state.actionError != null
-          ? errorText(l, state.errorCode, state.actionError)
-          : l.ruleAdded(detected.value, l.actionDirect.toLowerCase());
-      if (state.actionError == null) _ctrl.clear();
+      _result = failed
+          ? (errorText(l, state.errorCode, state.actionError), false)
+          : (l.ruleNowDirect(isolate(detected.value)), true);
     });
+  }
+
+  /// The line under the field: the result of the last Add, what the typed
+  /// text was read as, or what can be typed.
+  (String, Color) _line(AppLocalizations l) {
+    final result = _result;
+    if (result != null) return (result.$1, result.$2 ? Pa.success : Pa.critical);
+    if (_text.trim().isEmpty) {
+      // A phone has no .exe to send direct.
+      return (Platform.isAndroid || Platform.isIOS ? l.quickAddHintPhone : l.quickAddHint, Pa.muted);
+    }
+    final d = detectRule(_text);
+    if (d == null) return (l.detectedNothing, Pa.critical);
+    return (
+      switch (d.kind) {
+        RuleKind.domain => l.detectedSite(isolate(d.value)),
+        RuleKind.ip => l.detectedIp(isolate(d.value)),
+        RuleKind.app => l.detectedApp(isolate(d.value)),
+      },
+      Pa.text2,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final (line, color) = _line(l);
+    final field = TextField(
+      key: const Key('quick-add-field'),
+      controller: _ctrl,
+      onSubmitted: (_) => _add(),
+      decoration: const InputDecoration(hintText: 'example.com'),
+    );
+    final button = FilledButton(
+      key: const Key('quick-add-button'),
+      onPressed: widget.state.busy ? null : _add,
+      child: Text(l.add),
+    );
+    // A phone or a large font: the field keeps the whole width and the
+    // button goes under it, instead of squeezing the field to nothing.
+    final stacked = layoutWidth(context) < 600 || textScaleOf(context) > 1.2;
     return PaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(l.quickAddTitle),
           const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _ctrl,
-                    onSubmitted: (_) => _add(),
-                    decoration: InputDecoration(hintText: l.quickAddHint),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FilledButton(onPressed: widget.state.busy ? null : _add, child: Text(l.add)),
-              ],
+          if (stacked) ...[
+            field,
+            const SizedBox(height: 8),
+            button,
+          ] else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: field),
+                  const SizedBox(width: 10),
+                  button,
+                ],
+              ),
             ),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: _result != null,
+            child: Text(line, key: const Key('quick-add-line'), style: TextStyle(color: color, fontSize: 13)),
           ),
-          if (_done != null) ...[
-            const SizedBox(height: 10),
-            Text(_done!, style: TextStyle(color: Pa.success, fontSize: 13)),
-          ],
         ],
       ),
     );
@@ -1431,15 +1761,24 @@ Color eventColor(CoreStatus? st, RouteEvent e) => switch (e.kind) {
   _ => Pa.info,
 };
 
+/// [s] as a run of its own direction (FSI ... PDI): a route's Latin name in
+/// an Arabic sentence keeps its place instead of turning the arrow around.
+String isolate(String s) => '\u2068$s\u2069';
+
 String eventText(AppLocalizations l, CoreStatus? st, RouteEvent e) => switch (e.kind) {
-  'switched' => l.eventSwitched(e.from.isEmpty ? '—' : (st?.labelFor(e.from) ?? e.from), st?.labelFor(e.to) ?? e.to),
+  'switched' => l.eventSwitched(
+    isolate(e.from.isEmpty ? '—' : (st?.labelFor(e.from) ?? e.from)),
+    isolate(st?.labelFor(e.to) ?? e.to),
+  ),
   'all_down' => l.eventAllDown,
   'config_refresh' => l.eventRefresh,
   'network_changed' => l.eventNetwork,
   _ => e.reason,
 };
 
-/// A new version is downloaded and verified: one tap installs it.
+/// A new version is downloaded and verified: what is new in it, that the VPN
+/// stops for a moment while it installs, and one press to install it (not
+/// while the service that installs it is gone).
 class _UpdateBanner extends StatelessWidget {
   const _UpdateBanner({required this.state});
   final AppState state;
@@ -1447,38 +1786,43 @@ class _UpdateBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final coreDown = state.error == 'core-not-running';
     final text = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(Icons.system_update_alt_rounded, color: Pa.info, size: 22),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(l.updateReady(state.update.latest), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          child: Text(
+            l.updateBanner(state.update.latest),
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.3),
+          ),
         ),
       ],
     );
-    final button = FilledButton(
-      onPressed: state.busy ? null : () => state.installUpdate(),
-      child: Text(l.updateInstall),
+    final buttons = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        TextButton.icon(
+          key: const Key('update-notes'),
+          onPressed: () => openInBrowser(appReleasesUrl),
+          icon: const Icon(Icons.open_in_new_rounded, size: 17),
+          label: Text(l.aboutWhatsNew),
+        ),
+        FilledButton(
+          key: const Key('update-install'),
+          onPressed: state.busy || coreDown ? null : () => state.installUpdate(),
+          child: Text(l.updateInstallButton),
+        ),
+      ],
     );
     return PaCard(
       padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 12, 12),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          // A narrow phone or a large font: the button goes under the text.
-          if (layoutWidth(context, c.maxWidth) < 300) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [text, const SizedBox(height: 10), button],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: text),
-              const SizedBox(width: 12),
-              button,
-            ],
-          );
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [text, const SizedBox(height: 8), buttons],
       ),
     );
   }
@@ -1521,6 +1865,12 @@ class _QuickMode extends StatelessWidget {
         if (m != mode) state.setQuickMode(m);
       },
       itemBuilder: (_) => [
+        // The mode lasts until the VPN goes off: said above the choices.
+        PopupMenuItem<String>(
+          enabled: false,
+          height: 32,
+          child: Text(l.modeTitle, style: TextStyle(color: Pa.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
         for (final m in const ['rules', 'global', 'direct'])
           PopupMenuItem(
             key: Key('quick-mode-$m'),
@@ -1577,7 +1927,82 @@ class _QuickMode extends StatelessWidget {
   }
 }
 
-/// Tests every route's speed (also with the VPN off); spins while it runs.
+/// The routes card's actions on a phone, behind one menu with whole tap
+/// targets and words: test the routes' latency, edit the groups.
+class _RoutesMenu extends StatelessWidget {
+  const _RoutesMenu({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return PopupMenuButton<String>(
+      key: const Key('routes-actions'),
+      tooltip: l.routesActions,
+      color: Pa.popover,
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      icon: state.speedTesting
+          ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Pa.accent))
+          : Icon(Icons.more_vert_rounded, color: Pa.muted, size: 22),
+      onSelected: (v) => v == 'speed' ? state.runSpeedTest() : showRouteGroupsEditor(context, state),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: const Key('speed-test'),
+          value: 'speed',
+          enabled: !state.speedTesting,
+          child: Row(
+            children: [
+              Icon(Icons.speed_rounded, size: 20, color: Pa.muted),
+              const SizedBox(width: 12),
+              Flexible(child: Text(l.speedTest)),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          key: const Key('groups-edit'),
+          value: 'groups',
+          child: Row(
+            children: [
+              Icon(Icons.folder_copy_outlined, size: 20, color: Pa.muted),
+              const SizedBox(width: 12),
+              Flexible(child: Text(l.groupsEdit)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Pinned manually" in the routes card's header, as a button that brings
+/// the automatic switching back.
+class _UnpinHint extends StatelessWidget {
+  const _UnpinHint({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Tooltip(
+      message: l.routeUnpin,
+      child: TextButton.icon(
+        key: const Key('routes-unpin'),
+        onPressed: state.busy ? null : () => state.pin(null),
+        style: TextButton.styleFrom(
+          foregroundColor: Pa.text2,
+          minimumSize: layoutWidth(context) < 600 ? const Size(48, 48) : const Size(32, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: const TextStyle(fontSize: 12),
+        ),
+        icon: const Icon(Icons.push_pin_outlined, size: 15),
+        label: Text('${l.routesPinnedHint} · ${l.routeUnpin}'),
+      ),
+    );
+  }
+}
+
+/// Tests every route's latency (also with the VPN off); spins while it runs.
 class _SpeedButton extends StatelessWidget {
   const _SpeedButton({required this.state});
   final AppState state;
@@ -1719,11 +2144,14 @@ class _DragNumber extends StatelessWidget {
       ),
     );
     final dimmed = Opacity(opacity: 0.35, child: tile);
-    final draggable = Platform.isAndroid
+    // A phone drags after a long press, so a swipe over the number still
+    // scrolls the page; the route's menu moves it too.
+    final touch = Platform.isAndroid || Platform.isIOS;
+    final draggable = touch
         ? LongPressDraggable<String>(data: id, feedback: feedback, childWhenDragging: dimmed, child: tile)
         : Draggable<String>(data: id, feedback: feedback, childWhenDragging: dimmed, child: tile);
     // A tooltip opens on a long press too: on a phone it would fight the drag.
-    if (Platform.isAndroid) return draggable;
+    if (touch) return draggable;
     return Tooltip(
       message: hint,
       child: MouseRegion(cursor: SystemMouseCursors.grab, child: draggable),

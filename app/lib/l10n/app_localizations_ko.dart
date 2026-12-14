@@ -71,7 +71,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stateOff => '연결 끊김';
 
   @override
-  String get stateOffSub => '탭하여 연결';
+  String get stateOffSub => '연결을 눌러 VPN을 켜세요';
 
   @override
   String get connect => '연결';
@@ -154,7 +154,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String eventSwitched(String from, String to) {
-    return '$from → $to';
+    return '전환됨: $from → $to';
   }
 
   @override
@@ -174,13 +174,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '앱이 클라이언트 코어에 연결할 수 없어요. Nearspan 서비스를 시작하고 몇 초 기다려 주세요.';
 
   @override
-  String get exceptionsSubtitle => 'VPN을 거치지 않는 항목이에요. 나머지는 모두 자동으로 보호돼요.';
+  String get exceptionsSubtitle => '직접 연결, VPN 경유, 차단할 항목이에요. 나머지는 모두 VPN을 거쳐요';
 
   @override
   String get smartFieldLabel => '예외 추가';
 
   @override
-  String get smartFieldHint => '링크, 도메인, IP 또는 앱 이름 붙여넣기';
+  String get smartFieldHint => '링크, 도메인, IP 또는 프로그램(steam.exe)';
 
   @override
   String get detectedEmpty => '종류는 자동으로 인식돼요: 사이트, IP 또는 앱';
@@ -201,7 +201,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get detectedNothing => '사이트, IP, 앱 중 어느 것도 아닌 것 같아요';
+  String get detectedNothing =>
+      '사이트, IP, 앱이 아닌 것 같아요. 예: youtube.com, 10.0.0.0/8, steam.exe';
 
   @override
   String get actionDirect => '직접';
@@ -233,7 +234,7 @@ class AppLocalizationsKo extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '주소 $count개',
+      other: '항목 $count개',
     );
     return '$_temp0';
   }
@@ -276,7 +277,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get setDeleteBody =>
-      '이 세트의 사이트와 주소는 일반 경로로 돌아가요. 되돌릴 수 없으니, 사본을 남기려면 먼저 세트를 내보내세요.';
+      '이 세트의 사이트와 주소는 일반 경로로 돌아가요. 되돌릴 수 없어요. 사본을 남기려면 먼저 내보내기를 누르세요.';
 
   @override
   String get delete => '삭제';
@@ -371,7 +372,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get setImportConfirmBody => '다음 세트가 이미 이 기기에 있어요. 파일 내용으로 바뀌어요:';
 
   @override
-  String get setImportReplace => '바꾸기';
+  String get setImportReplace => '세트 바꾸기';
 
   @override
   String setImportSummary(int added, int updated, int skipped) {
@@ -421,7 +422,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get activitySubtitle => '어떤 앱이 어디로, 어떤 경로로, 왜 연결했는지';
 
   @override
-  String get live => '실시간 업데이트';
+  String get live => '실시간';
 
   @override
   String get filterAll => '전체';
@@ -517,7 +518,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get killSwitchBody =>
-      'VPN 경로가 모두 끊기면 VPN이 돌아올 때까지 인터넷을 막아요. 끄면 그동안 트래픽이 직접 연결돼요. 로컬 네트워크와 RDP는 항상 작동해요';
+      '모든 경로가 끊기면 VPN이 돌아올 때까지 인터넷을 막아요. 로컬 네트워크와 RDP는 계속 작동해요. 끄면 그동안 트래픽이 보호 없이 직접 연결돼요.';
 
   @override
   String version(String version) {
@@ -528,7 +529,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get welcomeTitle => '환영해요';
 
   @override
-  String get welcomeBody => '언어는 시스템 설정을 따라요. 언제든지 바꿀 수 있어요.';
+  String get welcomeBody => '언어를 선택하세요. 설정에서 언제든지 바꿀 수 있어요.';
 
   @override
   String get next => '다음';
@@ -537,14 +538,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get back => '이전';
 
   @override
-  String get enrollTitle => '이 기기 연결';
+  String get enrollTitle => '이 기기를 릴레이에 추가';
 
   @override
   String get enrollBody =>
       '릴레이의 서버 주소와 연결 키를 입력하세요. 둘 다 릴레이 패널이나 Nearspan이 설치된 내 기기의 기기 → 기기 추가에서 받을 수 있어요. 둘이 모두 담긴 링크를 열면 두 칸이 한 번에 채워져요.';
 
   @override
-  String get enrollButton => '기기 연결';
+  String get enrollButton => '릴레이에 추가';
 
   @override
   String get doneTitle => '준비 완료';
@@ -581,7 +582,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get meshStopped => '연결하면 내 기기가 보여요';
+  String get meshStopped => '프라이빗 네트워크가 꺼져 있어요. 내 기기에서 이 PC에 연결할 수 없어요.';
 
   @override
   String get deviceOnline => '온라인';
@@ -599,7 +600,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return '릴레이 $relay 경유 · $ms ms';
+    return '$ms ms · 릴레이 경유($relay)';
   }
 
   @override
@@ -627,7 +628,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get rdpPeerNotReady =>
-      '이 컴퓨터는 연결을 허용하지 않아요. 그 컴퓨터에서 Nearspan → 기기 → 연결 허용을 여세요. 그래도 시도하려면 연결을 다시 누르세요.';
+      '이 PC는 연결을 허용하지 않아요. 그 PC에서: Nearspan → 기기 → “이 PC로의 연결 허용”.';
 
   @override
   String rdpPeerNoPassword(String user) {
@@ -651,7 +652,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Windows 기본 규칙이 내 기기뿐 아니라 모든 주소에서 RDP를 허용하고 있어요.';
 
   @override
-  String get rdpCloseBuiltin => '메시만 허용';
+  String get rdpCloseBuiltin => '내 기기만 허용';
 
   @override
   String get rdpSignInHint => 'Windows 계정 비밀번호로 로그인하세요. RDP에서는 PIN을 쓸 수 없어요.';
@@ -788,14 +789,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get launchAtLoginBody =>
-      '시계 옆 아이콘이 VPN 상태를 보여 줘요: 점 — 켜짐, 호 — 연결 중, 엑스 — 인터넷 차단, 고리 — 꺼짐';
+      'Windows에 로그인하면 Nearspan이 시계 옆 아이콘으로 최소화된 채 시작돼요.';
 
   @override
   String get customRoutesTitle => '내 경로';
 
   @override
   String get customRoutesBody =>
-      '저희 경로에 연결할 수 없으면(예: 화이트리스트 제한) Nearspan이 내 경로로 전환해요. VLESS, Hysteria, Trojan, VMess, TUIC, SS 링크, Amnezia 키(vpn://), WireGuard/AmneziaWG 설정, sing-box, Hiddify, Xray, Clash 설정 또는 구독 URL을 붙여넣으세요. 구매한 프록시(SOCKS5, HTTP, HTTPS)는 “프록시 추가” 버튼으로 추가해요. socks5://, http:// 링크나 호스트:포트:사용자 이름:비밀번호 형식의 줄도 여기에 붙여넣을 수 있어요.';
+      '저희 경로에 연결할 수 없으면(예: 화이트리스트 제한) Nearspan이 내 경로로 전환해요. 링크, 키, 설정 또는 구독 URL을 붙여넣으세요.';
 
   @override
   String get customRoutesHint => 'vless://… 또는 https://…/sub';
@@ -825,7 +826,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get refreshSubscriptions => '업데이트';
+  String get refreshSubscriptions => '구독 업데이트';
 
   @override
   String get remove => '제거';
@@ -856,7 +857,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '클릭 한 번으로 원격 데스크톱과 NLA를 켜고, 서비스를 시작하고, 방화벽을 내 기기에만 열고, 내 계정의 로그인을 허용해요.';
 
   @override
-  String get rdpRepair => '고치기';
+  String get rdpRepair => '설정 고치기';
 
   @override
   String get rdpTurnOff => '액세스 끄기';
@@ -868,7 +869,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get rdpCheckEnabled => '원격 데스크톱 켜짐';
 
   @override
-  String get rdpCheckNla => '네트워크 수준 인증(NLA)';
+  String get rdpCheckNla => 'NLA 켜짐';
 
   @override
   String get rdpCheckService => '원격 데스크톱 서비스 실행 중';
@@ -877,7 +878,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get rdpCheckFirewall => '방화벽: 내 기기에서만 RDP 허용';
 
   @override
-  String get rdpCheckPing => '방화벽: 내 기기에서 ping 허용';
+  String get rdpCheckPing => '방화벽: 내 기기에서 ping';
 
   @override
   String rdpCheckUser(String user) {
@@ -894,7 +895,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get meshAlways => '프라이빗 네트워크 항상 켜기';
 
   @override
-  String get meshAlwaysBody => 'VPN이 꺼져 있어도 내 기기에서 RDP로 이 PC에 연결할 수 있어요';
+  String get meshAlwaysBody => 'VPN이 꺼져 있어도 내 기기에서 이 PC에 연결할 수 있어요';
 
   @override
   String get stateOffMeshSub => 'VPN 꺼짐 · 프라이빗 네트워크 켜짐, RDP 사용 가능';
@@ -911,7 +912,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsDevice => '이 기기';
 
   @override
-  String get meshNeedsLogin => '프라이빗 네트워크에 로그인되지 않았어요. 이 PC에 새 연결 키가 필요해요.';
+  String get meshNeedsLogin => '이 기기가 프라이빗 네트워크에서 로그아웃됐어요. 새 연결 키를 입력하세요.';
 
   @override
   String get backToApp => '앱으로 돌아가기';
@@ -959,7 +960,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get agentsAllowChangesBody =>
-      '경로 고정, 예외 추가와 삭제, 규칙 세트 켜기와 끄기. 끄면 에이전트는 보기만 해요.';
+      '경로를 고정하고, 예외를 추가·삭제하고, 규칙 세트를 켜고 끌 수 있어요.';
 
   @override
   String get agentsDesktopHint =>
@@ -973,11 +974,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String stateBlockingSub(int seconds) {
-    return 'VPN이 돌아올 때까지 인터넷 차단 · $seconds초 후 다시 시도';
+    return 'VPN이 돌아올 때까지 · $seconds초 후 다시 시도';
   }
 
   @override
-  String get stateHeldSub => '킬 스위치가 인터넷을 차단 중 · 연결 해제를 누르면 풀려요';
+  String get stateHeldSub => '연결 해제를 누르면 풀려요';
 
   @override
   String killSwitchFailed(String error) {
@@ -1062,7 +1063,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get consentBody =>
-      'Nearspan은 익명 통계를 스튜디오에 보낼 수 있습니다: 버전, 시스템, 실행 횟수, 세션 길이. 파일, 이름, 주소는 절대 보내지 않습니다. 이 선택은 설정에서 바꿀 수 있습니다.';
+      'Nearspan은 익명 통계를 스튜디오에 보낼 수 있습니다: 버전, 시스템, 실행 횟수, 세션 길이. 파일, 이름, 주소는 절대 보내지 않습니다. 설정 → 개인정보 보호에서 바꿀 수 있습니다.';
 
   @override
   String get consentUpdates => '업데이트 확인은 따로 작동하며 버전, 시스템, 임의의 설치 번호를 보냅니다.';
@@ -1167,10 +1168,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get networkConnecting => '네트워크에 참가하는 중…';
 
   @override
-  String get meshNeedsSignIn => '네트워크에서 로그인이나 새 키를 요구해요.';
+  String get meshNeedsSignIn => '네트워크에서 다시 로그인하거나 새 키를 입력하라고 해요.';
 
   @override
-  String get devicesSearch => '이름 또는 주소로 검색';
+  String get devicesSearch => '기기 검색';
 
   @override
   String get foldersRelay => '릴레이 폴더';
@@ -1348,7 +1349,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get routeThroughVpnLocal => '프록시가 이 기기나 로컬 네트워크에 있어서 항상 직접 연결해요.';
 
   @override
-  String get exitCheck => '출구 확인';
+  String get exitCheck => '사이트에 보이는 주소 확인';
 
   @override
   String exitResult(String ip, String country, int ms) {
@@ -1356,7 +1357,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get exitVpnOff => '출구를 확인하려면 VPN을 켜세요.';
+  String get exitVpnOff => '주소를 확인하려면 VPN을 켜세요.';
 
   @override
   String get exitFailed => '경로가 응답하지 않아요. 주소, 사용자 이름, 비밀번호를 확인하세요.';
@@ -1431,15 +1432,16 @@ class AppLocalizationsKo extends AppLocalizations {
       '기기마다 주소와 경로가 있어요: 직접 또는 서버 경유\n클릭 한 번으로 Windows 원격 데스크톱\n기기가 많으면 폴더와 검색';
 
   @override
-  String get tourExceptionsBody => '여기서 VPN을 거치지 않을 항목을 정해요. 나머지는 알아서 보호돼요.';
+  String get tourExceptionsBody =>
+      '여기서 직접 연결하거나 차단할 항목을 정해요. 나머지는 모두 VPN을 거쳐요.';
 
   @override
   String get tourExceptionsPoints =>
-      '사이트, IP, 앱을 붙여넣으면 종류를 알아서 인식\n세 가지 동작: 직접, VPN 경유, 차단\n내 규칙 세트와 서버 규칙 세트를 스위치 하나로 켜기';
+      '사이트, IP, 앱을 붙여넣으면 종류를 알아서 인식\n세 가지 동작: 직접, VPN 경유, 차단\n내 규칙 세트와 릴레이의 규칙 세트를 각각 스위치 하나로 켜기';
 
   @override
   String get tourActivityBody =>
-      '어떤 앱이 어디로, 어떤 경로로, 왜 연결했는지 보여 줘요. 기록은 이 기기에만 24시간 동안 보관돼요.';
+      '기록을 탭하면 왜 그 경로로 갔는지 보고 다른 경로로 보낼 수 있어요. 기록은 이 기기에만 24시간 동안 보관돼요.';
 
   @override
   String get tourSettingsPoints =>
@@ -1449,13 +1451,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tourDoneTitle => '준비 완료';
 
   @override
-  String get tourDoneBody => '홈 화면의 버튼을 누르면 VPN이 켜져요.';
+  String get tourDoneBody => '이 버튼을 누르면 VPN이 켜져요.';
 
   @override
   String get tourDoneBodyNoRoutes => 'VPN을 켜려면 설정에서 서버를 추가하세요.';
 
   @override
-  String get tourDoneAndroid => 'Android가 VPN 설정 권한을 한 번 물어봐요.';
+  String get tourDoneAndroid =>
+      '처음에는 Android가 VPN 권한을, Nearspan이 알림 허용 여부를 물어봐요.';
 
   @override
   String get tourAgainTitle => '앱 둘러보기';
@@ -1524,10 +1527,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get proxyPort => '포트';
 
   @override
-  String get proxyLogin => '사용자 이름';
+  String get proxyLogin => '사용자 이름(있는 경우)';
 
   @override
-  String get proxyPassword => '비밀번호';
+  String get proxyPassword => '비밀번호(있는 경우)';
 
   @override
   String get proxyPasswordKeep => '현재 비밀번호를 유지하려면 비워 두세요.';
@@ -1552,7 +1555,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get proxyUseServices => '선택한 서비스 전용';
 
   @override
-  String get proxyUseServicesBody => '프록시는 내가 보낸 트래픽만 전달해요: 규칙과 Google 서비스.';
+  String get proxyUseServicesBody => '프록시는 예외와 “경로 용도”에서 지정한 트래픽만 전달해요.';
 
   @override
   String get proxyPlainHint =>
@@ -1605,7 +1608,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get routeTcpOnlySocks =>
-      '프록시 서버가 UDP를 지원한다면 “출구 확인”을 누르세요. Nearspan이 다시 확인해요.';
+      '프록시 서버가 UDP를 지원한다면 아래 버튼으로 주소를 확인하세요. Nearspan이 다시 확인해요.';
 
   @override
   String get errNotProxy => '이 경로는 프록시로 편집할 수 없어요. 삭제한 뒤 다시 추가하세요.';
@@ -1623,7 +1626,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get feedbackScreenshot => '스크린샷 첨부';
 
   @override
-  String get feedbackLog => '로그 첨부';
+  String get feedbackLog => '디버그 로그 첨부';
 
   @override
   String get feedbackMeta => '메시지와 함께 버전, 시스템, 언어, 화면 이름이 전송됩니다.';
@@ -1655,7 +1658,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get notifyAskBody =>
-      'Nearspan이 연결을 보호하는 동안 Android에 알림이 표시돼요. VPN이 켜져 있음을 알려 주고, 누르면 앱이 열려요. 허용하지 않아도 모든 기능은 똑같이 작동하고 알림만 표시되지 않아요. Nearspan은 이것을 한 번만 물어봐요.';
+      'VPN이 켜져 있는 동안 Android에 Nearspan 알림이 표시돼 보호가 작동 중임을 알 수 있어요. 알림이 없어도 VPN은 똑같이 작동해요.';
 
   @override
   String get notifyAskContinue => '계속';
@@ -1703,29 +1706,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scanAlreadyAdded => '이미 추가돼 있어요.';
 
   @override
-  String get speedTest => '경로 속도 테스트';
+  String get speedTest => '경로 응답 시간 테스트';
 
   @override
-  String get speedSortBySpeed => '빠른 순';
+  String get speedSortBySpeed => '응답 시간';
 
   @override
-  String get speedSortByOrder => '우선순위순';
+  String get speedSortByOrder => '우선순위';
 
   @override
   String speedUseFastest(String route) {
-    return '가장 빠른 경로 사용: $route';
+    return '가장 빠른 경로 고정: $route';
   }
 
   @override
   String speedPinned(String route) {
-    return '$route 고정됨';
+    return '$route 경로를 고정했어요. 자동 전환이 꺼졌어요';
   }
 
   @override
   String get speedNoAnswer => '응답 없음';
 
   @override
-  String get speedNeedsVpn => 'VPN을 켜고 측정';
+  String get speedNeedsVpn => 'VPN을 켜야 테스트 가능';
 
   @override
   String speedFailed(String error) {
@@ -1753,7 +1756,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get modeTitle => '이번 세션 모드';
+  String get modeTitle => 'VPN을 끌 때까지 적용할 모드';
 
   @override
   String modeShown(String mode) {
@@ -1782,7 +1785,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String stateTrustedSub(String network) {
-    return '신뢰하는 네트워크: $network · VPN 일시 중지, 다른 네트워크에서는 자동으로 다시 켜져요';
+    return '신뢰하는 네트워크 $network: 다른 네트워크에서는 VPN이 자동으로 다시 켜져요. 연결을 누르면 네트워크가 바뀔 때까지 켜져요.';
   }
 
   @override
@@ -1790,10 +1793,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get trustedBody =>
-      '이 네트워크에서는 VPN이 자동으로 일시 중지되고 킬 스위치도 함께 멈춰요. 트래픽은 Nearspan이 없을 때처럼 보호되지 않아요. 직접 관리하는 네트워크만 추가하세요. 비밀번호가 있는 네트워크만 신뢰하고, 같은 이름의 개방형 네트워크는 절대 신뢰하지 않아요. 하지만 비밀번호를 아는 사람은 누구나 똑같은 네트워크를 만들 수 있어요. 다른 네트워크에서는 VPN이 자동으로 다시 켜져요. 버튼을 직접 누르면 네트워크가 바뀔 때까지 그대로 유지돼요.';
+      '이 네트워크에서는 VPN과 킬 스위치가 일시 중지돼 트래픽이 보호되지 않아요. 비밀번호가 있는 내 네트워크만 추가하세요 — 같은 이름의 개방형 네트워크는 절대 신뢰하지 않아요.';
 
   @override
-  String get trustedHint => '네트워크 이름(예: Home)';
+  String get trustedHint => '예: Home';
 
   @override
   String trustedHere(String network) {
@@ -1948,7 +1951,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String routesGroupHint(String name) {
-    return '$name 사용 중';
+    return '그룹: $name';
   }
 
   @override
@@ -1973,10 +1976,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get groupSelected => '선택됨';
 
   @override
-  String get groupSelectHint => 'VPN을 이 그룹에 고정';
+  String get groupSelectHint => '트래픽이 이 그룹의 경로로만 갑니다';
 
   @override
-  String get groupSelect => '이 그룹 사용';
+  String get groupSelect => '이 그룹만 사용';
 
   @override
   String get groupUseAll => '모든 경로(자동)';
@@ -1994,6 +1997,640 @@ class AppLocalizationsKo extends AppLocalizations {
   String get toursSetting => '안내 둘러보기 표시';
 
   @override
-  String get toursSettingBody =>
-      '처음 설정을 마치면 각 화면 소개가 자동으로 열려요. 아래 \"앱 둘러보기\"에서 언제든 다시 볼 수 있어요.';
+  String get toursSettingBody => '첫 설정 후 화면마다 도움말을 보여 줘요.';
+
+  @override
+  String get stateMeshOnly => '프라이빗 네트워크 켜짐';
+
+  @override
+  String get stateMeshOnlySub => 'VPN 미설정 · 내 기기 간 RDP 사용 가능';
+
+  @override
+  String get cancel => '취소';
+
+  @override
+  String get networkOffTitle => '프라이빗 네트워크를 끌까요?';
+
+  @override
+  String get networkOffBody => '내 기기에서 이 PC에 연결할 수 없게 되고, 열려 있는 RDP 세션이 끊겨요.';
+
+  @override
+  String get networkOffBodyMobile =>
+      '네트워크의 기기에 연결할 수 없게 되고, 열려 있는 RDP 세션이 끊겨요.';
+
+  @override
+  String get networkOffConfirm => '네트워크 끄기';
+
+  @override
+  String networkSwitchTitle(String network) {
+    return '$network(으)로 전환할까요?';
+  }
+
+  @override
+  String networkSwitchBody(String from) {
+    return '이 기기가 $from에서 나가요. 그 네트워크의 기기에 연결할 수 없게 되고, 열려 있는 RDP 세션이 끊겨요.';
+  }
+
+  @override
+  String networkSwitchTo(String network) {
+    return '$network(으)로 전환';
+  }
+
+  @override
+  String get networkCurrentMark => '현재';
+
+  @override
+  String networkStatusUp(String network) {
+    return '현재: $network · 작동 중';
+  }
+
+  @override
+  String networkStatusConnecting(String network) {
+    return '현재: $network · 연결 중…';
+  }
+
+  @override
+  String networkStatusSignIn(String network) {
+    return '현재: $network · 로그인 필요';
+  }
+
+  @override
+  String get networkStatusNone => '현재 프라이빗 네트워크 없음';
+
+  @override
+  String get rdpTurnOffTitle => '이 PC 접근을 끌까요?';
+
+  @override
+  String get rdpTurnOffBody =>
+      '내 기기에서 더 이상 RDP로 이 PC에 연결할 수 없고, 열려 있는 세션이 끊길 수 있어요.';
+
+  @override
+  String rdpNotReadyTitle(String name) {
+    return '$name에서 연결을 허용하지 않아요';
+  }
+
+  @override
+  String get rdpNotReadyBody => '그 PC에서 Nearspan → 기기 → “이 PC로의 연결 허용”을 여세요.';
+
+  @override
+  String get rdpConnectAnyway => '그래도 연결';
+
+  @override
+  String get pathNoReply => '응답 없음';
+
+  @override
+  String get devicesEmpty =>
+      '아직 다른 기기가 없어요. 다른 기기에 Nearspan을 설치하고 연결 키로 추가하세요.';
+
+  @override
+  String get devicesEmptyOwn =>
+      '아직 다른 기기가 없어요. 다른 기기에 Nearspan이나 Tailscale을 설치하고 같은 네트워크에 로그인하세요.';
+
+  @override
+  String devicesNoMatch(String query) {
+    return '“$query” 검색 결과 없음';
+  }
+
+  @override
+  String get searchClear => '검색어 지우기';
+
+  @override
+  String get rdpOnIncomplete => '켜짐, 일부 설정 미완료';
+
+  @override
+  String rdpChecksPassed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '검사 $count개 모두 통과',
+      one: '검사 통과',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detailsShow => '자세히';
+
+  @override
+  String get detailsHide => '접기';
+
+  @override
+  String get meshAlwaysBodyMobile => 'VPN이 꺼져 있어도 네트워크의 기기에 연결할 수 있어요';
+
+  @override
+  String get meshStoppedMobile => '프라이빗 네트워크가 꺼져 있어요. 네트워크의 기기에 연결할 수 없어요.';
+
+  @override
+  String get meshTurnOn => '프라이빗 네트워크 켜기';
+
+  @override
+  String get connectVpn => 'VPN 연결';
+
+  @override
+  String get folderExists => '같은 이름의 폴더가 이미 있어요';
+
+  @override
+  String get folderEmpty => '비어 있음';
+
+  @override
+  String get folderActions => '폴더 작업';
+
+  @override
+  String get folderDeleted => '폴더를 삭제했어요';
+
+  @override
+  String get undo => '실행 취소';
+
+  @override
+  String get folderCreate => '폴더 만들기';
+
+  @override
+  String get rdpUnsupportedTitle => '이 PC로의 연결';
+
+  @override
+  String get copyAddress => '주소 복사';
+
+  @override
+  String get rdpAddressCopied => '주소를 복사했어요. Windows App에 추가하세요';
+
+  @override
+  String get rdpPhoneStepsShort =>
+      '주소가 복사돼요. Windows App에서 “+” → “PC 추가”를 탭하고 붙여넣으세요. 한 번만 하면 돼요. 이후에는 PC가 목록에 남아요.';
+
+  @override
+  String get rdpPhoneInstall => 'Windows App을 설치한 다음 연결을 다시 탭하세요';
+
+  @override
+  String get stateUnknown => '상태 알 수 없음';
+
+  @override
+  String get stateUnknownSub => 'Nearspan 서비스와 연결되지 않음';
+
+  @override
+  String get stateBlocking => '인터넷 차단 중';
+
+  @override
+  String get stateHeld => '킬 스위치가 인터넷을 차단 중';
+
+  @override
+  String get stateTrustedPaused => '일시 중지됨';
+
+  @override
+  String get killSwitchNotOn => '킬 스위치가 켜지지 않았어요. VPN이 끊기면 트래픽이 직접 연결돼요';
+
+  @override
+  String get statTitle => '최근 24시간 트래픽';
+
+  @override
+  String statAsOf(String time) {
+    return '$time 기준';
+  }
+
+  @override
+  String get quickAddHintPhone => '도메인, 링크 또는 IP';
+
+  @override
+  String get groupUse => '사용';
+
+  @override
+  String get groupNotAnswering => '응답 없음';
+
+  @override
+  String get routesOrder => '정렬:';
+
+  @override
+  String get routesDragOff => '끌어서 이동 꺼짐';
+
+  @override
+  String speedTestedAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count분 전 테스트',
+      zero: '방금 테스트함',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String latencyTested(int ms) {
+    return '테스트: $ms ms';
+  }
+
+  @override
+  String get speedFailedGeneric => '경로를 테스트하지 못했어요. 서비스가 응답하지 않았어요';
+
+  @override
+  String updateBanner(String version) {
+    return 'Nearspan $version 설치 준비 완료 · VPN이 몇 초간 끊겨요';
+  }
+
+  @override
+  String get updateInstallButton => '업데이트 설치';
+
+  @override
+  String get groupsTitleShort => '그룹';
+
+  @override
+  String get routesActions => '경로 작업';
+
+  @override
+  String get routeMoveUp => '위로 이동';
+
+  @override
+  String get routeMoveDown => '아래로 이동';
+
+  @override
+  String get smartFieldHintAndroid => '링크, 도메인, IP 또는 앱 패키지(com.example.app)';
+
+  @override
+  String detectedNothingAndroid(String section) {
+    return '사이트, IP, 앱이 아닌 것 같아요. 예: youtube.com, 10.0.0.0/8, com.example.app. 앱은 “$section” 목록에서 고르는 게 더 쉬워요';
+  }
+
+  @override
+  String detectedSkippedNamed(int count, String list) {
+    return '인식 안 됨: $count개($list)';
+  }
+
+  @override
+  String ruleAddedWhere(String action) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'direct': '직접',
+      'proxy': 'VPN 경유',
+      'block': '차단',
+      'other': '$action',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String ruleAddedWhereVia(String route) {
+    return 'VPN 경유($route)';
+  }
+
+  @override
+  String ruleAddedOne(String value, String where) {
+    return '$value 추가됨 — $where';
+  }
+
+  @override
+  String rulesAddedCount(int count, String where) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '규칙 $count개 추가됨 — $where',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rulesLeftInField(String list) {
+    return '인식되지 않아 입력란에 남김: $list';
+  }
+
+  @override
+  String exceptionsModeOff(String mode) {
+    return '“$mode” 모드라서 예외와 세트가 적용되지 않아요';
+  }
+
+  @override
+  String exceptionsModeBack(String mode) {
+    return '“$mode” 모드로 전환';
+  }
+
+  @override
+  String get ruleRemoved => '규칙을 삭제했어요';
+
+  @override
+  String get ruleRemovedUndo => '실행 취소';
+
+  @override
+  String get ruleRouteGone => '경로 삭제됨';
+
+  @override
+  String get setsOrderNote => '내 규칙이 세트보다, 내 세트가 릴레이 세트보다 우선해요';
+
+  @override
+  String get setsMine => '내 세트';
+
+  @override
+  String get setsFromRelay => '릴레이에서';
+
+  @override
+  String get setCopyShort => '내 세트로 복사';
+
+  @override
+  String setExportDoneIn(int count, String folder) {
+    return '저장한 파일: $count개. 폴더: $folder';
+  }
+
+  @override
+  String setImportAddedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '세트 $count개를 가져왔어요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setImportReplacedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '세트 $count개를 바꿨어요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setImportSkippedPart(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '파일 $count개를 건너뛰었어요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setCreate => '세트 만들기';
+
+  @override
+  String setBadLinesAt(int count, String lines) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$lines행: 도메인, IP 주소, 앱이 아니에요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String setBareWord(String line, String word, String zone) {
+    return '$line행: “$word”은(는) 사이트나 앱이 아니에요. 프로그램: $word.exe, Android 앱: com.example.app, 전체 영역: .$zone';
+  }
+
+  @override
+  String setGoToLine(String line) {
+    return '$line행으로 이동';
+  }
+
+  @override
+  String appBypassFromSet(String name) {
+    return '“$name” 세트에서';
+  }
+
+  @override
+  String appBypassReplaceTitle(String app) {
+    return '$app의 규칙을 바꿀까요?';
+  }
+
+  @override
+  String appBypassReplaceBody(String action) {
+    return '지금은 “$action” 규칙이 적용돼 있어요. 앱이 VPN에서 빠지고 이 규칙은 바뀌어요.';
+  }
+
+  @override
+  String get appBypassReplace => '바꾸기';
+
+  @override
+  String get trustedMore =>
+      '비밀번호를 아는 사람은 누구나 똑같은 네트워크를 만들 수 있어요. 다른 네트워크에서는 VPN이 자동으로 다시 켜져요. 버튼을 직접 누르면 네트워크가 바뀔 때까지 유지돼요.';
+
+  @override
+  String trustedHerePaused(String network) {
+    return '$network · VPN 일시 중지';
+  }
+
+  @override
+  String get trustedDuplicate => '이미 목록에 있는 네트워크예요';
+
+  @override
+  String trustedRemove(String network) {
+    return '$network 삭제';
+  }
+
+  @override
+  String setBadLinesList(String several, String lines) {
+    String _temp0 = intl.Intl.selectLogic(several, {
+      'yes': '$lines행: 도메인, IP 주소, 앱이 아니에요',
+      'other': '$lines행: 도메인, IP 주소, 앱이 아니에요',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get notifyAllow => '알림 허용';
+
+  @override
+  String get notifyNoThanks => '괜찮아요';
+
+  @override
+  String get notifyAskLater => '나중에 설정에서 켤 수 있어요.';
+
+  @override
+  String get notifySetting => 'VPN이 켜져 있는 동안 알림';
+
+  @override
+  String get notifySettingBody => '보호가 작동 중임을 보여 줘요. 알림이 없어도 VPN은 똑같이 작동해요.';
+
+  @override
+  String get tourDoneBodyConnected => 'VPN이 켜져 있어요. 같은 버튼으로 끌 수 있어요.';
+
+  @override
+  String get livePaused => '일시 중지: VPN 꺼짐';
+
+  @override
+  String get liveNoService => '일시 중지: 서비스가 응답하지 않음';
+
+  @override
+  String ruleNowDirect(String value) {
+    return '$value: 이제 직접 연결돼요';
+  }
+
+  @override
+  String ruleNowVpn(String value) {
+    return '$value: 이제 VPN을 거쳐요';
+  }
+
+  @override
+  String ruleExplain(String what, String way) {
+    return '예외: $what → $way';
+  }
+
+  @override
+  String ruleExplainSet(String what, String way) {
+    return '규칙 세트 $what → $way';
+  }
+
+  @override
+  String get ruleExplainMesh => '프라이빗 네트워크 주소 → 기기 간';
+
+  @override
+  String get ruleExplainLocal => '로컬 주소 → 직접';
+
+  @override
+  String get ruleWayDirect => '직접';
+
+  @override
+  String get ruleWayVpn => 'VPN 경유';
+
+  @override
+  String ruleWayRoute(String route) {
+    return '$route 경유';
+  }
+
+  @override
+  String get ruleWayBlock => '차단';
+
+  @override
+  String get whyRuleRaw => '일치한 규칙:';
+
+  @override
+  String get activityClosed => '종료됨';
+
+  @override
+  String routeRemoveTitle(String name) {
+    return '“$name” 경로를 삭제할까요?';
+  }
+
+  @override
+  String get routeRemoveBody => '링크와 비밀번호는 복구할 수 없어요. 다시 추가해야 해요.';
+
+  @override
+  String get routeRemove => '경로 삭제';
+
+  @override
+  String subscriptionRemoveTitle(String host) {
+    return '$host 구독을 삭제할까요?';
+  }
+
+  @override
+  String subscriptionRemoveBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '경로 $count개도 함께 삭제돼요.',
+      zero: '지금은 경로가 없어요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subscriptionRemove => '구독 삭제';
+
+  @override
+  String get moreActions => '더보기';
+
+  @override
+  String get autoConnectBodyMobile =>
+      '휴대폰을 다시 시작하거나 오류가 생긴 뒤 Nearspan이 자동으로 연결해요';
+
+  @override
+  String get killSwitchBodyMobile =>
+      '모든 경로가 끊기면 VPN이 돌아올 때까지 인터넷을 막아요. 끄면 그동안 트래픽이 보호 없이 직접 연결돼요.';
+
+  @override
+  String get aboutPrivacy => '개인정보 보호';
+
+  @override
+  String get aboutLegal => '법률 정보';
+
+  @override
+  String get privacyPolicyLink => '개인정보 처리방침';
+
+  @override
+  String updateInstalledLine(String version) {
+    return '현재 버전 $version';
+  }
+
+  @override
+  String updateCheckedAt(String time) {
+    return '$time에 확인함';
+  }
+
+  @override
+  String updateCheckedOn(String date) {
+    return '$date에 확인함';
+  }
+
+  @override
+  String get updateNotesMore => '더 보기';
+
+  @override
+  String get updateNotesLess => '접기';
+
+  @override
+  String get agentsAccess => '에이전트 권한';
+
+  @override
+  String get agentsReadOnly => '에이전트는 보기만';
+
+  @override
+  String get agentsMayChange => '에이전트가 설정 변경 가능';
+
+  @override
+  String get agentsChoiceNote =>
+      '이미 설정된 에이전트는 기존 권한을 유지해요. 바꾸려면 명령을 다시 붙여넣으세요.';
+
+  @override
+  String get debugLogTitle => '디버그 로그';
+
+  @override
+  String get debugLogOpen => '디버그 로그 열기';
+
+  @override
+  String get debugLogBody =>
+      '문제 해결을 위한 Nearspan 서비스의 상세 기록이에요. 주소, 경로, 기기 이름이 들어 있으니 믿을 수 있는 사람과만 공유하세요. 피드백으로 보낼 때는 이런 정보를 먼저 지워요.';
+
+  @override
+  String get logUnavailable =>
+      'Nearspan 서비스가 응답하지 않아 로그를 볼 수 없어요. 앱이나 컴퓨터를 다시 시작하세요.';
+
+  @override
+  String get logUnavailableMobile =>
+      'Nearspan 서비스가 응답하지 않아 로그를 볼 수 없어요. 앱이나 휴대폰을 다시 시작하세요.';
+
+  @override
+  String get refresh => '새로 고침';
+
+  @override
+  String get feedbackLogUnavailable => '로그를 사용할 수 없어요. Nearspan 서비스가 응답하지 않아요.';
+
+  @override
+  String get feedbackMessageLabel => '메시지';
+
+  @override
+  String get feedbackSendHint => '메시지를 입력하세요';
+
+  @override
+  String get customRoutesFormatsTitle => '무엇을 붙여넣을 수 있나요?';
+
+  @override
+  String get customRoutesFormats =>
+      '• VLESS, Hysteria, Trojan, VMess, TUIC, SS 링크\n• Amnezia 키(vpn://)\n• WireGuard 또는 AmneziaWG 설정\n• sing-box, Hiddify, Xray 또는 Clash 설정\n• 구독 URL\n• 구매한 프록시: socks5:// 또는 http:// 링크, 호스트:포트:로그인:비밀번호 형식의 줄, 또는 “프록시 추가” 버튼';
+
+  @override
+  String get routeSetsTitle => '이 경로를 거치는 사이트 세트';
+
+  @override
+  String relayDeviceLine(String name, String server) {
+    return '이 기기: $name · 릴레이 $server';
+  }
+
+  @override
+  String relayDeviceId(String id) {
+    return '기기 ID: $id';
+  }
+
+  @override
+  String shareSubscriptionFailing(String error) {
+    return '지금 구독이 업데이트되지 않아요($error). 링크가 더 이상 작동하지 않을 수 있어요.';
+  }
+
+  @override
+  String get homeOpenDevices => '기기 열기';
 }

@@ -54,6 +54,49 @@ void main() {
     expect(detectRules('example.net steam.exe').rules.map((r) => r.value).toList(), ['example.net', 'steam.exe']);
   });
 
+  test('one reader for the field and the set editor', () {
+    // International names: punycode for the core, their script for people.
+    expectRule('почта.рф', RuleKind.domain, 'xn--80a1acny.xn--p1ai');
+    expect(detectRule('Почта.РФ')!.shown, 'почта.рф');
+    expectRule('bücher.example', RuleKind.domain, 'xn--bcher-kva.example');
+    // "*." and a leading dot mean the same as the domain with its subdomains.
+    expectRule('*.example.com', RuleKind.domain, 'example.com');
+    expectRule('.example.com', RuleKind.domain, 'example.com');
+    // A link without its scheme, a host with a port.
+    expectRule('youtube.com/watch?v=dQw4w9WgXcQ', RuleKind.domain, 'youtube.com');
+    expectRule('example.com:8443', RuleKind.domain, 'example.com');
+    expectRule('example.com/setup.exe', RuleKind.domain, 'example.com');
+    expectRule('http://192.0.2.7:8080/x', RuleKind.ip, '192.0.2.7');
+    expectRule('192.0.2.7:443', RuleKind.ip, '192.0.2.7');
+    // A single rule is never a whole zone: the core takes two labels at least.
+    expect(detectRule('Telegram'), isNull);
+    expect(detectRule('.telegram'), isNull);
+    expect(detectRule('example.123'), isNull);
+  });
+
+  test('punycode both ways', () {
+    for (final (uni, ascii) in [
+      ('рф', 'p1ai'),
+      ('пример', 'e1afmkfd'),
+      ('bücher', 'bcher-kva'),
+      ('münchen', 'mnchen-3ya'),
+      ('例え', 'r8jz45g'),
+    ]) {
+      expect(punycodeEncode(uni), ascii, reason: uni);
+      expect(punycodeDecode(ascii), uni, reason: ascii);
+    }
+    expect(unicodeDomain('xn--e1afmkfd.xn--p1ai'), 'пример.рф');
+    expect(unicodeDomain('example.com'), 'example.com');
+    expect(unicodeDomain('xn--!!.com'), 'xn--!!.com');
+  });
+
+  test('the pieces not recognised are kept, in order, once each', () {
+    final found = detectRules('youtube.com почта.рф Telegram ??? Telegram');
+    expect(found.rules.map((r) => r.value), ['youtube.com', 'xn--80a1acny.xn--p1ai']);
+    expect(found.unknown, ['Telegram', '???']);
+    expect(found.skipped, 2);
+  });
+
   test('garbage is rejected', () {
     expect(detectRule(''), isNull);
     expect(detectRule('hello world'), isNull);

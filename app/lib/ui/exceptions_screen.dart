@@ -13,6 +13,12 @@ import 'common.dart';
 import 'dialogs.dart';
 import 'rule_sets.dart';
 
+/// Android: app rules are written as package names, and the installed apps
+/// can be picked from a list. Tests set it.
+@visibleForTesting
+bool? debugAndroidRules;
+bool get _android => debugAndroidRules ?? Platform.isAndroid;
+
 class ExceptionsScreen extends StatefulWidget {
   const ExceptionsScreen({super.key, required this.state});
   final AppState state;
@@ -33,18 +39,24 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   String _group = '';
   String? _feedback;
   bool _failed = false;
+
+  /// After adding: the pieces that were not recognised and stay in the field.
+  String? _leftover;
   String _fedText = '';
 
   @override
   void initState() {
     super.initState();
     // What was recognised follows the text; the message goes once the text
-    // changes: not on a cursor move, and not when the field is cleared after
-    // a rule was added.
+    // changes: not on a cursor move, and not when the field is refilled
+    // after rules were added.
     _ctrl.addListener(() {
       if (_ctrl.text == _fedText) return;
       _fedText = _ctrl.text;
-      setState(() => _feedback = null);
+      setState(() {
+        _feedback = null;
+        _leftover = null;
+      });
     });
   }
 
@@ -54,28 +66,35 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     super.dispose();
   }
 
+  /// The first few pieces of [unknown], for a message.
+  static String _some(List<String> unknown) {
+    final shown = unknown.take(3).join(', ');
+    return unknown.length > 3 ? '$shown…' : shown;
+  }
+
   String _detectedText(AppLocalizations l, DetectedRules found) {
     if (_ctrl.text.trim().isEmpty) return l.detectedEmpty;
-    if (found.rules.isEmpty) return l.detectedNothing;
+    if (found.rules.isEmpty) return _android ? l.detectedNothingAndroid(l.appBypassTitle) : l.detectedNothing;
     if (found.rules.length == 1 && found.skipped == 0) {
       final d = found.rules.single;
       return switch (d.kind) {
-        RuleKind.domain => l.detectedSite(d.value),
+        RuleKind.domain => l.detectedSite(d.shown),
         RuleKind.ip => l.detectedIp(d.value),
         RuleKind.app => l.detectedApp(d.value),
       };
     }
     final many = l.detectedMany(found.rules.length);
-    return found.skipped == 0 ? many : '$many · ${l.detectedSkipped(found.skipped)}';
+    return found.skipped == 0 ? many : '$many · ${l.detectedSkippedNamed(found.skipped, _some(found.unknown))}';
   }
 
   Future<void> _add(DetectedRules found) async {
     if (found.rules.isEmpty || widget.state.busy) return;
     final l = AppLocalizations.of(context);
-    final known = widget.state.status?.allRoutes.any((r) => r.id == _route) ?? false;
-    final route = _action == RuleAction.proxy && known ? _route : '';
-    final knownGroup = widget.state.settings.routeGroups.any((g) => g.id == _group);
-    final group = _action == RuleAction.proxy && route.isEmpty && knownGroup ? _group : '';
+    final routes = widget.state.status?.allRoutes ?? const <RouteInfo>[];
+    final picked = routes.where((r) => r.id == _route).firstOrNull;
+    final route = _action == RuleAction.proxy && picked != null ? _route : '';
+    final pickedGroup = widget.state.settings.routeGroups.where((g) => g.id == _group).firstOrNull;
+    final group = _action == RuleAction.proxy && route.isEmpty && pickedGroup != null ? _group : '';
     final rules = [
       for (final d in found.rules)
         LocalRule(kind: d.kind, value: d.value, action: _action, route: route, group: group),
@@ -83,17 +102,50 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     await widget.state.addRules(rules);
     if (!mounted) return;
     final err = widget.state.actionError;
-    final action = actionStyle(l, _action).label.toLowerCase();
+    // Where the new rules send traffic, with the route or group they name.
+    final where = route.isNotEmpty
+        ? l.ruleAddedWhereVia(picked!.label)
+        : group.isNotEmpty
+        ? l.ruleAddedWhereVia(l.groupPickItem(groupName(pickedGroup!, l)))
+        : l.ruleAddedWhere(_action.name);
     if (err == null) {
-      _fedText = '';
-      _ctrl.clear();
+      // What was not recognised stays in the field, one piece a line, to be
+      // fixed or deleted; nothing typed is thrown away in silence.
+      _fedText = found.unknown.join('\n');
+      _ctrl.text = _fedText;
     }
     setState(() {
       _failed = err != null;
       _feedback = err != null
           ? errorText(l, widget.state.errorCode, err)
-          : (rules.length == 1 ? l.ruleAdded(rules.single.value, action) : l.rulesAdded(rules.length, action));
+          : rules.length == 1
+          ? l.ruleAddedOne(found.rules.single.shown, where)
+          : l.rulesAddedCount(rules.length, where);
+      _leftover = err == null && found.unknown.isNotEmpty ? l.rulesLeftInField(found.unknown.join(', ')) : null;
     });
+  }
+
+  /// Removes a rule at once and offers it back for a few seconds.
+  Future<void> _remove(LocalRule rule) async {
+    final l = AppLocalizations.of(context);
+    final state = widget.state;
+    final messenger = ScaffoldMessenger.of(context);
+    final index = state.settings.rules.indexWhere((r) => r.kind == rule.kind && r.value == rule.value);
+    await state.removeRule(rule);
+    if (!mounted || state.actionError != null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l.ruleRemoved),
+        persist: false,
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          key: const Key('rule-undo'),
+          label: l.ruleRemovedUndo,
+          onPressed: () => state.insertRule(rule, index),
+        ),
+      ),
+    );
   }
 
   @override
@@ -108,18 +160,55 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     final candidates = state.status?.allRoutes ?? const <RouteInfo>[];
     final groups = state.settings.routeGroups;
     final pickable = (state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1 || groups.isNotEmpty;
-    String? via(LocalRule r) {
-      if (r.route.isNotEmpty) return candidates.where((c) => c.id == r.route).firstOrNull?.label;
-      if (r.group.isEmpty || r.action != RuleAction.proxy) return null;
-      final g = groups.where((g) => g.id == r.group).firstOrNull;
-      return g == null ? null : groupName(g);
+    final known = state.status != null;
+
+    /// The pill of a rule: its action, or the route or group it names; one
+    /// that is gone is said, not passed off as the VPN's own route.
+    ({String text, bool gone}) pill(LocalRule r) {
+      final look = actionStyle(l, r.action);
+      if (r.action != RuleAction.proxy) return (text: look.label, gone: false);
+      if (r.route.isNotEmpty) {
+        final route = candidates.where((c) => c.id == r.route).firstOrNull;
+        if (route != null) return (text: l.ruleVia(route.label), gone: false);
+        return known ? (text: '${look.label} · ${l.ruleRouteGone}', gone: true) : (text: look.label, gone: false);
+      }
+      if (r.group.isNotEmpty) {
+        final g = groups.where((g) => g.id == r.group).firstOrNull;
+        if (g != null) return (text: l.ruleVia(groupName(g, l)), gone: false);
+        return (text: '${look.label} · ${l.ruleRouteGone}', gone: true);
+      }
+      return (text: look.label, gone: false);
     }
+
+    // The mode of this session matters only while the VPN is on.
+    final mode = state.status?.active == true ? state.status!.quickMode : 'rules';
+    final unknownShown = (nothing || detected.skipped > 0) && _ctrl.text.trim().isNotEmpty;
 
     return ListView(
       padding: pagePadding(context),
       children: [
         PageHeader(title: l.navExceptions, subtitle: l.exceptionsSubtitle),
         const SizedBox(height: Pa.headerGap),
+        // The quick mode of this session sets rules and sets aside: say so
+        // here, where they are made, with the way back.
+        if (mode != 'rules') ...[
+          PaCard(
+            key: const Key('exceptions-mode'),
+            color: Pa.warningSurface,
+            borderColor: Pa.warning.withValues(alpha: 0.4),
+            child: NoticeRow(
+              icon: Icons.info_outline_rounded,
+              color: Pa.warning,
+              text: l.exceptionsModeOff(mode == 'global' ? l.modeGlobal : l.modeDirect),
+              action: OutlinedButton(
+                key: const Key('exceptions-mode-rules'),
+                onPressed: state.busy ? null : () => state.setQuickMode('rules'),
+                child: Text(l.exceptionsModeBack(l.modeRules)),
+              ),
+            ),
+          ),
+          const SizedBox(height: Pa.gap),
+        ],
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,8 +225,10 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                   minLines: 1,
                   maxLines: 5,
                   keyboardType: TextInputType.multiline,
+                  autocorrect: false,
                   decoration: InputDecoration(
-                    hintText: l.smartFieldHint,
+                    hintText: _android ? l.smartFieldHintAndroid : l.smartFieldHint,
+                    hintMaxLines: 2,
                     helperText: l.smartFieldBulkHint,
                     helperMaxLines: 3,
                   ),
@@ -151,35 +242,16 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                 children: [
                   Text(
                     _detectedText(l, detected),
-                    style: TextStyle(
-                      color: (nothing || detected.skipped > 0) && _ctrl.text.trim().isNotEmpty ? Pa.critical : Pa.text2,
-                      fontSize: 14,
-                    ),
+                    key: const Key('exceptions-detected'),
+                    style: TextStyle(color: unknownShown ? Pa.critical : Pa.text2, fontSize: 14),
                   ),
-                  FitWidth(
-                    child: SegmentedButton<RuleAction>(
-                      showSelectedIcon: false,
-                      style: SegmentedButton.styleFrom(
-                        backgroundColor: Pa.well,
-                        foregroundColor: Pa.text2,
-                        selectedBackgroundColor: actionStyle(l, _action).bg,
-                        selectedForegroundColor: actionStyle(l, _action).fg,
-                        side: BorderSide(color: Pa.lineStrong),
-                      ),
-                      segments: [
-                        for (final a in RuleAction.values)
-                          ButtonSegment(value: a, label: Text(actionStyle(l, a).label)),
-                      ],
-                      selected: {_action},
-                      onSelectionChanged: (s) => setState(() => _action = s.first),
-                    ),
-                  ),
+                  RuleActionChoice(value: _action, onChanged: (a) => setState(() => _action = a)),
                   if (_action == RuleAction.proxy && pickable)
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 240),
                       child: RoutePicker(
                         routes: candidates,
-                        value: candidates.any((r) => r.id == _route) ? _route : '',
+                        value: _route,
                         onChanged: (v) => setState(() {
                           _route = v;
                           _group = '';
@@ -192,21 +264,36 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                         }),
                       ),
                     ),
-                  FilledButton(onPressed: nothing || state.busy ? null : () => _add(detected), child: Text(l.add)),
+                  FilledButton(
+                    key: const Key('exceptions-add'),
+                    onPressed: nothing || state.busy ? null : () => _add(detected),
+                    child: Text(l.add),
+                  ),
                 ],
               ),
               if (_feedback != null) ...[
                 const SizedBox(height: 10),
-                Text(_feedback!, style: TextStyle(color: _failed ? Pa.critical : Pa.success, fontSize: 14)),
+                Text(
+                  _feedback!,
+                  key: const Key('exceptions-feedback'),
+                  style: TextStyle(color: _failed ? Pa.critical : Pa.success, fontSize: 14),
+                ),
+              ],
+              if (_leftover != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _leftover!,
+                  key: const Key('exceptions-leftover'),
+                  style: TextStyle(color: Pa.warning, fontSize: 14),
+                ),
               ],
             ],
           ),
         ),
-        if (Platform.isAndroid) ...[const SizedBox(height: Pa.gap), _AppBypassCard(state: state)],
-        const SizedBox(height: Pa.gap),
-        RuleSetsSection(state: state),
+        // In the order they apply: the user's rules first, then the sets.
         const SizedBox(height: Pa.gap),
         PaCard(
+          key: const Key('exceptions-rules'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -214,10 +301,13 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
               const SizedBox(height: 8),
               if (rules.isEmpty) Text(l.noRules, style: TextStyle(color: Pa.muted)),
               for (final r in rules)
-                _RuleRow(rule: r, via: via(r), onRemove: state.busy ? null : () => state.removeRule(r)),
+                _RuleRow(rule: r, pill: pill(r), onRemove: state.busy ? null : () => _remove(r)),
             ],
           ),
         ),
+        if (_android) ...[const SizedBox(height: Pa.gap), _AppBypassCard(state: state)],
+        const SizedBox(height: Pa.gap),
+        RuleSetsSection(state: state),
       ],
     );
   }
@@ -226,26 +316,33 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
 /// One of the user's rules: a table row when there is room; on a phone the
 /// value keeps the whole width and its kind and action go under it.
 class _RuleRow extends StatelessWidget {
-  const _RuleRow({required this.rule, required this.onRemove, this.via});
+  const _RuleRow({required this.rule, required this.pill, required this.onRemove});
   final LocalRule rule;
   final VoidCallback? onRemove;
 
-  /// The name of the route the rule goes through, when it names one.
-  final String? via;
+  /// The action, or the route or group the rule names (or that it is gone).
+  final ({String text, bool gone}) pill;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final style = actionStyle(l, rule.action);
+    final shown = DetectedRule(rule.kind, rule.value).shown;
     final kind = Text(switch (rule.kind) {
       RuleKind.domain => l.kindSite,
       RuleKind.ip => l.kindIp,
       RuleKind.app => l.kindApp,
     }, style: TextStyle(color: Pa.muted, fontSize: 12));
-    final value = Text(rule.value, style: const TextStyle(fontWeight: FontWeight.w500));
-    final pill = Pill(via == null ? style.label : l.ruleVia(via!), fg: style.fg, bg: style.bg);
+    final value = Text(shown, style: const TextStyle(fontWeight: FontWeight.w500));
+    // Two lines: a long route's name wraps rather than losing its end.
+    final label = Pill(
+      pill.text,
+      fg: pill.gone ? Pa.warning : style.fg,
+      bg: pill.gone ? Pa.warningSurface : style.bg,
+      maxLines: 2,
+    );
     final remove = IconButton(
-      tooltip: l.removeRule(rule.value),
+      tooltip: l.removeRule(shown),
       visualDensity: VisualDensity.compact,
       icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
       onPressed: onRemove,
@@ -272,7 +369,7 @@ class _RuleRow extends StatelessWidget {
                           spacing: 8,
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [pill, kind],
+                          children: [label, kind],
                         ),
                       ],
                     ),
@@ -286,7 +383,10 @@ class _RuleRow extends StatelessWidget {
             children: [
               SizedBox(width: 96 * textScaleOf(context), child: kind),
               Expanded(child: value),
-              pill,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Align(alignment: AlignmentDirectional.centerEnd, child: label),
+              ),
               const SizedBox(width: 4),
               remove,
             ],
@@ -321,9 +421,10 @@ class _AppBypassCard extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
+              key: const Key('app-bypass-pick'),
               onPressed: () => showPaDialog<void>(
                 context: context,
-                builder: (_) => _AppPicker(state: state),
+                builder: (_) => AppBypassPicker(state: state),
               ),
               icon: const Icon(Icons.apps_rounded, size: 18),
               label: Text(own == 0 ? l.appBypassPick : '${l.appBypassPick} · $own'),
@@ -335,26 +436,113 @@ class _AppBypassCard extends StatelessWidget {
   }
 }
 
+/// The installed apps (Android); tests replace them.
+@visibleForTesting
+Future<List<({String package, String label})>> Function() installedApps = AndroidBridge.installedApps;
+
 /// Installed apps with a switch each: on means "outside the VPN" (a direct
-/// app rule).
-class _AppPicker extends StatefulWidget {
-  const _AppPicker({required this.state});
+/// app rule). An app a switched-on "direct" set of the user's holds is
+/// outside already: its switch is on and fixed, and says which set. The
+/// apps outside come first.
+@visibleForTesting
+class AppBypassPicker extends StatefulWidget {
+  const AppBypassPicker({super.key, required this.state});
   final AppState state;
 
   @override
-  State<_AppPicker> createState() => _AppPickerState();
+  State<AppBypassPicker> createState() => _AppBypassPickerState();
 }
 
-class _AppPickerState extends State<_AppPicker> {
+class _AppBypassPickerState extends State<AppBypassPicker> {
   List<({String package, String label})>? _apps;
   String _query = '';
+
+  /// The apps outside the VPN when the window opened: they stay on top, so
+  /// a switch does not jump away under the finger.
+  Set<String> _firstOut = const {};
+
+  /// Apps and package prefixes ("com.example.") of the user's switched-on
+  /// "direct" sets, by the set's name. The relay's sets do not list their
+  /// entries to the app, so they are not shown here.
+  Map<String, String> _fromSets = const {};
 
   @override
   void initState() {
     super.initState();
-    AndroidBridge.installedApps().then((apps) {
-      if (mounted) setState(() => _apps = apps);
+    installedApps().then((apps) {
+      if (!mounted) return;
+      setState(() {
+        _apps = apps;
+        _firstOut = {
+          for (final a in apps)
+            if (_directRule(a.package) != null || _setOf(a.package) != null) a.package,
+        };
+      });
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSets());
+  }
+
+  Future<void> _loadSets() async {
+    final state = widget.state;
+    final on = {
+      for (final s in state.status?.ruleSets ?? const <RuleSetInfo>[])
+        if (s.own && s.enabled && s.action == RuleAction.direct) s.id,
+    };
+    if (on.isEmpty) return;
+    final sets = await state.ownRuleSets();
+    if (!mounted || sets == null) return;
+    setState(() {
+      _fromSets = {
+        for (final s in sets)
+          if (on.contains(s.id))
+            for (final app in s.apps) (app.endsWith('.*') ? app.substring(0, app.length - 1) : app): s.name,
+      };
+      final apps = _apps;
+      if (apps != null) _firstOut = {..._firstOut, for (final a in apps) if (_setOf(a.package) != null) a.package};
+    });
+  }
+
+  LocalRule? _directRule(String package) => widget.state.settings.rules
+      .where((r) => r.kind == RuleKind.app && r.value == package && r.action == RuleAction.direct)
+      .firstOrNull;
+
+  /// The name of the set that holds [package], or null.
+  String? _setOf(String package) {
+    for (final e in _fromSets.entries) {
+      if (e.key.endsWith('.') ? package.startsWith(e.key) : package == e.key) return e.value;
+    }
+    return null;
+  }
+
+  /// Leaves an app out of the VPN; an app with a rule of another action
+  /// (blocked, through the VPN) is asked about first.
+  Future<void> _turnOn(({String package, String label}) app) async {
+    final l = AppLocalizations.of(context);
+    final state = widget.state;
+    final other = state.settings.rules
+        .where((r) => r.kind == RuleKind.app && r.value == app.package && r.action != RuleAction.direct)
+        .firstOrNull;
+    if (other != null) {
+      final ok = await showPaDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('app-bypass-replace'),
+          backgroundColor: Pa.card,
+          title: Text(l.appBypassReplaceTitle(app.label)),
+          content: Text(l.appBypassReplaceBody(actionStyle(l, other.action).label)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.back)),
+            FilledButton(
+              key: const Key('app-bypass-replace-ok'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l.appBypassReplace),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    await state.addRule(LocalRule(kind: RuleKind.app, value: app.package, action: RuleAction.direct));
   }
 
   @override
@@ -364,14 +552,15 @@ class _AppPickerState extends State<_AppPicker> {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final direct = {
-          for (final r in state.settings.rules)
-            if (r.kind == RuleKind.app && r.action == RuleAction.direct) r.value,
-        };
         final q = _query.trim().toLowerCase();
-        final apps = (_apps ?? const [])
-            .where((a) => q.isEmpty || a.label.toLowerCase().contains(q) || a.package.toLowerCase().contains(q))
-            .toList();
+        final apps =
+            (_apps ?? const [])
+                .where((a) => q.isEmpty || a.label.toLowerCase().contains(q) || a.package.toLowerCase().contains(q))
+                .toList()
+              ..sort((a, b) {
+                final out = (_firstOut.contains(a.package) ? 0 : 1) - (_firstOut.contains(b.package) ? 0 : 1);
+                return out != 0 ? out : a.label.toLowerCase().compareTo(b.label.toLowerCase());
+              });
         return AlertDialog(
           backgroundColor: Pa.card,
           title: Text(l.appBypassPick),
@@ -396,19 +585,23 @@ class _AppPickerState extends State<_AppPicker> {
                           itemCount: apps.length,
                           itemBuilder: (context, i) {
                             final a = apps[i];
-                            final on = direct.contains(a.package);
-                            final rule = LocalRule(kind: RuleKind.app, value: a.package, action: RuleAction.direct);
+                            final rule = _directRule(a.package);
+                            final set = _setOf(a.package);
                             return SwitchListTile(
+                              key: Key('app-${a.package}'),
                               dense: true,
                               contentPadding: EdgeInsets.zero,
                               title: Text(a.label, overflow: TextOverflow.ellipsis),
                               subtitle: Text(
-                                a.package,
+                                set == null ? a.package : '${a.package}\n${l.appBypassFromSet(set)}',
+                                maxLines: set == null ? 1 : 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(color: Pa.muted, fontSize: 12),
                               ),
-                              value: on,
-                              onChanged: state.busy ? null : (v) => v ? state.addRule(rule) : state.removeRule(rule),
+                              value: rule != null || set != null,
+                              onChanged: state.busy || (set != null && rule == null)
+                                  ? null
+                                  : (v) => v ? _turnOn(a) : state.removeRule(rule!),
                             );
                           },
                         ),

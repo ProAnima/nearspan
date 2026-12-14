@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -108,6 +109,18 @@ class MainActivity : FlutterActivity() {
                 "requestNotifications" -> requestNotifications(result)
                 "declineNotifications" -> {
                     markNotificationsAsked()
+                    result.success(null)
+                }
+                // The app's notification settings, where Android keeps the
+                // answer: the switch in Settings turns it on or off there once
+                // the app has asked.
+                "openNotificationSettings" -> {
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    } else {
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                    }
+                    runCatching { startActivity(intent) }
                     result.success(null)
                 }
 

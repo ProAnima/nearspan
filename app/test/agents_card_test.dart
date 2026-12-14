@@ -62,7 +62,7 @@ void main() {
         contains(r'-- "D:\$Apps`\Nearspan (x86)\nearspan-core.exe" mcp'));
   });
 
-  testWidgets('read only by default; the switch adds --allow-changes; Copy copies what is shown', (tester) async {
+  testWidgets('read only by default; "can change" adds --allow-changes; Copy copies what is shown', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
@@ -73,6 +73,9 @@ void main() {
     expect(find.text('AI agents'), findsOneWidget);
     expect(find.textContaining('--allow-changes'), findsNothing);
     expect(find.text(claudeCodeCommand(corePath, allowChanges: false)), findsOneWidget);
+    // A choice of what the commands below allow, not a setting that is kept.
+    expect(find.text('Agents only look'), findsOneWidget);
+    expect(find.textContaining('paste the command again'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('agents-allow-changes')));
     await settle(tester);
@@ -87,6 +90,19 @@ void main() {
     await tester.tap(find.descendant(of: find.byKey(const Key('agents-desktop')), matching: find.byType(IconButton)));
     await settle(tester);
     expect(copied, claudeDesktopConfig(corePath, allowChanges: true));
+
+    await tester.tap(find.byKey(const Key('agents-read-only')));
+    await settle(tester);
+    expect(find.textContaining('--allow-changes'), findsNothing);
+  });
+
+  testWidgets('code reads left to right in Arabic', (tester) async {
+    await openAgents(tester, 'ar', desktop);
+    final code = find.descendant(of: find.byKey(const Key('agents-desktop')), matching: find.byType(SelectableText));
+    final direction = tester.widget<Directionality>(
+      find.ancestor(of: code, matching: find.byType(Directionality)).first,
+    );
+    expect(direction.textDirection, TextDirection.ltr);
   });
 
   testWidgets('fits in every language on a phone and a desktop', (tester) async {
@@ -96,7 +112,8 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$lang $size');
         final l = lookupAppLocalizations(Locale(lang));
         expect(find.text(l.agentsTitle), findsOneWidget, reason: lang);
-        expect(find.text(l.agentsAllowChanges), findsOneWidget, reason: lang);
+        expect(find.text(l.agentsReadOnly), findsOneWidget, reason: lang);
+        expect(find.text(l.agentsMayChange), findsOneWidget, reason: lang);
       }
     }
   });

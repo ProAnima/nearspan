@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +12,7 @@ import 'package:nearspan/core/models.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
 import 'package:nearspan/theme/theme.dart';
 import 'package:nearspan/ui/about.dart';
-import 'package:nearspan/ui/feedback.dart' show clearFeedbackDraft;
+import 'package:nearspan/ui/feedback.dart' show clearFeedbackDraft, readableMeta, readableSystem;
 
 import 'feedback_client_test.dart' show rawLog;
 import 'fixtures.dart';
@@ -20,6 +22,12 @@ import 'screens_test.dart' show FakeCore, desktop, languages, phone, settle;
 class LogCore extends FakeCore {
   @override
   Future<String> debugLog({int lines = 400}) async => rawLog;
+}
+
+/// A core that does not answer: no log to attach.
+class SilentCore extends FakeCore {
+  @override
+  Future<String> debugLog({int lines = 400}) async => throw const SocketException('refused');
 }
 
 /// A Hub that answers from [answers], one per send, and keeps what came.
@@ -91,6 +99,20 @@ bool sendEnabled(WidgetTester tester) =>
 void main() {
   setUp(clearFeedbackDraft);
 
+  test('the details that go with a message read like words', () {
+    expect(readableSystem('windows "Майкрософт Windows 11 Pro" 10.0 (Build 22621)'), 'Windows 11 Pro');
+    expect(readableSystem('android 14'), 'Android 14');
+    expect(readableSystem('ios'), 'iOS');
+    const meta = FeedbackMeta(
+      version: '0.4.0 (18)',
+      os: 'windows "Microsoft Windows 11 Pro" 10.0 (Build 22621)',
+      arch: 'x64',
+      lang: 'ru',
+      screen: 'settings',
+    );
+    expect(readableMeta(meta), 'Nearspan 0.4.0 (18) · Windows 11 Pro · x64 · ru · settings');
+  });
+
   group('the form', () {
     testWidgets('opens from About, states what goes with the message and sends only on Send', (tester) async {
       final hub = FakeFeedback(['0123456789abcdef']);
@@ -99,20 +121,24 @@ void main() {
       await openForm(tester);
 
       expect(find.text('Обратная связь'), findsWidgets);
+      expect(find.text('Сообщение'), findsOneWidget);
       expect(find.text('Что случилось или что стоит улучшить'), findsOneWidget);
       expect(find.text('Адрес для ответа, необязательно'), findsOneWidget);
-      expect(find.text('Приложить журнал работы'), findsOneWidget);
+      expect(find.text('Приложить технический журнал'), findsOneWidget);
+      expect(find.byKey(const Key('feedback-log-unavailable')), findsNothing);
       expect(find.text('Приложить снимок экрана'), findsOneWidget);
       expect(find.text('Вместе с сообщением уйдут версия, система, язык и название экрана.'), findsOneWidget);
       final summary = tester.widget<SelectableText>(find.byKey(const Key('feedback-meta'))).data!;
-      expect(summary, startsWith(appVersionLabel()));
+      expect(summary, startsWith('Nearspan ${appVersionLabel()} · '));
       expect(summary, contains(' · ${currentArch()} · ru · settings'));
 
-      // The text is the one thing required.
+      // The text is the one thing required, and the greyed button says so.
       expect(sendEnabled(tester), isFalse);
+      expect(find.text('Напишите сообщение'), findsOneWidget);
       await type(tester, 'feedback-message', 'Ночью пропадает VPN');
       await tester.pump();
       expect(sendEnabled(tester), isTrue);
+      expect(find.text('Напишите сообщение'), findsNothing);
       expect(hub.sent, isEmpty, reason: 'nothing goes before Send');
 
       await tester.tap(find.byKey(const Key('feedback-send')));
@@ -208,6 +234,17 @@ void main() {
       expect(shown, isNot(contains('HOME-PC')));
       expect(shown, isNot(contains('Анна')));
       expect(shown, contains('<ip>'));
+    });
+
+    testWidgets('with the service silent the greyed log tick says why', (tester) async {
+      final hub = FakeFeedback([]);
+      final state = AppState(SilentCore(), autostart: const NoAutostart(), feedback: hub)
+        ..status = CoreStatus.fromJson(statusJson())
+        ..settings = LocalSettings.fromJson(settingsJson());
+      await pumpAbout(tester, state, 'ru', desktop);
+      await openForm(tester);
+      expect(find.text('Журнал недоступен: служба Nearspan не отвечает.'), findsOneWidget);
+      expect(find.byKey(const Key('feedback-show-log')), findsNothing);
     });
 
     for (final lang in languages) {

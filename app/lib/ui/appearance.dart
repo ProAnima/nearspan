@@ -90,14 +90,18 @@ class _PaletteTile extends StatelessWidget {
     final s = PaScheme.of(id, dark: Pa.dark);
     final ru = Localizations.localeOf(context).languageCode == 'ru';
     final name = ru ? p.nameRu : p.nameEn;
+    // An InkWell, not a bare gesture: the tile takes the keyboard focus and
+    // Enter or Space chooses it.
     return Semantics(
       button: true,
       selected: selected,
       label: name,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: ValueKey('palette-$id'),
           onTap: onTap,
+          borderRadius: BorderRadius.circular(Pa.radiusControl + 2),
           child: AnimatedContainer(
             duration: Pa.motion,
             width: 168,

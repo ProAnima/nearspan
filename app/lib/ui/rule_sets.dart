@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
@@ -29,6 +31,67 @@ String setErrorText(AppLocalizations l, String code, {String entry = '', String?
   _ => errorText(l, code, message),
 };
 
+/// What an import came to, without the parts that would say 0.
+String setImportSummary(AppLocalizations l, RuleSetImportReport r) => [
+  if (r.added.isNotEmpty || (r.updated.isEmpty && r.skipped.isEmpty)) l.setImportAddedPart(r.added.length),
+  if (r.updated.isNotEmpty) l.setImportReplacedPart(r.updated.length),
+  if (r.skipped.isNotEmpty) l.setImportSkippedPart(r.skipped.length),
+].join(' ');
+
+/// The three actions of a rule or a set, side by side while they fit at
+/// the user's text size; one under another when they do not, never shrunk
+/// to an unreadable size.
+class RuleActionChoice extends StatelessWidget {
+  const RuleActionChoice({super.key, required this.value, required this.onChanged});
+  final RuleAction value;
+  final ValueChanged<RuleAction> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final look = actionStyle(l, value);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final style = Theme.of(context).textTheme.labelLarge ?? const TextStyle(fontSize: 14);
+        var widest = 0.0;
+        for (final a in RuleAction.values) {
+          final painter = TextPainter(
+            text: TextSpan(text: actionStyle(l, a).label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          widest = math.max(widest, painter.width);
+          painter.dispose();
+        }
+        // The segments share one width: the widest label and its padding.
+        final needed = RuleAction.values.length * (widest + 36) + 2;
+        final vertical = needed > c.maxWidth;
+        final button = SegmentedButton<RuleAction>(
+          key: const Key('rule-action'),
+          direction: vertical ? Axis.vertical : Axis.horizontal,
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            backgroundColor: Pa.well,
+            foregroundColor: Pa.text2,
+            selectedBackgroundColor: look.bg,
+            selectedForegroundColor: look.fg,
+            side: BorderSide(color: Pa.lineStrong),
+            // One under another: a list's corners, the whole width.
+            shape: vertical ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)) : null,
+          ),
+          segments: [
+            for (final a in RuleAction.values) ButtonSegment(value: a, label: Text(actionStyle(l, a).label)),
+          ],
+          selected: {value},
+          onSelectionChanged: (s) => onChanged(s.first),
+        );
+        return vertical && c.maxWidth.isFinite ? SizedBox(width: c.maxWidth, child: button) : button;
+      },
+    );
+  }
+}
+
 /// The sets on the exceptions screen: the user's own (made here or
 /// imported, changed and deleted here) and the relay's (switched and given a
 /// route here, but changed only on the relay; they can be copied to own
@@ -42,18 +105,22 @@ class RuleSetsSection extends StatefulWidget {
 }
 
 class _RuleSetsSectionState extends State<RuleSetsSection> {
-  /// What the last import, export or copy came to.
-  String? _feedback;
-  bool _failed = false;
-
   AppState get state => widget.state;
 
+  /// What an import, export or copy came to: a message at the bottom of the
+  /// screen, where a phone shows it whatever is scrolled into view, and
+  /// which goes by itself.
   void _say(String text, {bool failed = false}) {
     if (!mounted) return;
-    setState(() {
-      _feedback = text;
-      _failed = failed;
-    });
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(text, key: const Key('sets-feedback'), style: failed ? TextStyle(color: Pa.critical) : null),
+        duration: Duration(seconds: failed ? 8 : 5),
+        showCloseIcon: failed,
+      ),
+    );
   }
 
   String _stateError(AppLocalizations l) =>
@@ -101,8 +168,12 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
       report = done;
     }
     report = report.withSkipped(skipped);
-    _say(l.setImportSummary(report.added.length, report.updated.length, report.skipped.length));
-    if (report.skipped.isNotEmpty && mounted) await _showSkipped(report);
+    // With files skipped, the window that names them says the rest too.
+    if (report.skipped.isEmpty) {
+      _say(setImportSummary(l, report));
+    } else if (mounted) {
+      await _showSkipped(report);
+    }
   }
 
   Future<bool> _confirmReplace(List<ImportedSet> updated) async {
@@ -154,7 +225,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l.setImportSummary(report.added.length, report.updated.length, report.skipped.length)),
+                Text(setImportSummary(l, report)),
                 const SizedBox(height: 10),
                 for (final s in report.skipped)
                   Padding(
@@ -194,7 +265,11 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
     }
     try {
       final written = await RuleSetIo.instance.export(sets);
-      if (written != null) _say(l.setExportDone(written));
+      if (written != null) {
+        _say(
+          written.folder.isEmpty ? l.setExportDone(written.count) : l.setExportDoneIn(written.count, written.folder),
+        );
+      }
     } on Object catch (e) {
       _say(l.errGeneric('$e'), failed: true);
     }
@@ -224,7 +299,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
             key: const Key('set-delete-confirm'),
             style: FilledButton.styleFrom(backgroundColor: Pa.critical),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.delete),
+            child: Text(l.setDelete),
           ),
         ],
       ),
@@ -273,7 +348,8 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
         Widget card(RuleSetInfo s) => _SetCard(
           set: s,
           state: state,
-          routes: pickable ? candidates : const [],
+          routes: candidates,
+          pickable: pickable,
           onEdit: () => showRuleSetEditor(context, state, set: s),
           onDelete: () => _delete(s),
           onCopy: () => _copy(s),
@@ -300,40 +376,72 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
       },
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionTitle(
-          l.presetsTitle,
-          trailing: sets.isEmpty
-              ? null
-              : Wrap(spacing: 8, runSpacing: 8, children: [newButton, importButton, exportButton]),
-        ),
-        const SizedBox(height: 12),
-        if (sets.isEmpty)
-          PaCard(
-            key: const Key('sets-empty'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.setsEmpty, style: TextStyle(color: Pa.text2, fontSize: 14)),
-                const SizedBox(height: 14),
-                Wrap(spacing: 8, runSpacing: 8, children: [newButton, importButton]),
-              ],
+    Widget subheading(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(color: Pa.text2, fontSize: 13.5, fontWeight: FontWeight.w600),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // On a phone the title keeps its line, "New set" takes the whole
+        // width and import and export share the next one.
+        final narrow = layoutWidth(context, c.maxWidth) < 600;
+        final fileButtons = LayoutBuilder(
+          builder: (context, c) => layoutWidth(context, c.maxWidth) >= 300
+              ? Row(
+                  children: [
+                    Expanded(child: importButton),
+                    const SizedBox(width: 8),
+                    Expanded(child: exportButton),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [importButton, const SizedBox(height: 8), exportButton],
+                ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionTitle(
+              l.presetsTitle,
+              trailing: sets.isEmpty || narrow
+                  ? null
+                  : Wrap(spacing: 8, runSpacing: 8, children: [newButton, importButton, exportButton]),
             ),
-          ),
-        if (own.isNotEmpty) cards(own),
-        if (own.isNotEmpty && relay.isNotEmpty) const SizedBox(height: 14),
-        if (relay.isNotEmpty) cards(relay),
-        if (_feedback != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            _feedback!,
-            key: const Key('sets-feedback'),
-            style: TextStyle(color: _failed ? Pa.critical : Pa.success, fontSize: 14),
-          ),
-        ],
-      ],
+            if (sets.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(l.setsOrderNote, key: const Key('sets-order'), style: TextStyle(color: Pa.muted, fontSize: 13)),
+            ],
+            if (sets.isNotEmpty && narrow) ...[
+              const SizedBox(height: 12),
+              newButton,
+              const SizedBox(height: 8),
+              fileButtons,
+            ],
+            const SizedBox(height: 12),
+            if (sets.isEmpty)
+              PaCard(
+                key: const Key('sets-empty'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.setsEmpty, style: TextStyle(color: Pa.text2, fontSize: 14)),
+                    const SizedBox(height: 14),
+                    Wrap(spacing: 8, runSpacing: 8, children: [newButton, importButton]),
+                  ],
+                ),
+              ),
+            // Own sets first: they win over the relay's.
+            if (own.isNotEmpty) ...[if (relay.isNotEmpty) subheading(l.setsMine), cards(own)],
+            if (own.isNotEmpty && relay.isNotEmpty) const SizedBox(height: 18),
+            if (relay.isNotEmpty) ...[subheading(l.setsFromRelay), cards(relay)],
+          ],
+        );
+      },
     );
   }
 }
@@ -342,19 +450,25 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
 /// name (two lines at most) with its action and size, the switch; below a
 /// line, where the set comes from, its route (a "through the VPN" set, when
 /// there is a route to pick) and its actions: edit and delete for an own
-/// set, "copy to my sets" for the relay's.
+/// set, "copy to mine" for the relay's.
 class _SetCard extends StatelessWidget {
   const _SetCard({
     required this.set,
     required this.state,
     required this.routes,
+    required this.pickable,
     required this.onEdit,
     required this.onDelete,
     required this.onCopy,
   });
   final RuleSetInfo set;
   final AppState state;
+
+  /// Every route: the picker names the set's route, or says it is gone.
   final List<RouteInfo> routes;
+
+  /// A route is worth picking (one kept for chosen services, or several).
+  final bool pickable;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onCopy;
@@ -371,17 +485,21 @@ class _SetCard extends StatelessWidget {
     final s = set;
     final busy = state.busy;
     final groups = state.settings.routeGroups;
-    final picker = s.action == RuleAction.proxy && (routes.isNotEmpty || groups.isNotEmpty)
+    // A set given a route or group shows it, also one that is gone.
+    final routed = s.route.isNotEmpty || s.group.isNotEmpty;
+    final picker = s.action == RuleAction.proxy && (pickable || groups.isNotEmpty || routed)
         ? RoutePicker(
             routes: routes,
-            value: routes.any((r) => r.id == s.route) ? s.route : '',
+            value: s.route,
             onChanged: busy ? null : (v) => state.setRuleSetRoute(s.id, v),
             groups: groups,
             group: s.group,
             onGroup: busy ? null : (g) => state.setRuleSetGroup(s.id, g),
           )
         : null;
-    final stacked = textScaleOf(context) > 1.3 || layoutWidth(context) < 600;
+    // The relay's card has a labelled button in its footer: the route goes
+    // on a line of its own there too.
+    final stacked = textScaleOf(context) > 1.3 || layoutWidth(context) < 600 || !s.own;
     final look = actionStyle(l, s.action);
     final on = s.enabled;
     Widget action(IconData icon, String tip, VoidCallback onTap) => IconButton(
@@ -390,6 +508,13 @@ class _SetCard extends StatelessWidget {
       icon: Icon(icon, size: 18, color: Pa.text2),
       onPressed: busy ? null : onTap,
     );
+    final copy = TextButton.icon(
+      key: Key('set-copy-${s.id}'),
+      onPressed: busy ? null : onCopy,
+      icon: const Icon(Icons.library_add_outlined, size: 18),
+      label: Text(l.setCopyShort, maxLines: 2, overflow: TextOverflow.ellipsis),
+    );
+    final copyBelow = textScaleOf(context) > 1.3;
     return PaCard(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 10, 6),
       borderColor: on ? look.fg.withValues(alpha: 0.45) : Pa.line,
@@ -431,7 +556,7 @@ class _SetCard extends StatelessWidget {
                           TextSpan(text: ' · ${l.presetCount(s.count)}'),
                         ],
                       ),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Pa.muted, fontSize: 13),
                     ),
@@ -465,10 +590,12 @@ class _SetCard extends StatelessWidget {
               if (s.own) ...[
                 action(Icons.edit_outlined, l.setEditTitle, onEdit),
                 action(Icons.delete_outline_rounded, l.setDelete, onDelete),
-              ] else
-                action(Icons.library_add_outlined, l.setCopy, onCopy),
+              ] else if (!copyBelow)
+                Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: copy)),
             ],
           ),
+          // With a large font the button keeps its words on a line of its own.
+          if (!s.own && copyBelow) Align(alignment: AlignmentDirectional.centerStart, child: copy),
         ],
       ),
     );
@@ -510,6 +637,8 @@ class RuleSetEditor extends StatefulWidget {
 class _RuleSetEditorState extends State<RuleSetEditor> {
   late final _name = TextEditingController(text: widget.set?.label ?? '');
   final _entries = TextEditingController();
+  final _entriesFocus = FocusNode();
+  final _problemKey = GlobalKey();
   late RuleAction _action = widget.set?.action ?? RuleAction.direct;
   late String _route = widget.set?.route ?? '';
   late String _group = widget.set?.group ?? '';
@@ -519,6 +648,10 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
 
   /// Lines the core refused (an entry it reads differently from the app).
   List<int> _refused = const [];
+
+  /// The text the refused lines were found in: they hold until it changes
+  /// (not when a line number moves the cursor).
+  String _refusedIn = '';
 
   bool get _editing => widget.set != null;
 
@@ -535,7 +668,10 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
   @override
   void initState() {
     super.initState();
-    _entries.addListener(() => setState(() => _refused = const []));
+    _entries.addListener(() {
+      if (_refused.isNotEmpty && _entries.text != _refusedIn) _refused = const [];
+      setState(() {});
+    });
     _name.addListener(() => setState(() {}));
     // After the first frame: loading tells the app state, which must not
     // change while this editor is being built.
@@ -559,6 +695,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
   void dispose() {
     _name.dispose();
     _entries.dispose();
+    _entriesFocus.dispose();
     super.dispose();
   }
 
@@ -569,15 +706,43 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
     return null;
   }
 
+  /// The wrong lines, by number from 1: the app's and the core's.
+  List<int> _badLines(SetLines lines) => {...lines.badLines, ..._refused}.toList()..sort();
+
   String? _entriesProblem(AppLocalizations l, SetLines lines) {
-    final bad = {...lines.badLines, ..._refused}.toList()..sort();
-    if (bad.isNotEmpty) {
-      final shown = bad.take(12).join(', ');
-      return l.setBadLines(bad.length > 12 ? '$shown…' : shown);
-    }
+    final bad = _badLines(lines);
+    if (bad.isNotEmpty) return l.setBadLinesList(bad.length > 1 ? 'yes' : 'no', bad.take(12).join(', '));
     if (lines.count == 0) return l.setEmptyEntries;
     if (lines.count > maxRuleSetEntries) return l.setTooMany(maxRuleSetEntries);
     return null;
+  }
+
+  /// Selects line [n] (from 1) of the entries and puts the cursor there.
+  void _goToLine(int n) {
+    final lines = _entries.text.split('\n');
+    if (n < 1 || n > lines.length) return;
+    var start = 0;
+    for (var i = 0; i < n - 1; i++) {
+      start += lines[i].length + 1;
+    }
+    var end = start + lines[n - 1].length;
+    if (end > start && _entries.text[end - 1] == '\r') end--;
+    _entriesFocus.requestFocus();
+    _entries.selection = TextSelection(baseOffset: start, extentOffset: end);
+  }
+
+  /// Brings what is wrong into view (a phone's page may be scrolled away).
+  void _showProblem() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _problemKey.currentContext;
+      if (at != null && at.mounted) {
+        Scrollable.ensureVisible(
+          at,
+          duration: Pa.motion,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -587,7 +752,11 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
       _tried = true;
       _error = null;
     });
-    if (_nameProblem(l) != null || _entriesProblem(l, lines) != null) return;
+    if (_nameProblem(l) != null) return;
+    if (_entriesProblem(l, lines) != null) {
+      _showProblem();
+      return;
+    }
     final state = widget.state;
     final saved = await state.saveRuleSet(
       OwnRuleSet(name: _name.text.trim(), action: _action, domains: lines.domains, ips: lines.ips, apps: lines.apps),
@@ -596,9 +765,13 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
     if (!mounted) return;
     if (saved == null) {
       setState(() {
-        if (state.errorEntry.isNotEmpty) _refused = linesOf(_entries.text, state.errorEntry);
+        if (state.errorEntry.isNotEmpty) {
+          _refused = linesOf(_entries.text, state.errorEntry);
+          _refusedIn = _entries.text;
+        }
         _error = setErrorText(l, state.errorCode, entry: state.errorEntry, message: state.error);
       });
+      _showProblem();
       return;
     }
     // The route is a setting of this device, like a relay's set's.
@@ -614,6 +787,65 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  /// The wrong lines in words, each number a link to its line; for a line
+  /// that is one plain word ("Telegram"), how to write an app or a zone.
+  Widget _badLinesText(AppLocalizations l, List<int> bad, SetLines lines) {
+    final style = TextStyle(color: Pa.critical, fontSize: 13);
+    // The numbers go where the sentence has them, in every language.
+    const mark = '\u0000';
+    final sentence = l.setBadLinesList(bad.length > 1 ? 'yes' : 'no', mark);
+    final cut = sentence.indexOf(mark);
+    final shown = bad.take(12).toList();
+    Widget link(int n) => Tooltip(
+      message: l.setGoToLine('$n'),
+      child: InkWell(
+        key: Key('set-line-$n'),
+        onTap: () => _goToLine(n),
+        borderRadius: BorderRadius.circular(4),
+        child: Text(
+          '$n',
+          style: style.copyWith(
+            fontWeight: FontWeight.w700,
+            decoration: TextDecoration.underline,
+            decorationColor: Pa.critical,
+          ),
+        ),
+      ),
+    );
+    final text = _entries.text.split(RegExp(r'\r\n|\r|\n'));
+    final bareAt = lines.badLines.where((n) => n <= text.length && setBareWord(text[n - 1]) != null).firstOrNull;
+    final bare = bareAt == null ? null : setBareWord(text[bareAt - 1])!;
+    return Column(
+      key: const Key('set-problem'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            style: style,
+            children: [
+              TextSpan(text: cut < 0 ? sentence : sentence.substring(0, cut)),
+              if (cut >= 0)
+                for (var i = 0; i < shown.length; i++) ...[
+                  if (i > 0) const TextSpan(text: ', '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.baseline,
+                    baseline: TextBaseline.alphabetic,
+                    child: link(shown[i]),
+                  ),
+                ],
+              if (cut >= 0 && bad.length > shown.length) const TextSpan(text: '…'),
+              if (cut >= 0) TextSpan(text: sentence.substring(cut + 1)),
+            ],
+          ),
+        ),
+        if (bare != null) ...[
+          const SizedBox(height: 4),
+          Text(l.setBareWord('$bareAt', bare, bare.toLowerCase()), key: const Key('set-bare-word'), style: style),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => UnsavedGuard(dirty: _dirty, child: _form(context));
 
@@ -626,14 +858,17 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
         final lines = parseSetLines(_entries.text);
         final nameProblem = _tried ? _nameProblem(l) : null;
         final problem = _entriesProblem(l, lines);
+        final bad = _badLines(lines);
         // Wrong lines are said at once; "empty" only after a try.
-        final shownProblem = problem != null && (_tried || lines.badLines.isNotEmpty || _refused.isNotEmpty)
-            ? problem
-            : null;
+        final shownProblem = problem != null && (_tried || bad.isNotEmpty) ? problem : null;
         final candidates = widget.state.status?.allRoutes ?? const <RouteInfo>[];
         final groups = widget.state.settings.routeGroups;
         final pickable =
-            (widget.state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1 || groups.isNotEmpty;
+            (widget.state.status?.serviceRoutes.isNotEmpty ?? false) ||
+            candidates.length > 1 ||
+            groups.isNotEmpty ||
+            _route.isNotEmpty ||
+            _group.isNotEmpty;
         final title = _editing ? l.setEditTitle : l.setNew;
         final form = Column(
           mainAxisSize: MainAxisSize.min,
@@ -654,29 +889,13 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                FitWidth(
-                  child: SegmentedButton<RuleAction>(
-                    showSelectedIcon: false,
-                    style: SegmentedButton.styleFrom(
-                      backgroundColor: Pa.well,
-                      foregroundColor: Pa.text2,
-                      selectedBackgroundColor: actionStyle(l, _action).bg,
-                      selectedForegroundColor: actionStyle(l, _action).fg,
-                      side: BorderSide(color: Pa.lineStrong),
-                    ),
-                    segments: [
-                      for (final a in RuleAction.values) ButtonSegment(value: a, label: Text(actionStyle(l, a).label)),
-                    ],
-                    selected: {_action},
-                    onSelectionChanged: (s) => setState(() => _action = s.first),
-                  ),
-                ),
+                RuleActionChoice(value: _action, onChanged: (a) => setState(() => _action = a)),
                 if (_action == RuleAction.proxy && pickable)
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 260),
                     child: RoutePicker(
                       routes: candidates,
-                      value: candidates.any((r) => r.id == _route) ? _route : '',
+                      value: _route,
                       onChanged: (v) => setState(() {
                         _route = v;
                         _group = '';
@@ -701,6 +920,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
               TextField(
                 key: const Key('set-entries'),
                 controller: _entries,
+                focusNode: _entriesFocus,
                 minLines: 6,
                 maxLines: widget.page ? 16 : 12,
                 keyboardType: TextInputType.multiline,
@@ -711,6 +931,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                   labelText: l.setEntries,
                   hintText: 'example.com\n*.example.org\n192.0.2.0/24\ncom.example.app',
                   helperText: l.setEntriesHint,
+                  helperMaxLines: 3,
                   alignLabelWithHint: true,
                 ),
               ),
@@ -720,39 +941,63 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
               key: const Key('set-count'),
               style: TextStyle(color: Pa.text2, fontSize: 13),
             ),
-            if (shownProblem != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                shownProblem,
-                key: const Key('set-problem'),
-                style: TextStyle(color: Pa.critical, fontSize: 13),
+            KeyedSubtree(
+              key: _problemKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (shownProblem != null) ...[
+                    const SizedBox(height: 6),
+                    if (bad.isNotEmpty)
+                      _badLinesText(l, bad, lines)
+                    else
+                      Text(
+                        shownProblem,
+                        key: const Key('set-problem'),
+                        style: TextStyle(color: Pa.critical, fontSize: 13),
+                      ),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_error!, key: const Key('set-error'), style: TextStyle(color: Pa.critical, fontSize: 13)),
+                  ],
+                ],
               ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                _error!,
-                key: const Key('set-error'),
-                style: TextStyle(color: Pa.critical, fontSize: 13),
-              ),
-            ],
+            ),
           ],
         );
-        final save = FilledButton(
-          key: const Key('set-save'),
-          onPressed: busy ? null : _save,
-          child: Text(_editing ? l.save : l.add),
-        );
+        final saveLabel = Text(_editing ? l.save : l.setCreate);
         if (widget.page) {
+          // A text button keeps the title its room on a narrow phone; with a
+          // large font the button goes under the form instead.
+          final below = textScaleOf(context) > 1.3;
           return Scaffold(
             backgroundColor: Pa.bg,
             appBar: AppBar(
               backgroundColor: Pa.bg,
               title: Text(title),
-              actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: save)],
+              actions: [
+                if (!below)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: TextButton(key: const Key('set-save'), onPressed: busy ? null : _save, child: saveLabel),
+                  ),
+              ],
             ),
             body: SafeArea(
-              child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), child: form),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: below
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          form,
+                          const SizedBox(height: 16),
+                          FilledButton(key: const Key('set-save'), onPressed: busy ? null : _save, child: saveLabel),
+                        ],
+                      )
+                    : form,
+              ),
             ),
           );
         }
@@ -762,8 +1007,9 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
           contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
           content: SizedBox(width: 520, child: SingleChildScrollView(child: form)),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.close)),
-            save,
+            // Through the guard: typed entries are not thrown away unasked.
+            TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.close)),
+            FilledButton(key: const Key('set-save'), onPressed: busy ? null : _save, child: saveLabel),
           ],
         );
       },

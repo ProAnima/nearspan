@@ -38,6 +38,9 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
   /// null until asked, and elsewhere.
   String? _location;
 
+  /// The details under the short explanation are open.
+  bool _more = false;
+
   AppState get state => widget.state;
 
   @override
@@ -73,7 +76,10 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
 
   /// A network by its name, typed into a window of its own.
   Future<void> _addByName() async {
-    final name = await showPaDialog<String>(context: context, builder: (_) => const _NameDialog());
+    final name = await showPaDialog<String>(
+      context: context,
+      builder: (_) => _NameDialog(taken: state.settings.trustedWifi),
+    );
     if (name != null && mounted) await _add(name);
   }
 
@@ -85,6 +91,8 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
     final readError = state.status?.wifiError ?? '';
     final open = state.status?.wifiOpen == true;
     final lockdown = state.status?.wifiLockdown == true;
+    // On a trusted network the VPN is paused: not a safe state, a warning.
+    final paused = state.status?.trustedPause == true && state.status?.trustedNetwork == current;
     return PaCard(
       key: const Key('trusted-wifi'),
       child: Column(
@@ -93,7 +101,18 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
           SectionTitle(l.trustedTitle),
           const SizedBox(height: 6),
           Text(l.trustedBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const Key('trusted-more'),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              onPressed: () => setState(() => _more = !_more),
+              icon: Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
+              label: Text(_more ? l.detailsHide : l.detailsShow),
+            ),
+          ),
+          if (_more) Text(l.trustedMore, style: TextStyle(color: Pa.text2, fontSize: 14)),
+          const SizedBox(height: 8),
           for (final name in list)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -102,17 +121,24 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.wifi_rounded, size: 18, color: name == current ? Pa.success : Pa.muted),
+                  Icon(Icons.wifi_rounded, size: 18, color: name == current && paused ? Pa.warning : Pa.muted),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      name == current ? l.trustedHere(name) : name,
+                      name != current
+                          ? name
+                          : paused
+                          ? l.trustedHerePaused(name)
+                          : l.trustedHere(name),
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: name == current && paused ? Pa.warning : null,
+                      ),
                     ),
                   ),
                   IconButton(
-                    tooltip: l.remove,
+                    tooltip: l.trustedRemove(name),
                     icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
                     onPressed: state.busy ? null : () => state.setTrustedWifi([...list]..remove(name)),
                   ),
@@ -182,10 +208,12 @@ int utf8Length(String s) {
   return n;
 }
 
-/// The name of a network to trust: up to 32 bytes, as Wi-Fi names are.
-/// What was typed is kept when the window is closed by mistake.
+/// The name of a network to trust: up to 32 bytes, as Wi-Fi names are,
+/// and not one of [taken] already. What was typed is kept when the window
+/// is closed by mistake.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog();
+  const _NameDialog({required this.taken});
+  final List<String> taken;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -194,6 +222,7 @@ class _NameDialog extends StatefulWidget {
 class _NameDialogState extends State<_NameDialog> {
   final _ctrl = TextEditingController();
   bool _tooLong = false;
+  bool _taken = false;
 
   @override
   void dispose() {
@@ -206,6 +235,10 @@ class _NameDialogState extends State<_NameDialog> {
     if (name.isEmpty) return;
     if (utf8Length(name) > 32) {
       setState(() => _tooLong = true);
+      return;
+    }
+    if (widget.taken.contains(name)) {
+      setState(() => _taken = true);
       return;
     }
     Navigator.of(context).pop(name);
@@ -228,15 +261,26 @@ class _NameDialogState extends State<_NameDialog> {
           decoration: InputDecoration(
             hintText: l.trustedHint,
             counterText: '',
-            errorText: _tooLong ? l.trustedTooLong : null,
+            errorText: _tooLong
+                ? l.trustedTooLong
+                : _taken
+                ? l.trustedDuplicate
+                : null,
+            errorMaxLines: 2,
           ),
           onChanged: (_) {
-            if (_tooLong) setState(() => _tooLong = false);
+            if (_tooLong || _taken) {
+              setState(() {
+                _tooLong = false;
+                _taken = false;
+              });
+            }
           },
           onSubmitted: (_) => _done(),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close)),
+          // Through the guard: a typed name is not thrown away unasked.
+          TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.close)),
           FilledButton(key: const Key('trusted-name-add'), onPressed: _done, child: Text(l.add)),
         ],
       ),

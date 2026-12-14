@@ -25,10 +25,17 @@ class _GroupCore extends FakeCore {
     return LocalSettings.fromJson(next.toJson());
   }
 
+  /// The state a refresh reads: the core answers (it is running).
+  Map<String, dynamic> current = statusJson();
+
+  @override
+  Future<CoreStatus> status() async => CoreStatus.fromJson(current);
+
   @override
   Future<CoreStatus> selectGroup(String groupId) async {
     selected.add(groupId);
-    return CoreStatus.fromJson({...statusJson(), 'selected_group': groupId});
+    current = {...statusJson(), 'selected_group': groupId};
+    return CoreStatus.fromJson(current);
   }
 
   @override
@@ -52,12 +59,28 @@ class _GroupCore extends FakeCore {
 
 AppState _state(_GroupCore core, {Map<String, dynamic>? status, List<Map<String, dynamic>>? groups}) =>
     AppState(core, autostart: const NoAutostart(), windowsAccount: r'HOME-PC\Анна')
-      ..status = CoreStatus.fromJson(status ?? statusJson())
+      ..status = CoreStatus.fromJson(core.current = status ?? statusJson())
       ..settings = LocalSettings.fromJson({...settingsJson(), 'route_groups': groups ?? routeGroupsJson()})
       ..settingsLoaded = true
       ..mesh = MeshInfo.fromJson(meshJson());
 
+/// Opens the group editor from the routes card: a phone has it in the
+/// card's menu.
+Future<void> openGroupsEditor(WidgetTester tester) async {
+  final menu = find.byKey(const Key('routes-actions'));
+  if (menu.evaluate().isNotEmpty) {
+    await tester.tap(menu);
+    await settle(tester);
+  }
+  await tester.tap(find.byKey(const ValueKey('groups-edit')));
+  await settle(tester);
+  await settle(tester);
+}
+
 void main() {
+  // Flags as emoji, as everywhere but Windows; one test checks the tags.
+  setUp(() => showFlagEmoji = true);
+
   group('models', () {
     test('groups, the chosen group and a rule group are read', () {
       final s = LocalSettings.fromJson({
@@ -165,21 +188,25 @@ void main() {
       // Reserve: Hysteria2 (Germany) is in use, both routes of Poland are down.
       final state = _state(core);
       await pumpApp(tester, state, 'ru', desktop);
-      expect(find.textContaining('🇵🇱 Польша'), findsOneWidget);
-      expect(find.textContaining('🇩🇪 Германия'), findsOneWidget);
+      expect(find.textContaining('Польша'), findsOneWidget);
+      expect(find.textContaining('Германия'), findsOneWidget);
+      expect(find.text('🇵🇱'), findsOneWidget);
       expect(find.textContaining('Без группы'), findsOneWidget);
       // Only the group in use is open (and the one route in no group).
       expect(find.text('Hysteria2 · сервер 1'), findsOneWidget);
       expect(find.text('VLESS · сервер 1'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('group-toggle-🇵🇱 Польша')));
+      // A press on the line only opens it: choosing a group is its own button.
+      await tester.tap(find.byKey(const ValueKey('group-toggle-$_pl')));
       await settle(tester);
       expect(find.text('VLESS · сервер 1'), findsOneWidget);
+      expect(core.selected, isEmpty);
 
-      await tester.tap(find.byKey(const ValueKey('group-$_pl')));
+      await tester.tap(find.byKey(const ValueKey('group-use-$_pl')));
       await afterAction(tester);
       expect(core.selected, [_pl]);
       expect(state.status?.selectedGroup, _pl);
-      expect(find.textContaining('держится группы 🇵🇱 Польша'), findsOneWidget);
+      expect(find.textContaining('Группа: 🇵🇱 Польша'), findsOneWidget);
+      expect(find.text('выбрана'), findsOneWidget);
       // Poland does not answer: the VPN went on to the next group.
       expect(find.text('Не отвечает — пока через Hysteria2 · сервер 1'), findsOneWidget);
       // Back to all routes, from the group's menu.
@@ -238,9 +265,7 @@ void main() {
           final state = _state(_GroupCore(), status: {...statusJson(), 'selected_group': _pl});
           await pumpApp(tester, state, lang, size);
           expect(tester.takeException(), isNull);
-          await tester.tap(find.byKey(const ValueKey('groups-edit')));
-          await settle(tester);
-          await settle(tester);
+          await openGroupsEditor(tester);
           expect(find.byKey(const Key('groups-save')), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
@@ -249,11 +274,7 @@ void main() {
   });
 
   group('editor', () {
-    Future<void> open(WidgetTester tester) async {
-      await tester.tap(find.byKey(const ValueKey('groups-edit')));
-      await settle(tester);
-      await settle(tester);
-    }
+    Future<void> open(WidgetTester tester) => openGroupsEditor(tester);
 
     testWidgets('names, order, routes and "when down" are saved together', (tester) async {
       final core = _GroupCore();
@@ -344,7 +365,36 @@ void main() {
       await tester.tap(find.byKey(const Key('unsaved-keep')));
       await settle(tester);
       expect(find.byKey(const Key('groups-save')), findsOneWidget);
+      // Close asks too: it is not Cancel.
+      await tester.tap(find.byKey(const Key('groups-close')));
+      await settle(tester);
+      expect(find.byKey(const Key('unsaved-dialog')), findsOneWidget);
     });
+
+    testWidgets('a phone chooses "when down" from two full-size choices', (tester) async {
+      final state = _state(_GroupCore());
+      await pumpApp(tester, state, 'ru', phone);
+      await open(tester);
+      expect(find.byType(SegmentedButton<WhenDown>), findsNothing);
+      expect(find.byType(RadioListTile<WhenDown>), findsWidgets);
+      expect(find.text('Группы'), findsOneWidget, reason: 'a short title beside Save');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('on Windows a country goes by its code, and the core\'s English name is translated', (tester) async {
+    showFlagEmoji = false;
+    final groups = routeGroupsJson();
+    groups.first['label'] = 'Poland';
+    final state = _state(_GroupCore(), groups: groups);
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('🇵🇱'), findsNothing);
+    expect(find.text('PL'), findsOneWidget);
+    expect(find.textContaining('Польша'), findsOneWidget);
+    expect(find.textContaining('Poland'), findsNothing);
+    final l = await AppLocalizations.delegate.load(const Locale('de'));
+    expect(groupName(RouteGroup.fromJson(groups.first), l), 'Polen');
+    expect(groupLabel(RouteGroup.fromJson({...groups.first, 'label': 'Мои польские'}), 'de'), 'Мои польские');
   });
 
   testWidgets('the route picker offers the groups', (tester) async {
@@ -377,6 +427,13 @@ void main() {
     expect(group, _pl);
     expect(route, isNull);
     await tester.pumpWidget(picker(_pl));
-    expect(find.text('🇵🇱 Польша'), findsOneWidget);
+    // The menu has faded out.
+    await tester.pump(const Duration(milliseconds: 500));
+    // The picker says that it is a group (RoutePicker shows groupPickItem).
+    expect(find.text('Group: 🇵🇱 Польша'), findsOneWidget);
+    // The menu marks the current choice.
+    await tester.tap(find.byType(RoutePicker));
+    await settle(tester);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
 }

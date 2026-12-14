@@ -36,9 +36,9 @@ String claudeCodeCommand(String corePath, {required bool allowChanges}) =>
 
 /// Settings → "AI agents": what to copy into Claude Desktop or Claude Code so
 /// an agent can look at the VPN (`nearspan-core mcp`, docs/mcp.md) and, when
-/// the switch is on, tune it. Read only by default (ProAnima Brand
-/// `sec-ai-mcp`); the switch only changes the text shown here, nothing is
-/// stored.
+/// "can change settings" is chosen, tune it. Read only by default (ProAnima
+/// Brand `sec-ai-mcp`); the choice only changes the commands shown here,
+/// nothing is stored.
 class AgentsCard extends StatefulWidget {
   const AgentsCard({super.key, required this.corePath});
   final String corePath;
@@ -60,26 +60,44 @@ class _AgentsCardState extends State<AgentsCard> {
           SectionTitle(l.agentsTitle),
           const SizedBox(height: 6),
           Text(l.agentsBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
+          const SizedBox(height: 14),
+          // Not a setting: the choice only changes the commands below, so it
+          // stands right above them, as two answers side by side (one under
+          // the other where they do not fit, never shrunk).
+          Text(l.agentsAccess, style: TextStyle(color: Pa.text2, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.agentsAllowChanges, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                    const SizedBox(height: 4),
-                    Text(l.agentsAllowChangesBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-                  ],
-                ),
-              ),
-              Switch(
-                key: const Key('agents-allow-changes'),
-                value: _allowChanges,
-                onChanged: (v) => setState(() => _allowChanges = v),
-              ),
-            ],
+          Semantics(
+            container: true,
+            label: l.agentsAccess,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final readOnly = _choice(const Key('agents-read-only'), l.agentsReadOnly, false);
+                final mayChange = _choice(const Key('agents-allow-changes'), l.agentsMayChange, true);
+                if (layoutWidth(context, c.maxWidth) < 520) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [readOnly, const SizedBox(height: 8), mayChange],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: readOnly),
+                      const SizedBox(width: 10),
+                      Expanded(child: mayChange),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
+          const SizedBox(height: 8),
+          if (_allowChanges) ...[
+            Text(l.agentsAllowChangesBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
+            const SizedBox(height: 4),
+          ],
+          Text(l.agentsChoiceNote, style: TextStyle(color: Pa.muted, fontSize: 13)),
           const SizedBox(height: 14),
           _Snippet(
             key: const Key('agents-desktop'),
@@ -93,6 +111,47 @@ class _AgentsCardState extends State<AgentsCard> {
             text: claudeCodeCommand(widget.corePath, allowChanges: _allowChanges),
           ),
         ],
+      ),
+    );
+  }
+
+  /// One answer of the choice, chosen like a radio button; [allow] is what
+  /// it stands for. Its text wraps instead of shrinking.
+  Widget _choice(Key key, String label, bool allow) {
+    final selected = _allowChanges == allow;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: Material(
+        color: selected ? Pa.accentSurface : Pa.well,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Pa.radiusControl),
+          side: BorderSide(color: selected ? Pa.accent : Pa.lineStrong),
+        ),
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(Pa.radiusControl),
+          onTap: () => setState(() => _allowChanges = allow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: selected ? Pa.accent : Pa.muted,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(color: selected ? Pa.text : Pa.text2, fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -122,10 +181,22 @@ class _Snippet extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Code reads left to right in every language: in Arabic the
+              // JSON would come out as `{ :"mcpServers"` otherwise.
               Expanded(
-                child: SelectableText(
-                  text,
-                  style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 12.5, color: Pa.text2, height: 1.35),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: SelectableText(
+                    text,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontFamily: fontMono,
+                      fontFamilyFallback: fontMonoFallback,
+                      fontSize: 12.5,
+                      color: Pa.text2,
+                      height: 1.35,
+                    ),
+                  ),
                 ),
               ),
               IconButton(

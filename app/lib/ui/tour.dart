@@ -30,11 +30,12 @@ class TourAnchors {
   }
 
   /// Scrolls the place of [id] into view, when it is inside a scrolled page
-  /// (a phone with a large font, a banner above the button).
-  void reveal(String id) {
+  /// (a phone with a large font, a banner above the button); [alignment] 0
+  /// brings it to the top, leaving the room under it to the card.
+  void reveal(String id, {double alignment = 0.3}) {
     for (final context in (_marks[id] ?? const <BuildContext>[]).reversed) {
       if (!context.mounted) continue;
-      Scrollable.ensureVisible(context, alignment: 0.3);
+      Scrollable.ensureVisible(context, alignment: alignment);
       return;
     }
   }
@@ -331,8 +332,11 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
                     margin: const EdgeInsets.all(16) + MediaQuery.paddingOf(context),
                     // A larger font gets a somewhat wider card.
                     maxWidth: 360 * textScaleOf(context).clamp(1.0, 1.3),
+                    direction: Directionality.of(context),
                   ),
-                  child: _card(l, step),
+                  // The card's text grows with the system's up to 150 %: more
+                  // would leave no room for the place it explains.
+                  child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.5, child: _card(l, step)),
                 ),
               ),
             ),
@@ -365,124 +369,147 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
             borderRadius: BorderRadius.circular(Pa.radiusCard),
             side: BorderSide(color: Pa.lineSelected),
           ),
-          // A card taller than the window (a small phone with a large font)
-          // scrolls instead of being cut.
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          // The header and the buttons stay; only the text between them
+          // scrolls when the card is taller than its room (a small phone
+          // with a large font).
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 10, 10, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Where the tour is: the steps passed are filled, the
-                // current one is long.
+                // Where the tour is: the steps passed are filled, the current
+                // one is long; then "2 / 8" and Skip, always in sight.
                 Row(
                   children: [
-                    for (var i = 0; i < total; i++)
-                      AnimatedContainer(
-                        duration: _time(Pa.motion),
-                        curve: Curves.easeOutCubic,
-                        margin: const EdgeInsetsDirectional.only(end: 6),
-                        width: i == _index ? 20 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: i <= _index ? Pa.accent : Pa.trackOff,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        // The dots only where they fit: the count says it too.
+                        builder: (context, c) => c.maxWidth < total * 12 + 14
+                            ? const SizedBox.shrink()
+                            : Row(
+                                children: [
+                                  for (var i = 0; i < total; i++)
+                                    AnimatedContainer(
+                                      duration: _time(Pa.motion),
+                                      curve: Curves.easeOutCubic,
+                                      margin: const EdgeInsetsDirectional.only(end: 6),
+                                      width: i == _index ? 20 : 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: i <= _index ? Pa.accent : Pa.trackOff,
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                    ),
+                                ],
+                              ),
                       ),
-                    const Spacer(),
+                    ),
                     ExcludeSemantics(
                       child: Text('${_index + 1} / $total', style: TextStyle(color: Pa.muted, fontSize: 12)),
                     ),
+                    if (!last) ...[
+                      const SizedBox(width: 4),
+                      TextButton(
+                        key: const ValueKey('tour-skip'),
+                        onPressed: widget.onClose,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Pa.muted,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 36),
+                        ),
+                        child: Text(l.tourSkip),
+                      ),
+                    ] else
+                      // As tall as the Skip button, so the card does not jump.
+                      const SizedBox(width: 8, height: 36),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Semantics(
-                  liveRegion: true,
-                  child: StepSwitcher(
-                    child: Column(
-                      key: ValueKey(_index),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (step.hero == TourHero.mark) ...[
-                          const Align(alignment: AlignmentDirectional.centerStart, child: BrandMark(size: 48)),
-                          const SizedBox(height: 14),
-                        ],
-                        if (step.hero == TourHero.done) ...[
-                          const Align(alignment: AlignmentDirectional.centerStart, child: _DoneBadge()),
-                          const SizedBox(height: 14),
-                        ],
-                        Text(
-                          step.title,
-                          style: TextStyle(
-                            color: Pa.text,
-                            fontSize: step.hero == TourHero.none ? 17 : 20,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(step.body, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.45)),
-                        if (step.points.isNotEmpty) const SizedBox(height: 6),
-                        for (final point in step.points)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  margin: const EdgeInsetsDirectional.only(top: 7, end: 10),
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(color: Pa.accent, shape: BoxShape.circle),
-                                ),
-                                Expanded(
-                                  child: Text(point, style: TextStyle(color: Pa.text, fontSize: 13.5, height: 1.4)),
-                                ),
-                              ],
+                const SizedBox(height: 6),
+                Flexible(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: StepSwitcher(
+                        child: Column(
+                          key: ValueKey(_index),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (step.hero == TourHero.mark) ...[
+                              const Align(alignment: AlignmentDirectional.centerStart, child: BrandMark(size: 48)),
+                              const SizedBox(height: 14),
+                            ],
+                            if (step.hero == TourHero.done) ...[
+                              const Align(alignment: AlignmentDirectional.centerStart, child: _DoneBadge()),
+                              const SizedBox(height: 14),
+                            ],
+                            Text(
+                              step.title,
+                              style: TextStyle(
+                                color: Pa.text,
+                                fontSize: step.hero == TourHero.none ? 17 : 20,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                              ),
                             ),
-                          ),
-                      ],
+                            const SizedBox(height: 6),
+                            Text(step.body, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.45)),
+                            if (step.points.isNotEmpty) const SizedBox(height: 6),
+                            for (final point in step.points)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      margin: const EdgeInsetsDirectional.only(top: 7, end: 10),
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(color: Pa.accent, shape: BoxShape.circle),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        point,
+                                        style: TextStyle(color: Pa.text, fontSize: 13.5, height: 1.4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Skip on the left, the way on the right; with a large font
-                // or a long language they fold onto two lines.
-                Wrap(
-                  alignment: last ? WrapAlignment.end : WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (!last)
-                      TextButton(
-                        key: const ValueKey('tour-skip'),
-                        onPressed: widget.onClose,
-                        style: TextButton.styleFrom(foregroundColor: Pa.muted),
-                        child: Text(l.tourSkip),
-                      ),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (_index > 0)
-                          OutlinedButton(
-                            key: const ValueKey('tour-back'),
-                            onPressed: () => _go(-1),
-                            child: Text(l.back),
-                          ),
-                        FilledButton(
-                          key: const ValueKey('tour-next'),
-                          autofocus: true,
-                          onPressed: () => _go(1),
-                          child: Text(_index == 0 ? l.tourStart : (last ? l.tourDone : l.next)),
+                // The way on, at the end; they fold onto two lines only where
+                // even two buttons do not fit.
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (_index > 0)
+                        OutlinedButton(
+                          key: const ValueKey('tour-back'),
+                          onPressed: () => _go(-1),
+                          child: Text(l.back),
                         ),
-                      ],
-                    ),
-                  ],
+                      FilledButton(
+                        key: const ValueKey('tour-next'),
+                        autofocus: true,
+                        onPressed: () => _go(1),
+                        child: Text(_index == 0 ? l.tourStart : (last ? l.tourDone : l.next)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -553,6 +580,11 @@ class _CardSpot {
 
 /// Stands the card beside the lit place: on the side asked for, or on the
 /// first of the others that has room; in the middle when nothing is lit.
+/// A card taller than any room beside the place gets the largest of them
+/// and scrolls its text, so it never covers what it explains; only where
+/// even that room is too small it stands over the place, at an edge.
+/// [TourSide.end] is the side the text runs to: the left in Arabic, where
+/// the sidebar stands on the right.
 class _CardLayout extends SingleChildLayoutDelegate {
   _CardLayout({
     required this.from,
@@ -562,6 +594,7 @@ class _CardLayout extends SingleChildLayoutDelegate {
     required this.spot,
     required this.margin,
     required this.maxWidth,
+    required this.direction,
   }) : super(relayout: glide);
 
   /// Where the card comes from; null: it is already in its place.
@@ -572,14 +605,32 @@ class _CardLayout extends SingleChildLayoutDelegate {
   final _CardSpot spot;
   final EdgeInsets margin;
   final double maxWidth;
+  final TextDirection direction;
 
   static const _gap = 14.0;
 
+  /// Below this a card has no room to say anything: it may cover the place.
+  static const _least = 180.0;
+
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints(
-    maxWidth: math.max(0.0, math.min(maxWidth, constraints.maxWidth - margin.horizontal)),
-    maxHeight: math.max(0.0, constraints.maxHeight - margin.vertical),
-  );
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final width = math.max(0.0, math.min(maxWidth, constraints.maxWidth - margin.horizontal));
+    final area = margin.deflateRect(Offset.zero & constraints.biggest);
+    var height = math.max(0.0, area.height);
+    final hole = to;
+    if (hole != null) {
+      // The room on each side of the place; beside it only where the whole
+      // card's width fits.
+      final rooms = [
+        area.bottom - hole.bottom - _gap,
+        hole.top - _gap - area.top,
+        if (area.right - hole.right - _gap >= width || hole.left - _gap - area.left >= width) area.height,
+      ];
+      final best = rooms.reduce(math.max);
+      if (best >= _least) height = math.min(height, best);
+    }
+    return BoxConstraints(maxWidth: width, maxHeight: height);
+  }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -600,8 +651,11 @@ class _CardLayout extends SingleChildLayoutDelegate {
     final y = fit(hole.center.dy - card.height / 2, area.top, area.bottom - card.height);
     final below = Offset(x, hole.bottom + _gap);
     final above = Offset(x, hole.top - _gap - card.height);
-    final end = Offset(hole.right + _gap, y);
-    final start = Offset(hole.left - _gap - card.width, y);
+    final right = Offset(hole.right + _gap, y);
+    final left = Offset(hole.left - _gap - card.width, y);
+    final rtl = direction == TextDirection.rtl;
+    final end = rtl ? left : right;
+    final start = rtl ? right : left;
     bool fits(Offset at) =>
         at.dx >= area.left - 0.5 &&
         at.dy >= area.top - 0.5 &&
@@ -621,7 +675,12 @@ class _CardLayout extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_CardLayout old) =>
-      old.from != from || old.to != to || old.side != side || old.margin != margin || old.maxWidth != maxWidth;
+      old.from != from ||
+      old.to != to ||
+      old.side != side ||
+      old.margin != margin ||
+      old.maxWidth != maxWidth ||
+      old.direction != direction;
 }
 
 /// "Done": the check in a mint ring, as on the last step of the first start.

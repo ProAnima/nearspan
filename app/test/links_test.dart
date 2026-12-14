@@ -65,7 +65,7 @@ void main() {
     await afterAction(tester);
     expect(core.enrolls, isEmpty, reason: 'the person presses Connect');
 
-    await tester.tap(find.text('Connect device'));
+    await tester.tap(find.text('Add to relay'));
     await afterAction(tester);
     expect(core.enrolls, [
       {

@@ -341,21 +341,33 @@ void main() {
             await sweep.scrollThrough();
             if (section == 4) {
               // Own routes: the share dialog of a route (a short link) and
-              // of a subscription (a long one, a dense code).
+              // of a subscription (a long one, a dense code). On a computer
+              // sharing is an icon of the row; on a phone or with a large
+              // font, an item of the row's menu.
               final share = find.byIcon(Icons.qr_code_2_rounded);
+              final menus = find.byKey(const Key('route-row-menu'));
               final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
               final position = tester.state<ScrollableState>(page).position;
-              for (var i = 0; i < 40 && share.evaluate().isEmpty && position.pixels < position.maxScrollExtent; i++) {
+              bool found() => share.evaluate().length + menus.evaluate().length >= 2;
+              for (var i = 0; i < 40 && !found() && position.pixels < position.maxScrollExtent; i++) {
                 position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
                 await tester.pump();
               }
-              if (share.evaluate().length < 2) sweep.problems.add('$at settings: no share buttons');
-              for (final button in share.evaluate().isEmpty ? <Finder>[] : [share.first, share.last]) {
+              final viaMenu = share.evaluate().isEmpty;
+              final buttons = viaMenu ? menus : share;
+              if (buttons.evaluate().length < 2) sweep.problems.add('$at settings: no share buttons');
+              for (final button in buttons.evaluate().length < 2 ? <Finder>[] : [buttons.first, buttons.last]) {
                 sweep.where = '$at share dialog';
                 await tester.ensureVisible(button);
                 await tester.pump();
                 await tester.tap(button);
                 await sweep.settle();
+                if (viaMenu) {
+                  sweep.where = '$at row menu';
+                  await tester.tap(find.byIcon(Icons.qr_code_2_rounded).last);
+                  await sweep.settle();
+                  sweep.where = '$at share dialog';
+                }
                 final close = find.byKey(const Key('share-close'));
                 if (close.evaluate().isEmpty) {
                   sweep.problems.add('${sweep.where}: the dialog did not open');
@@ -370,14 +382,16 @@ void main() {
             if (section == 3) {
               // The log: open a row, then the per-app view.
               sweep.where = '$at activity row open';
-              await tester.tap(find.byType(InkWell).at(wide ? 0 : 0), warnIfMissed: false);
+              final rows = find.byWidgetPredicate((w) => '${w.key}'.contains('activity-row-'));
+              if (rows.evaluate().isNotEmpty) await tester.tap(rows.first, warnIfMissed: false);
               await sweep.settle();
               await sweep.scrollThrough();
               sweep.where = '$at activity by app';
-              final segments = find.byType(SegmentedButton<bool>);
-              if (segments.evaluate().isNotEmpty) {
-                final box = tester.getRect(segments.first);
-                await tester.tapAt(Offset(box.right - 12, box.center.dy));
+              final byApp = find.byKey(const Key('activity-by-app'));
+              if (byApp.evaluate().isNotEmpty) {
+                await tester.ensureVisible(byApp);
+                await tester.pump();
+                await tester.tap(byApp);
                 await sweep.settle();
                 await sweep.scrollThrough();
               }

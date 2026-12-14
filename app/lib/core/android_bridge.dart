@@ -37,6 +37,10 @@ class AndroidBridge {
   /// The person chose to go on without notifications: the app does not ask.
   static Future<void> declineNotifications() => _channel.invokeMethod<void>('declineNotifications');
 
+  /// Opens the app's notification settings in the system, where they are
+  /// turned on or off once the app has asked.
+  static Future<void> openNotificationSettings() => _channel.invokeMethod<void>('openNotificationSettings');
+
   /// Opens a Remote Desktop client on [address]; false when none is
   /// installed (the store page opens instead).
   /// Hands the verified APK to the system installer: 'started', or

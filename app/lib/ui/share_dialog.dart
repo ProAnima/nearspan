@@ -20,17 +20,35 @@ Future<void> showShareDialog(
   required String name,
   String routeId = '',
   String subscription = '',
+  String subscriptionError = '',
 }) => showPaDialog<void>(
   context: context,
-  builder: (_) => ShareDialog(state: state, name: name, routeId: routeId, subscription: subscription),
+  builder: (_) => ShareDialog(
+    state: state,
+    name: name,
+    routeId: routeId,
+    subscription: subscription,
+    subscriptionError: subscriptionError,
+  ),
 );
 
 class ShareDialog extends StatefulWidget {
-  const ShareDialog({super.key, required this.state, required this.name, this.routeId = '', this.subscription = ''});
+  const ShareDialog({
+    super.key,
+    required this.state,
+    required this.name,
+    this.routeId = '',
+    this.subscription = '',
+    this.subscriptionError = '',
+  });
   final AppState state;
   final String name;
   final String routeId;
   final String subscription;
+
+  /// Why the subscription's last update failed ("HTTP 404"); empty when it
+  /// worked. Said before the link is passed on: it may no longer work.
+  final String subscriptionError;
 
   @override
   State<ShareDialog> createState() => _ShareDialogState();
@@ -75,6 +93,14 @@ class _ShareDialogState extends State<ShareDialog> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: Pa.text2, fontSize: 14),
               ),
+              if (widget.subscriptionError.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  l.shareSubscriptionFailing(widget.subscriptionError),
+                  key: const Key('share-subscription-failing'),
+                  style: TextStyle(color: Pa.critical, fontSize: 14),
+                ),
+              ],
               const SizedBox(height: 14),
               _Warning(l.shareSecretWarning),
               const SizedBox(height: 16),
@@ -129,11 +155,20 @@ class _ShareDialogState extends State<ShareDialog> {
               borderRadius: BorderRadius.circular(Pa.radiusControl),
               border: Border.all(color: Pa.line),
             ),
+            // A link reads left to right in every language.
             child: Text(
               info.link,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: fontMono, fontFamilyFallback: fontMonoFallback, fontSize: 12.5, color: Pa.text2, height: 1.35),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontFamily: fontMono,
+                fontFamilyFallback: fontMonoFallback,
+                fontSize: 12.5,
+                color: Pa.text2,
+                height: 1.35,
+              ),
             ),
           ),
           const SizedBox(height: 12),

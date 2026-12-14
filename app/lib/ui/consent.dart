@@ -17,16 +17,21 @@ class StatsConsent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return ListenableBuilder(listenable: state, builder: (context, _) => _card(l, state.busy));
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => _card(l, state.busy, phone: layoutWidth(context) < 480),
+    );
   }
 
-  Widget _card(AppLocalizations l, bool busy) => Center(
+  /// [phone]: the margins of the first start's cards on a phone, so the text
+  /// keeps its width.
+  Widget _card(AppLocalizations l, bool busy, {bool phone = false}) => Center(
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(phone ? 10 : 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: PaCard(
-          padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+          padding: phone ? const EdgeInsets.fromLTRB(20, 20, 20, 18) : const EdgeInsets.fromLTRB(28, 28, 28, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -70,23 +75,30 @@ class StatsConsent extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               // Two answers of equal weight, side by side; one above the
-              // other where they do not fit.
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.end,
-                children: [
-                  OutlinedButton(
+              // other, each the full width, where they do not fit.
+              LayoutBuilder(
+                builder: (context, c) {
+                  final no = OutlinedButton(
                     key: const Key('consent-no'),
                     onPressed: busy ? null : () => state.setShareStats(false),
                     child: Text(l.consentNo),
-                  ),
-                  OutlinedButton(
+                  );
+                  final yes = OutlinedButton(
                     key: const Key('consent-yes'),
                     onPressed: busy ? null : () => state.setShareStats(true),
                     child: Text(l.consentYes),
-                  ),
-                ],
+                  );
+                  if (_fitSideBySide(context, [l.consentNo, l.consentYes], c.maxWidth)) {
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [no, const SizedBox(width: 10), yes],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [no, const SizedBox(height: 10), yes],
+                  );
+                },
               ),
             ],
           ),
@@ -94,4 +106,24 @@ class StatsConsent extends StatelessWidget {
       ),
     ),
   );
+
+  /// Whether buttons with [labels] fit in one row of [width]: the labels'
+  /// own width at the user's text size, the buttons' padding and the gap.
+  static bool _fitSideBySide(BuildContext context, List<String> labels, double width) {
+    final style = (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+        .copyWith(fontSize: 14, fontWeight: FontWeight.w600);
+    var total = 10.0 * (labels.length - 1);
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      // Outlined buttons pad their label by 24 on each side.
+      total += painter.width + 48;
+      painter.dispose();
+    }
+    return total <= width;
+  }
 }

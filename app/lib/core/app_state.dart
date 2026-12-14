@@ -77,6 +77,17 @@ class AppState extends ChangeNotifier {
   String? homeError;
   String homeErrorCode = '';
 
+  /// When the core last answered with its state: with the core gone, what
+  /// the screens show is as of then.
+  DateTime? statusAt;
+
+  /// Hides [homeError] (its close button on the home screen).
+  void dismissHomeError() {
+    homeError = null;
+    homeErrorCode = '';
+    _notify();
+  }
+
   /// Machine code of the last failed action (invalid_code, revoked, ...).
   String errorCode = '';
 
@@ -156,7 +167,9 @@ class AppState extends ChangeNotifier {
       // must not wait for the slower answers (the Remote Desktop checklist,
       // a long traffic log).
       status = await core.status();
+      statusAt = DateTime.now();
       error = null;
+      _expireSpeeds();
       _notify();
       String? failed;
       Future<void> part(Future<void> Function() load) async {
@@ -191,12 +204,18 @@ class AppState extends ChangeNotifier {
             settings = await core.settings();
             settingsLoaded = true;
           }),
-          part(() async => mesh = await core.devices()),
+          part(() async {
+            mesh = await core.devices();
+            _prunePaths();
+          }),
           part(() async => enrollment = await core.enrollment()),
           part(() async => rdp = await core.rdp(user: windowsAccount)),
         ],
       ]);
-      error = failed;
+      // The core has just answered with its state: one of the slower
+      // answers that did not come does not make it "not running" (the home
+      // screen would call its state unknown); the next refresh tells.
+      error = failed == 'core-not-running' ? null : failed;
     } on CoreException catch (e) {
       error = e.message;
     } on Object catch (e) {
@@ -324,6 +343,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeRule(LocalRule rule) => _run(() async {
     final rules = settings.rules.where((r) => !(r.kind == rule.kind && r.value == rule.value)).toList();
+    settings = await core.updateSettings(settings.copyWith(rules: rules));
+  });
+
+  /// Puts a removed rule back at [index] (an Undo); a rule for the same
+  /// value made meanwhile gives way.
+  Future<void> insertRule(LocalRule rule, int index) => _run(() async {
+    final rules = settings.rules.where((r) => !(r.kind == rule.kind && r.value == rule.value)).toList();
+    rules.insert(index.clamp(0, rules.length), rule);
     settings = await core.updateSettings(settings.copyWith(rules: rules));
   });
 
@@ -519,13 +546,16 @@ class AppState extends ChangeNotifier {
     settings = await core.updateSettings(settings.copyWith(autoConnect: on));
   });
 
+  /// Settings reads [actionError] (and [errorCode]) to say why it failed.
   Future<void> setLaunchAtLogin(bool on) async {
     try {
       await autostart.set(on);
       launchAtLogin = await autostart.enabled();
-      error = null;
+      error = actionError = null;
+      errorCode = '';
     } on Exception catch (e) {
-      error = '$e';
+      error = actionError = '$e';
+      errorCode = '';
     }
     _notify();
   }
@@ -654,6 +684,25 @@ class AppState extends ChangeNotifier {
   /// The routes card lists the routes by their speed instead of priority.
   bool sortBySpeed = false;
 
+  /// When the last speed test answered, and whether the VPN was on then.
+  DateTime? speedsAt;
+  bool _speedsConnected = false;
+
+  /// How long a speed test's results are shown: after that, and after the
+  /// VPN went on or off, they no longer say how the routes answer now.
+  static const speedsTtl = Duration(minutes: 10);
+
+  /// Drops the speed test's results once they are stale ([speedsTtl]).
+  void _expireSpeeds() {
+    if (speeds.isEmpty) return;
+    final at = speedsAt;
+    final old = at == null || DateTime.now().difference(at) > speedsTtl;
+    if (old || (status?.connected ?? false) != _speedsConnected) {
+      speeds = const {};
+      speedsAt = null;
+    }
+  }
+
   /// Measures every route ([CoreClient.speedTest]). Not a [_run] action: it
   /// changes nothing, and the other controls stay usable meanwhile.
   Future<void> runSpeedTest() async {
@@ -665,6 +714,8 @@ class AppState extends ChangeNotifier {
     try {
       final routes = status?.routes.length ?? 0;
       speeds = {for (final r in await core.speedTest(routes: routes)) r.id: r};
+      speedsAt = DateTime.now();
+      _speedsConnected = status?.connected ?? false;
     } on CoreException catch (e) {
       speedError = e.message;
       speedErrorCode = e.code;
@@ -740,13 +791,44 @@ class AppState extends ChangeNotifier {
     return info;
   }
 
+  /// Addresses whose path is being measured right now (their buttons spin).
+  final pathsChecking = <String>{};
+
+  /// When each result in [paths] was measured.
+  final pathsAt = <String, DateTime>{};
+
+  /// How long a measured path stays on screen: it changes as the devices
+  /// move between networks.
+  static const pathTtl = Duration(minutes: 5);
+
   Future<void> checkPath(String ip) async {
+    if (!pathsChecking.add(ip)) return;
+    _notify();
     try {
       paths[ip] = await core.ping(ip);
     } on CoreException catch (e) {
       paths[ip] = PathInfo.fromJson({'error': e.message});
+    } finally {
+      pathsChecking.remove(ip);
     }
+    pathsAt[ip] = DateTime.now();
     _notify();
+  }
+
+  /// Forgets the paths of devices that went offline or left the network,
+  /// and the ones measured too long ago.
+  void _prunePaths() {
+    final online = {
+      for (final d in mesh.devices)
+        if (d.online) d.address,
+    };
+    final now = DateTime.now();
+    paths.removeWhere((ip, _) {
+      final at = pathsAt[ip];
+      final stale = !online.contains(ip) || (at != null && now.difference(at) > pathTtl);
+      if (stale) pathsAt.remove(ip);
+      return stale;
+    });
   }
 
   /// Enrolls this device with the relay at [server] and a one-time

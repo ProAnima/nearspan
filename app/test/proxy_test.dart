@@ -9,7 +9,7 @@ import 'package:nearspan/theme/tokens.dart';
 import 'package:nearspan/ui/proxy_form.dart';
 
 import 'screens_test.dart' show desktop, languages, phone, pumpApp, settle;
-import 'services_test.dart' show ServiceCore, proxyId, serviceSettingsJson, serviceState, serviceStatusJson;
+import 'services_test.dart' show ServiceCore, proxyId, rowAction, serviceSettingsJson, serviceState, serviceStatusJson;
 
 /// Made up, with the characters that break a URL or a seller's line.
 const login = 'buyer-17';
@@ -384,7 +384,10 @@ void main() {
     await openAddForm(tester, desktop, l);
 
     // SOCKS5 at first; the login and password of a plain proxy are not
-    // encrypted, and the form says so.
+    // encrypted, and the form says so once there are any.
+    expect(find.text(l.proxyPlainHint), findsNothing);
+    await tester.enterText(field('login'), login);
+    await tester.pump();
     expect(find.text(l.proxyPlainHint), findsOneWidget);
     await press(tester, inForm(find.text('HTTPS')));
     expect(find.text(l.proxyPlainHint), findsNothing);
@@ -701,6 +704,8 @@ void main() {
         await pumpApp(tester, state, lang, size);
         await openAddForm(tester, size, l);
         expect(find.text(l.proxyUseAll), findsOneWidget);
+        await tester.enterText(field('login'), 'buyer');
+        await tester.pump();
         expect(find.text(l.proxyPlainHint), findsOneWidget);
         // With an error under the fields.
         await press(tester, inForm(find.widgetWithText(FilledButton, l.add)));
@@ -714,14 +719,13 @@ void main() {
         await press(tester, inForm(find.widgetWithText(FilledButton, l.add)));
         expect(find.text(l.proxyLoginColon), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await press(tester, inForm(find.widgetWithText(TextButton, l.close)));
+        await press(tester, inForm(find.widgetWithText(TextButton, l.cancel)));
         await settle(tester);
 
         // The same form for a stored proxy, and the row it is opened from.
         await tester.scrollUntilVisible(find.text('US home proxy'), 100, scrollable: find.byType(Scrollable).last);
         expect(find.text(l.routeTcpOnlyBadge), findsOneWidget);
-        await press(tester, find.byTooltip(l.proxyEdit));
-        await settle(tester);
+        await rowAction(tester, 'US home proxy', l.proxyEdit);
         expect(find.text(l.proxyPasswordKeep), findsOneWidget);
         expect(tester.takeException(), isNull);
       });

@@ -1,13 +1,62 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
 import '../core/models.dart';
+import '../core/rule_text.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart' show fontMono, fontMonoFallback;
 import '../theme/tokens.dart';
 import 'common.dart';
 import 'home_screen.dart' show eventColor, eventText;
 
 enum _Filter { all, vpn, direct, mesh }
+
+/// The name of the route or the group of routes a rule sends traffic to.
+String _routeName(AppState state, String tag) {
+  for (final g in state.settings.routeGroups) {
+    if ('group-${g.id}' == tag) return groupName(g);
+  }
+  return state.status?.labelFor(tag) ?? tag;
+}
+
+/// The rule that sent [rec] its way, in words ("Exception: bank.example.com
+/// → direct"); null when the core's text is not a shape the app knows, and
+/// the log shows it as it is.
+String? ruleInWords(AppLocalizations l, AppState state, TrafficRecord rec) {
+  final s = summarizeRule(rec.rule, path: rec.path);
+  if (s == null) return null;
+  if (s.privateRange) return s.outbound == 'direct' ? l.ruleExplainLocal : null;
+  if (s.outbound == 'mesh' && !s.ruleSet) return l.ruleExplainMesh;
+  final way = s.block
+      ? l.ruleWayBlock
+      : switch (s.outbound) {
+          'direct' => l.ruleWayDirect,
+          'proxy' => l.ruleWayVpn,
+          'mesh' => l.statMesh,
+          final tag => l.ruleWayRoute(_routeName(state, tag)),
+        };
+  final what = s.values.join(', ') + (s.truncated ? ' …' : '');
+  return s.ruleSet ? l.ruleExplainSet(what, way) : l.ruleExplain(what, way);
+}
+
+/// A connection between devices of the private network (CGNAT 100.64/10
+/// or Tailscale's IPv6 range): no rule can send it elsewhere.
+bool _betweenDevices(TrafficRecord r) {
+  if (r.path == 'mesh') return true;
+  final a = InternetAddress.tryParse(r.dest);
+  if (a == null) return false;
+  final b = a.rawAddress;
+  if (a.type == InternetAddressType.IPv4) return b[0] == 100 && (b[1] & 0xC0) == 64;
+  return b.length == 16 && b[0] == 0xfd && b[1] == 0x7a && b[2] == 0x11 && b[3] == 0x5c && b[4] == 0xa1 && b[5] == 0xe0;
+}
+
+/// Apple tells a packet tunnel nothing about the app behind a connection:
+/// an app rule would match nothing there (core configgen).
+bool get _appRulesWork => !Platform.isIOS && !Platform.isMacOS;
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key, required this.state});
@@ -21,7 +70,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
   _Filter _filter = _Filter.all;
   bool _byApp = false;
   int? _open;
-  String? _toast;
+
+  /// Why the last quick rule failed; shown in the open row.
+  String? _failure;
 
   bool _matches(TrafficRecord r) => switch (_filter) {
     _Filter.all => true,
@@ -30,26 +81,72 @@ class _ActivityScreenState extends State<ActivityScreen> {
     _Filter.vpn => r.path != 'direct' && r.path != 'mesh',
   };
 
+  /// A quick rule from an open row. Done: the row closes and a short note
+  /// says what changed. Failed: the row stays open with the reason in it.
   Future<void> _rule(LocalRule rule, String message) async {
+    setState(() => _failure = null);
     await widget.state.addRule(rule);
     if (!mounted) return;
     final state = widget.state;
     final failed = state.actionError;
-    setState(() => _toast = failed != null ? errorText(AppLocalizations.of(context), state.errorCode, failed) : message);
+    if (failed != null) {
+      setState(() => _failure = errorText(AppLocalizations.of(context), state.errorCode, failed));
+      return;
+    }
+    setState(() => _open = null);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 4)));
   }
+
+  Widget _chip(String label, bool selected, VoidCallback onTap, {Key? key}) => ChoiceChip(
+    key: key,
+    label: Text(label),
+    selected: selected,
+    showCheckmark: false,
+    backgroundColor: Pa.bg,
+    selectedColor: Pa.selected,
+    side: BorderSide(color: selected ? Pa.lineSelected : Pa.lineStrong),
+    labelStyle: TextStyle(color: selected ? Pa.text : Pa.text2),
+    onSelected: (_) => onTap(),
+  );
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final st = widget.state.status;
-    final records = widget.state.connections.where(_matches).toList();
+    final state = widget.state;
+    final st = state.status;
+    final records = state.connections.where(_matches).toList();
 
     // Interleave route events into the timeline (newest first).
     final timeline = <({DateTime at, TrafficRecord? rec, RouteEvent? ev})>[
       for (final r in records) (at: r.start, rec: r, ev: null),
       if (_filter == _Filter.all)
-        for (final e in widget.state.events) (at: e.at, rec: null, ev: e),
+        for (final e in state.events) (at: e.at, rec: null, ev: e),
     ]..sort((a, b) => b.at.compareTo(a.at));
+
+    // New entries come only while the VPN runs and the service answers.
+    final down = state.error == 'core-not-running';
+    final live = !down && st != null && st.connected;
+    final liveText = live ? l.live : (down ? l.liveNoService : l.livePaused);
+
+    final filters = [
+      for (final (f, label) in [
+        (_Filter.all, l.filterAll),
+        (_Filter.vpn, l.statVpn),
+        (_Filter.direct, l.statDirect),
+        (_Filter.mesh, l.statMesh),
+      ])
+        _chip(
+          label,
+          _filter == f,
+          () => setState(() {
+            _filter = f;
+            _open = null;
+            _failure = null;
+          }),
+        ),
+    ];
 
     return ListView(
       padding: pagePadding(context),
@@ -57,90 +154,60 @@ class _ActivityScreenState extends State<ActivityScreen> {
         PageHeader(
           title: l.navActivity,
           subtitle: l.activitySubtitle,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
+          trailing: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Dot(Pa.success),
-              const SizedBox(width: 8),
-              // Wraps rather than overflows on a narrow phone with large text.
-              Flexible(child: Text(l.live, style: TextStyle(color: Pa.success, fontSize: 13))),
+              _chip(l.viewConnections, !_byApp, () => setState(() => _byApp = false), key: const Key('activity-list')),
+              _chip(l.viewApps, _byApp, () => setState(() => _byApp = true), key: const Key('activity-by-app')),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        const SizedBox(height: 12),
+        Row(
           children: [
-            for (final (f, label) in [
-              (_Filter.all, l.filterAll),
-              (_Filter.vpn, l.statVpn),
-              (_Filter.direct, l.statDirect),
-              (_Filter.mesh, l.statMesh),
-            ])
-              ChoiceChip(
-                label: Text(label),
-                selected: _filter == f,
-                showCheckmark: false,
-                backgroundColor: Pa.bg,
-                selectedColor: Pa.selected,
-                side: BorderSide(color: _filter == f ? Pa.lineSelected : Pa.lineStrong),
-                labelStyle: TextStyle(color: _filter == f ? Pa.text : Pa.text2),
-                onSelected: (_) => setState(() {
-                  _filter = f;
-                  _open = null;
-                }),
-              ),
-            const SizedBox(width: 16),
-            FitWidth(
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  backgroundColor: Pa.well,
-                  foregroundColor: Pa.text2,
-                  selectedBackgroundColor: Pa.selected,
-                  selectedForegroundColor: Pa.text,
-                  side: BorderSide(color: Pa.lineStrong),
-                ),
-                segments: [
-                  ButtonSegment(value: false, label: Text(l.viewConnections)),
-                  ButtonSegment(value: true, label: Text(l.viewApps)),
-                ],
-                selected: {_byApp},
-                onSelectionChanged: (s) => setState(() => _byApp = s.first),
+            Dot(live ? Pa.success : Pa.muted),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                liveText,
+                key: const Key('activity-live'),
+                style: TextStyle(color: live ? Pa.success : Pa.muted, fontSize: 13),
               ),
             ),
           ],
         ),
-        if (_toast != null) ...[
-          const SizedBox(height: 14),
-          PaCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: Pa.successSurface,
-            borderColor: Pa.successBorder,
-            child: Text(_toast!, style: TextStyle(color: Pa.success)),
-          ),
-        ],
+        const SizedBox(height: 14),
+        // A phone: the filters in one row that scrolls sideways, so the
+        // list starts high on the screen.
+        if (layoutWidth(context) < 600)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (i, chip) in filters.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  chip,
+                ],
+              ],
+            ),
+          )
+        else
+          Wrap(spacing: 8, runSpacing: 8, children: filters),
         const SizedBox(height: 16),
         if (_byApp)
           _ByApp(records: records)
         else
           _Timeline(
             timeline: timeline,
-            status: st,
+            state: state,
             open: _open,
-            onToggle: (id) => setState(() => _open = _open == id ? null : id),
-            onDirect: (r) => _rule(
-              LocalRule(kind: RuleKind.domain, value: r.dest, action: RuleAction.direct),
-              l.ruleAdded(r.dest, l.actionDirect.toLowerCase()),
-            ),
-            onVpn: (r) => _rule(
-              r.app.isNotEmpty
-                  ? LocalRule(kind: RuleKind.app, value: r.app, action: RuleAction.proxy)
-                  : LocalRule(kind: RuleKind.domain, value: r.dest, action: RuleAction.proxy),
-              l.ruleAdded(r.app.isNotEmpty ? r.app : r.dest, l.actionProxy.toLowerCase()),
-            ),
+            failure: _failure,
+            onToggle: (id) => setState(() {
+              _open = _open == id ? null : id;
+              _failure = null;
+            }),
+            onRule: _rule,
           ),
         const SizedBox(height: 14),
         Text(l.privacyNote, style: TextStyle(color: Pa.muted, fontSize: 13)),
@@ -152,18 +219,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
 class _Timeline extends StatelessWidget {
   const _Timeline({
     required this.timeline,
-    required this.status,
+    required this.state,
     required this.open,
+    required this.failure,
     required this.onToggle,
-    required this.onDirect,
-    required this.onVpn,
+    required this.onRule,
   });
   final List<({DateTime at, TrafficRecord? rec, RouteEvent? ev})> timeline;
-  final CoreStatus? status;
+  final AppState state;
   final int? open;
+  final String? failure;
   final void Function(int id) onToggle;
-  final void Function(TrafficRecord r) onDirect;
-  final void Function(TrafficRecord r) onVpn;
+  final Future<void> Function(LocalRule rule, String message) onRule;
 
   @override
   Widget build(BuildContext context) {
@@ -180,15 +247,15 @@ class _Timeline extends StatelessWidget {
         children: [
           for (final item in timeline.take(300))
             if (item.ev != null)
-              _EventRow(event: item.ev!, status: status)
+              _EventRow(event: item.ev!, status: state.status)
             else
               _ConnectionRow(
                 rec: item.rec!,
-                status: status,
+                state: state,
                 expanded: open == item.rec!.id,
+                failure: open == item.rec!.id ? failure : null,
                 onToggle: () => onToggle(item.rec!.id),
-                onDirect: () => onDirect(item.rec!),
-                onVpn: () => onVpn(item.rec!),
+                onRule: onRule,
               ),
         ],
       ),
@@ -205,6 +272,11 @@ class _EventRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final color = eventColor(status, event);
+    final time = Text(formatTime(context, event.at), style: TextStyle(color: Pa.muted, fontSize: 13));
+    final text = Text(
+      eventText(l, status, event),
+      style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 14),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
@@ -213,21 +285,29 @@ class _EventRow extends StatelessWidget {
             : (color == Pa.critical ? Pa.criticalSurface : Pa.warningSurface),
         border: Border(bottom: BorderSide(color: Pa.line)),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 64 * textScaleOf(context),
-            child: Text(formatTime(context, event.at), style: TextStyle(color: Pa.muted, fontSize: 13)),
-          ),
-          Icon(Icons.alt_route_rounded, color: color, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              eventText(l, status, event),
-              style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) {
+          // Phones: the time at the end, where the connection rows have it.
+          if (layoutWidth(context, c.maxWidth) < 900) {
+            return Row(
+              children: [
+                Icon(Icons.alt_route_rounded, color: color, size: 18),
+                const SizedBox(width: 10),
+                Expanded(child: text),
+                const SizedBox(width: 10),
+                time,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: 64 * textScaleOf(context), child: time),
+              Icon(Icons.alt_route_rounded, color: color, size: 18),
+              const SizedBox(width: 10),
+              Expanded(child: text),
+            ],
+          );
+        },
       ),
     );
   }
@@ -236,22 +316,23 @@ class _EventRow extends StatelessWidget {
 class _ConnectionRow extends StatelessWidget {
   const _ConnectionRow({
     required this.rec,
-    required this.status,
+    required this.state,
     required this.expanded,
+    required this.failure,
     required this.onToggle,
-    required this.onDirect,
-    required this.onVpn,
+    required this.onRule,
   });
   final TrafficRecord rec;
-  final CoreStatus? status;
+  final AppState state;
   final bool expanded;
+  final String? failure;
   final VoidCallback onToggle;
-  final VoidCallback onDirect;
-  final VoidCallback onVpn;
+  final Future<void> Function(LocalRule rule, String message) onRule;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final status = state.status;
     final path = pathStyle(l, status, rec.path);
     final app = rec.app.isEmpty ? l.unknownApp : rec.app;
     return Container(
@@ -259,90 +340,120 @@ class _ConnectionRow extends StatelessWidget {
         border: Border(bottom: BorderSide(color: Pa.line)),
       ),
       child: Column(
+        // The details start under the row's text, not centred under it.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: onToggle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final time = Text(
-                    formatTime(context, rec.start),
-                    style: TextStyle(color: Pa.muted, fontSize: 13),
-                  );
-                  final avatar = Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Pa.raised, borderRadius: BorderRadius.circular(8)),
-                    child: Text(
-                      app.characters.first.toUpperCase(),
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Pa.text2),
-                    ),
-                  );
-                  final appName = Text(
-                    app,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  );
-                  final bytes = Text(
-                    '↑ ${formatBytes(l, rec.up)} · ↓ ${formatBytes(l, rec.down)}',
-                    style: TextStyle(color: Pa.text2, fontSize: 13),
-                  );
-                  final state = rec.end == null
-                      ? Dot(Pa.info)
-                      : Icon(Icons.check_rounded, size: 16, color: Pa.success);
-                  final pill = Pill(path.label, fg: path.fg, bg: path.bg);
+          Semantics(
+            expanded: expanded,
+            child: InkWell(
+              key: ValueKey('activity-row-${rec.id}'),
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final time = Text(
+                      formatTime(context, rec.start),
+                      style: TextStyle(color: Pa.muted, fontSize: 13),
+                    );
+                    final avatar = Container(
+                      width: 26,
+                      height: 26,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: Pa.raised, borderRadius: BorderRadius.circular(8)),
+                      child: Text(
+                        app.characters.first.toUpperCase(),
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Pa.text2),
+                      ),
+                    );
+                    final appName = Text(
+                      app,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    );
+                    final bytes = Text(
+                      '↑ ${formatBytes(l, rec.up)} · ↓ ${formatBytes(l, rec.down)}',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: TextStyle(color: Pa.text2, fontSize: 13),
+                    );
+                    // The mark says in words what it shows.
+                    final mark = Tooltip(
+                      message: rec.end == null ? l.inProgress : l.activityClosed,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: rec.end == null
+                            ? Dot(Pa.info)
+                            : Icon(Icons.check_rounded, size: 16, color: Pa.success),
+                      ),
+                    );
+                    // The row opens: the arrow turns when it is open.
+                    final chevron = AnimatedRotation(
+                      turns: expanded ? 0.5 : 0,
+                      duration: Pa.motion,
+                      curve: Curves.easeOutCubic,
+                      child: Icon(Icons.expand_more_rounded, size: 20, color: Pa.muted),
+                    );
+                    final pill = Pill(path.label, fg: path.fg, bg: path.bg);
 
-                  final scale = textScaleOf(context);
-                  if (layoutWidth(context, c.maxWidth) < 720) {
-                    // Phones and narrow windows: three short lines instead of columns.
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    final scale = textScaleOf(context);
+                    if (layoutWidth(context, c.maxWidth) < 900) {
+                      // Phones and narrow windows: three short lines instead of columns.
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              avatar,
+                              const SizedBox(width: 10),
+                              Expanded(child: appName),
+                              time,
+                              const SizedBox(width: 4),
+                              mark,
+                              chevron,
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(rec.dest, overflow: TextOverflow.ellipsis),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [pill, bytes],
+                          ),
+                        ],
+                      );
+                    }
+                    // Columns that start at the same place on every row; the
+                    // destination takes what the others leave, the path at
+                    // most 230 px of it.
+                    final bytesWidth = _bytesColumn(context, l, bytes.style!);
+                    final fixed = 64 * scale + 26 + 10 + 150 * scale + 12 + bytesWidth + 28 + 24;
+                    final pathWidth = math.min(230 * scale, math.max(0.0, (c.maxWidth - fixed) * 0.4));
+                    return Row(
                       children: [
-                        Row(
-                          children: [
-                            avatar,
-                            const SizedBox(width: 10),
-                            Expanded(child: appName),
-                            time,
-                            const SizedBox(width: 8),
-                            state,
-                          ],
+                        SizedBox(width: 64 * scale, child: time),
+                        avatar,
+                        const SizedBox(width: 10),
+                        SizedBox(width: 150 * scale, child: appName),
+                        Expanded(child: Text(rec.dest, overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: pathWidth,
+                          child: Align(alignment: AlignmentDirectional.centerStart, child: pill),
                         ),
-                        const SizedBox(height: 6),
-                        Text(rec.dest, overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [pill, bytes],
+                        SizedBox(
+                          width: bytesWidth,
+                          child: Align(alignment: AlignmentDirectional.centerEnd, child: bytes),
                         ),
+                        SizedBox(width: 28, child: Center(child: mark)),
+                        SizedBox(width: 24, child: Center(child: chevron)),
                       ],
                     );
-                  }
-                  return Row(
-                    children: [
-                      SizedBox(width: 64 * scale, child: time),
-                      avatar,
-                      const SizedBox(width: 10),
-                      SizedBox(width: 150 * scale, child: appName),
-                      Expanded(child: Text(rec.dest, overflow: TextOverflow.ellipsis)),
-                      const SizedBox(width: 12),
-                      // Fixed columns: pills start and traffic ends at the same place on every row.
-                      SizedBox(
-                        width: 230 * scale,
-                        child: Align(alignment: AlignmentDirectional.centerStart, child: pill),
-                      ),
-                      SizedBox(
-                        width: 160 * scale,
-                        child: Align(alignment: AlignmentDirectional.centerEnd, child: bytes),
-                      ),
-                      SizedBox(width: 28, child: Center(child: state)),
-                    ],
-                  );
-                },
+                  },
+                ),
               ),
             ),
           ),
@@ -350,54 +461,132 @@ class _ConnectionRow extends StatelessWidget {
             duration: Pa.motion,
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
-            child: !expanded
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(isWideLayout(context) ? 92 : 18, 0, 18, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          rec.rule.isEmpty ? l.whyDefault : l.whyRule(rec.rule),
-                          style: TextStyle(color: Pa.text2, fontSize: 13),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${rec.network.toUpperCase()} · ${rec.end == null ? l.inProgress : formatTime(context, rec.end!)}',
-                          style: TextStyle(color: Pa.muted, fontSize: 13),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Pa.success,
-                                side: BorderSide(color: Pa.successBorder),
-                              ),
-                              onPressed: onDirect,
-                              child: Text(l.sendDirect(rec.dest)),
-                            ),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Pa.info,
-                                side: BorderSide(color: Pa.infoBorder),
-                              ),
-                              onPressed: onVpn,
-                              child: Text(l.sendVpn(rec.app.isNotEmpty ? rec.app : rec.dest)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+            child: !expanded ? const SizedBox(width: double.infinity) : _details(context, l),
           ),
         ],
       ),
     );
   }
+
+  Widget _details(BuildContext context, AppLocalizations l) {
+    final words = rec.rule.isEmpty ? l.whyDefault : ruleInWords(l, state, rec);
+    // Only the opposite of the path it took is offered, for the site and
+    // for the app; traffic between devices has no other way to go.
+    final toDirect = rec.path != 'direct';
+    final actions = <(String label, LocalRule rule, String done)>[
+      if (!_betweenDevices(rec)) ...[
+        if (rec.dest.isNotEmpty)
+          (
+            toDirect ? l.sendDirect(rec.dest) : l.sendVpn(rec.dest),
+            LocalRule(
+              kind: InternetAddress.tryParse(rec.dest) != null ? RuleKind.ip : RuleKind.domain,
+              value: rec.dest,
+              action: toDirect ? RuleAction.direct : RuleAction.proxy,
+            ),
+            toDirect ? l.ruleNowDirect(rec.dest) : l.ruleNowVpn(rec.dest),
+          ),
+        if (rec.app.isNotEmpty && _appRulesWork)
+          (
+            toDirect ? l.sendDirect(rec.app) : l.sendVpn(rec.app),
+            LocalRule(kind: RuleKind.app, value: rec.app, action: toDirect ? RuleAction.direct : RuleAction.proxy),
+            toDirect ? l.ruleNowDirect(rec.app) : l.ruleNowVpn(rec.app),
+          ),
+      ],
+    ];
+    final failure = this.failure;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (words != null)
+          Text(words, key: const Key('activity-why'), style: TextStyle(color: Pa.text2, fontSize: 13))
+        else ...[
+          // Not a shape the app can put in words: the rule as the core
+          // wrote it.
+          Text(l.whyRuleRaw, style: TextStyle(color: Pa.text2, fontSize: 13)),
+          const SizedBox(height: 2),
+          Text(
+            rec.rule,
+            key: const Key('activity-why-raw'),
+            style: TextStyle(color: Pa.muted, fontSize: 12, fontFamily: fontMono, fontFamilyFallback: fontMonoFallback),
+          ),
+        ],
+        const SizedBox(height: 4),
+        Text(
+          '${rec.network.toUpperCase()} · ${rec.end == null ? l.inProgress : formatTime(context, rec.end!)}',
+          style: TextStyle(color: Pa.muted, fontSize: 13),
+        ),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (label, rule, done) in actions)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: toDirect ? Pa.success : Pa.info,
+                    side: BorderSide(color: toDirect ? Pa.successBorder : Pa.infoBorder),
+                  ),
+                  onPressed: state.busy ? null : () => onRule(rule, done),
+                  child: Text(label),
+                ),
+            ],
+          ),
+        ],
+        if (failure != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: const Key('activity-rule-failed'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Pa.criticalSurface,
+              borderRadius: BorderRadius.circular(Pa.radiusControl),
+              border: Border.all(color: Pa.critical.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline_rounded, size: 18, color: Pa.critical),
+                const SizedBox(width: 10),
+                Expanded(child: Text(failure, style: TextStyle(color: Pa.critical, fontSize: 13))),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+    // Under the destination on the columns of a wide row, under the app's
+    // name on a phone's three lines.
+    return LayoutBuilder(
+      builder: (context, c) => Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(layoutWidth(context, c.maxWidth) < 900 ? 18 : 92, 0, 18, 16),
+        child: body,
+      ),
+    );
+  }
 }
+
+/// The width of the traffic column: what a large entry needs in this
+/// language and font size (the units are long in some languages), at least
+/// 160 px at 100 %. The same on every row, so the columns line up.
+double _bytesColumn(BuildContext context, AppLocalizations l, TextStyle style) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final key = '${l.localeName}|${scaler.scale(100)}';
+  return _bytesWidths[key] ??= () {
+    final big = formatBytes(l, 999 * 1024 * 1024);
+    final painter = TextPainter(
+      text: TextSpan(text: '↑ $big · ↓ $big', style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return math.max(160 * textScaleOf(context), width + 8);
+  }();
+}
+
+final _bytesWidths = <String, double>{};
 
 class _ByApp extends StatelessWidget {
   const _ByApp({required this.records});
