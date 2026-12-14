@@ -4,6 +4,32 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+- **Groups of routes.** Routes can be gathered into groups, by country say: "By country" makes them from the route names, and the folder button on the routes card renames, reorders and fills them. Press a group to keep the VPN to it: if the Polish route stops answering, the VPN moves to the next route of Poland first. When the whole group is down it goes on to the next group and comes back once the group works, or, if you set the group to "Wait for this group", waits for it. Choosing a group does not reconnect the tunnel. A rule or a rule set can be sent to a group too: its traffic switches between the routes of that group by itself.
+- **A route by a tap.** A tap on a route on the home screen switches to it and keeps it until "Back to auto".
+- **A latency test.** "Test route latency" on the routes card measures every route, also with the VPN off; order the list by latency or use the quickest route in one press. Results are marked "test" and expire after ten minutes.
+- **Quick modes.** The status card has "Mode": your rules, everything through the VPN, or everything direct, for the session.
+- **Trusted Wi-Fi.** Name the networks you trust (only ones with a password): there the VPN pauses, and on any other network it turns on again by itself.
+- **A server from a QR code or the clipboard.** Add a route by scanning its QR code on a phone, or accept the server the app finds in the clipboard. Subscriptions show the traffic used and when the plan ends.
+- **A kill switch that holds** (Windows). With the kill switch on, the internet stays closed while the tunnel restarts, while every route is down, when the core restarts for an update and when the relay revokes the device; DNS outside the VPN is closed too. A route pinned while Nearspan is still checking routes now stays pinned.
+- **Windows that keep what you typed.** No window closes on a click beside it, and one with fields asks before throwing your input away.
+- **Eleven languages.** German, French, Portuguese (Brazil), Korean and Arabic join Russian, English, Spanish, Chinese, Japanese and Hindi; in Arabic the whole interface runs right to left. The installer speaks six of them for now.
+- **The brand's fonts.** Inter for the interface and JetBrains Mono for keys, links and logs.
+- **"Report a problem"** next to "the service is not running", and a switch for the guided tours in Settings.
+- **A pass over the whole interface.** Every screen was checked on a phone, at 200 % text, in Arabic and in the long languages, and fixed where it fell short. Among the changes:
+  - The home screen tells the truth in every state: "State unknown" when the service does not answer, a red lock when the kill switch holds the internet, "Paused" on trusted Wi-Fi, "Private network on" when only the private network is set up, and a red banner when the kill switch failed to turn on.
+  - Removing a route or a subscription, switching or turning off the private network and closing remote access to this PC ask first; pinning a route or removing a rule can be undone.
+  - Exceptions: what the field did not recognise stays in it and is named; Cyrillic domains, `*.example.com` and links without `https://` work; rules come first, then your sets, then the relay's, as they apply; a note says when a quick mode switches exceptions off.
+  - Rule sets: the editor links each wrong line, and a bare word like "Telegram" is no longer taken as a whole zone.
+  - Devices: an empty list and a search without matches say so; the path to a device is shown as "84 ms · relayed (fra)" and is forgotten when the device goes offline; a PC that does not accept connections explains why before you connect anyway.
+  - Settings: errors of a switch show under it; the debug log is called that, apart from the Activity tab; About links to the privacy policy; the AI agents choice says it only changes the command to copy.
+  - First run: Back on Android goes one step back; the statistics question comes after the tour; the tour keeps "Skip" in sight and sits on the right side in Arabic.
+  - Android: the notification can be turned on later in Settings.
+  - Group names of countries in your language, and on Windows a country code instead of a flag that Windows cannot draw.
+- **AI agents** (Windows). Claude Desktop, Claude Code and other MCP clients can look at the VPN through `nearspan-core mcp` and, if you allow it, pin a route or choose a group, change exceptions and switch rule sets; they can never turn the VPN on or off or see route secrets. Settings > "AI agents" shows what to copy.
+- **On the way to iOS and macOS.** The apps for iPhone and Mac with a packet tunnel are built in CI; they are not published yet.
+
 ## [0.4.0] - 2026-12-11
 
 - **Light theme and a second palette.** Settings has a new "Appearance" section: the theme follows the system or is dark or light, in two ProAnima palettes, Graphite (the default, called "Frost" in light mode) and ProAnima, each shown as a small preview. The window frame on Windows and the system bars on Android follow the theme.
