@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'enroll_input.dart';
 import 'sha256.dart';
@@ -145,18 +146,13 @@ bool isLocalHost(String host) {
 }
 
 /// A relay's connection link in [text] (the server and the key), or null:
-/// nearspan://enroll read strictly ([parseEnrollLink]), or an https link
-/// that names both ("https://relay.example.com/?code=ABCD-EFGH").
+/// nearspan://enroll ([parseEnrollLink]) or the https form
+/// ("https://relay.example.com/?code=ABCD-EFGH", [parseEnrollHttpsLink]),
+/// both read strictly: any web address with a code= in it is not one.
 EnrollInput? enrollOffer(String text) {
   final t = text.trim();
   if (t.isEmpty || t.length > maxOfferLength || t.contains(RegExp(r'\s'))) return null;
-  final link = parseEnrollLink(t);
-  if (link != null) return link;
-  if (_scheme(t) != 'https') return null;
-  final uri = Uri.tryParse(t);
-  if (uri == null || !(uri.queryParameters.containsKey('code') || uri.fragment.contains('code='))) return null;
-  final input = parseEnrollInput(t);
-  return carriesBoth(input) ? input : null;
+  return parseEnrollLink(t) ?? parseEnrollHttpsLink(t);
 }
 
 /// What to show for a link: its host ("sub.example.net", "203.0.113.5"),
@@ -172,8 +168,10 @@ String offerHost(String text) {
 }
 
 /// The texts already offered from the clipboard, so none is offered twice
-/// (also across restarts). Only a hash of each is kept: the clipboard may
-/// hold a server's secret, and nothing of it is written down.
+/// (also across restarts). Only a hash of each is kept, salted with a
+/// random value of this install kept in the same file: the clipboard may
+/// hold a server's secret, nothing of it is written down, and a short proxy
+/// link cannot be found from its hash by trying likely ones.
 class ClipboardOffers {
   ClipboardOffers([this._file]);
 
@@ -184,6 +182,7 @@ class ClipboardOffers {
   final File? _file;
   final _seen = <String>[];
   bool _loaded = false;
+  String _salt = '';
 
   /// How many hashes are kept: the latest ones.
   static const keep = 50;
@@ -192,18 +191,31 @@ class ClipboardOffers {
     if (_loaded) return;
     _loaded = true;
     final f = _file;
-    if (f == null) return;
-    try {
-      final j = jsonDecode(await f.readAsString());
-      if (j is Map && j['offered'] is List) {
-        _seen.addAll((j['offered'] as List).whereType<String>().take(keep));
+    if (f != null) {
+      try {
+        final j = jsonDecode(await f.readAsString());
+        // Hashes count only with the salt they were made with: a file from
+        // before the salt (plain SHA-256) is dropped.
+        final salt = j is Map ? j['salt'] : null;
+        if (salt is String && salt.length >= _saltBytes && j['offered'] is List) {
+          _salt = salt;
+          _seen.addAll((j['offered'] as List).whereType<String>().take(keep));
+        }
+      } on Object {
+        // No file yet, or a broken one: nothing was offered.
       }
-    } on Object {
-      // No file yet, or a broken one: nothing was offered.
     }
+    if (_salt.isEmpty) _salt = _newSalt();
   }
 
-  static String _hash(String text) => sha256Hex(text.trim());
+  static const _saltBytes = 32;
+
+  static String _newSalt() {
+    final random = Random.secure();
+    return base64Url.encode([for (var i = 0; i < _saltBytes; i++) random.nextInt(256)]);
+  }
+
+  String _hash(String text) => sha256Hex('$_salt\n${text.trim()}');
 
   Future<bool> seen(String text) async {
     await _load();
@@ -223,7 +235,7 @@ class ClipboardOffers {
     if (f == null) return;
     try {
       await f.parent.create(recursive: true);
-      await f.writeAsString(jsonEncode({'offered': _seen}));
+      await f.writeAsString(jsonEncode({'salt': _salt, 'offered': _seen}));
     } on Object {
       // Not kept for the next start; this run still remembers.
     }

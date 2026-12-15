@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:nearspan/core/autostart.dart';
 import 'package:nearspan/core/core_client.dart';
 import 'package:nearspan/core/link_offer.dart';
 import 'package:nearspan/core/models.dart';
+import 'package:nearspan/core/sha256.dart';
 import 'package:nearspan/ui/qr_scan.dart';
 
 import 'fixtures.dart';
@@ -122,6 +124,42 @@ void main() {
       expect(enrollOffer('ABCD-EFGH'), isNull);
     });
 
+    test("a relay's https link is read as strictly as its nearspan:// one", () {
+      final query = enrollOffer('https://relay.example.com/?code=ABCD-EFGH');
+      expect(query?.server, 'https://relay.example.com');
+      expect(query?.code, 'ABCD-EFGH');
+      final fragment = enrollOffer('https://relay.example.com:8443/#code=K7M2-9QXZ&via=203.0.113.7:443');
+      expect(fragment?.server, 'https://relay.example.com:8443');
+      expect(fragment?.code, 'K7M2-9QXZ');
+      expect(fragment?.via, ['203.0.113.7:443']);
+      expect(enrollOffer('https://relay.example.com?code=ABCDEFGH')?.code, 'ABCDEFGH');
+      expect(enrollOffer('https://203.0.113.7/?code=ABCD-EFGH')?.server, 'https://203.0.113.7');
+
+      for (final text in [
+        // A promo code, a sign-in callback, a word after #.
+        'https://shop.example.com/promo?code=SALE20',
+        'https://app.example.com/oauth/callback?code=4f2a9c_xyz&state=af0ifjsldkj',
+        'https://app.example.com/?code=4f2a9c_xyz&state=af0ifjsldkj',
+        'https://example.com/#code=hello',
+        'https://example.com/page#code=hello',
+        // The right key, but something else around it.
+        'https://relay.example.com/?code=ABCD-EFGH&state=xyz',
+        'https://relay.example.com/?code=ABCD-EFGH&utm_source=mail',
+        'https://relay.example.com/enroll?code=ABCD-EFGH',
+        'https://user@relay.example.com/?code=ABCD-EFGH',
+        'https://relay.example.com/?code=ABCD-EFGH#code=ABCD-EFGH',
+        'https://relay.example.com/?code=ABCD-EFGH&code=WXYZ-2345',
+        'https://relay.example.com/?code=abcd-efgh',
+        'https://relay.example.com/?code=',
+        'https://relay.example.com/?server=other.example.com&code=ABCD-EFGH',
+        'https://relay/?code=ABCD-EFGH',
+        'http://relay.example.com/?code=ABCD-EFGH',
+        'https://relay.example.com/?code=%FF',
+      ]) {
+        expect(enrollOffer(text), isNull, reason: text);
+      }
+    });
+
     test('only the host is shown, never the secret', () {
       expect(offerHost(_vless), '203.0.113.5');
       expect(offerHost('https://sub.example.net/s/abc'), 'sub.example.net');
@@ -183,6 +221,24 @@ void main() {
       expect(await fresh.acceptClipboardOffer(), isNull);
     });
 
+    test('a web address with a code= in it is never offered as a relay', () async {
+      final core = _OfferCore();
+      final s = _state(core, enrolled: false);
+      for (final text in [
+        'https://shop.example.com/promo?code=SALE20',
+        'https://app.example.com/oauth/callback?code=4f2a9c_xyz&state=af0ifjsldkj',
+        'https://example.com/#code=hello',
+      ]) {
+        await s.offerFromClipboard(text);
+        expect(s.clipboardOffer, isNull, reason: text);
+      }
+      expect(core.asked, isEmpty, reason: 'none of them is shown to the core either');
+
+      await s.offerFromClipboard('https://relay.example.com/?code=ABCD-EFGH');
+      expect(s.clipboardOffer?.kind, OfferKind.enroll);
+      expect(s.clipboardOffer?.host, 'relay.example.com');
+    });
+
     test('offered texts are remembered across starts, by hash only', () async {
       final dir = await Directory.systemTemp.createTemp('pa-offers');
       addTearDown(() => dir.delete(recursive: true));
@@ -196,6 +252,38 @@ void main() {
       final again = _state(core, offers: ClipboardOffers(file));
       await again.offerFromClipboard(_vless);
       expect(again.clipboardOffer, isNull);
+    });
+
+    test('the hashes are salted per install, and a file without the salt is dropped', () async {
+      final dir = await Directory.systemTemp.createTemp('pa-offers');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/clipboard.json');
+      await ClipboardOffers(file).markSeen(_vless);
+      final saved = jsonDecode(await file.readAsString()) as Map;
+      final salt = saved['salt'] as String;
+      expect(salt.length, greaterThanOrEqualTo(32));
+      expect(saved['offered'], hasLength(1));
+      expect(saved['offered'], isNot(contains(sha256Hex(_vless))), reason: 'not a plain hash anyone can recompute');
+      expect(await ClipboardOffers(file).seen(_vless), isTrue);
+
+      // Another install has another salt.
+      final other = File('${dir.path}/other.json');
+      await ClipboardOffers(other).markSeen(_vless);
+      final otherSaved = jsonDecode(await other.readAsString()) as Map;
+      expect(otherSaved['salt'], isNot(salt));
+      expect(otherSaved['offered'], isNot(saved['offered']));
+
+      // A file of an older version: plain hashes, no salt.
+      await file.writeAsString(jsonEncode({
+        'offered': [sha256Hex(_vless)],
+      }));
+      final old = ClipboardOffers(file);
+      expect(await old.seen(_vless), isFalse);
+      await old.markSeen(_vless);
+      final rewritten = jsonDecode(await file.readAsString()) as Map;
+      expect(rewritten['salt'], isA<String>());
+      expect(rewritten['offered'], hasLength(1));
+      expect(rewritten['offered'], isNot(contains(sha256Hex(_vless))));
     });
   });
 
@@ -214,7 +302,7 @@ void main() {
       expect(find.byKey(const Key('clipboard-offer')), findsNothing);
     });
 
-    testWidgets('a scanned code is added where own routes are added', (tester) async {
+    testWidgets('a scanned code fills the field where own routes are added; Add adds it', (tester) async {
       debugCanScanQr = true;
       debugScanQr = () async => _vless;
       addTearDown(() {
@@ -229,7 +317,16 @@ void main() {
       final scan = find.byKey(const Key('scan-qr'));
       await tester.dragUntilVisible(scan, find.byType(ListView).last, const Offset(0, -300));
       await tester.pump(const Duration(milliseconds: 500));
+      final field = tester.widget<TextField>(find.byKey(const Key('custom-routes-input'))).controller!;
+      field.text = 'half-typed';
       await tester.tap(scan);
+      await afterAction(tester);
+      expect(core.added, isEmpty, reason: 'nothing is added before the person presses Add');
+      expect(field.text, _vless, reason: 'the scanned code replaces what was typed');
+      final add = find.byKey(const Key('custom-routes-add'));
+      await Scrollable.ensureVisible(tester.element(add), alignment: 0.5);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(add);
       await afterAction(tester);
       expect(core.added, [_vless]);
     });
