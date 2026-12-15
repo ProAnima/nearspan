@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:nearspan/core/autostart.dart';
 import 'package:nearspan/core/core_client.dart';
 import 'package:nearspan/core/link_offer.dart';
 import 'package:nearspan/core/models.dart';
+import 'package:nearspan/core/sha256.dart';
 import 'package:nearspan/ui/qr_scan.dart';
 
 import 'fixtures.dart';
@@ -250,6 +252,38 @@ void main() {
       final again = _state(core, offers: ClipboardOffers(file));
       await again.offerFromClipboard(_vless);
       expect(again.clipboardOffer, isNull);
+    });
+
+    test('the hashes are salted per install, and a file without the salt is dropped', () async {
+      final dir = await Directory.systemTemp.createTemp('pa-offers');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/clipboard.json');
+      await ClipboardOffers(file).markSeen(_vless);
+      final saved = jsonDecode(await file.readAsString()) as Map;
+      final salt = saved['salt'] as String;
+      expect(salt.length, greaterThanOrEqualTo(32));
+      expect(saved['offered'], hasLength(1));
+      expect(saved['offered'], isNot(contains(sha256Hex(_vless))), reason: 'not a plain hash anyone can recompute');
+      expect(await ClipboardOffers(file).seen(_vless), isTrue);
+
+      // Another install has another salt.
+      final other = File('${dir.path}/other.json');
+      await ClipboardOffers(other).markSeen(_vless);
+      final otherSaved = jsonDecode(await other.readAsString()) as Map;
+      expect(otherSaved['salt'], isNot(salt));
+      expect(otherSaved['offered'], isNot(saved['offered']));
+
+      // A file of an older version: plain hashes, no salt.
+      await file.writeAsString(jsonEncode({
+        'offered': [sha256Hex(_vless)],
+      }));
+      final old = ClipboardOffers(file);
+      expect(await old.seen(_vless), isFalse);
+      await old.markSeen(_vless);
+      final rewritten = jsonDecode(await file.readAsString()) as Map;
+      expect(rewritten['salt'], isA<String>());
+      expect(rewritten['offered'], hasLength(1));
+      expect(rewritten['offered'], isNot(contains(sha256Hex(_vless))));
     });
   });
 
