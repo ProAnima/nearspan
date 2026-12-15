@@ -4,7 +4,9 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/failover"
 )
@@ -218,4 +220,60 @@ func TestTheChoiceOfGroupIsKept(t *testing.T) {
 		t.Fatalf("the removed group is still chosen: %+v", st)
 	}
 	r2.waitFor("all routes", failover.ModePrimary, "vless-ingress")
+}
+
+// A group that waits, chosen while the VPN is on a route outside it and
+// with every route of the group down: no traffic stays on that route. With
+// the kill switch on the selector rests on the group's route (held); with
+// it off traffic goes direct (the fail-open); turned on again, back to the
+// group's route, not to the first of all routes; a route of the group that
+// answers takes the traffic.
+func TestAWaitingGroupChosenWhileDownLeavesTheRouteOutsideIt(t *testing.T) {
+	r := newLiveRig(t, nil)
+	withGroups(t, r, true)
+	ctx := context.Background()
+	if err := r.svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r.waitFor("start on the first group", failover.ModePrimary, "vless-ingress")
+	r.set(false, "hy2-main", "trojan-main")
+	if err := r.svc.SelectGroup(ctx, groupB); err != nil {
+		t.Fatal(err)
+	}
+	r.waitFor("waiting for the group", failover.ModeReconnecting, "")
+	inGroup := func(what string) {
+		t.Helper()
+		// The selector moves just after the state is shown: wait for it.
+		var got string
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+			if got = r.svc.selected(); got == "hy2-main" || got == "trojan-main" {
+				return
+			}
+		}
+		t.Fatalf("%s: traffic must not leave through a route outside the group, selected %q", what, got)
+	}
+	inGroup("kill switch on")
+
+	setKill := func(on bool) {
+		t.Helper()
+		next := r.svc.Settings()
+		next.KillSwitch = on
+		if err := r.svc.UpdateSettings(ctx, next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setKill(false)
+	waitStatus(t, r.svc, "fail-open", func(st Status) bool { return st.FailOpen })
+	if got := r.svc.selected(); got != configgen.TagDirect {
+		t.Fatalf("with the kill switch off the outage goes direct, selected %q", got)
+	}
+	setKill(true)
+	waitStatus(t, r.svc, "held again", func(st Status) bool { return !st.FailOpen })
+	inGroup("kill switch back on")
+
+	r.set(true, "trojan-main")
+	r.waitFor("the group's route back", failover.ModeReserve, "trojan-main")
+	if got := r.svc.selected(); got != "trojan-main" {
+		t.Fatalf("the group's route takes the traffic, selected %q", got)
+	}
 }

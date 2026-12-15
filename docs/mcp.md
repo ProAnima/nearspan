@@ -69,11 +69,20 @@ Configuring (only with `--allow-changes`):
 | `select_route_group` | The VPN keeps to one group of routes (a pin gives way), or `""` for all routes again. The tunnel stays up. Groups themselves are made and changed in the app only |
 | `add_exception_rule` | Adds a rule first in the list: a domain, IP/CIDR or app goes direct, through the VPN (optionally one route) or is blocked; a rule for the same thing is replaced. An IP is stored as a CIDR (`10.0.0.1` becomes `10.0.0.1/32`) |
 | `remove_exception_rule` | Removes the rule for a domain, IP or app |
-| `set_rule_set_enabled` | Turns a rule set on or off |
+| `set_rule_set_enabled` | Turns a rule set on or off. A set whose action is direct can be turned on again only if the same session turned it off |
 
 Changes apply at once, the same way as in the app, which shows them right away. A change of rules may reconnect the tunnel for a moment; it does not turn the VPN on or off.
 
 A direct or block IP rule from an agent is at most a /8 (IPv4) or a /16 (IPv6), and all direct and block IP rules for public addresses together, yours included, no more than that: `0.0.0.0/0 direct` would send everything past the tunnel while the VPN still says connected, and `block` would cut the internet. Private ranges (`10.0.0.0/8`, `192.168.0.0/16`, `fc00::/7` and the like) do not count. You can still add any rule in the app.
+
+Direct and block domain and app rules have limits of their own, since one of them can take most traffic past the tunnel too:
+
+- a domain rule needs a registrable domain: `example.co.uk`, not a public suffix such as `co.uk`, `com` or `ru`, which would cover every site under it;
+- an app rule may not name a browser or a program that carries the whole system's traffic (`chrome.exe`, `msedge.exe`, `firefox.exe`, `com.android.chrome`, `svchost.exe`, `explorer.exe` and the like);
+- one session (one run of the server) adds at most 5 of them; removing one it added frees its place;
+- a rule set whose action is direct (a relay's set can hold a whole country's sites) is not turned on by an agent, unless that session turned it off before.
+
+You can add or turn on any of these in the app.
 
 The core has no call for one rule, so the server reads the whole list and stores it back with its change. If you change rules in the app at the same moment, the last one to store wins, as between two windows of the app.
 
@@ -84,10 +93,10 @@ Not available to an agent at all: connecting and disconnecting, enrolling, impor
 - Read only by default (ProAnima Brand rule `sec-ai-mcp`): the changing tools are listed only when you add `--allow-changes` yourself. There is no tool that runs a command.
 - A closed list of tools (`sec-ai-tools`). Arguments are checked against their schema; an unknown argument is refused. Every rule an agent adds is checked like the app's form, then again by the core before it is stored (`sec-ai-output`, `sec-input-boundary`).
 - The server reaches only the core on this computer: the address must be a loopback one, redirects are not followed, and the token is read from the core's file, never taken from an agent (`sec-ai-tools`). A read waits for the core at most 10 seconds and a change 35, so a hung core does not hold the next requests.
-- Direct and block IP rules stay narrow (see above), so an agent cannot quietly take the traffic out of the tunnel or cut the internet (`sec-ai-tools`, `sec-ai-output`).
+- Direct and block rules stay narrow and few, and direct rule sets stay as you set them (see above), so an agent cannot quietly take the traffic out of the tunnel or cut the internet (`sec-ai-tools`, `sec-ai-output`).
 - The limits are the server's, not a sandbox: an agent that runs programs here can reach the local API itself (see the top of this page).
 - No secrets in results (`sec-ai-secrets`): route links, subscription addresses, passwords, keys, tokens, sign-in links and the device's id are never passed on; links quoted in errors are hidden.
-- Names of apps, sites, devices and routes come from the network and the system; the server tells the agent to treat them as data, not instructions (`sec-ai-data`).
+- Names of apps, sites, devices and routes come from the network and the system; the server tells the agent to treat them as data, not instructions, and clips them: names of routes, devices, groups and rule sets to 80 characters, apps and destinations to 255 (`sec-ai-data`).
 - Each tool call is logged to the agent's server log (stderr) by name and outcome, without its arguments (`sec-ai-log`). Claude Desktop keeps that log in `%APPDATA%\Claude\logs\mcp-server-nearspan.log`.
 
 ## Options
