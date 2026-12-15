@@ -421,8 +421,15 @@ class _DeviceListState extends State<_DeviceList> {
   bool get _local => state.mesh.folderSource != 'relay';
 
   @override
+  void initState() {
+    super.initState();
+    _drag.addListener(_dragged);
+  }
+
+  @override
   void dispose() {
     _search.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
@@ -518,8 +525,11 @@ class _DeviceListState extends State<_DeviceList> {
       ]),
   ]);
 
-  /// The device being dragged onto a folder, by name.
+  /// A device dragged onto a folder; the list follows it to show "No
+  /// folder" while one is dragged.
+  final _drag = FolderDrag();
   String? _dragging;
+
 
   /// The device that was just dropped, and how many drops there were: its
   /// row sends one ring for each.
@@ -545,7 +555,8 @@ class _DeviceListState extends State<_DeviceList> {
     );
   }
 
-  void _dragged(String? name) {
+  void _dragged() {
+    final name = _drag.device?.name;
     if (_dragging != name) setState(() => _dragging = name);
   }
 
@@ -648,8 +659,7 @@ class _DeviceListState extends State<_DeviceList> {
               DraggableDevice(
                 key: ValueKey('device-${d.name}'),
                 device: d,
-                enabled: canDrag,
-                onDragging: _dragged,
+                drag: canDrag ? _drag : null,
                 child: _DeviceRow(
                   state: state,
                   device: d,
@@ -665,6 +675,7 @@ class _DeviceListState extends State<_DeviceList> {
       if (!canDrag) return column;
       return FolderDropZone(
         key: Key('folder-drop-${folder?.name ?? ''}'),
+        drag: _drag,
         // Not back where it came from.
         accepts: (d) => home.containsKey(d.name) && home[d.name] != folder?.name,
         onDrop: (d) => _drop(d, home[d.name], folder?.name),
@@ -672,7 +683,7 @@ class _DeviceListState extends State<_DeviceList> {
       );
     }
 
-    return PaCard(
+    final card = PaCard(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -743,6 +754,14 @@ class _DeviceListState extends State<_DeviceList> {
           for (final (folder, members) in groups) group(folder, members),
         ],
       ),
+    );
+    // While a device is dragged the rows under it do not light up as if
+    // hovered, and the pointer keeps the grabbing hand; the wheel still
+    // scrolls the page.
+    final dragging = _dragging != null;
+    return MouseRegion(
+      cursor: dragging ? SystemMouseCursors.grabbing : MouseCursor.defer,
+      child: IgnorePointer(ignoring: dragging, child: card),
     );
   }
 }
