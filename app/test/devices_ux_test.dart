@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
@@ -226,20 +227,19 @@ void main() {
       return gesture;
     }
 
+    double bottomEdge(WidgetTester tester) => tester.view.physicalSize.height / tester.view.devicePixelRatio;
+
     /// Below the window, the target is reached by holding the pointer at
-    /// the bottom edge: the page scrolls by itself.
+    /// the bottom edge: the page scrolls by itself. The device is let go
+    /// on the target at once, while the page may still be scrolling.
     Future<void> dropOn(WidgetTester tester, TestGesture gesture, Finder target) async {
-      final bottom = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final bottom = bottomEdge(tester);
       for (var i = 0; i < 60 && tester.getRect(target).bottom > bottom - 4; i++) {
         await gesture.moveTo(Offset(tester.getCenter(target).dx, bottom - 2));
         await tester.pump(const Duration(milliseconds: 50));
       }
-      // While the page scrolls its rows take no pointer: let it stop first.
-      await tester.pump(const Duration(milliseconds: 500));
       await gesture.moveTo(tester.getCenter(target));
-      await tester.pump(const Duration(milliseconds: 100));
-      await gesture.moveBy(const Offset(4, 0));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
       await gesture.up();
       await afterAction(tester);
     }
@@ -321,6 +321,61 @@ void main() {
       expect(savedFolders(core), {
         'Office': ['home-pc', 'phone'],
       });
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a finger let go at the bottom edge while the page scrolls lands there', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc', 'phone'],
+      });
+      // A short phone, so the page scrolls.
+      await _openDevices(tester, state, 'en', const Size(390, 560));
+      final scrollable = find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical).first;
+      await tester.scrollUntilVisible(find.text('home-pc'), 300, scrollable: scrollable);
+      final gesture = await grab(tester, 'home-pc', PointerDeviceKind.touch);
+      final zone = find.byKey(const Key('folder-drop-'));
+      expect(zone, findsOneWidget);
+      // "No folder" just out of sight, under the bottom edge of the page.
+      final bottom = tester.getRect(scrollable).bottom;
+      final page = tester.state<ScrollableState>(scrollable).position;
+      page.jumpTo(page.pixels - (bottom - tester.getRect(zone).top) - 24);
+      await tester.pump();
+      expect(tester.getRect(zone).top, greaterThan(bottom), reason: '"No folder" starts out of sight');
+      // Held at the bottom edge until "No folder" comes up under the
+      // finger, and let go there with no other move.
+      final edge = Offset(tester.getCenter(zone).dx, bottom - 2);
+      await gesture.moveTo(edge);
+      for (var i = 0; i < 80 && !tester.getRect(zone).contains(edge); i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // The finger has not moved since, and the page goes on scrolling.
+      final scrolled = page.pixels;
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(page.pixels, greaterThan(scrolled), reason: 'let go while the page still scrolls');
+      expect(tester.getRect(zone).contains(edge), isTrue, reason: 'the page scrolled "No folder" under the finger');
+      await gesture.up();
+      await afterAction(tester);
+      expect(savedFolders(core), {
+        'Office': ['phone'],
+      });
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Escape puts the dragged device back', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc'],
+      });
+      await _openDevices(tester, state, 'en');
+      final gesture = await grab(tester, 'phone', PointerDeviceKind.mouse);
+      await gesture.moveTo(tester.getCenter(find.text('Office')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await afterAction(tester);
+      expect(core.saved, isNull);
       expect(tester.takeException(), isNull);
     });
 
