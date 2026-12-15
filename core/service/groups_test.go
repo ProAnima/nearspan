@@ -37,6 +37,7 @@ func withGroups(t *testing.T, r *liveRig, waitB bool) {
 // a route of it that fails gives way to the group's next route, not to the
 // route that was in use before; back to all routes, the top of the ladder.
 func TestChoosingAGroupKeepsTheTunnelAndFailsOverInside(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	withGroups(t, r, false)
 	if err := r.svc.Start(context.Background()); err != nil {
@@ -73,6 +74,7 @@ func TestChoosingAGroupKeepsTheTunnelAndFailsOverInside(t *testing.T) {
 // With its routes down, a group goes on to the next ones by default, and a
 // group that waits keeps to its own.
 func TestAGroupDownGoesOnOrWaits(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	withGroups(t, r, false)
 	if err := r.svc.SelectGroup(context.Background(), groupB); err != nil {
@@ -94,6 +96,7 @@ func TestAGroupDownGoesOnOrWaits(t *testing.T) {
 // A rule to a group fails over inside the group while the VPN stays on its
 // own route; a new order of the group is taken without a restart.
 func TestARuleToAGroupHasItsOwnFailover(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	withGroups(t, r, false)
 	ctx := context.Background()
@@ -138,6 +141,7 @@ func TestARuleToAGroupHasItsOwnFailover(t *testing.T) {
 // an own route added later joins the group of its country (its label has a
 // flag).
 func TestGroupByCountryAndNewRoutes(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
 	next := r.svc.Settings()
@@ -173,6 +177,7 @@ func TestGroupByCountryAndNewRoutes(t *testing.T) {
 // A pin and a group exclude each other; the choice survives a restart of
 // the core; a group that is removed takes the choice along.
 func TestTheChoiceOfGroupIsKept(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	withGroups(t, r, false)
 	ctx := context.Background()
@@ -229,6 +234,7 @@ func TestTheChoiceOfGroupIsKept(t *testing.T) {
 // group's route, not to the first of all routes; a route of the group that
 // answers takes the traffic.
 func TestAWaitingGroupChosenWhileDownLeavesTheRouteOutsideIt(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	withGroups(t, r, true)
 	ctx := context.Background()

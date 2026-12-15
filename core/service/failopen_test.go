@@ -28,6 +28,7 @@ func (r *liveRig) allDown(down bool) {
 // Kill switch off: an outage of every route sends traffic direct, and the
 // first route that answers takes it back.
 func TestOutageGoesDirectOnlyWithoutKillSwitch(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	off := r.svc.Settings()
 	off.KillSwitch = false
@@ -55,6 +56,7 @@ func TestOutageGoesDirectOnlyWithoutKillSwitch(t *testing.T) {
 }
 
 func TestOutageBlocksWithKillSwitch(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -69,7 +71,8 @@ func TestOutageBlocksWithKillSwitch(t *testing.T) {
 	}
 }
 
-// Restarting the engine again and again must not pile up goroutines.
+// Restarting the engine again and again must not pile up goroutines. Not in
+// parallel: it counts the goroutines of the whole process.
 func TestRepeatedRestartsDoNotLeak(t *testing.T) {
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())

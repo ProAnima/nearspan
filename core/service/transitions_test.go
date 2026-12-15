@@ -43,6 +43,7 @@ func relayRigWithOwnRoute(t *testing.T, panelHandler http.HandlerFunc) *liveRig 
 // A relay that revoked this device gives it nothing more, but the device's
 // own route keeps the VPN up, and the relay's network is left.
 func TestRevokedRelayKeepsOwnRoutesWorking(t *testing.T) {
+	t.Parallel()
 	r := relayRigWithOwnRoute(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"detail":"revoked"}`))
@@ -66,6 +67,7 @@ func TestRevokedRelayKeepsOwnRoutesWorking(t *testing.T) {
 
 // Revoked with nothing of its own: the VPN goes off, not into a retry loop.
 func TestRevokedRelayWithoutOwnRoutesTurnsOff(t *testing.T) {
+	t.Parallel()
 	r := relayRigWithOwnRoute(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	})
@@ -86,6 +88,7 @@ func TestRevokedRelayWithoutOwnRoutesTurnsOff(t *testing.T) {
 // Leaving the relay forgets its config, token and network; the own route
 // takes over without the VPN going down.
 func TestLeaveRelayKeepsOwnRoutes(t *testing.T) {
+	t.Parallel()
 	r := relayRigWithOwnRoute(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -121,6 +124,7 @@ func TestLeaveRelayKeepsOwnRoutes(t *testing.T) {
 // Removing the last route while connected turns the VPN off without an
 // error (the route was removed; there is simply nothing left).
 func TestRemovingTheLastRouteTurnsTheVPNOff(t *testing.T) {
+	t.Parallel()
 	r := relayRigWithOwnRoute(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	ctx := context.Background()
 	if err := r.svc.LeaveRelay(ctx); err != nil {
@@ -140,6 +144,7 @@ func TestRemovingTheLastRouteTurnsTheVPNOff(t *testing.T) {
 // A new key for the same Headscale (it asked to sign in again) restarts the
 // private network so the key is used; the settings alone did not change.
 func TestNewKeyForTheSameNetworkRestartsIt(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

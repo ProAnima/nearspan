@@ -189,6 +189,7 @@ func (r *liveRig) set(up bool, ids ...string) {
 }
 
 func TestLiveFailoverWalksTheWholeLadderAndComesBack(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -223,6 +224,7 @@ func TestLiveFailoverWalksTheWholeLadderAndComesBack(t *testing.T) {
 }
 
 func TestLiveStartSkipsDeadRoutes(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	r.set(false, "vless-main", "vless-ingress")
 	if err := r.svc.Start(context.Background()); err != nil {
@@ -232,6 +234,7 @@ func TestLiveStartSkipsDeadRoutes(t *testing.T) {
 }
 
 func TestSupervisorRetriesAFailedStart(t *testing.T) {
+	t.Parallel()
 	var fail atomic.Int32
 	fail.Store(2) // the first two attempts fail like a network that is not up yet
 	r := newLiveRig(t, &fail)
@@ -258,6 +261,7 @@ func TestSupervisorRetriesAFailedStart(t *testing.T) {
 }
 
 func TestAutoConnectOnSupervisorStart(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

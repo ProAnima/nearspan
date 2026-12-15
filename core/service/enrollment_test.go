@@ -66,6 +66,7 @@ func (p *fakePanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestEnrollRefreshAndRevoke(t *testing.T) {
+	t.Parallel()
 	fp := newFakePanel(t)
 	srv := httptest.NewServer(fp)
 	defer srv.Close()
@@ -136,6 +137,7 @@ func TestEnrollRefreshAndRevoke(t *testing.T) {
 // Moving to another relay by code: the old relay's private-network node
 // state stays behind, the new relay's config, key and address take over.
 func TestEnrollingWithAnotherRelay(t *testing.T) {
+	t.Parallel()
 	first := newFakePanel(t)
 	srvA := httptest.NewServer(first)
 	defer srvA.Close()
@@ -207,6 +209,7 @@ func recordingPanel(srv *httptest.Server, calls *[]panelCall) PanelClient {
 // addresses serve the enrollment only, the config's endpoints are kept with
 // the device identity, survive a restart, and a new config replaces them.
 func TestPanelEndpointsComeFromTheRelay(t *testing.T) {
+	t.Parallel()
 	fp := newFakePanel(t)
 	fp.config["panel"] = map[string]any{
 		"mirrors": []any{"https://mirror.example.net/", "http://plain.example.net"},
@@ -287,6 +290,7 @@ func TestPanelEndpointsComeFromTheRelay(t *testing.T) {
 // The request is checked before the panel is called; there is no default
 // server.
 func TestEnrollRequestIsChecked(t *testing.T) {
+	t.Parallel()
 	var calls []panelCall
 	srv := httptest.NewServer(newFakePanel(t))
 	defer srv.Close()

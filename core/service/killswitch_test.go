@@ -57,6 +57,7 @@ func (b *blockerSpy) waitLast(t *testing.T, want string) {
 }
 
 func TestKillSwitchHoldsTheInternetWhileTheVPNIsDown(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	fail := &atomic.Int32{}
 	fail.Store(2)
@@ -120,6 +121,7 @@ func TestKillSwitchHoldsTheInternetWhileTheVPNIsDown(t *testing.T) {
 }
 
 func TestKillSwitchSettingOffNeverBlocks(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	r := newLiveRigWith(t, nil, func(o *Options) { o.KillSwitch = spy.apply })
 	off := r.svc.Settings()
@@ -141,6 +143,7 @@ func TestKillSwitchSettingOffNeverBlocks(t *testing.T) {
 }
 
 func TestKillSwitchErrorIsReportedAndRetried(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	spy.fail.Store(true)
 	r := newLiveRigWith(t, nil, func(o *Options) { o.KillSwitch = spy.apply })
@@ -158,6 +161,7 @@ func TestKillSwitchErrorIsReportedAndRetried(t *testing.T) {
 // again at once, also with auto-connect off; one stopped with the VPN off
 // stays off.
 func TestTheVPNComesBackAfterTheCoreRestarts(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	r := newLiveRigWith(t, nil, func(o *Options) { o.KillSwitch = spy.apply })
 	manual := r.svc.Settings()
@@ -205,6 +209,7 @@ func TestTheVPNComesBackAfterTheCoreRestarts(t *testing.T) {
 // internet stays held (a 401 may also be the panel's fault) until the user
 // turns the VPN off.
 func TestRevokedRelayKeepsTheInternetHeld(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -248,6 +253,7 @@ func TestRevokedRelayKeepsTheInternetHeld(t *testing.T) {
 // takes the intent along: a route added later does not connect by itself,
 // nor does the next start of the core.
 func TestLeavingTheRelayWhileHeldForgetsTheIntent(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -283,6 +289,7 @@ func TestLeavingTheRelayWhileHeldForgetsTheIntent(t *testing.T) {
 // An Off pressed while an On is still on its way leaves no wantFile behind:
 // what is on disk follows the last press, however the two interleave.
 func TestTheRememberedIntentFollowsTheLastPress(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, nil)
 	ctx := context.Background()
 	for i := 0; i < 20; i++ {
@@ -310,6 +317,7 @@ func TestTheRememberedIntentFollowsTheLastPress(t *testing.T) {
 // A computer that shuts down is not a crash: with auto-connect off the VPN
 // does not come back at its start, whatever it was before.
 func TestASystemShutdownLeavesTheStartToAutoConnect(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, nil)
 	manual := r.svc.Settings()
 	manual.AutoConnect = false
@@ -341,6 +349,7 @@ func TestASystemShutdownLeavesTheStartToAutoConnect(t *testing.T) {
 }
 
 func TestTunBusyOnlyOnWindows(t *testing.T) {
+	t.Parallel()
 	err := errors.New("engine: start: start inbound: start inbound/tun[tun-in]: configure tun interface: The system cannot find the file specified.")
 	win := &Service{opts: Options{Platform: configgen.Windows}}
 	if !win.tunBusy(err) {

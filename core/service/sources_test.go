@@ -19,6 +19,7 @@ import (
 // A device without a relay: nothing to connect through until the user adds
 // a server; then it connects through it alone.
 func TestConnectsWithoutARelay(t *testing.T) {
+	t.Parallel()
 	probe, proxies := newProbeAndProxies(t, "u-0000000001")
 	svc, err := New(Options{
 		StateDir: t.TempDir(), Platform: configgen.Windows, Policy: fastPolicy(),
@@ -59,6 +60,7 @@ func TestConnectsWithoutARelay(t *testing.T) {
 
 // The user's order is the failover priority and the order the UI lists.
 func TestRouteOrderIsTheLadder(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	next := r.svc.Settings()
 	next.RouteOrder = []string{"trojan-main", "vless-ingress"}
@@ -81,6 +83,7 @@ func TestRouteOrderIsTheLadder(t *testing.T) {
 // Joining an own Headscale keeps its key in that network's own folder;
 // switching networks never mixes their node state.
 func TestSetNetworkKeepsEachNetworkApart(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
 	if err := r.svc.SetNetwork(ctx, contract.Network{Kind: contract.NetworkHeadscale, ControlURL: "https://hs.example.com/"}, "  hskey-123  "); err != nil {
@@ -115,6 +118,7 @@ func TestSetNetworkKeepsEachNetworkApart(t *testing.T) {
 }
 
 func TestFoldersComeFromTheRelayOrTheDevice(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	r.svc.mu.Lock()
 	r.svc.server.DeviceFolders = []contract.Folder{{Name: "Office", Devices: []string{"home-pc"}}}
@@ -146,6 +150,7 @@ func newProbeAndProxies(t *testing.T, ids ...string) (string, map[string]*switch
 // Reordering again and again on a running VPN (a drag, then another) keeps
 // it up and ends on the user's latest first route; nothing hangs.
 func TestReorderingOnARunningVPN(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

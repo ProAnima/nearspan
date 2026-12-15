@@ -1463,7 +1463,7 @@ func (s *Service) RunSupervisor(ctx context.Context) {
 	if auto {
 		s.want.Store(true)
 	}
-	ticker := time.NewTicker(time.Second)
+	ticker := time.NewTicker(supervisorTick)
 	defer ticker.Stop()
 	for {
 		select {
@@ -1586,6 +1586,10 @@ func (s *Service) reportHold() {
 // holdRepeat is how many supervisor ticks (seconds) pass before OnHold is
 // told an unchanged state again.
 const holdRepeat = 10
+
+// supervisorTick is how often RunSupervisor looks at the VPN; tests make it
+// shorter.
+var supervisorTick = time.Second
 
 // resumeGap is a pause between two supervisor ticks (they come every
 // second) that can only be the computer or phone having slept.
