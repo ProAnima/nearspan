@@ -3,7 +3,10 @@
 // rollout are decided there), downloads that release's file, checks its
 // signature against the key built into the core, and hands the verified
 // file to the platform to install. The hub never holds a signing key: a
-// file the release tool did not sign is never installed.
+// file the release tool did not sign is never installed. latest.json itself
+// is not signed: the version and the file name it gives must match the ones
+// in the signature's trusted comment, so the hub cannot pass an old signed
+// release off as a new one.
 //
 // The hub speaks Tauri's updater protocol, so a release carries a
 // latest.json with one entry per platform ("windows-x86_64",
@@ -16,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -133,6 +137,75 @@ func Newer(a, b string) bool {
 	default:
 		return va.pre > vb.pre
 	}
+}
+
+// signedRelease reads the trusted comment of a release signature, which the
+// signature covers: "timestamp:<unix>\tfile:<name>\tversion:<X.Y.Z>" as
+// nearspan-release sign writes it. Releases signed before the version field
+// carry the version only in the file name ("Nearspan-Setup-0.5.1.exe"): it
+// is read from there. The version is empty when the comment gives none that
+// parses.
+func signedRelease(sig []byte) (file, ver string, err error) {
+	var s minisign.Signature
+	if err := s.UnmarshalText(sig); err != nil {
+		return "", "", fmt.Errorf("update: signature: %w", err)
+	}
+	for _, field := range strings.Split(s.TrustedComment, "\t") {
+		switch k, v, _ := strings.Cut(field, ":"); k {
+		case "file":
+			file = v
+		case "version":
+			ver = v
+		}
+	}
+	if ver == "" {
+		ver = versionInName(file)
+	}
+	if _, err := parseVersion(ver); err != nil {
+		ver = ""
+	}
+	return file, ver, nil
+}
+
+// versionInName returns what stands between the last "-" and the extension
+// of a release file name: "Nearspan-0.5.1.apk" gives "0.5.1".
+func versionInName(name string) string {
+	stem := strings.TrimSuffix(name, path.Ext(name))
+	i := strings.LastIndex(stem, "-")
+	if i < 0 {
+		return ""
+	}
+	return stem[i+1:]
+}
+
+// checkSigned refuses a release that its signature does not bind to what
+// the hub offers (studio rule sec-upd-downgrade): the signed version must be
+// the one latest.json names and newer than the running one, and the signed
+// file name the one the link ends in. Otherwise a hub could label a
+// correctly signed old installer "9.9.9" and have it installed.
+func checkSigned(sig []byte, offered, file, current string) error {
+	signedFile, signedVer, err := signedRelease(sig)
+	switch {
+	case err != nil:
+		return err
+	case signedVer == "":
+		return errors.New("update: the signature names no release version: not installing it")
+	case !sameVersion(signedVer, offered):
+		return fmt.Errorf("update: the hub offers %s, but the file is signed as %s: not installing it", offered, signedVer)
+	case !Newer(signedVer, current):
+		return fmt.Errorf("update: the file is signed as %s, not newer than %s: not installing it", signedVer, current)
+	case signedFile != file:
+		return fmt.Errorf("update: the hub links %q, but the signature is for %q: not installing it", file, signedFile)
+	}
+	return nil
+}
+
+// sameVersion reports whether a and b are one release by Newer's rules
+// (build metadata plays no part).
+func sameVersion(a, b string) bool {
+	va, errA := parseVersion(a)
+	vb, errB := parseVersion(b)
+	return errA == nil && errB == nil && va == vb
 }
 
 // MarshalManifest writes a latest.json.

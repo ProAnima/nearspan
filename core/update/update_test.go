@@ -50,23 +50,25 @@ func TestNewer(t *testing.T) {
 	}
 }
 
-// fakeHub serves a release the way ProAnima Hub does: the update endpoint
-// with latest.json (or 204), and the file behind the download link.
+// fakeHub serves a release the way ProAnima Hub does, over https: the
+// update endpoint with latest.json (or 204), and the file behind the
+// download link. The file is signed the way nearspan-release sign does it.
 type fakeHub struct {
 	srv      *httptest.Server
 	file     []byte
 	sig      []byte
 	version  string
+	name     string // the file name the link ends in
+	link     string // replaces the download link when set
 	none     atomic.Bool
 	gotID    atomic.Value
 	gotQuery atomic.Value
+	fetched  atomic.Int32
 }
 
 func newFakeHub(t *testing.T, key minisign.PrivateKey, file []byte, version string) *fakeHub {
-	h := &fakeHub{file: file, version: version}
-	r := minisign.NewReader(strings.NewReader(string(file)))
-	_, _ = r.Read(make([]byte, len(file)+1))
-	h.sig = r.SignWithComments(key, "file:test", "test")
+	h := &fakeHub{file: file, version: version, name: "Nearspan-Setup-" + version + ".exe"}
+	h.sign(key, "timestamp:1765800000\tfile:"+h.name+"\tversion:"+version)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/nearspan/update/{target}/{arch}/{current}", func(w http.ResponseWriter, r *http.Request) {
 		h.gotID.Store(r.Header.Get("X-Install-Id"))
@@ -75,21 +77,33 @@ func newFakeHub(t *testing.T, key minisign.PrivateKey, file []byte, version stri
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		link := h.link
+		if link == "" {
+			link = h.srv.URL + "/v1/nearspan/download/" + h.version + "/" + h.name
+		}
 		m := Manifest{Version: h.version, Notes: "notes", Platforms: map[string]Platform{
-			PlatformKey(r.PathValue("target"), r.PathValue("arch")): {
-				URL:       h.srv.URL + "/v1/nearspan/download/" + h.version + "/Nearspan-Setup.exe",
-				Signature: EncodeSignature(h.sig),
-			},
+			PlatformKey(r.PathValue("target"), r.PathValue("arch")): {URL: link, Signature: EncodeSignature(h.sig)},
 		}}
 		_ = json.NewEncoder(w).Encode(m)
 	})
 	mux.HandleFunc("GET /v1/nearspan/download/{version}/{file}", func(w http.ResponseWriter, r *http.Request) {
+		h.fetched.Add(1)
 		w.Header().Set("Content-Length", fmt.Sprint(len(h.file)))
 		_, _ = w.Write(h.file)
 	})
-	h.srv = httptest.NewServer(mux)
+	mux.HandleFunc("GET /redirect", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://127.0.0.1:1/v1/nearspan/download/"+h.version+"/"+h.name, http.StatusFound)
+	})
+	h.srv = httptest.NewTLSServer(mux)
 	t.Cleanup(h.srv.Close)
 	return h
+}
+
+// sign signs the file with the given trusted comment.
+func (h *fakeHub) sign(key minisign.PrivateKey, trusted string) {
+	r := minisign.NewReader(strings.NewReader(string(h.file)))
+	_, _ = r.Read(make([]byte, len(h.file)+1))
+	h.sig = r.SignWithComments(key, trusted, "test")
 }
 
 func testKeys(t *testing.T) (string, minisign.PrivateKey) {
@@ -100,10 +114,10 @@ func testKeys(t *testing.T) (string, minisign.PrivateKey) {
 	return pub.String(), priv
 }
 
-func newTestUpdater(t *testing.T, hub, pub, current string) *Updater {
+func newTestUpdater(t *testing.T, hub *fakeHub, pub, current string) *Updater {
 	u, err := New(Options{
-		Hub: hub, Project: Project, Current: current, Target: "windows", Arch: "x86_64",
-		Dir: t.TempDir(), PublicKey: pub, InstallID: func() string { return "id-1" },
+		Hub: hub.srv.URL, Project: Project, Current: current, Target: "windows", Arch: "x86_64",
+		Dir: t.TempDir(), PublicKey: pub, Client: hub.srv.Client(), InstallID: func() string { return "id-1" },
 		Channel: func() string { return "beta" },
 	})
 	if err != nil {
@@ -115,7 +129,7 @@ func newTestUpdater(t *testing.T, hub, pub, current string) *Updater {
 func TestCheckDownloadsAndVerifiesANewerRelease(t *testing.T) {
 	pub, priv := testKeys(t)
 	hub := newFakeHub(t, priv, []byte("installer bytes"), "0.1.2")
-	u := newTestUpdater(t, hub.srv.URL, pub, "0.1.1")
+	u := newTestUpdater(t, hub, pub, "0.1.1")
 	if err := u.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +154,7 @@ func TestATamperedFileIsNeverKept(t *testing.T) {
 	pub, priv := testKeys(t)
 	hub := newFakeHub(t, priv, []byte("installer bytes"), "0.1.2")
 	hub.file = []byte("evil bytes!!!!!") // the hub (or the network) swapped it
-	u := newTestUpdater(t, hub.srv.URL, pub, "0.1.1")
+	u := newTestUpdater(t, hub, pub, "0.1.1")
 	if err := u.Check(context.Background()); err == nil {
 		t.Fatal("a file that does not match its signature must be refused")
 	}
@@ -156,11 +170,126 @@ func TestATamperedFileIsNeverKept(t *testing.T) {
 	}
 }
 
+// Files released before the version field have it only in the signed file
+// name: they still install.
+func TestALegacySignatureGivesTheVersionInTheFileName(t *testing.T) {
+	pub, priv := testKeys(t)
+	hub := newFakeHub(t, priv, []byte("installer bytes"), "0.1.2")
+	hub.sign(priv, "timestamp:1765800000\tfile:Nearspan-Setup-0.1.2.exe")
+	u := newTestUpdater(t, hub, pub, "0.1.1")
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if st := u.Status(); st.State != StateReady || st.Latest != "0.1.2" {
+		t.Fatalf("want a ready 0.1.2: %+v", st)
+	}
+	for name, want := range map[string]string{
+		"Nearspan-Setup-0.5.1.exe": "0.5.1", "Nearspan-0.5.1.apk": "0.5.1", "Nearspan-Setup.exe": "",
+	} {
+		r := minisign.NewReader(strings.NewReader("x"))
+		_, _ = r.Read(make([]byte, 2))
+		if _, got, err := signedRelease(r.SignWithComments(priv, "timestamp:1\tfile:"+name, "")); err != nil || got != want {
+			t.Errorf("%s: version %q %v, want %q", name, got, err, want)
+		}
+	}
+}
+
+// refused checks that a check fails with a reason that has want in it, and
+// that nothing was kept.
+func refused(t *testing.T, u *Updater, want string) {
+	t.Helper()
+	err := u.Check(context.Background())
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("want a refusal with %q, got %v", want, err)
+	}
+	st := u.Status()
+	if st.State != StateError || st.File != "" || !strings.Contains(st.Error, want) {
+		t.Fatalf("the app must see the refusal: %+v", st)
+	}
+	if entries, _ := os.ReadDir(u.opts.Dir); len(entries) != 0 {
+		t.Fatalf("nothing may be kept: %v", entries)
+	}
+}
+
+// latest.json is not signed: a hub that labels a correctly signed old
+// release as a newer version gets nothing installed (sec-upd-downgrade).
+func TestAnOldReleaseLabelledNewerIsRefused(t *testing.T) {
+	cases := []struct{ name, trusted, want string }{
+		{"Nearspan-Setup-0.1.0.exe", "timestamp:1\tfile:Nearspan-Setup-0.1.0.exe\tversion:0.1.0", "signed as 0.1.0"},
+		{"Nearspan-Setup-0.1.0.exe", "timestamp:1\tfile:Nearspan-Setup-0.1.0.exe", "signed as 0.1.0"},
+		// Another release than the one offered, even a newer one.
+		{"Nearspan-Setup-9.9.9.exe", "timestamp:1\tfile:Nearspan-Setup-9.9.9.exe\tversion:0.1.3", "signed as 0.1.3"},
+	}
+	for _, c := range cases {
+		pub, priv := testKeys(t)
+		hub := newFakeHub(t, priv, []byte("old installer"), "9.9.9")
+		hub.name = c.name
+		hub.sign(priv, c.trusted)
+		refused(t, newTestUpdater(t, hub, pub, "0.1.1"), c.want)
+		if hub.fetched.Load() != 0 {
+			t.Fatalf("%s: a refused release must not be downloaded", c.trusted)
+		}
+	}
+}
+
+// A release signed as the offered version but not newer than the running
+// one (a hub that sends 0.1.1 to 0.1.2 is filtered before; this is the
+// signed version on its own).
+func TestTheSignedVersionMustBeNewer(t *testing.T) {
+	_, priv := testKeys(t)
+	r := minisign.NewReader(strings.NewReader("x"))
+	_, _ = r.Read(make([]byte, 2))
+	sig := r.SignWithComments(priv, "timestamp:1\tfile:a-0.1.1.exe\tversion:0.1.1", "")
+	if err := checkSigned(sig, "0.1.1", "a-0.1.1.exe", "0.1.2"); err == nil || !strings.Contains(err.Error(), "not newer") {
+		t.Fatalf("an older signed version must be refused: %v", err)
+	}
+	if err := checkSigned(sig, "0.1.1", "a-0.1.1.exe", "0.1.0"); err != nil {
+		t.Fatalf("a newer one is fine: %v", err)
+	}
+}
+
+// The signature names the file it was made for: the APK's signature does
+// not let the hub link the installer, or the other way round.
+func TestAFileNameMismatchIsRefused(t *testing.T) {
+	pub, priv := testKeys(t)
+	hub := newFakeHub(t, priv, []byte("installer bytes"), "0.1.2")
+	hub.sign(priv, "timestamp:1\tfile:Nearspan-0.1.2.apk\tversion:0.1.2")
+	refused(t, newTestUpdater(t, hub, pub, "0.1.1"), `the signature is for "Nearspan-0.1.2.apk"`)
+}
+
+func TestASignatureWithoutAVersionIsRefused(t *testing.T) {
+	for _, trusted := range []string{"timestamp:1\tfile:Nearspan-Setup.exe", "timestamp:1", "timestamp:1\tfile:Nearspan-Setup.exe\tversion:junk"} {
+		pub, priv := testKeys(t)
+		hub := newFakeHub(t, priv, []byte("installer bytes"), "0.1.2")
+		hub.name = "Nearspan-Setup.exe"
+		hub.sign(priv, trusted)
+		refused(t, newTestUpdater(t, hub, pub, "0.1.1"), "names no release version")
+	}
+}
+
+// A link that is not https is never fetched: the request carries the
+// install id (sec-upd-source). Neither is a redirect to one.
+func TestPlainHTTPIsRefused(t *testing.T) {
+	pub, priv := testKeys(t)
+	hub := newFakeHub(t, priv, []byte("installer bytes"), "0.1.2")
+	hub.link = strings.Replace(hub.srv.URL, "https://", "http://", 1) + "/v1/nearspan/download/0.1.2/" + hub.name
+	refused(t, newTestUpdater(t, hub, pub, "0.1.1"), "not an https link")
+	hub.link = "ftp://example.com/" + hub.name
+	refused(t, newTestUpdater(t, hub, pub, "0.1.1"), "not an https link")
+	hub.link = hub.srv.URL + "/redirect"
+	hub.name = "redirect"
+	hub.sign(priv, "timestamp:1\tfile:redirect\tversion:0.1.2")
+	refused(t, newTestUpdater(t, hub, pub, "0.1.1"), "not an https link")
+	if hub.fetched.Load() != 0 {
+		t.Fatal("nothing may be downloaded")
+	}
+}
+
 func TestAnotherKeyIsRefused(t *testing.T) {
 	pub, _ := testKeys(t)
 	_, otherPriv := testKeys(t)
 	hub := newFakeHub(t, otherPriv, []byte("installer bytes"), "0.1.2")
-	u := newTestUpdater(t, hub.srv.URL, pub, "0.1.1")
+	u := newTestUpdater(t, hub, pub, "0.1.1")
 	if err := u.Check(context.Background()); err == nil {
 		t.Fatal("a release signed with another key must be refused")
 	}
@@ -169,7 +298,7 @@ func TestAnotherKeyIsRefused(t *testing.T) {
 func TestNothingNewer(t *testing.T) {
 	pub, priv := testKeys(t)
 	hub := newFakeHub(t, priv, []byte("x"), "0.1.1")
-	u := newTestUpdater(t, hub.srv.URL, pub, "0.1.1")
+	u := newTestUpdater(t, hub, pub, "0.1.1")
 	if err := u.Check(context.Background()); err != nil || u.Status().State != StateIdle {
 		t.Fatalf("the same version is not an update: %+v %v", u.Status(), err)
 	}
@@ -187,7 +316,7 @@ func TestPlatformPicksItsOwnEntry(t *testing.T) {
 	hub := newFakeHub(t, priv, []byte("apk bytes"), "0.2.0")
 	u, err := New(Options{
 		Hub: hub.srv.URL, Project: Project, Current: "0.1.14", Target: "android", Arch: "aarch64",
-		Platform: "android-nearspan-aarch64", Dir: t.TempDir(), PublicKey: pub,
+		Platform: "android-nearspan-aarch64", Dir: t.TempDir(), PublicKey: pub, Client: hub.srv.Client(),
 		InstallID: func() string { return "id-1" }, Channel: func() string { return "stable" },
 	})
 	if err != nil {

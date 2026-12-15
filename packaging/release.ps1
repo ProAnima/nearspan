@@ -76,7 +76,7 @@ try {
 
 $key = Join-Path $signing 'nearspan-update.key'
 if (-not (Test-Path $key)) { throw "no update key at $key" }
-& $tool sign -key $key $setup $apk
+& $tool sign -key $key -version $version $setup $apk
 if ($LASTEXITCODE) { throw 'signing failed' }
 & $tool verify $setup $apk
 if ($LASTEXITCODE) { throw 'the signatures do not match the key built into the core' }

@@ -1,7 +1,7 @@
 // Command nearspan-release signs Nearspan releases for auto-update.
 //
 //	nearspan-release keygen -dir %USERPROFILE%\.proanima
-//	nearspan-release sign -key <file> <installer> <apk>        writes <file>.sig
+//	nearspan-release sign -key <file> -version 0.1.2 <installer> <apk>   writes <file>.sig
 //	nearspan-release verify <installer> <apk>   checks them against the core's key
 //	nearspan-release manifest -version 0.1.2 -notes notes.md -out latest.json \
 //	    windows-x86_64=<url>=<file> android-aarch64=<url>=<file> ...
@@ -111,9 +111,13 @@ func loadKey(path string) (minisign.PrivateKey, error) {
 func sign(args []string) error {
 	fs := flag.NewFlagSet("sign", flag.ExitOnError)
 	keyPath := fs.String("key", "", "the private key file")
+	ver := fs.String("version", "", "release version, e.g. 0.1.2 (signed with each file)")
 	_ = fs.Parse(args)
-	if *keyPath == "" || fs.NArg() == 0 {
-		return errors.New("usage: sign -key <file> <file>...")
+	if *keyPath == "" || *ver == "" || fs.NArg() == 0 {
+		return errors.New("usage: sign -key <file> -version V <file>...")
+	}
+	if strings.ContainsAny(*ver, " \t\r\n") {
+		return fmt.Errorf("-version %q: not a version", *ver)
 	}
 	key, err := loadKey(*keyPath)
 	if err != nil {
@@ -130,7 +134,10 @@ func sign(args []string) error {
 		if err != nil {
 			return err
 		}
-		trusted := fmt.Sprintf("timestamp:%d\tfile:%s", time.Now().Unix(), filepath.Base(path))
+		// The trusted comment is covered by the signature: the core installs
+		// the file only as this version and under this name, whatever
+		// latest.json says (sec-upd-downgrade).
+		trusted := fmt.Sprintf("timestamp:%d\tfile:%s\tversion:%s", time.Now().Unix(), filepath.Base(path), *ver)
 		sig := reader.SignWithComments(key, trusted, "signature from Nearspan release key")
 		if err := os.WriteFile(path+".sig", sig, 0o644); err != nil {
 			return err
