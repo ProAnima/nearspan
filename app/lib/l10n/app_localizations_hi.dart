@@ -973,21 +973,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop, Claude Code और दूसरे MCP क्लाइंट इस कंप्यूटर के VPN को देख सकते हैं: उसकी स्थिति, रूट, कनेक्शन लॉग, डिवाइस और अपवाद। इस सर्वर के ज़रिए वे VPN को कभी चालू या बंद नहीं कर सकते और रूट के गुप्त डेटा नहीं देख सकते। लेकिन जो एजेंट इस कंप्यूटर पर प्रोग्राम चलाता है (जैसे Claude Code), वह सर्वर को छोड़कर सीधे कोर तक पहुँच सकता है: केवल उन्हीं एजेंटों को जोड़ें जिन पर आप भरोसा करते हैं।';
-
-  @override
-  String get agentsAllowChanges => 'एजेंटों को सेटिंग बदलने दें';
-
-  @override
-  String get agentsAllowChangesBody =>
-      'वे रूट पिन कर सकेंगे, अपवाद जोड़ और हटा सकेंगे, और नियम सेट चालू और बंद कर सकेंगे।';
+      'एजेंट VPN की स्थिति, रूट, कनेक्शन लॉग, डिवाइस और अपवाद देख सकते हैं; बदलाव की अनुमति हो तो वे रूट पिन भी कर सकते हैं और अपवाद व नियम सेट संभाल सकते हैं। जो एजेंट इस कंप्यूटर पर प्रोग्राम चलाता है, वह सीधे कोर तक पहुँच सकता है, इसलिए केवल भरोसेमंद एजेंट ही जोड़ें।';
 
   @override
   String get agentsDesktopHint =>
-      'Claude Desktop: Settings → Developer → Edit Config में यह जोड़ें, फिर Claude Desktop को दोबारा शुरू करें।';
+      'Settings → Developer → Edit Config में यह चिपकाएँ, फिर ऐप दोबारा शुरू करें।';
 
   @override
-  String get agentsCodeHint => 'Claude Code: इसे PowerShell में चलाएँ।';
+  String get agentsCodeHint => 'इसे PowerShell में चलाएँ।';
 
   @override
   String get agentsCopy => 'कॉपी करें';
@@ -2650,7 +2643,31 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get agentsChoiceNote =>
-      'पहले से जुड़े एजेंटों की पहुँच नहीं बदलती; बदलने के लिए कमांड फिर से चिपकाएँ।';
+      'पहले से जुड़े एजेंटों की पहुँच नहीं बदलती; बदलने के लिए उन्हें फिर से जोड़ें।';
+
+  @override
+  String get agentsClient => 'क्लाइंट';
+
+  @override
+  String get agentsAnyClient => 'कोई भी क्लाइंट';
+
+  @override
+  String get agentsCommandHint =>
+      'हर MCP क्लाइंट इस कमांड से सर्वर शुरू करता है (stdio)।';
+
+  @override
+  String get agentsJsonHint =>
+      'या इसे क्लाइंट के MCP कॉन्फ़िग में चिपकाएँ: ज़्यादातर क्लाइंट यह फ़ॉर्मैट समझते हैं।';
+
+  @override
+  String agentsCursorHint(String file) {
+    return 'इसे $file में चिपकाएँ।';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return 'इसे प्रोजेक्ट की $file में या $command से खुलने वाले यूज़र कॉन्फ़िग में चिपकाएँ।';
+  }
 
   @override
   String get debugLogTitle => 'डीबग लॉग';

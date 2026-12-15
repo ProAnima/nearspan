@@ -939,20 +939,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop、Claude Code 和其他 MCP 客户端可以查看这台电脑上的 VPN：状态、线路、连接日志、设备和例外。通过这个服务器，它们无法打开或关闭 VPN，也看不到线路的密钥。但能在这台电脑上运行程序的智能体（如 Claude Code）可以绕过服务器直接访问核心：只连接你信任的智能体。';
-
-  @override
-  String get agentsAllowChanges => '允许智能体更改设置';
-
-  @override
-  String get agentsAllowChangesBody => '可以固定线路、添加和删除例外、开关规则集。';
+      '智能体可以查看 VPN 的状态、线路、连接日志、设备和例外；允许更改后，还能固定线路、管理例外和规则集。能在这台电脑上运行程序的智能体可以直接访问核心，所以只连接你信任的智能体。';
 
   @override
   String get agentsDesktopHint =>
-      'Claude Desktop：Settings → Developer → Edit Config，加入以下内容，然后重启 Claude Desktop。';
+      'Settings → Developer → Edit Config：粘贴以下内容，然后重启应用。';
 
   @override
-  String get agentsCodeHint => 'Claude Code：在 PowerShell 中运行以下命令。';
+  String get agentsCodeHint => '在 PowerShell 中运行以下命令。';
 
   @override
   String get agentsCopy => '复制';
@@ -2529,7 +2523,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentsMayChange => '智能体可以更改设置';
 
   @override
-  String get agentsChoiceNote => '已连接的智能体不受影响——请重新粘贴命令。';
+  String get agentsChoiceNote => '已连接的智能体保留原有权限；要更改，请重新连接。';
+
+  @override
+  String get agentsClient => '客户端';
+
+  @override
+  String get agentsAnyClient => '任意客户端';
+
+  @override
+  String get agentsCommandHint => '任何 MCP 客户端都用这条命令启动服务器（stdio）。';
+
+  @override
+  String get agentsJsonHint => '或者把以下内容粘贴到客户端的 MCP 配置中：大多数客户端都支持这种格式。';
+
+  @override
+  String agentsCursorHint(String file) {
+    return '把以下内容粘贴到 $file。';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return '把以下内容粘贴到项目的 $file，或通过 $command 粘贴到用户配置。';
+  }
 
   @override
   String get debugLogTitle => '技术日志';
