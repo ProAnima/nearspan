@@ -17,7 +17,8 @@ The client's Go core on top of upstream sing-box 1.14.4. The same code runs on W
 | `panel` | The panel API client: enrollment with the server address the person gave and a connection key, config by device token, keys for other devices, route reports; the panel's mirrors and ingress forwarders come from its config (no built-in relay) |
 | `routereport` | Route reports to the relay (`nearspan-relay/docs/route-reports.md`): failover probes summed in UTC-aligned windows, failure classes, the on-disk queue and the sender |
 | `rdp` | "Allow connections to this PC" on Windows: RDP with NLA and a mesh-only firewall rule |
-| `api` | The local API for the UI (JSON over HTTP with a token) |
+| `api` | The local API for the UI (JSON over HTTP with a token); what only administrators may do |
+| `access` | Access files: where the API listens and the caller's token; the Windows service's file per signed-in user |
 | `mobile` | The gomobile binding for Android (the VpnService bridge) |
 | `cmd/nearspan-core` | The binary: `run`, `import`, `service install/uninstall` |
 
@@ -41,4 +42,12 @@ nearspan-core import --state D:\pa-state --config server-config.json --mesh-key-
 nearspan-core run --state D:\pa-state --connect   # needs administrator rights (TUN)
 ```
 
-The API listens on `127.0.0.1:47321`; the token is in `<state>\api.token` (owner only).
+The API listens on `127.0.0.1:47321`, or on a free port the system picks when another program holds that one: the core never fails to start because of its port. The port and a token new at every start are in `<state>\api.json` (`{"port": N, "token": "..."}`, owner only), written once the port is bound; a second core on the same state folder gives up (`<state>\core.lock`). The holder of that token may do everything.
+
+The installed Windows service gives every user signed in to the computer a file of their own, `%ProgramData%\Nearspan\access\<user SID>.json`, of the same shape, with a token of their own:
+
+- The folder's access list: SYSTEM and Administrators, full control; Authenticated Users may pass through only (no listing, no creating). A user's file: SYSTEM and Administrators, full control; that user, read. Both are set when they are created, nothing is inherited, and a folder the service did not make (a user's, a link) is moved aside, never entered.
+- The users are those of the interactive sessions (`WTSEnumerateSessions`, `WTSQueryUserToken`), read at the start, at every sign-in, unlock, connect and sign-out, and every minute. A user keeps their token while they have a session; files of users who signed out, and all files at the start and the stop, are removed.
+- The API knows the caller by the token: their name and whether they are a member of Administrators (with UAC, by their elevated token). Everyone may use the app's ordinary controls. Only administrators may set up Remote Desktop, get a route's or a subscription's link, change the private network or import a config, and issue enrolment codes for other devices; others get 403 with the code `admin_required` (the list is at the top of `api/api.go`).
+
+A core up to 0.5 kept a bare token in `<state>\api.token` (the service's was readable by every user); a newer core removes that file at its start. Clients read the access file again on a 401 and when nothing answers on its port, and take the port 47321 only from a file that names none.
