@@ -9,6 +9,7 @@ import '../core/app_state.dart';
 import '../core/enroll_input.dart';
 import '../core/enroll_links.dart';
 import '../core/locale_controller.dart';
+import '../core/windows_clipboard.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'activity_screen.dart';
@@ -81,12 +82,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   /// Reads the clipboard, only now that the app is in front, and lets the
   /// state offer a link on it ("Add from clipboard?"). Android tells the
-  /// person of every read: the clipboard is read only when it changed.
+  /// person of every read and iOS asks: the clipboard is read only when it
+  /// changed. A read that got nothing (no text, or "Don't Allow" on iOS)
+  /// still counts, so the same clipboard is not asked for on every return.
+  /// The same text is never offered twice either way (ClipboardOffers).
   ///
   /// Android 10 and later give the clipboard only to the app with the
-  /// window's focus, which comes a moment after "resumed": a read that got
-  /// nothing is tried once more shortly, and the clip counts as read only
-  /// once its text came, so a clip is not lost to that moment.
+  /// window's focus, which comes a moment after "resumed": there a read
+  /// that got nothing is tried once more shortly, and the clip counts as
+  /// read only once its text came, so a clip is not lost to that moment.
+  /// Android asks nothing, and finding no text reads nothing.
   Future<void> _offerClipboard({bool again = false}) async {
     final state = widget.state;
     if (!state.settingsLoaded || state.status == null) return;
@@ -97,16 +102,24 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
         stamp = await AndroidBridge.clipStamp();
         if (stamp == null || stamp == _clipStamp) return;
+      } else if (Platform.isWindows) {
+        // Windows asks nothing, but a read on every focus is still a read.
+        stamp = windowsClipboardSequence();
+        if (stamp != null && stamp == _clipStamp) return;
       }
       final data = await Clipboard.hasStrings() ? await Clipboard.getData(Clipboard.kTextPlain) : null;
       final text = data?.text;
       if (text == null) {
-        if (Platform.isAndroid && !again && mounted) {
-          Future<void>.delayed(const Duration(milliseconds: 600), () {
-            final now = WidgetsBinding.instance.lifecycleState;
-            if (mounted && (now == null || now == AppLifecycleState.resumed)) _offerClipboard(again: true);
-          });
+        if (Platform.isAndroid) {
+          if (!again && mounted) {
+            Future<void>.delayed(const Duration(milliseconds: 600), () {
+              final now = WidgetsBinding.instance.lifecycleState;
+              if (mounted && (now == null || now == AppLifecycleState.resumed)) _offerClipboard(again: true);
+            });
+          }
+          return;
         }
+        _clipStamp = stamp;
         return;
       }
       _clipStamp = stamp;
