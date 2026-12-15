@@ -241,6 +241,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('in Arabic on a phone the tour lights the tab it speaks of', (tester) async {
+    await _pump(tester, fakeState(), lang: 'ar', size: phone, tour: true);
+    await _tourFrames(tester);
+    final next = find.byKey(const Key('tour-next'));
+    // Welcome, Connection, Routes, then the sections of the bottom bar.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(next);
+      await _tourFrames(tester);
+    }
+    Rect lit() {
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.painter)
+          .firstWhere((p) => p.runtimeType.toString() == '_LightPainter');
+      return (painter as dynamic).to as Rect;
+    }
+
+    // Devices, Exceptions, Activity, Settings: the bar runs right to left.
+    for (final label in ['الأجهزة', 'الاستثناءات', 'النشاط', 'الإعدادات']) {
+      for (var t = 0; t < 4; t++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      final tab = tester.getRect(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
+      expect(lit().contains(tab.center), isTrue, reason: '$label: ${lit()} vs $tab');
+      await tester.tap(next);
+      await _tourFrames(tester);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('at 200 % on a phone Skip and the buttons stay in sight on every card', (tester) async {
     await _pump(tester, fakeState(), size: phone, scale: 2, tour: true);
     await _tourFrames(tester);
