@@ -8,10 +8,10 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"syscall"
 
+	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/mcp"
 	"github.com/ProAnima/nearspan/core/version"
 )
@@ -20,23 +20,22 @@ import (
 // and tunes the running core through its local API (see package mcp and
 // docs/mcp.md). Logs go to stderr; stdout carries the protocol only.
 //
-//	nearspan-core mcp [--allow-changes] [--state DIR | --token-file FILE] [--api 127.0.0.1:47321]
+//	nearspan-core mcp [--allow-changes] [--state DIR | --token-file FILE] [--api 127.0.0.1:PORT]
 func runMCP(args []string) error {
 	fs := flag.NewFlagSet("mcp", flag.ExitOnError)
 	allow := fs.Bool("allow-changes", false,
 		"also offer the tools that change settings (pin a route, exception rules, rule sets); off: read only")
-	state := fs.String("state", "", "the core's state directory (holds api.token); default: the installed service's")
-	tokenFile := fs.String("token-file", "", "the core's API token file (instead of --state)")
-	api := fs.String("api", "", "the core's local API address (loopback); default 127.0.0.1:47321")
+	state := fs.String("state", "", "a core's state directory (holds api.json); default: your own access file of the "+
+		"installed service, then a development core's")
+	tokenFile := fs.String("token-file", "", "the core's access file, api.json or an older api.token (instead of --state)")
+	api := fs.String("api", "", "the core's local API address (loopback); default: 127.0.0.1 on the port the access file names")
 	_ = fs.Parse(args)
 
 	addr := *api
 	if addr == "" {
-		port := 47321
 		if p, err := strconv.Atoi(os.Getenv("NEARSPAN_CORE_PORT")); err == nil && p > 0 && p < 65536 {
-			port = p
+			addr = "127.0.0.1:" + strconv.Itoa(p)
 		}
-		addr = "127.0.0.1:" + strconv.Itoa(port)
 	}
 	client, err := mcp.NewClient(addr, tokenFiles(*tokenFile, *state)...)
 	if err != nil {
@@ -48,7 +47,11 @@ func runMCP(args []string) error {
 	if *allow {
 		mode = "changes allowed"
 	}
-	logger.Printf("serving MCP on stdio (%s), core at %s", mode, addr)
+	where := addr
+	if where == "" {
+		where = "the port of its access file"
+	}
+	logger.Printf("serving MCP on stdio (%s), core at %s", mode, where)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// Serve returns on a signal even while it waits for stdin.
@@ -59,9 +62,11 @@ func runMCP(args []string) error {
 	return nil
 }
 
-// tokenFiles is where the core's API token is looked for, in order: the
-// flags, NEARSPAN_STATE (as the app reads it), then the installed service's
-// state and a development core's (`nearspan-core run`), like the app.
+// tokenFiles is where the core's access file (its port and token) is
+// looked for, in order: the flags, NEARSPAN_STATE (as the app reads it),
+// then the file the installed Windows service gives the user this runs as,
+// and a development core's (`nearspan-core run`), like the app. A state
+// folder of a core up to 0.5 holds api.token.
 func tokenFiles(file, state string) []string {
 	if file != "" {
 		return []string{file}
@@ -70,11 +75,11 @@ func tokenFiles(file, state string) []string {
 		state = os.Getenv("NEARSPAN_STATE")
 	}
 	if state != "" {
-		return []string{filepath.Join(state, "api.token")}
+		return []string{filepath.Join(state, access.FileName), filepath.Join(state, access.LegacyTokenFile)}
 	}
 	var files []string
-	if runtime.GOOS == "windows" {
-		files = append(files, filepath.Join(programData(), "Nearspan", "state", "api.token"))
+	if own := access.OwnServiceFile(); own != "" {
+		files = append(files, own)
 	}
 	dev := os.Getenv("LOCALAPPDATA")
 	if dev == "" {
@@ -83,12 +88,5 @@ func tokenFiles(file, state string) []string {
 	if dev == "" {
 		dev = "."
 	}
-	return append(files, filepath.Join(dev, "Nearspan", "state", "api.token"))
-}
-
-func programData() string {
-	if base := os.Getenv("ProgramData"); base != "" {
-		return base
-	}
-	return `C:\ProgramData`
+	return append(files, filepath.Join(dev, "Nearspan", "state", access.FileName))
 }

@@ -4,9 +4,9 @@ Nearspan has a built-in [MCP](https://modelcontextprotocol.io) server, so an AI 
 
 The agent may **look** and, if you allow it, **configure**. Through this server it can never turn the VPN on or off, and it never sees a route's link, password, key or token.
 
-These limits hold for what goes through the MCP server. They are not a sandbox: an agent that can run programs on this computer (Claude Code can, Claude Desktop with a shell or file tool can too) runs as you, can read the core's token (`api.token` is readable by the computer's users, so the app can reach the core) and can call the core's local API itself, around the server. Connect only agents you trust, and keep an eye on what they run.
+These limits hold for what goes through the MCP server. They are not a sandbox: an agent that can run programs on this computer (Claude Code can, Claude Desktop with a shell or file tool can too) runs as you, can read your token for the core (your own access file, so the app can reach the core) and can call the core's local API itself, around the server, with your rights: what only an administrator may do (Remote Desktop, a route's link, the private network) it may do only if you are one. Connect only agents you trust, and keep an eye on what they run.
 
-The server is part of the core: `nearspan-core mcp`. It speaks MCP (revision 2025-11-25; 2025-06-18 and 2024-11-05 are accepted, 2025-03-26 is not, as this server takes no JSON-RPC batches) over stdio and talks to the running core through its local API on `127.0.0.1:47321`, with the core's token from `%ProgramData%\Nearspan\state\api.token`. Nearspan must be installed and its service running; the agent starts the server itself when it needs it.
+The server is part of the core: `nearspan-core mcp`. It speaks MCP (revision 2025-11-25; 2025-06-18 and 2024-11-05 are accepted, 2025-03-26 is not, as this server takes no JSON-RPC batches) over stdio and talks to the running core through its local API on 127.0.0.1, with the port and your token from your access file, `%ProgramData%\Nearspan\access\<your SID>.json`. Nearspan must be installed and its service running; the agent starts the server itself when it needs it.
 
 ## Connect an agent on Windows
 
@@ -102,10 +102,10 @@ Not available to an agent at all: connecting and disconnecting, enrolling, impor
 ## Options
 
 ```text
-nearspan-core mcp [--allow-changes] [--state DIR | --token-file FILE] [--api 127.0.0.1:47321]
+nearspan-core mcp [--allow-changes] [--state DIR | --token-file FILE] [--api 127.0.0.1:PORT]
 ```
 
 - `--allow-changes`: also offer the tools that change settings.
-- `--state DIR`: the core's state folder holding `api.token` (default: the installed service's, then a development core's in `%LOCALAPPDATA%\Nearspan\state`). The variable `NEARSPAN_STATE` does the same.
-- `--token-file FILE`: the token file itself.
-- `--api ADDR`: the core's local API, loopback only. `NEARSPAN_CORE_PORT` changes the port, as for the app.
+- `--state DIR`: a core's state folder holding `api.json` (default: your own access file of the installed service, then a development core's in `%LOCALAPPDATA%\Nearspan\state`). The variable `NEARSPAN_STATE` does the same.
+- `--token-file FILE`: the access file itself (`api.json`, or an older core's `api.token`).
+- `--api ADDR`: the core's local API, loopback only; by default 127.0.0.1 on the port the access file names. `NEARSPAN_CORE_PORT` sets the port, as for the app.
