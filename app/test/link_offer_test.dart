@@ -122,6 +122,42 @@ void main() {
       expect(enrollOffer('ABCD-EFGH'), isNull);
     });
 
+    test("a relay's https link is read as strictly as its nearspan:// one", () {
+      final query = enrollOffer('https://relay.example.com/?code=ABCD-EFGH');
+      expect(query?.server, 'https://relay.example.com');
+      expect(query?.code, 'ABCD-EFGH');
+      final fragment = enrollOffer('https://relay.example.com:8443/#code=K7M2-9QXZ&via=203.0.113.7:443');
+      expect(fragment?.server, 'https://relay.example.com:8443');
+      expect(fragment?.code, 'K7M2-9QXZ');
+      expect(fragment?.via, ['203.0.113.7:443']);
+      expect(enrollOffer('https://relay.example.com?code=ABCDEFGH')?.code, 'ABCDEFGH');
+      expect(enrollOffer('https://203.0.113.7/?code=ABCD-EFGH')?.server, 'https://203.0.113.7');
+
+      for (final text in [
+        // A promo code, a sign-in callback, a word after #.
+        'https://shop.example.com/promo?code=SALE20',
+        'https://app.example.com/oauth/callback?code=4f2a9c_xyz&state=af0ifjsldkj',
+        'https://app.example.com/?code=4f2a9c_xyz&state=af0ifjsldkj',
+        'https://example.com/#code=hello',
+        'https://example.com/page#code=hello',
+        // The right key, but something else around it.
+        'https://relay.example.com/?code=ABCD-EFGH&state=xyz',
+        'https://relay.example.com/?code=ABCD-EFGH&utm_source=mail',
+        'https://relay.example.com/enroll?code=ABCD-EFGH',
+        'https://user@relay.example.com/?code=ABCD-EFGH',
+        'https://relay.example.com/?code=ABCD-EFGH#code=ABCD-EFGH',
+        'https://relay.example.com/?code=ABCD-EFGH&code=WXYZ-2345',
+        'https://relay.example.com/?code=abcd-efgh',
+        'https://relay.example.com/?code=',
+        'https://relay.example.com/?server=other.example.com&code=ABCD-EFGH',
+        'https://relay/?code=ABCD-EFGH',
+        'http://relay.example.com/?code=ABCD-EFGH',
+        'https://relay.example.com/?code=%FF',
+      ]) {
+        expect(enrollOffer(text), isNull, reason: text);
+      }
+    });
+
     test('only the host is shown, never the secret', () {
       expect(offerHost(_vless), '203.0.113.5');
       expect(offerHost('https://sub.example.net/s/abc'), 'sub.example.net');
@@ -181,6 +217,24 @@ void main() {
       expect(fresh.clipboardOffer?.enroll?.code, 'ABCD-EFGH');
       // Not added here: the connect step opens and the person presses Connect.
       expect(await fresh.acceptClipboardOffer(), isNull);
+    });
+
+    test('a web address with a code= in it is never offered as a relay', () async {
+      final core = _OfferCore();
+      final s = _state(core, enrolled: false);
+      for (final text in [
+        'https://shop.example.com/promo?code=SALE20',
+        'https://app.example.com/oauth/callback?code=4f2a9c_xyz&state=af0ifjsldkj',
+        'https://example.com/#code=hello',
+      ]) {
+        await s.offerFromClipboard(text);
+        expect(s.clipboardOffer, isNull, reason: text);
+      }
+      expect(core.asked, isEmpty, reason: 'none of them is shown to the core either');
+
+      await s.offerFromClipboard('https://relay.example.com/?code=ABCD-EFGH');
+      expect(s.clipboardOffer?.kind, OfferKind.enroll);
+      expect(s.clipboardOffer?.host, 'relay.example.com');
     });
 
     test('offered texts are remembered across starts, by hash only', () async {

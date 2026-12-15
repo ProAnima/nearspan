@@ -93,6 +93,43 @@ EnrollInput? parseEnrollLink(String raw) {
   return (code: code, server: server, via: ingressAddresses(params['via'] ?? const <String>[]));
 }
 
+/// A relay's link in its https form: the relay's own address with the key
+/// after it, in the query or in the fragment
+/// ("https://relay.example.com/?code=ABCD-EFGH",
+/// "https://relay.example.com:8443/#code=ABCD-EFGH"), optionally with via
+/// addresses. Text like this is copied all day (a shop's promo code, a
+/// sign-in callback's ?code=...&state=...), so it is read as strictly as
+/// [parseEnrollLink]: no login, no path, no parameter other than code and
+/// via, exactly one key written the way the relay issues it (capital
+/// letters, digits, hyphens), and a server the core takes. Null otherwise.
+EnrollInput? parseEnrollHttpsLink(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty || s.length > maxEnrollLinkLength) return null;
+  final uri = Uri.tryParse(s);
+  if (uri == null ||
+      uri.scheme.toLowerCase() != 'https' ||
+      uri.userInfo.isNotEmpty ||
+      (uri.path.isNotEmpty && uri.path != '/') ||
+      // The key is in the query or in the fragment, never in both.
+      uri.hasQuery == uri.hasFragment) {
+    return null;
+  }
+  final Map<String, List<String>> params;
+  try {
+    params = Uri(query: uri.hasQuery ? uri.query : uri.fragment).queryParametersAll;
+  } on FormatException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
+  if (params.keys.any((k) => k != 'code' && k != 'via')) return null;
+  final codes = params['code'] ?? const <String>[];
+  if (codes.length != 1 || !_codeShape.hasMatch(codes.single)) return null;
+  final server = normalizeServer('https://${uri.authority}');
+  if (server == null) return null;
+  return (code: codes.single, server: server, via: ingressAddresses(params['via'] ?? const <String>[]));
+}
+
 /// A relay's address roughly as the core takes it: https:// added to a bare
 /// host, no trailing slash. For showing an address only; whether the core
 /// takes it is [normalizeServer].

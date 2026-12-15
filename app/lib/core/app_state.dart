@@ -887,7 +887,8 @@ class AppState extends ChangeNotifier {
     final t = text.trim();
     if (t.isEmpty || t.length > maxOfferLength || await offers.seen(t)) return;
     // Stricter than a scanned code: web pages and local addresses are copied
-    // all day and are never offered (clipboardLinks).
+    // all day and are never offered (clipboardLinks). A relay's link is read
+    // as strictly by enrollOffer: a web address with a code= is not one.
     if (enrollOffer(t) == null && !clipboardLinks(t)) return;
     LinkOffer? offer;
     try {

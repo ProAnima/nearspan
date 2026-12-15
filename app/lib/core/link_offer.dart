@@ -145,18 +145,13 @@ bool isLocalHost(String host) {
 }
 
 /// A relay's connection link in [text] (the server and the key), or null:
-/// nearspan://enroll read strictly ([parseEnrollLink]), or an https link
-/// that names both ("https://relay.example.com/?code=ABCD-EFGH").
+/// nearspan://enroll ([parseEnrollLink]) or the https form
+/// ("https://relay.example.com/?code=ABCD-EFGH", [parseEnrollHttpsLink]),
+/// both read strictly: any web address with a code= in it is not one.
 EnrollInput? enrollOffer(String text) {
   final t = text.trim();
   if (t.isEmpty || t.length > maxOfferLength || t.contains(RegExp(r'\s'))) return null;
-  final link = parseEnrollLink(t);
-  if (link != null) return link;
-  if (_scheme(t) != 'https') return null;
-  final uri = Uri.tryParse(t);
-  if (uri == null || !(uri.queryParameters.containsKey('code') || uri.fragment.contains('code='))) return null;
-  final input = parseEnrollInput(t);
-  return carriesBoth(input) ? input : null;
+  return parseEnrollLink(t) ?? parseEnrollHttpsLink(t);
 }
 
 /// What to show for a link: its host ("sub.example.net", "203.0.113.5"),
