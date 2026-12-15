@@ -953,21 +953,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop, Claude Code 등 MCP 클라이언트는 이 컴퓨터의 VPN 상태, 경로, 연결 로그, 기기, 예외를 볼 수 있어요. 이 서버를 통해서는 VPN을 켜거나 끌 수 없고 경로의 비밀 정보도 볼 수 없어요. 다만 이 컴퓨터에서 프로그램을 실행하는 에이전트(Claude Code 등)는 서버를 거치지 않고 코어에 접근할 수 있으니, 신뢰하는 에이전트만 연결하세요.';
-
-  @override
-  String get agentsAllowChanges => '에이전트의 설정 변경 허용';
-
-  @override
-  String get agentsAllowChangesBody =>
-      '경로를 고정하고, 예외를 추가·삭제하고, 규칙 세트를 켜고 끌 수 있어요.';
+      '에이전트는 VPN 상태, 경로, 연결 로그, 기기, 예외를 볼 수 있고, 변경을 허용하면 경로 고정과 예외·규칙 세트 관리도 할 수 있어요. 이 컴퓨터에서 프로그램을 실행하는 에이전트는 코어에 직접 접근할 수 있으니 신뢰하는 에이전트만 연결하세요.';
 
   @override
   String get agentsDesktopHint =>
-      'Claude Desktop: Settings → Developer → Edit Config에서 이 내용을 추가하고 Claude Desktop을 다시 시작하세요.';
+      'Settings → Developer → Edit Config에 이 내용을 붙여넣고 앱을 다시 시작하세요.';
 
   @override
-  String get agentsCodeHint => 'Claude Code: PowerShell에서 이 명령을 실행하세요.';
+  String get agentsCodeHint => 'PowerShell에서 이 명령을 실행하세요.';
 
   @override
   String get agentsCopy => '복사';
@@ -2573,8 +2566,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentsMayChange => '에이전트가 설정 변경 가능';
 
   @override
-  String get agentsChoiceNote =>
-      '이미 설정된 에이전트는 기존 권한을 유지해요. 바꾸려면 명령을 다시 붙여넣으세요.';
+  String get agentsChoiceNote => '이미 연결된 에이전트는 기존 권한을 유지해요. 바꾸려면 다시 연결하세요.';
+
+  @override
+  String get agentsClient => '클라이언트';
+
+  @override
+  String get agentsAnyClient => '모든 클라이언트';
+
+  @override
+  String get agentsCommandHint => '모든 MCP 클라이언트는 이 명령으로 서버를 시작해요(stdio).';
+
+  @override
+  String get agentsJsonHint =>
+      '또는 클라이언트의 MCP 설정에 이 내용을 붙여넣으세요. 대부분 이 형식을 지원해요.';
+
+  @override
+  String agentsCursorHint(String file) {
+    return '$file에 이 내용을 붙여넣으세요.';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return '프로젝트의 $file 또는 $command로 여는 사용자 설정에 이 내용을 붙여넣으세요.';
+  }
 
   @override
   String get debugLogTitle => '디버그 로그';

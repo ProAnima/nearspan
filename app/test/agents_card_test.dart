@@ -38,14 +38,33 @@ Future<void> openAgents(WidgetTester tester, String lang, Size size) async {
   await settle(tester);
 }
 
+/// Scrolls [target] into view and taps it.
+Future<void> tapOn(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target);
+}
+
 void main() {
-  test('the Claude Desktop config is valid JSON naming the core and its arguments', () {
-    final readOnly = jsonDecode(claudeDesktopConfig(corePath, allowChanges: false)) as Map<String, dynamic>;
+  test('the stdio command and the mcpServers config name the core and its arguments', () {
+    expect(mcpCommandLine(corePath, allowChanges: false), r'"C:\Program Files\Nearspan\nearspan-core.exe" mcp');
+    expect(mcpCommandLine(corePath, allowChanges: true), endsWith('" mcp --allow-changes'));
+    final readOnly = jsonDecode(mcpServersConfig(corePath, allowChanges: false)) as Map<String, dynamic>;
     final server = readOnly['mcpServers']['nearspan'] as Map<String, dynamic>;
     expect(server['command'], corePath);
     expect(server['args'], ['mcp']);
-    final changes = jsonDecode(claudeDesktopConfig(corePath, allowChanges: true)) as Map<String, dynamic>;
+    final changes = jsonDecode(mcpServersConfig(corePath, allowChanges: true)) as Map<String, dynamic>;
     expect(changes['mcpServers']['nearspan']['args'], ['mcp', '--allow-changes']);
+  });
+
+  // VS Code keeps its servers under "servers" and names the transport.
+  test('the VS Code config is valid JSON with a stdio server', () {
+    final config = jsonDecode(vsCodeConfig(corePath, allowChanges: true)) as Map<String, dynamic>;
+    expect(config.containsKey('mcpServers'), isFalse);
+    final server = config['servers']['nearspan'] as Map<String, dynamic>;
+    expect(server['type'], 'stdio');
+    expect(server['command'], corePath);
+    expect(server['args'], ['mcp', '--allow-changes']);
   });
 
   // PowerShell must pass the line on as it is: npm's claude.ps1 drops "--"
@@ -71,41 +90,105 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await openAgents(tester, 'en', desktop);
     expect(find.text('AI agents'), findsOneWidget);
+    // No product names outside the client chips.
+    expect(find.textContaining('Claude'), findsNWidgets(2));
     expect(find.textContaining('--allow-changes'), findsNothing);
-    expect(find.text(claudeCodeCommand(corePath, allowChanges: false)), findsOneWidget);
-    // A choice of what the commands below allow, not a setting that is kept.
+    expect(find.text(mcpCommandLine(corePath, allowChanges: false)), findsOneWidget);
+    // A choice of what the snippets below allow, not a setting that is kept.
     expect(find.text('Agents only look'), findsOneWidget);
-    expect(find.textContaining('paste the command again'), findsOneWidget);
+    expect(find.textContaining('add them again'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('agents-allow-changes')));
+    await tapOn(tester, find.byKey(const Key('agents-allow-changes')));
     await settle(tester);
-    expect(find.text(claudeDesktopConfig(corePath, allowChanges: true)), findsOneWidget);
-    expect(find.text(claudeCodeCommand(corePath, allowChanges: true)), findsOneWidget);
+    expect(find.text(mcpCommandLine(corePath, allowChanges: true)), findsOneWidget);
+    expect(find.text(mcpServersConfig(corePath, allowChanges: true)), findsOneWidget);
 
-    await tester.tap(find.descendant(of: find.byKey(const Key('agents-code')), matching: find.byType(IconButton)));
+    await tapOn(
+      tester,
+      find.descendant(of: find.byKey(const Key('agents-command')), matching: find.byType(IconButton)),
+    );
     await settle(tester);
-    expect(copied, claudeCodeCommand(corePath, allowChanges: true));
+    expect(copied, mcpCommandLine(corePath, allowChanges: true));
     expect(find.text('Copied'), findsOneWidget);
 
-    await tester.tap(find.descendant(of: find.byKey(const Key('agents-desktop')), matching: find.byType(IconButton)));
+    await tapOn(tester, find.descendant(of: find.byKey(const Key('agents-json')), matching: find.byType(IconButton)));
     await settle(tester);
-    expect(copied, claudeDesktopConfig(corePath, allowChanges: true));
+    expect(copied, mcpServersConfig(corePath, allowChanges: true));
 
-    await tester.tap(find.byKey(const Key('agents-read-only')));
+    // The choice holds when the client changes, and Copy copies that client's snippet.
+    await tapOn(tester, find.byKey(const Key('agents-client-claudeCode')));
+    await settle(tester);
+    await tapOn(
+      tester,
+      find.descendant(of: find.byKey(const Key('agents-claude-code')), matching: find.byType(IconButton)),
+    );
+    await settle(tester);
+    expect(copied, claudeCodeCommand(corePath, allowChanges: true));
+
+    await tapOn(tester, find.byKey(const Key('agents-client-vsCode')));
+    await settle(tester);
+    await tapOn(tester, find.descendant(of: find.byKey(const Key('agents-vscode')), matching: find.byType(IconButton)));
+    await settle(tester);
+    expect(copied, vsCodeConfig(corePath, allowChanges: true));
+
+    await tapOn(tester, find.byKey(const Key('agents-read-only')));
     await settle(tester);
     expect(find.textContaining('--allow-changes'), findsNothing);
   });
 
+  testWidgets('"Any client" comes first and is chosen; another client changes the snippet', (tester) async {
+    await openAgents(tester, 'en', desktop);
+    bool chosen(String name) => tester.widget<ChoiceChip>(find.byKey(Key('agents-client-$name'))).selected;
+    final chips = find.byType(ChoiceChip);
+    expect(chips, findsNWidgets(AgentClient.values.length));
+    expect(tester.widget<ChoiceChip>(chips.first).key, const Key('agents-client-any'));
+    expect(find.text('Any client'), findsOneWidget);
+    expect(chosen('any'), isTrue);
+    final command = mcpCommandLine(corePath, allowChanges: false);
+    final json = mcpServersConfig(corePath, allowChanges: false);
+    expect(find.text(command), findsOneWidget);
+    expect(find.text(json), findsOneWidget);
+
+    await tapOn(tester, find.byKey(const Key('agents-client-claudeDesktop')));
+    await settle(tester);
+    expect(chosen('claudeDesktop'), isTrue);
+    expect(chosen('any'), isFalse);
+    expect(find.text(command), findsNothing);
+    expect(find.text(json), findsOneWidget);
+    expect(find.textContaining('Edit Config'), findsOneWidget);
+
+    await tapOn(tester, find.byKey(const Key('agents-client-claudeCode')));
+    await settle(tester);
+    expect(find.text(json), findsNothing);
+    expect(find.text(claudeCodeCommand(corePath, allowChanges: false)), findsOneWidget);
+    expect(find.text('Run this in PowerShell.'), findsOneWidget);
+
+    await tapOn(tester, find.byKey(const Key('agents-client-cursor')));
+    await settle(tester);
+    expect(find.text(json), findsOneWidget);
+    expect(find.textContaining(r'.cursor\mcp.json'), findsOneWidget);
+
+    await tapOn(tester, find.byKey(const Key('agents-client-vsCode')));
+    await settle(tester);
+    expect(find.text(json), findsNothing);
+    expect(find.text(vsCodeConfig(corePath, allowChanges: false)), findsOneWidget);
+    expect(find.textContaining(r'.vscode\mcp.json'), findsOneWidget);
+
+    await tapOn(tester, find.byKey(const Key('agents-client-any')));
+    await settle(tester);
+    expect(find.text(command), findsOneWidget);
+  });
+
   testWidgets('code reads left to right in Arabic', (tester) async {
     await openAgents(tester, 'ar', desktop);
-    final code = find.descendant(of: find.byKey(const Key('agents-desktop')), matching: find.byType(SelectableText));
+    final code = find.descendant(of: find.byKey(const Key('agents-json')), matching: find.byType(SelectableText));
     final direction = tester.widget<Directionality>(
       find.ancestor(of: code, matching: find.byType(Directionality)).first,
     );
     expect(direction.textDirection, TextDirection.ltr);
   });
 
-  testWidgets('fits in every language on a phone and a desktop', (tester) async {
+  testWidgets('fits in every language on a phone and a desktop, for every client', (tester) async {
     for (final lang in languages) {
       for (final size in [phone, desktop]) {
         await openAgents(tester, lang, size);
@@ -114,6 +197,12 @@ void main() {
         expect(find.text(l.agentsTitle), findsOneWidget, reason: lang);
         expect(find.text(l.agentsReadOnly), findsOneWidget, reason: lang);
         expect(find.text(l.agentsMayChange), findsOneWidget, reason: lang);
+        expect(find.text(l.agentsAnyClient), findsOneWidget, reason: lang);
+        for (final client in AgentClient.values.skip(1)) {
+          await tapOn(tester, find.byKey(Key('agents-client-${client.name}')));
+          await settle(tester);
+          expect(tester.takeException(), isNull, reason: '$lang $size ${client.name}');
+        }
       }
     }
   });
