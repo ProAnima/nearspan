@@ -2756,4 +2756,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeOpenDevices => 'Ouvrir les appareils';
+
+  @override
+  String get errAdminRequired =>
+      'Seul un administrateur de cet ordinateur peut le faire. Connectez-vous en tant qu’administrateur et réessayez.';
 }

@@ -730,5 +730,6 @@
   "relayDeviceLine": "यह डिवाइस: {name} · रिले {server}",
   "relayDeviceId": "डिवाइस ID: {id}",
   "shareSubscriptionFailing": "सदस्यता अभी अपडेट नहीं हो रही ({error})। हो सकता है लिंक अब काम न करे।",
-  "homeOpenDevices": "डिवाइस खोलें"
+  "homeOpenDevices": "डिवाइस खोलें",
+  "errAdminRequired": "यह केवल इस कंप्यूटर का एडमिनिस्ट्रेटर कर सकता है। एडमिनिस्ट्रेटर के रूप में साइन इन करके फिर से कोशिश करें।"
 }

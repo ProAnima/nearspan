@@ -6,10 +6,13 @@
 //	nearspan-core mcp     [--allow-changes] [--state DIR]  (MCP server for AI agents on stdio)
 //	nearspan-core version
 //
-// run serves the local API on loopback until Ctrl+C and writes a random
-// bearer token to DIR/api.token. The Windows service runs the same core with
-// its state in %ProgramData%\Nearspan\state, starts with the system,
-// auto-connects and is restarted by Windows after a crash.
+// run serves the local API on loopback until Ctrl+C: on 127.0.0.1:47321, or
+// on a free port when that one is taken. It writes the port and a random
+// bearer token to DIR/api.json, readable by its owner only. The Windows
+// service runs the same core with its state in %ProgramData%\Nearspan\state,
+// starts with the system, auto-connects and is restarted by Windows after a
+// crash; it gives every signed-in user a token of their own, in
+// %ProgramData%\Nearspan\access\<SID>.json (package access).
 package main
 
 import (
@@ -69,7 +72,7 @@ func platform() configgen.Platform {
 func run(args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	state := fs.String("state", "", "state directory")
-	listen := fs.String("listen", "127.0.0.1:47321", "loopback address for the local API")
+	listen := fs.String("listen", defaultListen, "loopback address the local API tries first (a free port when it is taken)")
 	connect := fs.Bool("connect", false, "connect immediately")
 	_ = fs.Parse(args)
 	if *state == "" {

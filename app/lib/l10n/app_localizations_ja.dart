@@ -2647,4 +2647,8 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeOpenDevices => 'デバイスを開く';
+
+  @override
+  String get errAdminRequired =>
+      'この操作はこのコンピューターの管理者のみが行えます。管理者としてサインインしてから、もう一度お試しください。';
 }

@@ -669,6 +669,9 @@ String errorText(AppLocalizations l, String code, String? message) => switch (co
   'panel_unavailable' => l.errPanelUnavailable,
   'revoked' => l.errRevoked,
   'needs_admin' => l.errNeedsAdmin,
+  // The Windows service: what only an administrator of the computer may do,
+  // asked by a user who is not one (core/api).
+  'admin_required' => l.errAdminRequired,
   'vpn_permission' => l.errVpnPermission,
   'no_routes' => l.errNoRoutes,
   'install_permission' => l.errInstallPermission,

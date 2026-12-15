@@ -266,7 +266,7 @@ The principle: **the server builds the base config** (the ladder, the server rul
 
 ### Windows
 
-- **A Windows service** (`nearspan-core`, Go) runs with administrator rights and holds the TUN, the T2 controller and the RDP setup. The Flutter interface is an ordinary user application and talks to the service through a named pipe with an ACL (the current user and administrators only). The service performs only its own operations, not arbitrary commands.
+- **A Windows service** (`nearspan-core`, Go) runs with administrator rights and holds the TUN, the T2 controller and the RDP setup. The Flutter interface is an ordinary user application and talks to the service over the local API on 127.0.0.1 with a bearer token: every signed-in user has their own token and port in `%ProgramData%\Nearspan\access\<SID>.json`, readable by that user only, and what changes the computer beyond the VPN or gives out a secret is for administrators only (`core/README.md`, `core/api/api.go`). The service performs only its own operations, not arbitrary commands.
 - The Tailscale state and the device token live in `%ProgramData%` with an ACL (secrets through DPAPI) and never reach the logs.
 
 ### Android

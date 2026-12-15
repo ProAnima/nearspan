@@ -733,5 +733,6 @@
   "relayDeviceLine": "This device: {name} · relay {server}",
   "relayDeviceId": "Device ID: {id}",
   "shareSubscriptionFailing": "The subscription isn't updating right now ({error}). The link may no longer work.",
-  "homeOpenDevices": "Open devices"
+  "homeOpenDevices": "Open devices",
+  "errAdminRequired": "Only an administrator of this computer can do this. Sign in as an administrator and try again."
 }

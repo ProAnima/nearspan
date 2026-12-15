@@ -730,5 +730,6 @@
   "relayDeviceLine": "此设备：{name} · 中继 {server}",
   "relayDeviceId": "设备 ID：{id}",
   "shareSubscriptionFailing": "订阅目前无法更新（{error}）。链接可能已失效。",
-  "homeOpenDevices": "打开设备"
+  "homeOpenDevices": "打开设备",
+  "errAdminRequired": "只有这台电脑的管理员可以执行此操作。请以管理员身份登录后重试。"
 }

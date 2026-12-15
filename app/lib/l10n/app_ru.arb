@@ -1471,5 +1471,7 @@
   "shareSubscriptionFailing": "Подписка сейчас не обновляется ({error}). Возможно, ссылка уже не работает.",
   "@shareSubscriptionFailing": {"description": "Share dialog of a subscription whose last update failed. {error} is the provider's answer, like HTTP 404.", "placeholders": {"error": {"type": "String"}}},
   "homeOpenDevices": "Открыть устройства",
-  "@homeOpenDevices": {"description": "Home, main button when only the private network runs (no VPN server yet): goes to the Devices section."}
+  "@homeOpenDevices": {"description": "Home, main button when only the private network runs (no VPN server yet): goes to the Devices section."},
+  "errAdminRequired": "Это может сделать только администратор этого компьютера. Войдите под учётной записью администратора и повторите.",
+  "@errAdminRequired": {"description": "Windows: an action only an administrator of the computer may do (Remote Desktop, sharing a route's link, the private network, codes for other devices), asked by a user who is not one."}
 }

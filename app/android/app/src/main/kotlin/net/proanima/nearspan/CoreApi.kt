@@ -10,8 +10,9 @@ import java.net.URL
 /**
  * The few calls of the core's local API the Quick Settings tile and the
  * home screen widget need: the state, on and off. The same API on
- * 127.0.0.1 and the same token file the Flutter UI uses (sec-net-listen);
- * the core starts first if it is not running. Call off the main thread.
+ * 127.0.0.1 and the same access file the Flutter UI uses, api.json in the
+ * core's state with the port and the token (sec-net-listen); the core
+ * starts first if it is not running. Call off the main thread.
  */
 object CoreApi {
     /** What the tile and the widget show. */
@@ -58,8 +59,8 @@ object CoreApi {
 
     private fun call(context: Context, method: String, path: String, body: String = "{}"): JSONObject? = runCatching {
         CoreBridge.ensureStarted(context)
-        val token = File(CoreBridge.stateDir(context), "api.token").readText().trim()
-        val conn = URL("http://127.0.0.1:47321$path").openConnection() as HttpURLConnection
+        val (port, token) = access(context)
+        val conn = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
             conn.connectTimeout = 3000
@@ -89,6 +90,25 @@ object CoreApi {
             Log.w(TAG, "local API: $method $path failed", it)
         }
     }.getOrNull()
+
+    /**
+     * The port and the token from the core's access file, read at every
+     * call: the core issues a new token at each start, and takes a free port
+     * when another app holds its own.
+     */
+    private fun access(context: Context): Pair<Int, String> {
+        val file = File(CoreBridge.stateDir(context), "api.json")
+        // A few hundred bytes; anything larger is not the core's.
+        val text = file.inputStream().use { it.readBytes().take(4096).toByteArray().toString(Charsets.UTF_8) }
+        val j = JSONObject(text)
+        val token = j.optString("token").trim()
+        require(token.isNotEmpty() && token.all { it in '!'..'~' }) { "the access file holds no token" }
+        val port = j.optInt("port", DEFAULT_PORT).takeIf { it in 1..65535 } ?: DEFAULT_PORT
+        return port to token
+    }
+
+    /** Where the core listens when its access file names no port. */
+    private const val DEFAULT_PORT = 47321
 
     /** A failed call was logged and none has gone through since. */
     @Volatile

@@ -2720,4 +2720,8 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeOpenDevices => 'Открыть устройства';
+
+  @override
+  String get errAdminRequired =>
+      'Это может сделать только администратор этого компьютера. Войдите под учётной записью администратора и повторите.';
 }

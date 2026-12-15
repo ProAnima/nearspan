@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'models.dart';
+import 'windows_user.dart';
 
 class CoreException implements Exception {
   CoreException(this.message, {this.status, this.code = '', this.entry = ''});
@@ -22,69 +23,134 @@ class CoreException implements Exception {
 /// for chosen services, and which those are.
 typedef AddReport = ({int added, int services, List<String> serviceIds});
 
-/// Talks to nearspan-core's local API (core/api). The token is re-read on
-/// every 401 because the core issues a fresh one on each start.
-class CoreClient {
-  CoreClient({required this.base, required this.tokenFile, this.fallbackTokenFile, this.tokenSource});
+/// Where the core's API is and the token that lets this app in: the
+/// content of an access file (core/access).
+typedef CoreAccess = ({Uri base, String token});
 
-  /// The installed Windows service keeps its state in %ProgramData%; a
-  /// development core (`nearspan-core run`) in %LOCALAPPDATA%. Which one
-  /// runs is decided on every read of the token, not once at start: the app
-  /// may start (at sign-in, or on a new computer) before the service has
-  /// written its token, and must find it once the service is up.
+/// Talks to nearspan-core's local API (core/api). The port and the token
+/// come from the core's access file, read again on every 401 (the core
+/// issues new tokens at each start) and whenever nothing answers on the port
+/// (a core that restarted may have taken another one, when another program
+/// held its own).
+class CoreClient {
+  CoreClient({
+    required this.base,
+    required this.tokenFile,
+    this.fallbackTokenFile,
+    this.tokenSource,
+    this.portFromFile = true,
+  });
+
+  /// The installed Windows service gives every signed-in user an access
+  /// file of their own, %ProgramData%\Nearspan\access\<SID>.json, which
+  /// only they can read; a development core (`nearspan-core run`) writes
+  /// api.json into its state in %LOCALAPPDATA%. Which one runs is decided on
+  /// every read, not once at start: the app may start (at sign-in, or on a
+  /// new computer) before the service has written the file, and must find
+  /// it once the service is up.
   factory CoreClient.fromEnvironment() {
     final env = Platform.environment;
     final sep = Platform.pathSeparator;
-    final service = '${env['ProgramData'] ?? env['PROGRAMDATA'] ?? r'C:\ProgramData'}${sep}Nearspan${sep}state';
+    final programData = env['ProgramData'] ?? env['PROGRAMDATA'] ?? r'C:\ProgramData';
     final dev = '${env['LOCALAPPDATA'] ?? env['HOME'] ?? '.'}${sep}Nearspan${sep}state';
-    final port = int.tryParse(env['NEARSPAN_CORE_PORT'] ?? '') ?? 47321;
-    final base = Uri(scheme: 'http', host: '127.0.0.1', port: port);
+    final forcedPort = int.tryParse(env['NEARSPAN_CORE_PORT'] ?? '');
+    final base = Uri(scheme: 'http', host: '127.0.0.1', port: forcedPort ?? defaultPort);
+    final fromFile = forcedPort == null;
     final forced = env['NEARSPAN_STATE'];
-    if (forced != null) return CoreClient(base: base, tokenFile: File('$forced${sep}api.token'));
-    if (!Platform.isWindows) return CoreClient(base: base, tokenFile: File('$dev${sep}api.token'));
+    if (forced != null) {
+      return CoreClient(
+        base: base,
+        tokenFile: File('$forced${sep}api.json'),
+        fallbackTokenFile: File('$forced${sep}api.token'),
+        portFromFile: fromFile,
+      );
+    }
+    final devFile = File('$dev${sep}api.json');
+    final sid = Platform.isWindows ? windowsUserSid() : null;
+    if (sid == null) return CoreClient(base: base, tokenFile: devFile, portFromFile: fromFile);
     return CoreClient(
       base: base,
-      tokenFile: File('$service${sep}api.token'),
-      fallbackTokenFile: File('$dev${sep}api.token'),
+      tokenFile: File('$programData${sep}Nearspan${sep}access$sep$sid.json'),
+      fallbackTokenFile: devFile,
+      portFromFile: fromFile,
     );
   }
 
+  /// The port the core tries first, and the one used with an access file
+  /// that names none (a core up to 0.5).
+  static const defaultPort = 47321;
+
+  /// Where the core is when its access file names no port.
   final Uri base;
 
-  /// Where the core's token is looked for first.
+  /// The core's access file, looked at first: {"port": N, "token": "..."},
+  /// or a bare token (a core up to 0.5).
   final File tokenFile;
 
   /// Where it is looked for when [tokenFile] is missing (a development core).
   final File? fallbackTokenFile;
 
-  /// Gives the token instead of the files (macOS: the core in the system
-  /// extension hands it to the app); an empty one or an error means the
-  /// core is not running.
+  /// Gives the access file's content instead of the files (macOS: the core
+  /// in the system extension hands it to the app); an empty one or an error
+  /// means the core is not running.
   final Future<String> Function()? tokenSource;
-  final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 3);
-  String? _token;
 
-  Future<String> _readToken() async {
+  /// Whether the port in the access file wins over [base]'s
+  /// (NEARSPAN_CORE_PORT turns it off).
+  final bool portFromFile;
+  final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+  CoreAccess? _access;
+
+  /// Reads an access file: JSON with the port and the token, or a bare
+  /// token (then [base]'s port). Null when it holds no token.
+  CoreAccess? parseAccess(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
+    var token = trimmed;
+    int? port;
+    if (trimmed.startsWith('{')) {
+      final Object? j;
+      try {
+        j = jsonDecode(trimmed);
+      } on FormatException {
+        return null;
+      }
+      if (j is! Map) return null;
+      token = j['token'] is String ? (j['token'] as String).trim() : '';
+      final p = j['port'];
+      if (p is int && p > 0 && p < 65536) port = p;
+    }
+    if (token.isEmpty || token.contains(RegExp(r'[^\x21-\x7e]'))) return null;
+    return (base: portFromFile && port != null ? base.replace(port: port) : base, token: token);
+  }
+
+  Future<CoreAccess> _readAccess() async {
     final source = tokenSource;
     if (source != null) {
-      final String token;
+      final String text;
       try {
-        token = (await source()).trim();
+        text = await source();
       } on Exception {
         throw CoreException('core-not-running');
       }
-      if (token.isEmpty) throw CoreException('core-not-running');
-      return token;
+      return parseAccess(text) ?? (throw CoreException('core-not-running'));
     }
     for (final f in [tokenFile, ?fallbackTokenFile]) {
       try {
-        return (await f.readAsString()).trim();
+        final access = parseAccess(await f.readAsString());
+        if (access != null) return access;
       } on FileSystemException {
         continue;
       }
     }
     throw CoreException('core-not-running');
   }
+
+  /// Nothing listens on the port: WSAECONNREFUSED or ERROR_CONNECTION_REFUSED
+  /// (Windows, the text in the system's language), ECONNREFUSED (Linux,
+  /// Android; 61 on Apple).
+  static bool _refused(SocketException e) =>
+      const {10061, 1225, 111, 61}.contains(e.osError?.errorCode) || e.message.contains('refused');
 
   Future<dynamic> _call(
     String method,
@@ -93,15 +159,15 @@ class CoreClient {
     bool retried = false,
     Duration timeout = const Duration(seconds: 35),
   }) async {
-    _token ??= await _readToken();
+    final access = _access ??= await _readAccess();
     final int statusCode;
     final String text;
     // Every way the exchange can fail ends as a CoreException, so the screen
     // that asked always has something to show (a core that dropped the
     // connection mid-answer used to leave the button doing nothing).
     try {
-      final req = await _http.openUrl(method, base.resolve(path));
-      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
+      final req = await _http.openUrl(method, access.base.resolve(path));
+      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${access.token}');
       if (body != null) {
         req.headers.contentType = ContentType.json;
         req.write(jsonEncode(body));
@@ -111,18 +177,25 @@ class CoreClient {
       text = await resp.transform(utf8.decoder).join().timeout(timeout);
     } on SocketException catch (e) {
       // Nothing listens (refused) or the core went away mid-request.
-      if (e.osError?.errorCode == 10061 || e.osError?.errorCode == 111 || e.message.contains('refused')) {
+      if (_refused(e)) {
+        // The core may be back on another port: the file says, once.
+        _access = null;
+        if (!retried) return _call(method, path, body: body, retried: true, timeout: timeout);
         throw CoreException('core-not-running');
       }
+      _access = null; // the next call reads the file again
       throw CoreException('core-connection: ${e.message}');
     } on TimeoutException {
       throw CoreException('core-timeout');
     } on HttpException catch (e) {
+      // The core went away mid-answer: the next call reads the file again
+      // (not this one: the request may have been carried out).
+      _access = null;
       throw CoreException('core-connection: ${e.message}');
     }
-    if (statusCode == 401 && !retried) {
-      _token = null;
-      return _call(method, path, body: body, retried: true, timeout: timeout);
+    if (statusCode == 401) {
+      _access = null;
+      if (!retried) return _call(method, path, body: body, retried: true, timeout: timeout);
     }
     final Object? decoded;
     try {
@@ -393,15 +466,21 @@ class CoreClient {
 
   /// The last lines of the core and sing-box logs as plain text.
   Future<String> debugLog({int lines = 400}) async {
-    _token ??= await _readToken();
-    final req = await _http.openUrl('GET', base.resolve('/v1/debug/log?lines=$lines'));
-    req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
-    final resp = await req.close().timeout(const Duration(seconds: 20));
+    final access = _access ??= await _readAccess();
+    final HttpClientResponse resp;
+    try {
+      final req = await _http.openUrl('GET', access.base.resolve('/v1/debug/log?lines=$lines'));
+      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${access.token}');
+      resp = await req.close().timeout(const Duration(seconds: 20));
+    } on SocketException catch (e) {
+      if (_refused(e)) _access = null; // read again next time
+      rethrow;
+    }
     // The core cuts its logs by bytes: a letter split at the start of the
     // tail must not lose the whole log.
     final text = await resp.transform(const Utf8Decoder(allowMalformed: true)).join();
     if (resp.statusCode != HttpStatus.ok) {
-      if (resp.statusCode == HttpStatus.unauthorized) _token = null; // read again next time
+      if (resp.statusCode == HttpStatus.unauthorized) _access = null; // read again next time
       throw CoreException('core answered ${resp.statusCode}', status: resp.statusCode);
     }
     return text;

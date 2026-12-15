@@ -2727,4 +2727,8 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get homeOpenDevices => 'डिवाइस खोलें';
+
+  @override
+  String get errAdminRequired =>
+      'यह केवल इस कंप्यूटर का एडमिनिस्ट्रेटर कर सकता है। एडमिनिस्ट्रेटर के रूप में साइन इन करके फिर से कोशिश करें।';
 }

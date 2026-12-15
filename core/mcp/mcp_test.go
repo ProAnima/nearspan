@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -533,5 +535,59 @@ func TestRedact(t *testing.T) {
 	}
 	if !strings.HasPrefix(out, "failed: <link hidden>") {
 		t.Errorf("redact: %q", out)
+	}
+}
+
+// Without --api the client takes the port from the access file, read
+// again at every call: a core that restarted on another port is found.
+func TestClientFollowsTheAccessFile(t *testing.T) {
+	answer := func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+testToken {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `{"connected": true}`)
+	}
+	first := httptest.NewServer(http.HandlerFunc(answer))
+	defer first.Close()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "api.json")
+	write := func(srv *httptest.Server) {
+		port := srv.Listener.Addr().(*net.TCPAddr).Port
+		if err := os.WriteFile(file, []byte(fmt.Sprintf(`{"port": %d, "token": %q}`, port, testToken)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(first)
+	client, err := NewClient("", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st map[string]any
+	if err := client.do(context.Background(), "GET", "/v1/status", nil, &st); err != nil || st["connected"] != true {
+		t.Fatalf("the first core: %v %v", st, err)
+	}
+	first.Close()
+	second := httptest.NewServer(http.HandlerFunc(answer))
+	defer second.Close()
+	write(second)
+	if err := client.do(context.Background(), "GET", "/v1/status", nil, &st); err != nil {
+		t.Fatalf("the core on its new port: %v", err)
+	}
+}
+
+// What only an administrator may do is said so, not as a failure.
+func TestClientSaysAdminRequired(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error": "only an administrator of this computer may do this", "code": "admin_required"}`)
+	}))
+	defer srv.Close()
+	file := filepath.Join(t.TempDir(), "api.json")
+	_ = os.WriteFile(file, []byte(`{"port": 1, "token": "`+testToken+`"}`), 0o600)
+	client, _ := NewClient(strings.TrimPrefix(srv.URL, "http://"), file)
+	err := client.do(context.Background(), "PUT", "/v1/network", map[string]string{}, nil)
+	if err == nil || !strings.Contains(err.Error(), "administrator") || !strings.Contains(err.Error(), "admin_required") {
+		t.Fatalf("403: %v", err)
 	}
 }
