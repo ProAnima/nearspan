@@ -185,7 +185,9 @@ object CoreBridge : Platform {
             out.put(JSONObject().apply {
                 put("name", name)
                 put("index", ni.index)
-                put("mtu", if (lp.mtu > 0) lp.mtu else ni.mtu)
+                // LinkProperties says the MTU from Android 10 only.
+                val mtu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) lp.mtu else 0
+                put("mtu", if (mtu > 0) mtu else ni.mtu)
                 put("flags", flags)
                 put("type", type)
                 put("addresses", JSONArray(lp.linkAddresses.map { "${it.address.hostAddress?.substringBefore('%')}/${it.prefixLength}" }))

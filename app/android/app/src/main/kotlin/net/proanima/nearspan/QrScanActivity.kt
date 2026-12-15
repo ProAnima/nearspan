@@ -19,6 +19,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -155,7 +156,7 @@ class QrScanActivity : Activity(), LifecycleOwner {
                 provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, shown, frames)
             }.onFailure { finishWith(null) }
-        }, mainExecutor)
+        }, ContextCompat.getMainExecutor(this))
     }
 
     /** Looks for a QR code in the brightness plane of one frame. */

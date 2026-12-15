@@ -1,6 +1,7 @@
 package net.proanima.nearspan
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -42,9 +43,9 @@ object CoreApi {
      * ("secured", "open", "" unknown) and whether the system's always-on VPN
      * blocks connections without it, for the trusted networks.
      */
-    fun setWifi(context: Context, ssid: String, security: String, lockdown: Boolean) {
+    fun setWifi(context: Context, ssid: String, security: String, lockdown: Boolean): Boolean {
         val body = JSONObject().put("ssid", ssid).put("security", security).put("lockdown", lockdown)
-        call(context, "PUT", "/v1/wifi", body.toString())
+        return call(context, "PUT", "/v1/wifi", body.toString()) != null
     }
 
     private fun stateOf(j: JSONObject) = State(
@@ -78,5 +79,20 @@ object CoreApi {
         } finally {
             conn.disconnect()
         }
+    }.onSuccess {
+        warned = false
+    }.onFailure {
+        // Said once until a call goes through again: the tile and the widget
+        // ask every few seconds.
+        if (!warned) {
+            warned = true
+            Log.w(TAG, "local API: $method $path failed", it)
+        }
     }.getOrNull()
+
+    /** A failed call was logged and none has gone through since. */
+    @Volatile
+    private var warned = false
+
+    private const val TAG = "NearspanCoreApi"
 }
