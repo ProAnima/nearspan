@@ -741,7 +741,7 @@ void main() {
     expect(copied, 'https://sub.example.net/s/abc');
   });
 
-  // The dialog on its own (test/layout_sweep_test.dart opens it over the
+  // The dialog on its own (test/layout_sweep opens it over the
   // real screens with the real fonts): by width and by font size it puts the
   // code beside the text or above it.
   Future<void> pumpShareDialog(WidgetTester tester, Size size, double scale) async {

@@ -1,12 +1,12 @@
-// Walks every screen and state at many window widths, text scales and in
-// all six languages, with the real Windows fonts, and fails on any overflow
-// (requirement T3: "font scaling up to 200 % without clipping"; T6: "no
-// clipped text anywhere"). Needs the Windows fonts and takes minutes here
-// (far longer on a CI runner), so CI leaves it out; run it before a release:
+// The layout sweep: walks every screen and state at many window widths,
+// text scales and in every language, with the real Windows fonts, and fails
+// on any overflow (requirement T3: "font scaling up to 200 % without
+// clipping"; T6: "no clipped text anywhere"). Each language is a test file
+// of its own in this folder, so `flutter test` runs them side by side. Needs
+// the Windows fonts and takes minutes (far longer on a CI runner), so CI
+// leaves it out; run it before a release:
 //
-//   flutter test test/layout_sweep_test.dart
-@Tags(['screenshots', 'sweep'])
-library;
+//   flutter test test/layout_sweep
 
 import 'dart:io';
 
@@ -19,11 +19,12 @@ import 'package:nearspan/core/models.dart';
 import 'package:nearspan/main.dart';
 import 'package:nearspan/ui/qr_scan.dart';
 
-import 'fixtures.dart';
-import 'real_fonts.dart';
-import 'screens_test.dart' show fakeState;
+import '../fixtures.dart';
+import '../real_fonts.dart';
+import '../screens_test.dart' show fakeState;
 
-const _languages = ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar'];
+/// The languages of the app; each has its file here (`<code>_test.dart`).
+const sweepLanguages = ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar'];
 
 /// Phones from the narrowest still sold to a large one, the points where
 /// the layout changes (600, 720, 900) and their neighbours, the smallest
@@ -265,7 +266,7 @@ class _Sweep {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = scale;
-    final locale = LocaleController(File('${Directory.systemTemp.path}/pa-sweep.json'))
+    final locale = LocaleController(File('${Directory.systemTemp.path}/pa-sweep-$lang.json'))
       ..locale = Locale(lang)
       ..tourPending = tour;
     await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: NearspanApp(state: state, locale: locale)));
@@ -301,167 +302,166 @@ class _Sweep {
   }
 }
 
-void main() {
+/// The sweep of one language, at every text scale.
+void sweepLanguage(String lang) {
   setUpAll(loadRealFonts);
   // The scan buttons are laid out as on a phone.
   setUpAll(() => debugCanScanQr = true);
   tearDownAll(() => debugCanScanQr = null);
 
-  for (final lang in _languages) {
-    for (final scale in _scales) {
-      testWidgets('no overflow anywhere: $lang at ${(scale * 100).round()} %', (tester) async {
-        addTearDown(tester.view.reset);
-        addTearDown(tester.platformDispatcher.clearAllTestValues);
-        final sweep = _Sweep(tester, '$lang x$scale');
-        final previous = FlutterError.onError;
-        FlutterError.onError = (details) {
-          final text = details.exceptionAsString();
-          if (!text.contains('overflowed')) {
-            previous?.call(details);
-            return;
-          }
-          // "The relevant error-causing widget was: Row Row:file:///.../x.dart:12:34"
-          final source = RegExp(r'lib/ui/\w+\.dart:\d+').firstMatch(details.toString())?.group(0) ?? '?';
-          final by = RegExp(r'overflowed by ([\d.]+) pixels on the (\w+)').firstMatch(text);
-          sweep.problems.add('${sweep.where}: $source +${by?.group(1)}px ${by?.group(2)}');
-        };
-        addTearDown(() => FlutterError.onError = previous);
+  for (final scale in _scales) {
+    testWidgets('no overflow anywhere: $lang at ${(scale * 100).round()} %', (tester) async {
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final sweep = _Sweep(tester, '$lang x$scale');
+      final previous = FlutterError.onError;
+      FlutterError.onError = (details) {
+        final text = details.exceptionAsString();
+        if (!text.contains('overflowed')) {
+          previous?.call(details);
+          return;
+        }
+        // "The relevant error-causing widget was: Row Row:file:///.../x.dart:12:34"
+        final source = RegExp(r'lib/ui/\w+\.dart:\d+').firstMatch(details.toString())?.group(0) ?? '?';
+        final by = RegExp(r'overflowed by ([\d.]+) pixels on the (\w+)').firstMatch(text);
+        sweep.problems.add('${sweep.where}: $source +${by?.group(1)}px ${by?.group(2)}');
+      };
+      addTearDown(() => FlutterError.onError = previous);
 
-        for (final width in _widths) {
-          final wide = width >= 900;
-          // A phone, or the smallest window; tall enough for the keyboard-less case.
-          final size = Size(width, wide ? 720 : 800);
-          final at = '${width.toInt()}px';
+      for (final width in _widths) {
+        final wide = width >= 900;
+        // A phone, or the smallest window; tall enough for the keyboard-less case.
+        final size = Size(width, wide ? 720 : 800);
+        final at = '${width.toInt()}px';
 
-          sweep.where = '$at crowded';
-          await sweep.pump(_crowded(), lang, size, scale);
-          for (var section = 0; section < 5; section++) {
-            sweep.where = '$at crowded section $section';
-            await sweep.open(section, wide);
-            await sweep.scrollThrough();
-            if (section == 4) {
-              // Own routes: the share dialog of a route (a short link) and
-              // of a subscription (a long one, a dense code). On a computer
-              // sharing is an icon of the row; on a phone or with a large
-              // font, an item of the row's menu.
-              final share = find.byIcon(Icons.qr_code_2_rounded);
-              final menus = find.byKey(const Key('route-row-menu'));
-              final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
-              final position = tester.state<ScrollableState>(page).position;
-              bool found() => share.evaluate().length + menus.evaluate().length >= 2;
-              for (var i = 0; i < 40 && !found() && position.pixels < position.maxScrollExtent; i++) {
-                position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
-                await tester.pump();
-              }
-              final viaMenu = share.evaluate().isEmpty;
-              final buttons = viaMenu ? menus : share;
-              if (buttons.evaluate().length < 2) sweep.problems.add('$at settings: no share buttons');
-              for (final button in buttons.evaluate().length < 2 ? <Finder>[] : [buttons.first, buttons.last]) {
-                sweep.where = '$at share dialog';
-                await tester.ensureVisible(button);
-                await tester.pump();
-                await tester.tap(button);
-                await sweep.settle();
-                if (viaMenu) {
-                  sweep.where = '$at row menu';
-                  await tester.tap(find.byIcon(Icons.qr_code_2_rounded).last);
-                  await sweep.settle();
-                  sweep.where = '$at share dialog';
-                }
-                final close = find.byKey(const Key('share-close'));
-                if (close.evaluate().isEmpty) {
-                  sweep.problems.add('${sweep.where}: the dialog did not open');
-                  continue;
-                }
-                await tester.ensureVisible(close);
-                await tester.pump();
-                await tester.tap(close);
-                await sweep.settle();
-              }
+        sweep.where = '$at crowded';
+        await sweep.pump(_crowded(), lang, size, scale);
+        for (var section = 0; section < 5; section++) {
+          sweep.where = '$at crowded section $section';
+          await sweep.open(section, wide);
+          await sweep.scrollThrough();
+          if (section == 4) {
+            // Own routes: the share dialog of a route (a short link) and
+            // of a subscription (a long one, a dense code). On a computer
+            // sharing is an icon of the row; on a phone or with a large
+            // font, an item of the row's menu.
+            final share = find.byIcon(Icons.qr_code_2_rounded);
+            final menus = find.byKey(const Key('route-row-menu'));
+            final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
+            final position = tester.state<ScrollableState>(page).position;
+            bool found() => share.evaluate().length + menus.evaluate().length >= 2;
+            for (var i = 0; i < 40 && !found() && position.pixels < position.maxScrollExtent; i++) {
+              position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
+              await tester.pump();
             }
-            if (section == 3) {
-              // The log: open a row, then the per-app view.
-              sweep.where = '$at activity row open';
-              final rows = find.byWidgetPredicate((w) => '${w.key}'.contains('activity-row-'));
-              if (rows.evaluate().isNotEmpty) await tester.tap(rows.first, warnIfMissed: false);
+            final viaMenu = share.evaluate().isEmpty;
+            final buttons = viaMenu ? menus : share;
+            if (buttons.evaluate().length < 2) sweep.problems.add('$at settings: no share buttons');
+            for (final button in buttons.evaluate().length < 2 ? <Finder>[] : [buttons.first, buttons.last]) {
+              sweep.where = '$at share dialog';
+              await tester.ensureVisible(button);
+              await tester.pump();
+              await tester.tap(button);
+              await sweep.settle();
+              if (viaMenu) {
+                sweep.where = '$at row menu';
+                await tester.tap(find.byIcon(Icons.qr_code_2_rounded).last);
+                await sweep.settle();
+                sweep.where = '$at share dialog';
+              }
+              final close = find.byKey(const Key('share-close'));
+              if (close.evaluate().isEmpty) {
+                sweep.problems.add('${sweep.where}: the dialog did not open');
+                continue;
+              }
+              await tester.ensureVisible(close);
+              await tester.pump();
+              await tester.tap(close);
+              await sweep.settle();
+            }
+          }
+          if (section == 3) {
+            // The log: open a row, then the per-app view.
+            sweep.where = '$at activity row open';
+            final rows = find.byWidgetPredicate((w) => '${w.key}'.contains('activity-row-'));
+            if (rows.evaluate().isNotEmpty) await tester.tap(rows.first, warnIfMissed: false);
+            await sweep.settle();
+            await sweep.scrollThrough();
+            sweep.where = '$at activity by app';
+            final byApp = find.byKey(const Key('activity-by-app'));
+            if (byApp.evaluate().isNotEmpty) {
+              await tester.ensureVisible(byApp);
+              await tester.pump();
+              await tester.tap(byApp);
               await sweep.settle();
               await sweep.scrollThrough();
-              sweep.where = '$at activity by app';
-              final byApp = find.byKey(const Key('activity-by-app'));
-              if (byApp.evaluate().isNotEmpty) {
-                await tester.ensureVisible(byApp);
-                await tester.pump();
-                await tester.tap(byApp);
-                await sweep.settle();
-                await sweep.scrollThrough();
-              }
             }
           }
+        }
 
-          for (final entry in _homeStates.entries) {
-            sweep.where = '$at home ${entry.key}';
-            await sweep.pump(entry.value(), lang, size, scale);
-            await sweep.scrollThrough();
-          }
-          for (final entry in _deviceStates.entries) {
-            sweep.where = '$at devices ${entry.key}';
-            await sweep.pump(entry.value(), lang, size, scale);
-            await sweep.open(1, wide);
-            await sweep.scrollThrough();
-          }
+        for (final entry in _homeStates.entries) {
+          sweep.where = '$at home ${entry.key}';
+          await sweep.pump(entry.value(), lang, size, scale);
+          await sweep.scrollThrough();
+        }
+        for (final entry in _deviceStates.entries) {
+          sweep.where = '$at devices ${entry.key}';
+          await sweep.pump(entry.value(), lang, size, scale);
+          await sweep.open(1, wide);
+          await sweep.scrollThrough();
+        }
 
-          // First start: language, the choice, each way in.
-          sweep.where = '$at onboarding language';
-          await sweep.pump(fakeState(enrolled: false), lang, size, scale);
-          // Eleven languages: on a narrow phone with large text "Next" is
-          // below the fold.
-          await tester.ensureVisible(find.byType(FilledButton).first);
+        // First start: language, the choice, each way in.
+        sweep.where = '$at onboarding language';
+        await sweep.pump(fakeState(enrolled: false), lang, size, scale);
+        // Eleven languages: on a narrow phone with large text "Next" is
+        // below the fold.
+        await tester.ensureVisible(find.byType(FilledButton).first);
+        await tester.pump();
+        await tester.tap(find.byType(FilledButton).first);
+        await sweep.settle();
+        sweep.where = '$at onboarding choose';
+        for (var way = 0; way < 3; way++) {
+          sweep.where = '$at onboarding way $way';
+          final tiles = find.byIcon(Icons.chevron_right_rounded);
+          await tester.ensureVisible(tiles.at(way));
           await tester.pump();
-          await tester.tap(find.byType(FilledButton).first);
+          await tester.tap(tiles.at(way));
           await sweep.settle();
-          sweep.where = '$at onboarding choose';
-          for (var way = 0; way < 3; way++) {
-            sweep.where = '$at onboarding way $way';
-            final tiles = find.byIcon(Icons.chevron_right_rounded);
-            await tester.ensureVisible(tiles.at(way));
-            await tester.pump();
-            await tester.tap(tiles.at(way));
-            await sweep.settle();
-            final back = find.byType(OutlinedButton).last;
-            await tester.ensureVisible(back);
-            await tester.pump();
-            await tester.tap(back);
-            await sweep.settle();
-          }
+          final back = find.byType(OutlinedButton).last;
+          await tester.ensureVisible(back);
+          await tester.pump();
+          await tester.tap(back);
+          await sweep.settle();
+        }
 
-          // The introduction tour, card by card: the home screen, then each section.
-          sweep.where = '$at tour';
-          await sweep.pump(fakeState(), lang, size, scale, tour: true);
+        // The introduction tour, card by card: the home screen, then each section.
+        sweep.where = '$at tour';
+        await sweep.pump(fakeState(), lang, size, scale, tour: true);
+        await sweep.settle();
+        for (var step = 0; step < 8; step++) {
+          sweep.where = '$at tour card $step';
+          final next = find.byKey(const Key('tour-next'));
+          if (next.evaluate().isEmpty) {
+            sweep.problems.add('${sweep.where}: the tour is not on screen');
+            break;
+          }
+          // The card may still glide after a section opened: let it stand.
+          await tester.pump(const Duration(milliseconds: 600));
+          // A card taller than the window scrolls: the button may be below.
+          await tester.ensureVisible(next);
+          await tester.pump();
+          await tester.tap(next);
           await sweep.settle();
-          for (var step = 0; step < 8; step++) {
-            sweep.where = '$at tour card $step';
-            final next = find.byKey(const Key('tour-next'));
-            if (next.evaluate().isEmpty) {
-              sweep.problems.add('${sweep.where}: the tour is not on screen');
-              break;
-            }
-            // The card may still glide after a section opened: let it stand.
-            await tester.pump(const Duration(milliseconds: 600));
-            // A card taller than the window scrolls: the button may be below.
-            await tester.ensureVisible(next);
-            await tester.pump();
-            await tester.tap(next);
-            await sweep.settle();
-          }
-          if (find.byKey(const Key('tour-next')).evaluate().isNotEmpty) {
-            sweep.problems.add('$at tour: its last card did not close it');
-          }
         }
-        if (sweep.problems.isNotEmpty) {
-          debugPrint('OVERFLOWS ${sweep.label}:\n  ${(sweep.problems.toList()..sort()).join('\n  ')}');
+        if (find.byKey(const Key('tour-next')).evaluate().isNotEmpty) {
+          sweep.problems.add('$at tour: its last card did not close it');
         }
-        expect(sweep.problems, isEmpty);
-      });
-    }
+      }
+      if (sweep.problems.isNotEmpty) {
+        debugPrint('OVERFLOWS ${sweep.label}:\n  ${(sweep.problems.toList()..sort()).join('\n  ')}');
+      }
+      expect(sweep.problems, isEmpty);
+    });
   }
 }
