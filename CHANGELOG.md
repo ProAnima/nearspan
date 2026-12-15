@@ -4,11 +4,12 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 - **Every Windows user has a key of their own** (Windows). The service no longer shares one key to its controls with every account of the computer: each signed-in user gets their own, which only they can read. Accounts that are not administrators keep the usual controls (connect, routes, exceptions, settings), but only an administrator can set up Remote Desktop, see a route's or a subscription's link, change the private network or make codes for other devices.
 - **Nearspan starts even when its port is taken.** A program that holds the port of Nearspan's local controls no longer keeps the VPN and the kill switch from starting (Windows, Android, Mac): Nearspan takes another port, and the app finds it.
-
-## [0.5.1] - 2026-12-15
-
+- **Updates cannot go back.** An update is installed only when the version and the file name in its signature match what is offered, and the version is newer than the one installed; an older signed release offered as a newer one is refused. Updates come only over https.
+- **AI agents with any client.** The AI agents card in Settings is shorter and names no product in its text: one command any MCP client can start, and ready snippets for Claude Desktop, Claude Code, Cursor and VS Code.
 - **The Android tile, widget and trusted Wi-Fi work.** On Android 9 and later they could not reach Nearspan's own core on the phone: the tile and the widget only said "Open Nearspan", and trusted Wi-Fi never paused the VPN. Plain HTTP is now allowed for 127.0.0.1 alone.
 - **The tile asks to unlock before it turns protection off.** Turning the VPN on from a locked phone still works at once.
 - **No crashes on Android 7 to 9.** The QR scanner on Android 7 to 8.1 and the network list on Android 7 to 9 used calls those versions do not have, and closed the app together with the VPN.

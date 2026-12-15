@@ -7,7 +7,7 @@
 library;
 
 /// SemVer of this release.
-const appVersion = '0.5.1';
+const appVersion = '0.6.0';
 
 /// Build number: the part after "+" in pubspec.yaml, Android's versionCode.
 const appBuild = 20;
