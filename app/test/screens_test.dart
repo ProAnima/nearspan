@@ -807,6 +807,29 @@ void main() {
     }
   });
 
+  testWidgets('an update server that cannot be reached is said in words, not as a Go error', (tester) async {
+    final state = fakeState()
+      ..update = UpdateInfo.fromJson({
+        'current': '0.1.1',
+        'state': 'error',
+        'enabled': true,
+        'offline': true,
+        'error': 'update: hub: dial tcp: lookup hub.example.com on 192.0.2.53:53: server misbehaving',
+      });
+    await pumpApp(tester, state, 'ru', desktop);
+    await tester.tap(find.byIcon(Icons.tune_rounded).first);
+    await settle(tester);
+    final line = find.byKey(const Key('update-line'));
+    await tester.dragUntilVisible(line, find.byType(ListView).last, const Offset(0, -300));
+    await tester.pump();
+    expect(
+      find.text('Не удалось связаться с сервером обновлений. Nearspan попробует ещё раз позже.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('server misbehaving'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('only a private network: no dead button, "Open devices" first, one "Add a server"', (tester) async {
     final state = fakeState(enrolled: false)
       ..status = CoreStatus.fromJson({

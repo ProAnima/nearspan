@@ -832,6 +832,7 @@ class UpdateInfo {
       received = 0,
       total = 0,
       error = '',
+      offline = false,
       file = '',
       enabled = false,
       checkedAt = null;
@@ -844,6 +845,7 @@ class UpdateInfo {
       received = _int(j['received']),
       total = _int(j['total']),
       error = _str(j['error']),
+      offline = j['offline'] == true,
       file = _str(j['file']),
       enabled = j['enabled'] == true,
       checkedAt = _time(j['checked_at']);
@@ -857,6 +859,10 @@ class UpdateInfo {
   final int received;
   final int total;
   final String error;
+
+  /// The error is that the update server could not be reached at all
+  /// (the core tries again by itself).
+  final bool offline;
 
   /// The verified file (Android installs it from the app).
   final String file;

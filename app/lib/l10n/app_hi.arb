@@ -285,6 +285,7 @@
   "updateReady": "संस्करण {version} तैयार है",
   "updateInstalling": "{version} इंस्टॉल हो रहा है: ऐप फिर से शुरू होगा",
   "updateFailed": "अपडेट नहीं हो सका: {error}",
+  "updateOffline": "अपडेट सर्वर से संपर्क नहीं हो सका। Nearspan बाद में फिर कोशिश करेगा।",
   "updateUpToDate": "आपके पास नवीनतम संस्करण है",
   "updateDevBuild": "डेवलपमेंट बिल्ड: अपडेट बंद हैं",
   "updateCheck": "जाँचें",

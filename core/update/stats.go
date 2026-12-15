@@ -8,7 +8,13 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/ProAnima/nearspan/core/internal/fallbackdns"
 )
+
+// statsClient sends events when Stats.Client is nil (each send has its
+// own deadline).
+var statsClient = fallbackdns.Client(0)
 
 // Stats sends ProAnima Hub the anonymous usage events Sketchover sends: a
 // launch when the core starts, a heartbeat every five minutes while it runs
@@ -89,7 +95,7 @@ func (s *Stats) send(ctx context.Context, kinds []string) error {
 	req.Header.Set("Content-Type", "application/json")
 	client := s.Client
 	if client == nil {
-		client = http.DefaultClient
+		client = statsClient
 	}
 	resp, err := client.Do(req)
 	if err != nil {

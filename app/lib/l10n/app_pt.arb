@@ -285,6 +285,7 @@
   "updateReady": "A versão {version} está pronta",
   "updateInstalling": "Instalando {version}: o aplicativo vai reiniciar",
   "updateFailed": "Não foi possível atualizar: {error}",
+  "updateOffline": "Não foi possível acessar o servidor de atualizações. O Nearspan tentará novamente mais tarde.",
   "updateUpToDate": "Você tem a versão mais recente",
   "updateDevBuild": "Build de desenvolvimento: atualizações desligadas",
   "updateCheck": "Verificar",

@@ -1046,6 +1046,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get updateOffline =>
+      'No se pudo conectar con el servidor de actualizaciones. Nearspan lo intentará de nuevo más tarde.';
+
+  @override
   String get updateUpToDate => 'Tienes la última versión';
 
   @override

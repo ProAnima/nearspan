@@ -1043,6 +1043,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get updateOffline =>
+      'Не удалось связаться с сервером обновлений. Nearspan попробует ещё раз позже.';
+
+  @override
   String get updateUpToDate => 'Установлена последняя версия';
 
   @override

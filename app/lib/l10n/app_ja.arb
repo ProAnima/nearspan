@@ -285,6 +285,7 @@
   "updateReady": "バージョン {version} の準備ができました",
   "updateInstalling": "{version} をインストール中：アプリが再起動します",
   "updateFailed": "アップデートできませんでした: {error}",
+  "updateOffline": "アップデートサーバーに接続できませんでした。Nearspan は後でもう一度試します。",
   "updateUpToDate": "最新バージョンです",
   "updateDevBuild": "開発ビルド：アップデートはオフです",
   "updateCheck": "確認",

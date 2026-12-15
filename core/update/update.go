@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"aead.dev/minisign"
+
+	"github.com/ProAnima/nearspan/core/internal/fallbackdns"
 )
 
 // State is where the updater is.
@@ -34,13 +36,17 @@ const maxDownload = 512 << 20
 
 // Status is what the UI shows.
 type Status struct {
-	Current   string    `json:"current"`
-	State     State     `json:"state"`
-	Latest    string    `json:"latest,omitempty"`
-	Notes     string    `json:"notes,omitempty"`
-	Received  int64     `json:"received,omitempty"`
-	Total     int64     `json:"total,omitempty"`
-	Error     string    `json:"error,omitempty"`
+	Current  string `json:"current"`
+	State    State  `json:"state"`
+	Latest   string `json:"latest,omitempty"`
+	Notes    string `json:"notes,omitempty"`
+	Received int64  `json:"received,omitempty"`
+	Total    int64  `json:"total,omitempty"`
+	Error    string `json:"error,omitempty"`
+	// Offline is set with Error when the hub or the file host could not
+	// be reached at all (DNS, a refused or timed-out connection): the app
+	// says so in words and the check is tried again soon.
+	Offline   bool      `json:"offline,omitempty"`
 	CheckedAt time.Time `json:"checked_at,omitempty"`
 	// File is the verified installer or APK (Android installs it from the UI).
 	File string `json:"file,omitempty"`
@@ -101,7 +107,7 @@ func New(opts Options) (*Updater, error) {
 		return nil, fmt.Errorf("update: public key: %w", err)
 	}
 	if u.opts.Client == nil {
-		u.opts.Client = &http.Client{Timeout: 30 * time.Minute}
+		u.opts.Client = fallbackdns.Client(30 * time.Minute)
 	}
 	u.status.Enabled = true
 	return u, nil
@@ -184,7 +190,7 @@ func (u *Updater) Check(ctx context.Context) error {
 		return nil
 	}
 	u.busy = true
-	u.status.State, u.status.Error = StateChecking, ""
+	u.status.State, u.status.Error, u.status.Offline = StateChecking, "", false
 	u.mu.Unlock()
 	defer func() {
 		u.mu.Lock()
@@ -192,7 +198,7 @@ func (u *Updater) Check(ctx context.Context) error {
 		u.mu.Unlock()
 	}()
 
-	m, platform, err := u.fetchManifest(ctx)
+	m, platform, err := u.fetchManifestRetrying(ctx)
 	if err == nil && m == nil {
 		u.finish(func(s *Status) { *s = Status{Current: s.Current, State: StateIdle, Enabled: true} })
 		u.cleanup("")
@@ -202,7 +208,8 @@ func (u *Updater) Check(ctx context.Context) error {
 		err = u.download(ctx, m, platform)
 	}
 	if err != nil {
-		u.finish(func(s *Status) { s.State, s.Error = StateError, err.Error() })
+		offline := fallbackdns.Unreachable(err)
+		u.finish(func(s *Status) { s.State, s.Error, s.Offline = StateError, err.Error(), offline })
 		return err
 	}
 	return nil
@@ -213,6 +220,29 @@ func (u *Updater) finish(change func(*Status)) {
 	defer u.mu.Unlock()
 	change(&u.status)
 	u.status.CheckedAt = time.Now()
+}
+
+// fetchRetries spaces the tries of a hub that could not be reached: a
+// DNS server or a connection that fails once is often fine a moment
+// later. Tests shorten it.
+var fetchRetries = []time.Duration{2 * time.Second, 5 * time.Second}
+
+// fetchManifestRetrying is fetchManifest, tried again after
+// fetchRetries while the hub cannot be reached.
+func (u *Updater) fetchManifestRetrying(ctx context.Context) (*Manifest, *Platform, error) {
+	m, platform, err := u.fetchManifest(ctx)
+	for _, wait := range fetchRetries {
+		if err == nil || !fallbackdns.Unreachable(err) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, nil, err
+		case <-time.After(wait):
+		}
+		m, platform, err = u.fetchManifest(ctx)
+	}
+	return m, platform, err
 }
 
 // fetchManifest returns nil, nil when there is nothing newer.

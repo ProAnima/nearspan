@@ -1016,6 +1016,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get updateOffline => '업데이트 서버에 연결하지 못했어요. Nearspan이 나중에 다시 시도해요.';
+
+  @override
   String get updateUpToDate => '최신 버전을 사용 중입니다';
 
   @override

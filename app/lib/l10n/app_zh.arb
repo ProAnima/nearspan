@@ -285,6 +285,7 @@
   "updateReady": "{version} 版本已就绪",
   "updateInstalling": "正在安装 {version}：应用将重新启动",
   "updateFailed": "更新失败：{error}",
+  "updateOffline": "无法连接更新服务器。Nearspan 稍后会再试。",
   "updateUpToDate": "已是最新版本",
   "updateDevBuild": "开发版本：更新已关闭",
   "updateCheck": "检查",

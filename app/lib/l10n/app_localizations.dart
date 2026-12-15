@@ -1826,6 +1826,12 @@ abstract class AppLocalizations {
   /// **'Не удалось обновиться: {error}'**
   String updateFailed(String error);
 
+  /// Updates card: the check could not reach the update server (DNS, no connection); the core tries again by itself.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось связаться с сервером обновлений. Nearspan попробует ещё раз позже.'**
+  String get updateOffline;
+
   /// No description provided for @updateUpToDate.
   ///
   /// In ru, this message translates to:

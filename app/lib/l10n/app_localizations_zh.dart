@@ -1002,6 +1002,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get updateOffline => '无法连接更新服务器。Nearspan 稍后会再试。';
+
+  @override
   String get updateUpToDate => '已是最新版本';
 
   @override
