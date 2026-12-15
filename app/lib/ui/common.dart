@@ -11,7 +11,7 @@ import 'dialogs.dart';
 export 'country.dart' show CountryTag, groupLabel, showFlagEmoji;
 
 /// The user's text scale (1.0 = 100 %), within the range the layouts are
-/// checked for (test/layout_sweep_test.dart goes up to 200 %).
+/// checked for (test/layout_sweep goes up to 200 %).
 double textScaleOf(BuildContext context) => (MediaQuery.textScalerOf(context).scale(100) / 100).clamp(1.0, 2.5);
 
 /// A width measured in text rather than pixels: the real width (the

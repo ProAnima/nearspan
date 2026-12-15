@@ -352,6 +352,7 @@ func TestStoredProxiesAreAskedAboutUDPAfterTheStart(t *testing.T) {
 // An imported proxy with settings the form cannot hold (a TLS server name)
 // is not edited as fields: rebuilt from the form it would lose them.
 func TestAnImportedProxyWithMoreThanTheFormIsNotEdited(t *testing.T) {
+	t.Parallel()
 	r := newProxyRig(t)
 	ctx := context.Background()
 	config := `{"outbounds": [{"type": "http", "tag": "cdn", "server": "gate.example.net", "server_port": 443,

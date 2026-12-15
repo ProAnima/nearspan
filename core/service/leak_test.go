@@ -9,7 +9,8 @@ import (
 
 // Turning the VPN on and off many times leaves nothing behind: no
 // goroutines pile up (each would hold sockets and memory), and a cycle
-// stays fast.
+// stays fast. Not in parallel: it counts the goroutines of the whole
+// process, and times the cycles.
 func TestOnOffCyclesLeakNothing(t *testing.T) {
 	r := newLiveRig(t, nil)
 	ctx := context.Background()

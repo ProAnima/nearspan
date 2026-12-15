@@ -56,6 +56,7 @@ func hasEvent(svc *Service, kind failover.EventKind) bool {
 // While a start is under way the status says so: the app shows
 // "connecting", not "no connection, retrying in 0 s".
 func TestStatusSaysStartingWhileAStartIsUnderWay(t *testing.T) {
+	t.Parallel()
 	r, g := gatedRig(t, nil)
 	hold := make(chan struct{})
 	g.hold.Store(&hold)
@@ -86,8 +87,10 @@ func TestStatusSaysStartingWhileAStartIsUnderWay(t *testing.T) {
 // its turn or is under way: the restart does not bring the VPN back up.
 // Whichever of the two gets its turn first, no engine is started again.
 func TestOffDuringARestartStaysOff(t *testing.T) {
+	t.Parallel()
 	for _, platform := range []configgen.Platform{configgen.Windows, configgen.Android} {
 		t.Run(string(platform), func(t *testing.T) {
+			t.Parallel()
 			r, g := gatedRig(t, func(o *Options) { o.Platform = platform })
 			ctx := context.Background()
 			for round := range 10 {
@@ -120,8 +123,10 @@ func TestOffDuringARestartStaysOff(t *testing.T) {
 
 // A restart with nothing pressed still restarts, on every platform.
 func TestRestartWithoutOffComesBackUp(t *testing.T) {
+	t.Parallel()
 	for _, platform := range []configgen.Platform{configgen.Windows, configgen.Android} {
 		t.Run(string(platform), func(t *testing.T) {
+			t.Parallel()
 			r, _ := gatedRig(t, func(o *Options) { o.Platform = platform })
 			ctx := context.Background()
 			if err := r.svc.Start(ctx); err != nil {
@@ -137,6 +142,25 @@ func TestRestartWithoutOffComesBackUp(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ticked waits for a supervisor tick that read the clock at or after at.
+func ticked(t *testing.T, svc *Service, at time.Time) {
+	t.Helper()
+	waitFor(t, "a supervisor tick", func() bool {
+		svc.mu.Lock()
+		defer svc.mu.Unlock()
+		return !svc.lastTick.Before(at.Round(0))
+	})
+}
+
+// wake moves the clock d ahead, as a sleep of the computer does, right
+// after a supervisor tick ended: the next tick sees the jump. (A tick under
+// way would count the jump as its own length, which is not a sleep.)
+func wake(t *testing.T, svc *Service, c *clock, d time.Duration) {
+	t.Helper()
+	ticked(t, svc, c.now())
+	c.sleep(d)
 }
 
 // clock is a wall clock that can jump ahead, as it does over a sleep.
@@ -164,10 +188,10 @@ func countEvents(svc *Service) int {
 // route that died in the sleep is left. Nothing else happens: a wake is not
 // a network change, so nothing known is dropped, nothing is reselected and
 // nothing is logged - a phone in doze wakes many times an hour.
+//
+// Not in parallel with other tests: wake needs the supervisor's ticks to be
+// short, and on a loaded machine they are not.
 func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
-	settle := resumeSettle
-	resumeSettle = 50 * time.Millisecond
-	t.Cleanup(func() { resumeSettle = settle })
 	var c clock
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		c.use(o)
@@ -180,13 +204,13 @@ func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
 	go r.svc.RunSupervisor(ctx)
 	r.waitFor("primary", failover.ModePrimary, "vless-main")
 	engine, _ := r.svc.running()
-	time.Sleep(1200 * time.Millisecond) // at least one tick before the first jump
 	events := countEvents(r.svc)
 
 	// Wakes on a healthy route: one probe each and nothing to see.
 	for range 3 {
-		c.sleep(5 * time.Minute)
-		time.Sleep(1300 * time.Millisecond)
+		wake(t, r.svc, &c, 5*time.Minute)
+		ticked(t, r.svc, c.now())          // the tick that saw the jump
+		time.Sleep(300 * time.Millisecond) // the check resumeSettle later
 	}
 	if st := r.svc.Status(); st.Failover.Mode != failover.ModePrimary || st.Failover.Active != "vless-main" {
 		t.Fatalf("wakes on a healthy route change nothing: %+v", st.Failover)
@@ -202,11 +226,11 @@ func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
 
 	// The primary dies. Without a wake nobody would know for an hour.
 	r.set(false, "vless-main")
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(5 * supervisorTick)
 	if f := r.svc.Status().Failover; f.Active != "vless-main" {
 		t.Fatalf("no check is due yet: %+v", f)
 	}
-	c.sleep(10 * time.Minute)
+	wake(t, r.svc, &c, 10*time.Minute)
 	r.waitFor("a reserve after the wake", failover.ModeReserve, "vless-ingress")
 	if hasEvent(r.svc, failover.EventNetworkReset) {
 		t.Fatal("found by a check of the active route, not by a reselection")
@@ -215,6 +239,7 @@ func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
 
 // A start that failed before the sleep and was to be retried much later is
 // retried on waking: the wait made sense for the old network only.
+// Not in parallel, for the reason given above.
 func TestWakeFromSleepRetriesAFailedStartAtOnce(t *testing.T) {
 	var c clock
 	var fail atomic.Int32
@@ -238,11 +263,11 @@ func TestWakeFromSleepRetriesAFailedStartAtOnce(t *testing.T) {
 	// let it fail as well, so nothing is in flight.
 	time.Sleep(300 * time.Millisecond)
 	fail.Store(0) // the next attempt would work, but it is an hour away
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(5 * supervisorTick)
 	if st := r.svc.Status(); st.Connected || !st.Wanted {
 		t.Fatalf("waiting an hour for the retry: %+v", st)
 	}
-	c.sleep(time.Minute) // far less than the hour the retry waits
+	wake(t, r.svc, &c, time.Minute) // far less than the hour the retry waits
 	waitStatus(t, r.svc, "connected right after the wake", func(st Status) bool { return st.Connected })
 }
 
@@ -271,6 +296,7 @@ func TestNetworkComingBackIsUsedAtOnce(t *testing.T) {
 // Real connections that all fail through the active route make the
 // controller check it now, long before its next scheduled check.
 func TestFailingConnectionsTriggerAnEarlyCheck(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		o.Policy = fastPolicy()
 		o.Policy.CheckInterval = time.Hour // only the passive signal can help
@@ -305,6 +331,7 @@ func TestFailingConnectionsTriggerAnEarlyCheck(t *testing.T) {
 
 // The same burst on a route that works (the probe answers) changes nothing.
 func TestFailingConnectionsOnAHealthyRouteDoNotSwitch(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		o.Policy = fastPolicy()
 		o.Policy.CheckInterval = time.Hour
@@ -326,6 +353,7 @@ func TestFailingConnectionsOnAHealthyRouteDoNotSwitch(t *testing.T) {
 }
 
 func TestFailureWatch(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	at := func(sec int) time.Time { return t0.Add(time.Duration(sec) * time.Second) }
 	quick := time.Second
@@ -428,6 +456,7 @@ func TestFailureWatch(t *testing.T) {
 // a dead interface, nothing retries, and the always-on private network -
 // it needs the same interface - stays down until the user asks again.
 func TestRevokedVPNGoesOffAndStaysOff(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, func(o *Options) { o.Platform = configgen.Android })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -442,7 +471,7 @@ func TestRevokedVPNGoesOffAndStaysOff(t *testing.T) {
 	if err := r.svc.VPNRevoked(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(1500 * time.Millisecond) // a supervisor tick or two
+	time.Sleep(5 * supervisorTick) // a few supervisor ticks
 	if st := r.svc.Status(); st.Connected || st.Wanted || st.MeshOnly {
 		t.Fatalf("revoked: everything is off and stays off: %+v", st)
 	}
@@ -461,6 +490,7 @@ func TestRevokedVPNGoesOffAndStaysOff(t *testing.T) {
 // The platform is told when the core starts and stops having (or wanting)
 // a tunnel: Android keeps its foreground service exactly that long.
 func TestHoldFollowsTheTunnel(t *testing.T) {
+	t.Parallel()
 	var hold atomic.Int32 // -1 nothing yet, 0 released, 1 held
 	hold.Store(-1)
 	r := newLiveRigWith(t, nil, func(o *Options) {
@@ -517,6 +547,7 @@ func TestHoldFollowsTheTunnel(t *testing.T) {
 // two gets its turn first, the engine that came up is not taken down and
 // started again.
 func TestOnAfterOffKeepsTheVPNThatCameUp(t *testing.T) {
+	t.Parallel()
 	r, g := gatedRig(t, nil)
 	ctx := context.Background()
 	if err := r.svc.Start(ctx); err != nil {

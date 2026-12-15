@@ -1,28 +1,30 @@
 // Renders every main screen with the real Windows fonts into PNG files for a
 // visual review (spike C11). Not a regression test: it always writes the
 // files and never compares them (they show the time of day), so a plain
-// `flutter test` passes whatever the pictures were before. Run explicitly:
+// `flutter test` passes whatever the pictures were before. The three sets of
+// pictures are three test files in this folder, run side by side. Run
+// explicitly:
 //
-//   flutter test --tags screenshots test/screenshots_test.dart
+//   flutter test --tags screenshots test/screenshots
 //
-// Output: build/screenshots/<screen>_<lang>_<width>.png
-@Tags(['screenshots'])
-library;
+// Output: build/screenshots/<screen>_<lang>_<width>.png, and the folders
+// states/ and themes/ there.
 
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
 import 'package:nearspan/core/locale_controller.dart';
 import 'package:nearspan/main.dart';
 
-import 'real_fonts.dart';
 import 'package:nearspan/core/models.dart';
 
-import 'fixtures.dart';
-import 'rule_sets_test.dart' show SetCore, setsState, work;
-import 'screens_test.dart' show fakeState;
+import '../fixtures.dart';
+import '../real_fonts.dart';
+import '../rule_sets_test.dart' show SetCore, setsState, work;
+import '../screens_test.dart' show fakeState;
 
 const _screens = [
   (Icons.shield_outlined, 'home'),
@@ -32,13 +34,15 @@ const _screens = [
   (Icons.tune_rounded, 'settings'),
 ];
 
-void main() {
+/// What every file of the screenshots does first.
+void setUpShots() {
   // Always (re)write the pictures; see the note at the top.
   autoUpdateGoldenFiles = true;
   setUpAll(loadRealFonts);
-  _states();
-  _themes();
+}
 
+/// Every main screen in every language, on a computer and a phone.
+void screensShots() {
   for (final lang in ['ru', 'en', 'de', 'fr', 'es', 'pt', 'zh', 'ja', 'ko', 'hi', 'ar']) {
     for (final size in [const Size(1280, 800), const Size(390, 844)]) {
       testWidgets('screenshots $lang ${size.width.toInt()}', (tester) async {
@@ -60,7 +64,7 @@ void main() {
           await tester.pump();
           await expectLater(
             find.byType(MaterialApp),
-            matchesGoldenFile('../build/screenshots/${name}_${lang}_${size.width.toInt()}.png'),
+            matchesGoldenFile('../../build/screenshots/${name}_${lang}_${size.width.toInt()}.png'),
           );
         }
       });
@@ -73,13 +77,13 @@ void main() {
 /// tour, only a private network, devices in folders, and rule sets (none,
 /// own beside the relay's, the editor); Russian and English, desktop and two
 /// phone widths. Output: `build/screenshots/states/<state>_<lang>_<width>.png`.
-void _states() {
+void statesShots() {
   for (final lang in ['ru', 'en']) {
     for (final size in [const Size(1280, 800), const Size(390, 844), const Size(360, 740)]) {
       final w = size.width.toInt();
       Future<void> shot(WidgetTester tester, String name) => expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('../build/screenshots/states/${name}_${lang}_$w.png'),
+        matchesGoldenFile('../../build/screenshots/states/${name}_${lang}_$w.png'),
       );
       Future<void> settle(WidgetTester tester) async {
         await tester.pump();
@@ -91,7 +95,7 @@ void _states() {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot.json'))
+        final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot-states.json'))
           ..locale = Locale(lang)
           ..themeMode = 'dark'
           ..tourPending = tour;
@@ -273,7 +277,7 @@ void _states() {
 /// default palette in English too (the pictures of the README).
 /// Output: `build/screenshots/themes/<screen>_<palette>-<mode>_<width>.png`,
 /// `..._<width>_en.png` in English.
-void _themes() {
+void themesShots() {
   for (final (palette, lang) in [('graphite', 'ru'), ('proanima', 'ru'), ('graphite', 'en')]) {
     final suffix = lang == 'ru' ? '' : '_$lang';
     for (final mode in ['dark', 'light']) {
@@ -283,7 +287,7 @@ void _themes() {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
-          final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot.json'))
+          final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot-themes.json'))
             ..locale = Locale(lang)
             ..themeMode = mode
             ..palette = palette;
@@ -302,10 +306,13 @@ void _themes() {
             await tester.pump();
             await expectLater(
               find.byType(MaterialApp),
-              matchesGoldenFile('../build/screenshots/themes/${name}_$palette-${mode}_$w$suffix.png'),
+              matchesGoldenFile('../../build/screenshots/themes/${name}_$palette-${mode}_$w$suffix.png'),
             );
           }
-          // The program's own licence, as the reader shows it.
+          // The program's own licence, as the reader shows it. Read afresh:
+          // the text cached by an earlier test never arrives in this one,
+          // which would show the reader's spinner.
+          rootBundle.clear();
           tester.view.physicalSize = size;
           await tester.pump();
           final own = find.text(lang == 'ru' ? 'Лицензия' : 'Licence');
@@ -316,9 +323,10 @@ void _themes() {
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
             await tester.pump(const Duration(milliseconds: 400));
           }
+          expect(find.text('Preamble'), findsWidgets, reason: 'the licence is on screen, not the spinner');
           await expectLater(
             find.byType(MaterialApp),
-            matchesGoldenFile('../build/screenshots/themes/licence_$palette-${mode}_$w$suffix.png'),
+            matchesGoldenFile('../../build/screenshots/themes/licence_$palette-${mode}_$w$suffix.png'),
           );
         });
       }

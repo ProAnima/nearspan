@@ -98,6 +98,7 @@ func fileExists(path string) bool {
 // once, a config without the offer stops them and keeps the queue, and
 // leaving the relay erases it.
 func TestRouteReportsFollowTheConfigAndTheSetting(t *testing.T) {
+	t.Parallel()
 	rp := &reportPanel{}
 	srv := httptest.NewServer(rp)
 	defer srv.Close()
@@ -197,6 +198,7 @@ func settingValue(t *testing.T, data []byte, key string) string {
 // A 404 stops the reports until a config with another revision offers them
 // again; a 401 until the device is enrolled again (another token).
 func TestRouteReportsStopOnThePanelsAnswer(t *testing.T) {
+	t.Parallel()
 	svc, err := New(Options{StateDir: t.TempDir(), Platform: configgen.Windows, BuildMesh: stubMeshBuild})
 	if err != nil {
 		t.Fatal(err)
@@ -239,6 +241,7 @@ func TestRouteReportsStopOnThePanelsAnswer(t *testing.T) {
 // that the panel receives, with the device token, after the window closed;
 // the queue is empty again afterwards.
 func TestRouteReportsLive(t *testing.T) {
+	t.Parallel()
 	rp := &reportPanel{}
 	srv := httptest.NewServer(rp)
 	defer srv.Close()
@@ -248,8 +251,7 @@ func TestRouteReportsLive(t *testing.T) {
 		o.Now = now
 		o.Panel = func(string, panel.Endpoints) (*panel.Client, error) { return panel.New(srv.URL, panel.Endpoints{}) }
 	})
-	defer func(prev time.Duration) { reportTick = prev }(reportTick)
-	reportTick = 50 * time.Millisecond
+	// reportTick is short in every test (TestMain).
 
 	enrollFor(r.svc, srv.URL)
 	if err := r.svc.ImportServerConfig(reportsConfig(t, "rev-live", 300), ""); err != nil {

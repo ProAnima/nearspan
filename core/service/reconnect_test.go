@@ -22,6 +22,7 @@ func (s *Service) running() (any, int) {
 // other adapter; the VPN never reports itself down meanwhile, and the old
 // adapter's traffic passes the kill switch until the new one has taken over.
 func TestSettingsChangeRestartsWithoutAGap(t *testing.T) {
+	t.Parallel()
 	spy := &blockerSpy{}
 	r := newLiveRigWith(t, nil, func(o *Options) { o.KillSwitch = spy.apply })
 	ctx, cancel := context.WithCancel(context.Background())
@@ -91,6 +92,7 @@ func TestSettingsChangeRestartsWithoutAGap(t *testing.T) {
 
 // Switches the engine does not see apply without touching it.
 func TestSettingsThatDoNotTouchTheTunnelKeepTheEngine(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -121,6 +123,7 @@ func TestSettingsThatDoNotTouchTheTunnelKeepTheEngine(t *testing.T) {
 
 // A restart begins on the route that worked, not on the dead primary.
 func TestRestartStartsOnTheRouteThatWorked(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

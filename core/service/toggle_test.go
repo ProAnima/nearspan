@@ -14,6 +14,7 @@ import (
 // wins - the VPN ends on exactly when it was last turned on, the kill
 // switch ends on only then, and nothing is left running behind it.
 func TestRapidOnOffPressesEndInTheLastChoice(t *testing.T) {
+	t.Parallel()
 	var ksOn atomic.Bool
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		o.KillSwitch = func(on bool, _ []string) error {
@@ -83,6 +84,7 @@ func TestRapidOnOffPressesEndInTheLastChoice(t *testing.T) {
 // The Start/Stop race itself: a Stop that ran while a Start waited for its
 // turn must not be undone by that Start.
 func TestStopWhileStartWaitsWins(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
 	for range 20 {

@@ -84,6 +84,7 @@ func connected(st Status) bool { return st.Wanted && st.Connected && st.TrustedN
 // disk), the engine stops and the block is lifted; on another network both
 // come back.
 func TestTrustedWiFiPausesTheVPNAndKeepsTheIntent(t *testing.T) {
+	t.Parallel()
 	r, spy := trustedRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -110,6 +111,7 @@ func TestTrustedWiFiPausesTheVPNAndKeepsTheIntent(t *testing.T) {
 // network does, also after a Disconnect on the previous one. A Disconnect
 // holds on the same network.
 func TestTrustedWiFiActsOnlyOnARealChange(t *testing.T) {
+	t.Parallel()
 	r, _ := trustedRig(t, nil)
 	on(t, r, "Cafe")
 	holds(t, r, "the first report after a start (a reboot, the app opened)", func(st Status) bool { return !st.Wanted })
@@ -132,6 +134,7 @@ func TestTrustedWiFiActsOnlyOnARealChange(t *testing.T) {
 // The first report may pause: auto-connect at home is the user's own rule
 // for that network.
 func TestTrustedWiFiFirstReportMayPause(t *testing.T) {
+	t.Parallel()
 	r, _ := trustedRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -143,6 +146,7 @@ func TestTrustedWiFiFirstReportMayPause(t *testing.T) {
 // A network named like a trusted one but joined without a password is not
 // trusted: anyone can open a network named "Home".
 func TestTrustedWiFiNeedsAPassword(t *testing.T) {
+	t.Parallel()
 	r, spy := trustedRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -164,9 +168,8 @@ func TestTrustedWiFiNeedsAPassword(t *testing.T) {
 // Wi-Fi gone for a moment changes nothing but the block, which is back at
 // once; gone for longer, the device left the network.
 func TestTrustedWiFiDropOfAFewSecondsChangesNothing(t *testing.T) {
-	prev := wifiBlip
-	wifiBlip = 500 * time.Millisecond
-	t.Cleanup(func() { wifiBlip = prev })
+	t.Parallel()
+	// wifiBlip is short in every test (TestMain).
 	r, spy := trustedRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -191,6 +194,7 @@ func TestTrustedWiFiDropOfAFewSecondsChangesNothing(t *testing.T) {
 
 // The user's Connect on a trusted network holds until the next real change.
 func TestTrustedWiFiUserConnectWins(t *testing.T) {
+	t.Parallel()
 	r, _ := trustedRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -222,6 +226,7 @@ func TestTrustedWiFiUserConnectWins(t *testing.T) {
 // A change of the list counts only for the network the device is on, and
 // never turns on a VPN the user turned off.
 func TestTrustedListChangesActOnTheCurrentNetwork(t *testing.T) {
+	t.Parallel()
 	r, spy := trustedRig(t, nil)
 	ctx := context.Background()
 	if err := r.svc.Start(ctx); err != nil {
@@ -253,6 +258,7 @@ func TestTrustedListChangesActOnTheCurrentNetwork(t *testing.T) {
 // Android's always-on VPN that blocks connections without it: a pause
 // would leave the phone with no internet, so none is made.
 func TestTrustedWiFiNoPauseUnderLockdown(t *testing.T) {
+	t.Parallel()
 	r, _ := trustedRig(t, nil)
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -273,9 +279,8 @@ func TestTrustedWiFiNoPauseUnderLockdown(t *testing.T) {
 // interface puts the block back until the network is read again; a report
 // from outside is refused.
 func TestTrustedWiFiIsPolledWhereThePlatformKnowsIt(t *testing.T) {
-	prevPoll, prevBlip := wifiPoll, wifiBlip
-	wifiPoll, wifiBlip = 30*time.Millisecond, 300*time.Millisecond
-	t.Cleanup(func() { wifiPoll, wifiBlip = prevPoll, prevBlip })
+	t.Parallel()
+	// wifiPoll and wifiBlip are short in every test (TestMain).
 	var mu sync.Mutex
 	net, readErr, reads := wifi.Network{SSID: "Home", Security: wifi.SecuritySecured}, error(nil), 0
 	// The first read waits for Start: read before it, the network would be
@@ -355,6 +360,7 @@ func TestTrustedWiFiIsPolledWhereThePlatformKnowsIt(t *testing.T) {
 // The quick mode holds for the session: a running VPN restarts on it, and
 // turning the VPN off brings the rules back.
 func TestQuickModeIsForTheSession(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var modes []configgen.Mode
 	var rig *liveRig

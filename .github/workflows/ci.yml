@@ -79,7 +79,7 @@ jobs:
           test "$(tr -d '[:space:]' < build/untranslated_messages.json)" = "{}"
       - run: flutter analyze
       # The layout sweep (tag sweep) runs before a release, not here: on a
-      # runner it outlasts the job (see app/test/layout_sweep_test.dart).
+      # runner it outlasts the job (see app/test/layout_sweep/sweep.dart).
       - run: flutter test --exclude-tags sweep
 
   hygiene:

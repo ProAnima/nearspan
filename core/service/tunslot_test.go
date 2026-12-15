@@ -13,7 +13,8 @@ import (
 // A quick off-on on Windows: the adapter just stopped is still being
 // removed (busy for minutes next to another VPN app), so the next start
 // takes the other one at once instead of failing and closing the internet
-// behind the kill switch.
+// behind the kill switch. Not in parallel: it times a start, which other
+// tests' engines would slow down.
 func TestQuickOffOnUsesTheFreeAdapter(t *testing.T) {
 	var mu sync.Mutex
 	busy := map[int]bool{}
