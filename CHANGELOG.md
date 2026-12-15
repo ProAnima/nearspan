@@ -4,6 +4,19 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
+- **The Android tile, widget and trusted Wi-Fi work.** On Android 9 and later they could not reach Nearspan's own core on the phone: the tile and the widget only said "Open Nearspan", and trusted Wi-Fi never paused the VPN. Plain HTTP is now allowed for 127.0.0.1 alone.
+- **The tile asks to unlock before it turns protection off.** Turning the VPN on from a locked phone still works at once.
+- **No crashes on Android 7 to 9.** The QR scanner on Android 7 to 8.1 and the network list on Android 7 to 9 used calls those versions do not have, and closed the app together with the VPN.
+- **A waiting group keeps to its own routes.** A group set to wait, chosen while all its routes were down, left traffic on the route used before, outside the group. Now traffic is held as in any outage: blocked with the kill switch on, direct with it off, as Settings says.
+- **Tighter limits for AI agents.** With changes allowed, an agent connected over MCP can no longer send a browser or a system program around the VPN, add a rule for a whole domain zone such as .com, or turn on a rule set that sends traffic direct. It can add at most five app and domain rules per session. Names from subscriptions and devices reach the agent shortened.
+- **Copied links.** A web address that merely has code= in it, such as a shop's promo link or a sign-in link, is no longer offered as a relay. On iPhone, iPad and Mac a refused paste is not asked for again until the clipboard changes; on Windows the clipboard is read only after it changes. The record of offered links is kept with a per-device salt.
+- **A scanned QR code in Settings fills the field.** You see what the code holds and press Add yourself.
+- **Report a problem** shows "could not send" and keeps your text when the network answers with something unexpected, such as a Wi-Fi sign-in page.
+- **Smaller fixes.** In Arabic the tour lights the right tab of the bottom bar; the Trusted Wi-Fi card has no empty gap when no network is saved; a lost Wi-Fi report on Android is sent again.
+- **Security updates.** Go 1.27.5 and newer golang.org/x/net and github.com/pkg/sftp close known vulnerabilities in HTTP/2, HTTP, multipart forms, JSON and SFTP.
+
 ## [0.5.0] - 2026-12-14
 
 - **Groups of routes.** Routes can be gathered into groups, by country say: "By country" makes them from the route names, and the folder button on the routes card renames, reorders and fills them. Press a group to keep the VPN to it: if the Polish route stops answering, the VPN moves to the next route of Poland first. When the whole group is down it goes on to the next group and comes back once the group works, or, if you set the group to "Wait for this group", waits for it. Choosing a group does not reconnect the tunnel. A rule or a rule set can be sent to a group too: its traffic switches between the routes of that group by itself.
