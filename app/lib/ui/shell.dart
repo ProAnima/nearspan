@@ -470,11 +470,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// The place of the sections [from]..[to] in the navigation: a share of
-  /// the bottom bar, or their entries in the sidebar.
+  /// the bottom bar, or their entries in the sidebar. The bar puts the
+  /// first section on the right in a right-to-left language.
   Rect? _navPlace(int from, int to) {
     final bar = _anchors.rect('bar');
     if (bar != null) {
       final each = bar.width / 5;
+      if (Directionality.of(context) == TextDirection.rtl) {
+        return Rect.fromLTRB(bar.right - each * (to + 1), bar.top, bar.right - each * from, bar.bottom);
+      }
       return Rect.fromLTRB(bar.left + each * from, bar.top, bar.left + each * (to + 1), bar.bottom);
     }
     Rect? place;
