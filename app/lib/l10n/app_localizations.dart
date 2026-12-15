@@ -4477,6 +4477,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Открыть устройства'**
   String get homeOpenDevices;
+
+  /// Windows: an action only an administrator of the computer may do (Remote Desktop, sharing a route's link, the private network, codes for other devices), asked by a user who is not one.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это может сделать только администратор этого компьютера. Войдите под учётной записью администратора и повторите.'**
+  String get errAdminRequired;
 }
 
 class _AppLocalizationsDelegate

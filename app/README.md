@@ -1,6 +1,6 @@
 # Nearspan — the app (Flutter)
 
-The client's interface for Windows and Android in the ProAnima Brand look: the dark Graphite palette with the Nearspan accent (`lib/theme/`). All networking lives in the core (`../core`); the app talks to it over the local API (`http://127.0.0.1:47321`, token from `<state>\api.token`). On Windows the tray icon is drawn by the runner (`windows/runner/flutter_window.cpp`) and fed by `lib/core/tray.dart`.
+The client's interface for Windows and Android in the ProAnima Brand look: the dark Graphite palette with the Nearspan accent (`lib/theme/`). All networking lives in the core (`../core`); the app talks to it over the local API on 127.0.0.1, with the port and the token from an access file: on Windows the user's own `%ProgramData%\Nearspan\access\<SID>.json` (the installed service), else `<state>\api.json` (a development core, Android, Apple). On Windows the tray icon is drawn by the runner (`windows/runner/flutter_window.cpp`) and fed by `lib/core/tray.dart`.
 
 ## Build and tests
 

@@ -726,5 +726,6 @@
   "relayDeviceLine": "هذا الجهاز: {name} · المرحّل {server}",
   "relayDeviceId": "معرّف الجهاز: {id}",
   "shareSubscriptionFailing": "الاشتراك لا يتحدّث حاليًا ({error}). ربما لم يعد الرابط يعمل.",
-  "homeOpenDevices": "فتح الأجهزة"
+  "homeOpenDevices": "فتح الأجهزة",
+  "errAdminRequired": "لا يمكن القيام بذلك إلا لمسؤول هذا الكمبيوتر. سجّل الدخول كمسؤول ثم حاول مرة أخرى."
 }
