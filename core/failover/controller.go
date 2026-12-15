@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -193,6 +194,12 @@ type Controller struct {
 	// themselves. routes itself never changes order, so the index a probe
 	// under way holds always names the same route.
 	rank []int
+
+	// selected is what the controller last handed to the switcher: a route
+	// id, or something else its owner asked for while every route is down
+	// (HoldWhileDown: the service's direct); "" before the first switch,
+	// when the selector is on the config's own default.
+	selected string
 
 	pending []Event // delivered by flush, outside the lock
 }
@@ -426,6 +433,7 @@ func (c *Controller) Pin(now time.Time, routeID string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	from := c.activeID()
+	c.selected = routeID
 	c.pinned, c.active, c.mode = idx, idx, ModePinned
 	c.urgentCheck = false
 	c.routes[idx].fails = 0
@@ -451,6 +459,7 @@ func (c *Controller) keepPin(now time.Time, idx int) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.selected = c.routes[idx].id
 	c.active, c.mode = idx, ModePinned
 	c.nextCheck = now.Add(c.policy.CheckInterval)
 	c.nextRecover = now.Add(c.policy.RecoverInterval)
@@ -461,6 +470,33 @@ func (c *Controller) Unpin() {
 	defer c.mu.Unlock()
 	c.pinned = -1
 	c.reselect = true
+}
+
+// HoldWhileDown points the selector at to while no route answers: an
+// outbound of the owner's (the service's direct) or, with to "", the
+// ladder's first route, which holds the traffic instead. It decides under
+// the same lock as every switch of the controller's, so a pin or a route
+// that answered meanwhile is never overwritten: then it does nothing and
+// says false. A route that answers later takes the selector back as usual.
+func (c *Controller) HoldWhileDown(to string) (bool, error) {
+	c.switchMu.Lock()
+	defer c.switchMu.Unlock()
+	c.mu.Lock()
+	down := c.mode == ModeReconnecting && c.pinned < 0
+	if to == "" {
+		to = c.routes[c.rank[0]].id
+	}
+	c.mu.Unlock()
+	if !down {
+		return false, nil
+	}
+	if err := c.switcher.Switch(to); err != nil {
+		return false, err
+	}
+	c.mu.Lock()
+	c.selected = to
+	c.mu.Unlock()
+	return true, nil
 }
 
 // ActiveID is the route new connections use now ("" when none works).
@@ -624,6 +660,7 @@ func (c *Controller) activate(now time.Time, idx int, reason string) bool {
 	defer c.mu.Unlock()
 	from := c.activeID()
 	wasReserve := c.mode == ModeReserve
+	c.selected = c.routes[idx].id
 	c.active = idx
 	c.urgentCheck = false
 	c.routes[idx].fails = 0
@@ -644,12 +681,21 @@ func (c *Controller) activate(now time.Time, idx int, reason string) bool {
 	return true
 }
 
+// enterReconnecting is the state with no route of the ladder answering.
+// The selector stays where it is, on a route that does not answer, unless
+// that route is not on the ladder (a group that waits for its own routes was
+// chosen while the VPN was on another one, or a pin outside it ended): then
+// it goes to the ladder's first route, so that no traffic leaves through a
+// route the ladder does not allow. Where traffic goes in the meantime is
+// the owner's choice (HoldWhileDown).
 func (c *Controller) enterReconnecting(now time.Time) {
+	c.switchMu.Lock()
+	defer c.switchMu.Unlock()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.pinned >= 0 {
 		// Pinned while nothing answered: the pinned route stays in use, as
 		// a pinned route always does.
+		c.mu.Unlock()
 		return
 	}
 	if c.mode != ModeReconnecting {
@@ -660,6 +706,33 @@ func (c *Controller) enterReconnecting(now time.Time) {
 	c.urgentCheck = false
 	c.nextReconnect = now.Add(c.policy.Backoff[0])
 	c.attempt = 1
+	hold := c.holdTarget()
+	c.mu.Unlock()
+	if hold != "" && c.switcher.Switch(hold) == nil {
+		c.mu.Lock()
+		c.selected = hold
+		c.mu.Unlock()
+	}
+}
+
+// holdTarget is where the selector must go while nothing on the ladder
+// answers: the ladder's first route when the selector may be on a route
+// off the ladder, "" when it may stay. Something that is not a route (the
+// owner's direct, see HoldWhileDown) stays: the owner put it there and takes
+// it back. Caller holds mu.
+func (c *Controller) holdTarget() string {
+	if len(c.rank) == len(c.routes) {
+		// Every route is on the ladder.
+		return ""
+	}
+	i := c.index(c.selected)
+	if c.selected != "" && i < 0 {
+		return ""
+	}
+	if slices.Contains(c.rank, i) {
+		return ""
+	}
+	return c.routes[c.rank[0]].id
 }
 
 func (c *Controller) reconnectAttempt(ctx context.Context, now time.Time) {
