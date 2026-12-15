@@ -515,8 +515,10 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   /// The failure of the last action, in words.
   String _failure(AppLocalizations l) => errorText(l, widget.state.errorCode, widget.state.actionError);
 
-  /// A scanned QR code: routes and a subscription are added as if pasted,
-  /// a relay's link opens the connect step.
+  /// A scanned QR code: routes and a subscription fill the field, so the
+  /// person sees what the code held and presses Add (as on the first run);
+  /// a relay's link opens the connect step. Text typed in the field before
+  /// is replaced: the code was scanned on purpose.
   Future<void> _scanned(String text) async {
     final message = await handleScanned(
       context,
@@ -524,8 +526,8 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       widget.locale,
       text,
       add: (text) async {
-        _ctrl.text = text;
-        await _add();
+        _ctrl.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+        _say(null);
       },
     );
     if (message == null || !mounted) return;

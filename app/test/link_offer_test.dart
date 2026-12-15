@@ -302,7 +302,7 @@ void main() {
       expect(find.byKey(const Key('clipboard-offer')), findsNothing);
     });
 
-    testWidgets('a scanned code is added where own routes are added', (tester) async {
+    testWidgets('a scanned code fills the field where own routes are added; Add adds it', (tester) async {
       debugCanScanQr = true;
       debugScanQr = () async => _vless;
       addTearDown(() {
@@ -317,7 +317,16 @@ void main() {
       final scan = find.byKey(const Key('scan-qr'));
       await tester.dragUntilVisible(scan, find.byType(ListView).last, const Offset(0, -300));
       await tester.pump(const Duration(milliseconds: 500));
+      final field = tester.widget<TextField>(find.byKey(const Key('custom-routes-input'))).controller!;
+      field.text = 'half-typed';
       await tester.tap(scan);
+      await afterAction(tester);
+      expect(core.added, isEmpty, reason: 'nothing is added before the person presses Add');
+      expect(field.text, _vless, reason: 'the scanned code replaces what was typed');
+      final add = find.byKey(const Key('custom-routes-add'));
+      await Scrollable.ensureVisible(tester.element(add), alignment: 0.5);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(add);
       await afterAction(tester);
       expect(core.added, [_vless]);
     });
