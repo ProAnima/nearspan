@@ -555,7 +555,7 @@
   },
   {
    "name": "github.com/pkg/sftp",
-   "version": "v1.13.10",
+   "version": "v1.13.13",
    "files": [
     {
      "name": "LICENSE",
@@ -950,7 +950,7 @@
   },
   {
    "name": "golang.org/x/crypto",
-   "version": "v0.59.0",
+   "version": "v0.60.0",
    "files": [
     {
      "name": "LICENSE",
@@ -1006,7 +1006,7 @@
   },
   {
    "name": "golang.org/x/net",
-   "version": "v0.63.0",
+   "version": "v0.64.0",
    "files": [
     {
      "name": "LICENSE",
