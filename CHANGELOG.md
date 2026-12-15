@@ -4,6 +4,9 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+- **Every Windows user has a key of their own** (Windows). The service no longer shares one key to its controls with every account of the computer: each signed-in user gets their own, which only they can read. Accounts that are not administrators keep the usual controls (connect, routes, exceptions, settings), but only an administrator can set up Remote Desktop, see a route's or a subscription's link, change the private network or make codes for other devices.
+- **Nearspan starts even when its port is taken.** A program that holds the port of Nearspan's local controls no longer keeps the VPN and the kill switch from starting (Windows, Android, Mac): Nearspan takes another port, and the app finds it.
+
 ## [0.5.1] - 2026-12-15
 
 - **The Android tile, widget and trusted Wi-Fi work.** On Android 9 and later they could not reach Nearspan's own core on the phone: the tile and the widget only said "Open Nearspan", and trusted Wi-Fi never paused the VPN. Plain HTTP is now allowed for 127.0.0.1 alone.
