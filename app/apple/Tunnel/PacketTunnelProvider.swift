@@ -12,7 +12,8 @@ import NetworkExtension
 ///
 /// macOS: the extension runs as root and is the core's only home, like the
 /// Windows service; its state is in its own folder, which the app never
-/// names, and the app asks it for the API token (handleAppMessage). The
+/// names, and the app asks it for the API's port and token
+/// (handleAppMessage). The
 /// tunnel stays up without routes while the core needs no interface.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
   private var platform: TunnelPlatform?
@@ -55,19 +56,21 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   }
 
   /// The app talks to the core over its local API; the one thing it asks
-  /// here is the API's token, which on macOS sits where it cannot read it.
+  /// here is the API's port and token (the core's access file, api.json),
+  /// which on macOS sit where it cannot read them. Only while the core runs:
+  /// a file a stopped core left names a port another program may hold now.
   /// Only the app that saved this VPN configuration reaches this (the
   /// system loads a configuration only for the app that made it), and the
   /// message is matched exactly: no other request is answered
   /// (sec-shell-ipc).
   override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
-    guard messageData == NearspanShared.tokenMessage, let stateDir,
-      let token = try? Data(contentsOf: URL(fileURLWithPath: stateDir).appendingPathComponent("api.token"))
+    guard messageData == NearspanShared.tokenMessage, MobileRunning(), let stateDir,
+      let access = try? Data(contentsOf: URL(fileURLWithPath: stateDir).appendingPathComponent(NearspanShared.accessFile))
     else {
       completionHandler?(nil)
       return
     }
-    completionHandler?(token)
+    completionHandler?(access)
   }
 }
 

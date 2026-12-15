@@ -25,8 +25,9 @@ import SystemExtensions
 ///
 /// macOS: the core runs only in the system extension, as root, like the
 /// Windows service. "start" brings the tunnel up (with no routes until the
-/// core asks for them) and "token" asks the extension for the API token;
-/// the app keeps none of the core's state.
+/// core asks for them) and "token" asks the extension for the API's port
+/// and token (the core's access file, JSON); the app keeps none of the
+/// core's state.
 final class CoreHost: NSObject {
   static let shared = CoreHost()
 
@@ -170,18 +171,13 @@ final class CoreHost: NSObject {
     }
   }
 
+  /// iOS: the core's port is fixed there (daemon.Options.FixedPort).
   private func waitForAPI(seconds: Int) -> Bool {
     for _ in 0..<(seconds * 4) {
       if NearspanShared.apiAnswers() { return true }
       Thread.sleep(forTimeInterval: 0.25)
     }
     return false
-  }
-
-  private func waitForAPIAsync(seconds: Int) async -> Bool {
-    await withCheckedContinuation { continuation in
-      work.async { continuation.resume(returning: self.waitForAPI(seconds: seconds)) }
-    }
   }
 
   // MARK: - The core in the app (iOS)
@@ -361,9 +357,9 @@ final class CoreHost: NSObject {
     if let starting { return await starting.value }
     let task = Task { @MainActor () -> String? in
       defer { self.starting = nil }
-      if NearspanShared.apiAnswers() { return nil }
+      if await self.tunnelCoreAnswers() { return nil }
       if self.tunnelActive() {
-        return await self.waitForAPIAsync(seconds: 10) ? nil : "the tunnel's core does not answer"
+        return await self.waitForTunnelCore(seconds: 10) ? nil : "the tunnel's core does not answer"
       }
       guard await SystemExtensionActivator.activate() else {
         return "the system extension is not allowed (System Settings, Privacy & Security)"
@@ -379,19 +375,46 @@ final class CoreHost: NSObject {
       } catch {
         return "the tunnel did not start: \(error.localizedDescription)"
       }
-      return await self.waitForAPIAsync(seconds: 30) ? nil : "the tunnel's core does not answer"
+      return await self.waitForTunnelCore(seconds: 30) ? nil : "the tunnel's core does not answer"
     }
     starting = task
     return await task.value
   }
 
-  /// The API token of the core in the system extension, asked of the
-  /// extension itself (its state is root's); nil while it does not run.
+  /// Whether the extension's core answers, on the port it says it took
+  /// (another program may hold the usual one).
+  @MainActor
+  private func tunnelCoreAnswers() async -> Bool {
+    guard let access = await tunnelToken() else { return false }
+    let port = NearspanShared.port(ofAccess: access.data(using: .utf8))
+    return await withCheckedContinuation { continuation in
+      work.async { continuation.resume(returning: NearspanShared.apiAnswers(port: port)) }
+    }
+  }
+
+  @MainActor
+  private func waitForTunnelCore(seconds: Int) async -> Bool {
+    let deadline = Date().addingTimeInterval(TimeInterval(seconds))
+    repeat {
+      if await tunnelCoreAnswers() { return true }
+      try? await Task.sleep(nanoseconds: 250_000_000)
+    } while Date() < deadline
+    return false
+  }
+
+  /// The API's port and token of the core in the system extension (its
+  /// access file, JSON), asked of the extension itself (its state is
+  /// root's); nil while it does not run.
   @MainActor
   private func tunnelToken() async -> String? {
     var current = manager
     if current == nil { current = try? await loadManager() }
     guard let session = current?.connection as? NETunnelProviderSession else { return nil }
+    // A tunnel that is down has no core to ask: no message, no wait.
+    switch session.status {
+    case .connecting, .connected, .reasserting: break
+    default: return nil
+    }
     return await withCheckedContinuation { continuation in
       let once = OneShot<String?> { continuation.resume(returning: $0) }
       do {
