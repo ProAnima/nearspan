@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -263,6 +264,9 @@ func (u *Updater) fetchManifest(ctx context.Context) (*Manifest, *Platform, erro
 // download fetches the release into Dir and keeps it only if its signature
 // checks out.
 func (u *Updater) download(ctx context.Context, m *Manifest, p *Platform) error {
+	if err := httpsOnly(p.URL); err != nil {
+		return refuse(err)
+	}
 	sig, err := p.SignatureText()
 	if err != nil {
 		return err
@@ -274,6 +278,13 @@ func (u *Updater) download(ctx context.Context, m *Manifest, p *Platform) error 
 	if _, err := parseVersion(m.Version); err != nil || name == "." || name == ".." ||
 		filepath.Dir(final) != filepath.Clean(u.opts.Dir) {
 		return fmt.Errorf("update: the hub named the file %q: not a plain file name", m.Version+"-"+name)
+	}
+	// latest.json is not signed: its version and link count only when the
+	// signature's trusted comment says the same. The comment is read before
+	// the download; the Verify calls below then prove it came from the
+	// release key, so a file is kept only when both hold.
+	if err := checkSigned(sig, m.Version, name, u.opts.Current); err != nil {
+		return refuse(err)
 	}
 	if ok, _ := u.verifyFile(final, sig); ok {
 		u.ready(m, final)
@@ -292,7 +303,9 @@ func (u *Updater) download(ctx context.Context, m *Manifest, p *Platform) error 
 	if u.opts.InstallID != nil {
 		req.Header.Set("X-Install-Id", u.opts.InstallID())
 	}
-	resp, err := u.opts.Client.Do(req)
+	client := *u.opts.Client
+	client.CheckRedirect = httpsRedirects(client.CheckRedirect)
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("update: download: %w", err)
 	}
@@ -409,6 +422,40 @@ func (p *progress) Read(b []byte) (int, error) {
 		p.u.mu.Unlock()
 	}
 	return n, err
+}
+
+// refuse logs why a release is not installed. Check puts the same text in
+// Status.Error, which the app shows.
+func refuse(err error) error {
+	log.Printf("%v", err)
+	return err
+}
+
+// httpsOnly refuses a download link that is not https (studio rule
+// sec-upd-source): the request carries the install id, and a file fetched
+// in the clear can be watched or swapped on the way.
+func httpsOnly(raw string) error {
+	if l, err := url.Parse(raw); err != nil || l.Scheme != "https" || l.Host == "" {
+		return fmt.Errorf("update: %q is not an https link: not downloading it", raw)
+	}
+	return nil
+}
+
+// httpsRedirects keeps a download on https when the file host redirects
+// (GitHub sends the file from another host).
+func httpsRedirects(next func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if err := httpsOnly(req.URL.String()); err != nil {
+			return refuse(err)
+		}
+		if next != nil {
+			return next(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
 }
 
 func trimSlash(s string) string {
