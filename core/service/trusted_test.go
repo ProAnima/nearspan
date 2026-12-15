@@ -278,7 +278,11 @@ func TestTrustedWiFiIsPolledWhereThePlatformKnowsIt(t *testing.T) {
 	t.Cleanup(func() { wifiPoll, wifiBlip = prevPoll, prevBlip })
 	var mu sync.Mutex
 	net, readErr, reads := wifi.Network{SSID: "Home", Security: wifi.SecuritySecured}, error(nil), 0
-	var gate chan struct{}
+	// The first read waits for Start: read before it, the network would be
+	// known with the VPN off, and Start (a press of Connect) wins over a
+	// trusted network until the next real change, so nothing would pause.
+	first := make(chan struct{})
+	gate := first
 	r, spy := trustedRig(t, func(o *Options) {
 		o.WiFi = func() (wifi.Network, error) {
 			mu.Lock()
@@ -299,6 +303,10 @@ func TestTrustedWiFiIsPolledWhereThePlatformKnowsIt(t *testing.T) {
 	if err := r.svc.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	mu.Lock()
+	gate = nil
+	mu.Unlock()
+	close(first)
 	waitTrusted(t, r, "polled: trusted", paused("Home"))
 	spy.waitLast(t, "false ")
 
