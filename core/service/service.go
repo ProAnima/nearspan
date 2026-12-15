@@ -1061,11 +1061,16 @@ func (s *Service) guard(name string, fn func()) {
 	fn()
 }
 
-// keepFailOpen decides where traffic goes while every route is down: with
-// the kill switch on, nowhere (the user asked for that); with it off,
-// direct, so the internet keeps working through an outage of all our
-// servers. The controller's own switch to a route that answers again ends
-// it (activate selects that route).
+// keepFailOpen decides where traffic goes while every route of the ladder
+// is down: with the kill switch on, nowhere (the user asked for that): the
+// selector rests on a route of the ladder that does not answer; with it
+// off, direct, so the internet keeps working through an outage of all our
+// servers. That fail-open also covers a selected group that waits for its
+// own routes while all of them are down: its traffic goes direct, never
+// through a route outside the group. The controller's own switch to a route
+// that answers again ends it (activate selects that route). The switches
+// go through the controller (HoldWhileDown), under its switch lock, so a
+// pin or a route that answered since the snapshot is never overwritten.
 func (s *Service) keepFailOpen(eng *engine.Engine, ctrl *failover.Controller) {
 	snap := ctrl.Snapshot()
 	s.mu.Lock()
@@ -1078,7 +1083,7 @@ func (s *Service) keepFailOpen(eng *engine.Engine, ctrl *failover.Controller) {
 	s.mu.Unlock()
 	switch {
 	case want && !was:
-		if eng.Switch(configgen.TagDirect) != nil {
+		if ok, err := ctrl.HoldWhileDown(configgen.TagDirect); !ok || err != nil {
 			return
 		}
 		s.mu.Lock()
@@ -1087,9 +1092,11 @@ func (s *Service) keepFailOpen(eng *engine.Engine, ctrl *failover.Controller) {
 		s.addEvent(failover.Event{At: s.opts.Now(), Kind: failover.EventSwitched, From: snap.Active, To: configgen.TagDirect,
 			Reason: "every route is down and the kill switch is off: traffic goes direct"})
 	case !want && was:
-		if snap.Mode == failover.ModeReconnecting && len(snap.Routes) > 0 {
-			// The kill switch came on during the outage: stop going direct.
-			_ = eng.Switch(snap.Routes[0].ID)
+		if snap.Mode == failover.ModeReconnecting {
+			// The kill switch came on during the outage: stop going direct,
+			// back to the first route of the ladder (the selected group's,
+			// not the first of all routes, which may be outside it).
+			_, _ = ctrl.HoldWhileDown("")
 		}
 		s.mu.Lock()
 		s.failOpen = false
