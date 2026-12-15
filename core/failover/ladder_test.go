@@ -76,6 +76,74 @@ func TestAGroupThatWaitsKeepsToItsRoutes(t *testing.T) {
 	}
 }
 
+// A group that waits, chosen while the VPN is on a route outside it and
+// with every route of the group down: traffic must not stay on that route.
+// The selector rests on the group's first route (nothing gets through, as in
+// any outage) and the group's first route that answers takes the traffic.
+func TestAWaitingGroupChosenWhileDownLeavesTheRouteOutsideIt(t *testing.T) {
+	h := newCountriesHarness(t)
+	h.w.outage("pl-1", 0, -1)
+	h.w.outage("pl-2", 0, 300)
+	h.expect(0, ModePrimary, "de-1")
+	if err := h.c.SetLadder([]string{"pl-1", "pl-2"}); err != nil {
+		t.Fatal(err)
+	}
+	h.expect(10, ModeReconnecting, "")
+	log := h.sw.snapshot()
+	if len(log) == 0 || (log[len(log)-1] != "pl-1" && log[len(log)-1] != "pl-2") {
+		t.Fatalf("a waiting group with every route down left the selector outside it: %v", log)
+	}
+	chosen := len(log)
+	h.expect(400, ModeReserve, "pl-2")
+	for _, sw := range h.sw.snapshot()[chosen:] {
+		if sw == "de-1" || sw == "nl-1" {
+			t.Fatalf("a waiting group switched outside itself: %v", h.sw.snapshot())
+		}
+	}
+}
+
+// HoldWhileDown moves the selector only while nothing answers and nothing is
+// pinned; "" is the ladder's first route; an owner's outbound (direct, the
+// fail-open with the kill switch off) stays through a new ladder.
+func TestHoldWhileDown(t *testing.T) {
+	h := newCountriesHarness(t)
+	h.w.outage("pl-1", 0, -1)
+	h.w.outage("pl-2", 0, -1)
+	h.expect(0, ModePrimary, "de-1")
+	if ok, err := h.c.HoldWhileDown("direct"); ok || err != nil {
+		t.Fatalf("held while a route answers: %v %v", ok, err)
+	}
+	if err := h.c.SetLadder([]string{"pl-1", "pl-2"}); err != nil {
+		t.Fatal(err)
+	}
+	h.expect(10, ModeReconnecting, "")
+	if ok, err := h.c.HoldWhileDown("direct"); !ok || err != nil {
+		t.Fatalf("not held while nothing answers: %v %v", ok, err)
+	}
+	if err := h.c.SetLadder([]string{"pl-2", "pl-1"}); err != nil {
+		t.Fatal(err)
+	}
+	h.expect(20, ModeReconnecting, "")
+	if log := h.sw.snapshot(); log[len(log)-1] != "direct" {
+		t.Fatalf("a new ladder took the owner's direct away: %v", log)
+	}
+	if ok, err := h.c.HoldWhileDown(""); !ok || err != nil {
+		t.Fatalf("not held: %v %v", ok, err)
+	}
+	if log := h.sw.snapshot(); log[len(log)-1] != "pl-2" {
+		t.Fatalf(`"" holds on the ladder's first route: %v`, log)
+	}
+	if err := h.c.Pin(h.now, "nl-1"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := h.c.HoldWhileDown("direct"); ok || err != nil {
+		t.Fatalf("held over a pin: %v %v", ok, err)
+	}
+	if log := h.sw.snapshot(); log[len(log)-1] != "nl-1" {
+		t.Fatalf("a pin was overwritten: %v", log)
+	}
+}
+
 // Back to the full ladder: the automatic choice starts from its top again.
 func TestBackToAllRoutes(t *testing.T) {
 	h := newCountriesHarness(t)
