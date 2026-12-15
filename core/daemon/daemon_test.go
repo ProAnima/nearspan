@@ -2,35 +2,177 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/configgen"
 )
 
-// A second core on a taken port gives up before it writes a token: on Apple
-// the packet tunnel tries again and again while the app's core still holds
-// the port, and the app must keep reading the token that works.
-func TestRunOnTakenPortLeavesTheToken(t *testing.T) {
+// iOS (FixedPort): a second core on a taken port gives up before it writes
+// a token: the packet tunnel tries again and again while the app's core
+// still holds the port, and the app must keep reading the token that
+// works.
+func TestRunOnTakenFixedPortLeavesTheToken(t *testing.T) {
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer taken.Close()
 	dir := t.TempDir()
-	tokenPath := filepath.Join(dir, "api.token")
-	if err := os.WriteFile(tokenPath, []byte("working"), 0o600); err != nil {
+	accessPath := filepath.Join(dir, access.FileName)
+	if err := os.WriteFile(accessPath, []byte(`{"port": 1, "token": "working"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	err = Run(context.Background(), Options{StateDir: dir, Listen: taken.Addr().String(), Platform: configgen.Android})
+	err = Run(context.Background(), Options{StateDir: dir, Listen: taken.Addr().String(), FixedPort: true,
+		Platform: configgen.IOS, Small: true})
 	if err == nil {
 		t.Fatal("Run on a taken port returned no error")
 	}
-	got, err := os.ReadFile(tokenPath)
-	if err != nil || string(got) != "working" {
-		t.Fatalf("token = %q, %v; want it untouched", got, err)
+	got, err := os.ReadFile(accessPath)
+	if err != nil || string(got) != `{"port": 1, "token": "working"}` {
+		t.Fatalf("access file = %q, %v; want it untouched", got, err)
+	}
+}
+
+// releaseCrashLog lets the test's folder go: Run sends crash output to
+// crash.log in it for the life of the process.
+func releaseCrashLog(t *testing.T) {
+	t.Cleanup(func() { _ = debug.SetCrashOutput(nil, debug.CrashOptions{}) })
+}
+
+// startCore runs a core on dir until the test ends and returns the API's
+// address.
+func startCore(t *testing.T, dir, listen string) string {
+	t.Helper()
+	releaseCrashLog(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	ready := make(chan string, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(ctx, Options{StateDir: dir, Listen: listen, Platform: configgen.Android, Small: true,
+			Ready: func(addr string) { ready <- addr }})
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	select {
+	case addr := <-ready:
+		return addr
+	case err := <-done:
+		t.Fatalf("Run: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the core did not start")
+	}
+	return ""
+}
+
+// Another program on the core's port (one that took it while the core was
+// down, say) does not keep the core from starting: it listens on a free
+// port and names it in its access file, written only once the port is
+// bound, with a new token. The token file of an older core goes.
+func TestRunTakesAFreePortWhenItsOwnIsTaken(t *testing.T) {
+	squatter, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer squatter.Close()
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, access.LegacyTokenFile)
+	if err := os.WriteFile(legacy, []byte("old-shared-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	addr := startCore(t, dir, squatter.Addr().String())
+	if addr == squatter.Addr().String() {
+		t.Fatalf("the core claims the squatter's port %s", addr)
+	}
+	f, err := access.Read(filepath.Join(dir, access.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := addr[strings.LastIndex(addr, ":")+1:]; strconv.Itoa(f.Port) != want {
+		t.Fatalf("the access file names port %d, the core listens on %s", f.Port, addr)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("the old token file stayed: %v", err)
+	}
+	status := func(token string) int {
+		req, _ := http.NewRequest("GET", "http://"+addr+"/v1/status", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := status(f.Token); code != http.StatusOK {
+		t.Fatalf("the access file's token: %d", code)
+	}
+	if code := status("old-shared-token"); code != http.StatusUnauthorized {
+		t.Fatalf("the old token: %d", code)
+	}
+
+	// A second core on the same state gives up, whatever port it has.
+	err = Run(context.Background(), Options{StateDir: dir, Listen: "127.0.0.1:0", Platform: configgen.Android, Small: true})
+	if !errors.Is(err, errStateBusy) {
+		t.Fatalf("a second core on the same state: %v", err)
+	}
+	if again, _ := access.Read(filepath.Join(dir, access.FileName)); again != f {
+		t.Fatalf("the second core touched the access file: %+v", again)
+	}
+}
+
+// The Windows service: Access is called with the bound port, its
+// authorizer decides, and its stop runs when the core stops.
+func TestRunAccessGetsThePort(t *testing.T) {
+	dir := t.TempDir()
+	releaseCrashLog(t)
+	var gotPort int
+	stopped := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	ready := make(chan string, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(ctx, Options{StateDir: dir, Listen: "127.0.0.1:0", Platform: configgen.Android, Small: true,
+			Ready: func(addr string) { ready <- addr }, ReadyFile: filepath.Join(dir, "api.ready"),
+			Access: func(port int) (access.Authorizer, func(), error) {
+				gotPort = port
+				return access.Single("per-user"), func() { close(stopped) }, nil
+			}})
+	}()
+	addr := <-ready
+	if !strings.HasSuffix(addr, ":"+strconv.Itoa(gotPort)) {
+		t.Fatalf("Access got port %d, the core listens on %s", gotPort, addr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, access.FileName)); !os.IsNotExist(err) {
+		t.Fatalf("the service's core wrote a shared access file: %v", err)
+	}
+	// The installer waits for the ready file.
+	if got, err := os.ReadFile(filepath.Join(dir, "api.ready")); err != nil || strings.TrimSpace(string(got)) != strconv.Itoa(gotPort) {
+		t.Fatalf("ready file: %q %v", got, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "api.ready")); !os.IsNotExist(err) {
+		t.Fatalf("the ready file stayed after the stop: %v", err)
+	}
+	select {
+	case <-stopped:
+	default:
+		t.Fatal("the access files were not taken back at the stop")
 	}
 }

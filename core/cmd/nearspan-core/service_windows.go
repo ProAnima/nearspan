@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/rdp"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
@@ -21,6 +22,9 @@ import (
 )
 
 const serviceName = "Nearspan"
+
+// readyFile in the service's state says that its API is up (the port).
+const readyFile = "api.ready"
 
 // serviceStateDir is where the service keeps its state (SYSTEM-owned).
 func serviceStateDir() string {
@@ -73,9 +77,9 @@ func installService() error {
 		return err
 	}
 	// Only SYSTEM and Administrators may read the state (device token, mesh
-	// keys); the API token file is opened up separately at each start.
-	// Only the state folder: %ProgramData%\Nearspan also holds the
-	// installer's log.
+	// keys); users find the API in their own access files, in a folder of
+	// its own (access.ServiceDir). Only the state folder: %ProgramData%\Nearspan
+	// also holds the installer's log.
 	if out, err := exec.Command("icacls", state, "/setowner", "*S-1-5-32-544", "/T", "/C").CombinedOutput(); err != nil {
 		return fmt.Errorf("take ownership of %s: %v: %s", state, err, out)
 	}
@@ -136,7 +140,13 @@ func uninstallService() error {
 			break
 		}
 	}
-	return s.Delete()
+	if err := s.Delete(); err != nil {
+		return err
+	}
+	// The users' access files went with the stop; the folder goes too, if
+	// nothing else is in it (never more: os.Remove takes no tree).
+	_ = os.Remove(access.ServiceDir())
+	return nil
 }
 
 func controlService(start bool) error {
@@ -176,16 +186,21 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 	net.DefaultResolver.PreferGo = true
 	ctx, cancel := context.WithCancel(context.Background())
 	var shuttingDown atomic.Bool
+	// Sign-ins, unlocks and sign-outs, for the users' access files. Never
+	// waited on: when it is full the next check finds the change.
+	sessions := make(chan access.SessionEvent, 16)
 	done := make(chan error, 1)
 	go func() {
 		done <- serve(ctx, serveOptions{
 			state:          state,
-			listen:         "127.0.0.1:47321",
-			afterToken:     shareTokenWithUsers,
+			listen:         defaultListen,
+			access:         func(port int) (access.Authorizer, func(), error) { return userAccess(port, sessions) },
 			systemShutdown: shuttingDown.Load,
+			// The installer waits for it (packaging/windows/setup.toml).
+			readyFile: filepath.Join(state, readyFile),
 		})
 	}()
-	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
+	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptSessionChange}
 	for {
 		select {
 		case err := <-done:
@@ -199,6 +214,17 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 			switch r.Cmd {
 			case svc.Interrogate:
 				status <- r.CurrentStatus
+			case svc.SessionChange:
+				// Only the event's kind is read: its data (the session's
+				// number) is the service manager's memory, valid only while
+				// it waits for the answer, which svc gives before this runs.
+				// Every check reads all the sessions anew.
+				if ev, ok := sessionEvent(r.EventType); ok {
+					select {
+					case sessions <- ev:
+					default:
+					}
+				}
 			case svc.Stop, svc.Shutdown:
 				shuttingDown.Store(r.Cmd == svc.Shutdown)
 				status <- svc.Status{State: svc.StopPending}
@@ -210,13 +236,38 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 	}
 }
 
-// shareTokenWithUsers lets signed-in users' UI read (only) the API token.
-func shareTokenWithUsers(path string) error {
-	out, err := exec.Command("icacls", path, "/grant", "*S-1-5-32-545:R").CombinedOutput()
+// userAccess gives every user signed in to the computer an access file of
+// their own with the API's port and a token of their own, and keeps the
+// files in line with the sessions (sec-auth-object, sec-net-listen). The
+// tokens tell the API who calls and whether they are an administrator.
+func userAccess(port int, sessions <-chan access.SessionEvent) (access.Authorizer, func(), error) {
+	dir, err := access.OpenDir(access.ServiceDir(), port, access.SessionUsers)
 	if err != nil {
-		return fmt.Errorf("%v: %s", err, out)
+		return nil, nil, err
 	}
-	return nil
+	stop := make(chan struct{})
+	watching := make(chan struct{})
+	go func() {
+		defer close(watching)
+		dir.Watch(stop, sessions, time.Minute)
+	}()
+	return dir, func() {
+		close(stop)
+		<-watching
+		dir.Close()
+	}, nil
+}
+
+// sessionEvent is what a session change means for the access files.
+func sessionEvent(kind uint32) (access.SessionEvent, bool) {
+	switch kind {
+	case windows.WTS_SESSION_LOGON, windows.WTS_SESSION_UNLOCK, windows.WTS_CONSOLE_CONNECT,
+		windows.WTS_REMOTE_CONNECT, windows.WTS_SESSION_CREATE:
+		return access.SessionStarted, true
+	case windows.WTS_SESSION_LOGOFF, windows.WTS_SESSION_TERMINATE:
+		return access.SessionEnded, true
+	}
+	return 0, false
 }
 
 // openLog appends to the core log, starting over above 5 MB.

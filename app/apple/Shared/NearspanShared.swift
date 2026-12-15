@@ -11,8 +11,25 @@ enum NearspanShared {
   /// The packet tunnel: an app extension on iOS, a system extension on macOS.
   static let tunnelBundle = "net.proanima.nearspan.tunnel"
 
-  /// The local API of the core, the same port as on Windows and Android.
+  /// The port the core's local API tries first, the same as on Windows and
+  /// Android, and the one to use when an access file names none. On iOS the
+  /// core always takes it (it keeps the app's core and the tunnel's from
+  /// running at once); on macOS the core takes a free port when another
+  /// program holds this one, and says which in its access file.
   static let apiPort: UInt16 = 47321
+
+  /// The core's access file in its state folder: {"port": N, "token": "..."}.
+  static let accessFile = "api.json"
+
+  /// The port an access file names; apiPort when there is none or it names
+  /// none.
+  static func port(ofAccess data: Data?) -> UInt16 {
+    guard let data,
+      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let port = object["port"] as? Int, port > 0, port <= 65535
+    else { return apiPort }
+    return UInt16(port)
+  }
 
   /// The App Group, from Info.plist (NearspanAppGroup): "group.net.proanima.nearspan"
   /// on iOS, "<team id>.net.proanima.nearspan" on macOS, where the team id
@@ -50,7 +67,8 @@ enum NearspanShared {
     #endif
   }
 
-  /// The one message the app sends the tunnel: "the API token, please".
+  /// The one message the app sends the tunnel: "the API's port and token,
+  /// please" (the answer is the core's access file).
   static let tokenMessage = Data("nearspan.token".utf8)
 
   /// "MacBook Pro of Anna" -> "macbook-pro-of-anna": a readable name in the
@@ -92,14 +110,14 @@ enum NearspanShared {
 
   /// Whether something answers on the API's port (the core in the app or
   /// in the extension).
-  static func apiAnswers() -> Bool {
+  static func apiAnswers(port: UInt16 = apiPort) -> Bool {
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     if fd < 0 { return false }
     defer { close(fd) }
     var addr = sockaddr_in()
     addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
     addr.sin_family = sa_family_t(AF_INET)
-    addr.sin_port = apiPort.bigEndian
+    addr.sin_port = port.bigEndian
     addr.sin_addr.s_addr = inet_addr("127.0.0.1")
     let result = withUnsafePointer(to: &addr) { pointer in
       pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in

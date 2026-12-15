@@ -2743,4 +2743,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get homeOpenDevices => 'Abrir dispositivos';
+
+  @override
+  String get errAdminRequired =>
+      'Solo un administrador de este equipo puede hacerlo. Inicia sesión como administrador y vuelve a intentarlo.';
 }

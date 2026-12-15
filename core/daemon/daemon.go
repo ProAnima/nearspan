@@ -5,8 +5,6 @@ package daemon
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -15,8 +13,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/api"
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
@@ -30,9 +30,17 @@ import (
 // Options configure one core instance.
 type Options struct {
 	StateDir string
-	// Listen is the loopback address of the local API.
-	Listen   string
-	Platform configgen.Platform
+	// Listen is the loopback address the local API tries first. When that
+	// port is taken it listens on a free one the system picks: another
+	// program holding the port never keeps the core (the VPN, the kill
+	// switch) from starting. Clients find the port in the access file.
+	Listen string
+	// FixedPort: Listen or nothing. On iOS the app's core and the packet
+	// tunnel's take turns on one state folder, and the port is what keeps
+	// a second one from starting while the first still runs (docs/apple.md).
+	// Elsewhere a lock file in the state folder does that.
+	FixedPort bool
+	Platform  configgen.Platform
 	// Connect connects right away (in addition to auto-connect).
 	Connect bool
 	// BaseContext carries platform services into sing-box (Android passes
@@ -40,9 +48,13 @@ type Options struct {
 	BaseContext context.Context
 	// DeviceName names the device at enrollment (see service.Options).
 	DeviceName string
-	// AfterToken runs once the API token file is written (the Windows
-	// service makes it readable for the signed-in user's UI).
-	AfterToken func(path string) error
+	// Access, when set, gives every user of the computer an access file of
+	// their own and tells the API who calls (the Windows service:
+	// access.Dir). It is called once the API's port is bound, with that
+	// port; the function it returns runs at the stop. Unset: one token in
+	// <state>/api.json, readable by the owner only, whose holder may do
+	// everything (a core run by one person).
+	Access func(port int) (access.Authorizer, func(), error)
 	// SystemShutdown, asked when the core stops, reports whether the
 	// computer is shutting down (the Windows service is told so): the VPN
 	// then comes back at the next start only if auto-connect is on. Any other
@@ -50,6 +62,10 @@ type Options struct {
 	SystemShutdown func() bool
 	// Ready is called with the API address once it accepts connections.
 	Ready func(addr string)
+	// ReadyFile, when set, is written (the port) once the API accepts
+	// connections and the access files are there, and removed at the stop:
+	// the installer waits for it to know the new service is up.
+	ReadyFile string
 	// Started is called with the service once it exists (Android keeps it
 	// to pass on what only the system knows, like a revoked VPN).
 	Started func(*service.Service)
@@ -75,14 +91,22 @@ func Run(ctx context.Context, o Options) error {
 	if err := os.MkdirAll(o.StateDir, 0o700); err != nil {
 		return err
 	}
-	// The port first: while another core holds it (on Apple the app's core
-	// until it has handed over to the tunnel) this one gives up before it
-	// writes a token or opens anything.
-	ln, err := net.Listen("tcp", o.Listen)
+	// One core per state folder: while another holds it (on iOS the port
+	// tells, see FixedPort) this one gives up before it writes a token or
+	// opens anything.
+	if !o.FixedPort {
+		release, err := lockState(filepath.Join(o.StateDir, lockFile))
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	ln, err := listen(o.Listen, o.FixedPort)
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
 	keepCrashes(filepath.Join(o.StateDir, CrashLog))
 	var svc *service.Service
 	// The statistics and the update checks send the same install id
@@ -139,23 +163,26 @@ func Run(ctx context.Context, o Options) error {
 	if updated && o.Platform == configgen.Windows {
 		go reopenWindow(relaunch)
 	}
-	tokenPath := filepath.Join(o.StateDir, "api.token")
-	token, err := NewToken(tokenPath)
+	// The access files only now that the port is bound: they name it, and
+	// their tokens are new at every start.
+	auth, closeAccess, err := grantAccess(o, port)
 	if err != nil {
 		return err
 	}
-	if o.AfterToken != nil {
-		if err := o.AfterToken(tokenPath); err != nil {
-			log.Printf("token permissions: %v", err)
-		}
-	}
-	server := &http.Server{Handler: api.Handler(svc, token), ReadHeaderTimeout: 5 * time.Second}
+	defer closeAccess()
+	server := &http.Server{Handler: api.HandlerFor(svc, auth), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("api: %v", err)
 		}
 	}()
 	log.Printf("local API on http://%s", ln.Addr())
+	if o.ReadyFile != "" {
+		if err := os.WriteFile(o.ReadyFile, []byte(strconv.Itoa(port)+"\n"), 0o600); err != nil {
+			log.Printf("ready file: %v", err)
+		}
+		defer os.Remove(o.ReadyFile)
+	}
 	if o.Ready != nil {
 		o.Ready(ln.Addr().String())
 	}
@@ -200,17 +227,53 @@ func Run(ctx context.Context, o Options) error {
 	return svc.Shutdown()
 }
 
-// NewToken writes a fresh random API token readable only by the owner.
-func NewToken(path string) (string, error) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
+// lockFile in the state folder is held by the core that uses the folder.
+const lockFile = "core.lock"
+
+// errStateBusy: another core runs on the same state folder.
+var errStateBusy = errors.New("another core runs on this state folder")
+
+// listen binds the local API to addr, or, unless fixed, to a free port of
+// the same loopback address when addr's port is taken.
+func listen(addr string, fixed bool) (net.Listener, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err == nil || fixed {
+		return ln, err
 	}
-	token := hex.EncodeToString(buf)
-	if err := os.WriteFile(path, []byte(token), 0o600); err != nil {
-		return "", err
+	host, _, _ := net.SplitHostPort(addr)
+	alt, err2 := net.Listen("tcp", net.JoinHostPort(host, "0"))
+	if err2 != nil {
+		return nil, errors.Join(err, err2)
 	}
-	return token, nil
+	log.Printf("local API: %s is taken (%v); listening on %s instead", addr, err, alt.Addr())
+	return alt, nil
+}
+
+// grantAccess writes the access files for the bound port and returns who
+// may call the API. A token file of a core up to 0.5 goes: on Windows the
+// service's was readable by every user.
+func grantAccess(o Options, port int) (access.Authorizer, func(), error) {
+	if err := os.Remove(filepath.Join(o.StateDir, access.LegacyTokenFile)); err == nil {
+		log.Printf("access: removed the old shared %s", access.LegacyTokenFile)
+	}
+	if o.Access != nil {
+		auth, stop, err := o.Access(port)
+		if err != nil {
+			// The VPN and the kill switch keep running; nobody can reach
+			// the API until the next start.
+			log.Printf("access: %v; the local API refuses every request", err)
+			return access.Nobody{}, func() {}, nil
+		}
+		return auth, stop, nil
+	}
+	token, err := access.NewToken()
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := access.WriteOwnerOnly(filepath.Join(o.StateDir, access.FileName), access.File{Port: port, Token: token}); err != nil {
+		return nil, nil, err
+	}
+	return access.Single(token), func() {}, nil
 }
 
 // CrashLog (in the state directory) keeps the trace of a crash: a Windows

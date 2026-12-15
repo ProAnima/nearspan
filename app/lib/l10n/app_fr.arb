@@ -730,5 +730,6 @@
   "relayDeviceLine": "Cet appareil : {name} · relais {server}",
   "relayDeviceId": "ID de l’appareil : {id}",
   "shareSubscriptionFailing": "L’abonnement ne se met pas à jour en ce moment ({error}). Le lien ne fonctionne peut-être plus.",
-  "homeOpenDevices": "Ouvrir les appareils"
+  "homeOpenDevices": "Ouvrir les appareils",
+  "errAdminRequired": "Seul un administrateur de cet ordinateur peut le faire. Connectez-vous en tant qu’administrateur et réessayez."
 }

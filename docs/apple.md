@@ -35,7 +35,7 @@ Where the code is:
 | `core/configgen` | The platforms `ios` and `macos` |
 | `packaging/apple/build-core.sh` | gomobile bind into `app/apple/Frameworks/NearspanCore.xcframework` (not in git) |
 
-The Dart side needs almost nothing of its own: iOS and macOS answer the same channel as Android (`lib/core/android_bridge.dart`), `lib/main.dart` treats them like Android (the core started through the channel; on iOS its token in the state folder, on macOS from the channel's `token`), and macOS shows the tray state of `lib/core/tray.dart` in the menu bar and keeps it current while the window is closed.
+The Dart side needs almost nothing of its own: iOS and macOS answer the same channel as Android (`lib/core/android_bridge.dart`), `lib/main.dart` treats them like Android (the core started through the channel; on iOS its token in the state folder, on macOS from the channel's `token`, which carries the port too), and macOS shows the tray state of `lib/core/tray.dart` in the menu bar and keeps it current while the window is closed.
 
 ## How the core runs
 
@@ -45,7 +45,7 @@ On Android the core runs in the app's process and the VPN service only hands it 
 
 iOS suspends the app in the background and gives the extension a few tens of megabytes, so the core has **one home at a time**:
 
-- **Tunnel off**: the core runs in the app, as on Android, and serves the local API on 127.0.0.1:47321. The UI can read and change everything.
+- **Tunnel off**: the core runs in the app, as on Android, and serves the local API on 127.0.0.1:47321. The UI can read and change everything. On iOS the port is fixed (`daemon.Options.FixedPort`): it is what keeps the two cores from running at once; elsewhere the core takes a free port when 47321 is taken.
 - **Tunnel on**: the core runs in the packet tunnel provider, on the same state folder (the App Group) and the same port. The UI does not notice the move, apart from a moment while the API is down and a new token (the client reads it again on a 401, as it does after a Windows service restart).
 
 The hand-over, for a connect from the UI (and for turning on the always-on private network):
@@ -65,7 +65,7 @@ A system extension runs as root, and the app as the signed-in user; neither shou
 
 1. At launch the app's `start` activates the system extension (`OSSystemExtensionRequest`; the person allows it once in System Settings → Privacy & Security; the app must run from `/Applications`; the app waits up to 2 minutes, then asks again on its next try), saves the VPN configuration (the system asks the person once) and starts the tunnel. Calls that come while a start runs wait for it.
 2. The provider starts the core on its own state folder (below) and comes up at once, with no addresses or routes: the system shows the Nearspan VPN as connected, though nothing goes through it yet.
-3. The app asks the extension for the API token with a provider message (`token` on the channel, `sendProviderMessage`); the client asks again on every 401.
+3. The app asks the extension for the API's port and token with a provider message (`token` on the channel, `sendProviderMessage`): the extension answers with the core's `api.json` while the core runs, nothing otherwise. The client asks again on every 401 and when nothing answers on the port; the app checks that the core answers on the port it was given.
 4. A connect, or the private network, makes the core open the interface: `OpenTun` sets the addresses, routes and DNS. When it needs the interface no more (`Hold(false)`), the provider goes back to no routes after 3 s and stays up, so the API stays too.
 5. A tunnel the person stops in System Settings stays stopped: the app shows that the core is not running, and the next Connect starts it again.
 
@@ -84,7 +84,7 @@ A system extension runs as root, and the app as the signed-in user; neither shou
 
 ## Where the state lives
 
-iOS: `<App Group container>/state`, the same folder the core uses on Android (`files/state`): settings, the device's keys and enrolment, the API token (`api.token`, mode 0600), logs, the UI's `ui.json`. Both the app and the extension reach it through the App Group.
+iOS: `<App Group container>/state`, the same folder the core uses on Android (`files/state`): settings, the device's keys and enrolment, the API's port and token (`api.json`, mode 0600), logs, the UI's `ui.json`. Both the app and the extension reach it through the App Group.
 
 macOS: the core's state is in the system extension's own Application Support, `Nearspan/state` under root's home in the extension's sandbox container. The folder is fixed in the extension's code; nothing the app sends names a folder, a user or a group, and the root process changes the owner of no file (`sec-shell-rights`). The app keeps only its own `ui.json`, in its App Group container. Removing the app does not remove that folder yet (TODO: an uninstall step that deactivates the extension).
 
@@ -169,8 +169,8 @@ Open legal item; nothing goes to the App Store before it is settled.
 
 The trust boundaries this touches, by the rules of ProAnima Brand (`dist/engineering/security.md`):
 
-- `sec-net-listen`: the core's API still listens on 127.0.0.1 only, in the app and in the extension. On iOS the token is a file of the App Group, mode 0600; on macOS it stays in root's folder and reaches the app by provider message.
-- `sec-shell-ipc`: the provider answers one message only, matched byte for byte, with the token; the system delivers provider messages only from the app that saved the VPN configuration.
+- `sec-net-listen`: the core's API still listens on 127.0.0.1 only, in the app and in the extension. On iOS the port and the token are a file of the App Group (`api.json`), mode 0600; on macOS they stay in root's folder and reach the app by provider message, only while the core runs. On macOS the core takes a free port when another program holds 47321, so a program that took the port cannot keep the VPN down.
+- `sec-shell-ipc`: the provider answers one message only, matched byte for byte, with the core's access file (port and token); the system delivers provider messages only from the app that saved the VPN configuration.
 - `sec-input-boundary`, `sec-inj-url`, `sec-shell-links`: links from the system are passed on only when they are `nearspan:` and at most 8192 characters long, and the app parses them as before; `openUrl` opens only http and https addresses with a host, in the system's browser.
 - `sec-shell-files`: the macOS app is sandboxed; it reaches its group container and the files the person picks, nothing else.
 - `sec-shell-rights`: the only root process is the system extension, which the system starts. It keeps its state in a folder fixed in its code, takes no path, user or group from the app and changes the owner of no file.

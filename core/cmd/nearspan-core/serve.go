@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 
+	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/daemon"
 )
 
@@ -11,12 +12,17 @@ type serveOptions struct {
 	state   string
 	listen  string
 	connect bool
-	// afterToken runs once the API token file is written (the service makes
-	// it readable for the signed-in user's UI).
-	afterToken func(path string) error
+	// access: see daemon.Options.Access (the service: a file per user).
+	access func(port int) (access.Authorizer, func(), error)
 	// systemShutdown: see daemon.Options.SystemShutdown.
 	systemShutdown func() bool
+	// readyFile: see daemon.Options.ReadyFile.
+	readyFile string
 }
+
+// defaultListen is where the local API listens unless that port is taken
+// (then on a free one; clients find it in the access file).
+const defaultListen = "127.0.0.1:47321"
 
 // serve runs the core until ctx ends (see package daemon).
 func serve(ctx context.Context, o serveOptions) error {
@@ -25,7 +31,8 @@ func serve(ctx context.Context, o serveOptions) error {
 		Listen:         o.listen,
 		Platform:       platform(),
 		Connect:        o.connect,
-		AfterToken:     o.afterToken,
+		Access:         o.access,
 		SystemShutdown: o.systemShutdown,
+		ReadyFile:      o.readyFile,
 	})
 }

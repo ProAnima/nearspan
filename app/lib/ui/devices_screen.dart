@@ -235,7 +235,10 @@ class _ThisPcState extends State<_ThisPc> {
       if (rdp.user.isNotEmpty) (l.rdpCheckUser(rdp.user), rdp.userAllowed),
       (l.rdpCheckListening, rdp.listening),
     ];
-    final failed = state.errorCode == 'needs_admin' || (_message != null && state.actionError != null);
+    final failed =
+        state.errorCode == 'needs_admin' ||
+        state.errorCode == 'admin_required' ||
+        (_message != null && state.actionError != null);
     // On, but some item fails: not the green "On".
     final incomplete = rdp.allowed && !rdp.complete;
     final (String status, Color statusColor) = unsupported

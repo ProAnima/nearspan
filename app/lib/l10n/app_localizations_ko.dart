@@ -2648,4 +2648,8 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeOpenDevices => '기기 열기';
+
+  @override
+  String get errAdminRequired =>
+      '이 작업은 이 컴퓨터의 관리자만 할 수 있어요. 관리자 계정으로 로그인한 뒤 다시 시도하세요.';
 }

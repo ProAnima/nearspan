@@ -2759,4 +2759,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get homeOpenDevices => 'فتح الأجهزة';
+
+  @override
+  String get errAdminRequired =>
+      'لا يمكن القيام بذلك إلا لمسؤول هذا الكمبيوتر. سجّل الدخول كمسؤول ثم حاول مرة أخرى.';
 }
