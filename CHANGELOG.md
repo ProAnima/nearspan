@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 - **Devices move between folders by drag and drop.** On the Devices page a device drags onto one of this device's own folders, or onto "No folder" to take it out of its folder: with a mouse at once, with a finger after a long press, so the list still scrolls. "No folder" shows up under the device's folder during the drag even when every device is in a folder, and the page scrolls by itself while the pointer stays near its top or bottom edge, faster the closer it is; a device let go there lands in the folder under the pointer at once, even while the page still scrolls. Escape puts the device back. While a device is dragged the pointer keeps the grabbing hand and the rows under it do not light up; on a phone a light tap is felt when the drag starts and when the device lands. The folder under the device gets a hatch and an outline in the accent; the moved device sends one ring, and a message says where it went, with Undo. The folder menu of each device stays for the keyboard and screen readers, and now says where the device went with Undo as well; Undo takes a device back only if nothing moved it since. A move asked while a save is on its way waits for it, and a move that fails says why. A mouse starts a drag after a few pixels, so a click on a row's buttons stays a click; one device is dragged at a time. The relay's folders are not changed in the app, so they take no drop.
 
 ## [0.6.0] - 2026-12-15
