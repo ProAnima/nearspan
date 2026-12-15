@@ -1038,6 +1038,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get updateOffline =>
+      'تعذّر الاتصال بخادم التحديثات. سيحاول Nearspan مرة أخرى لاحقًا.';
+
+  @override
   String get updateUpToDate => 'لديك أحدث إصدار';
 
   @override

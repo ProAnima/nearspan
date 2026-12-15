@@ -18,11 +18,13 @@ import (
 
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/engine"
+	"github.com/ProAnima/nearspan/core/internal/fallbackdns"
 	"github.com/ProAnima/nearspan/core/links"
 )
 
-// subscriptionClient fetches subscriptions; tests replace it.
-var subscriptionClient = http.DefaultClient
+// subscriptionClient fetches subscriptions; tests replace it. Its DNS
+// falls back to public servers when the system's fail.
+var subscriptionClient = &http.Client{Transport: fallbackdns.Transport()}
 
 // checkOutbound is sing-box's own reading of an outbound; tests replace it.
 var checkOutbound = engine.CheckOutbound

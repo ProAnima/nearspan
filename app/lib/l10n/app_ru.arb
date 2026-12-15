@@ -762,6 +762,10 @@
       }
     }
   },
+  "updateOffline": "Не удалось связаться с сервером обновлений. Nearspan попробует ещё раз позже.",
+  "@updateOffline": {
+    "description": "Updates card: the check could not reach the update server (DNS, no connection); the core tries again by itself."
+  },
   "updateUpToDate": "Установлена последняя версия",
   "updateDevBuild": "Сборка для разработки: обновления выключены",
   "updateCheck": "Проверить",

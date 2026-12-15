@@ -285,6 +285,7 @@
   "updateReady": "الإصدار {version} جاهز",
   "updateInstalling": "جارٍ تثبيت {version}: سيُعاد تشغيل التطبيق",
   "updateFailed": "تعذّر التحديث: {error}",
+  "updateOffline": "تعذّر الاتصال بخادم التحديثات. سيحاول Nearspan مرة أخرى لاحقًا.",
   "updateUpToDate": "لديك أحدث إصدار",
   "updateDevBuild": "نسخة تطوير: التحديثات معطّلة",
   "updateCheck": "البحث الآن",

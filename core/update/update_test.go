@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -441,5 +442,93 @@ func TestAFailedCheckIsRetriedSoon(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if n := calls.Load(); n != 2 {
 		t.Fatalf("after a good check the usual interval applies again, got %d checks", n)
+	}
+}
+
+// flakyClient is the hub's client whose first fails dials are refused, the
+// way a DNS server or a network that fails for a moment looks.
+func flakyClient(hub *fakeHub, fails int32) (*http.Client, *atomic.Int32) {
+	dials := new(atomic.Int32)
+	transport := hub.srv.Client().Transport.(*http.Transport).Clone()
+	var d net.Dialer
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if dials.Add(1) <= fails {
+			return nil, &net.OpError{Op: "dial", Net: network, Err: &net.DNSError{Err: "server misbehaving", Name: "hub.example.com"}}
+		}
+		return d.DialContext(ctx, network, addr)
+	}
+	return &http.Client{Transport: transport}, dials
+}
+
+func shortRetries(t *testing.T) {
+	prev := fetchRetries
+	fetchRetries = []time.Duration{time.Millisecond, time.Millisecond}
+	t.Cleanup(func() { fetchRetries = prev })
+}
+
+func TestAHubThatFailsForAMomentIsTriedAgain(t *testing.T) {
+	shortRetries(t)
+	pub, priv := testKeys(t)
+	hub := newFakeHub(t, priv, []byte("installer"), "0.2.0")
+	u := newTestUpdater(t, hub, pub, "0.1.0")
+	client, dials := flakyClient(hub, 1)
+	u.opts.Client = client
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if st := u.Status(); st.State != StateReady || st.Offline || st.Error != "" {
+		t.Fatalf("status = %+v, want the release ready", st)
+	}
+	if n := dials.Load(); n < 2 {
+		t.Fatalf("dials = %d, want the hub tried again", n)
+	}
+}
+
+func TestAnUnreachableHubIsReportedOffline(t *testing.T) {
+	shortRetries(t)
+	pub, priv := testKeys(t)
+	hub := newFakeHub(t, priv, []byte("installer"), "0.2.0")
+	u := newTestUpdater(t, hub, pub, "0.1.0")
+	client, dials := flakyClient(hub, 100)
+	u.opts.Client = client
+	if err := u.Check(context.Background()); err == nil {
+		t.Fatal("check succeeded")
+	}
+	st := u.Status()
+	if st.State != StateError || !st.Offline || !strings.Contains(st.Error, "server misbehaving") {
+		t.Fatalf("status = %+v, want an offline error", st)
+	}
+	if n, want := dials.Load(), int32(len(fetchRetries)+1); n != want {
+		t.Fatalf("dials = %d, want %d", n, want)
+	}
+	// A check that then works clears it.
+	u.opts.Client = hub.srv.Client()
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if st := u.Status(); st.Offline || st.Error != "" {
+		t.Fatalf("status = %+v after a good check", st)
+	}
+}
+
+func TestAWrongAnswerIsNotOffline(t *testing.T) {
+	shortRetries(t)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	u, err := New(Options{Hub: srv.URL, Project: Project, Current: "0.1.2", Target: "windows", Arch: "x86_64",
+		Dir: t.TempDir(), PublicKey: PublicKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = u.Check(context.Background())
+	if st := u.Status(); st.State != StateError || st.Offline {
+		t.Fatalf("status = %+v, want an error that is not offline", st)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("the hub was asked %d times; an answer is not retried", n)
 	}
 }

@@ -1036,6 +1036,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get updateOffline =>
+      'अपडेट सर्वर से संपर्क नहीं हो सका। Nearspan बाद में फिर कोशिश करेगा।';
+
+  @override
   String get updateUpToDate => 'आपके पास नवीनतम संस्करण है';
 
   @override

@@ -1017,6 +1017,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get updateOffline => 'アップデートサーバーに接続できませんでした。Nearspan は後でもう一度試します。';
+
+  @override
   String get updateUpToDate => '最新バージョンです';
 
   @override

@@ -1044,6 +1044,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get updateOffline =>
+      'Der Update-Server ist nicht erreichbar. Nearspan versucht es später erneut.';
+
+  @override
   String get updateUpToDate => 'Sie haben die neueste Version';
 
   @override

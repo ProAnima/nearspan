@@ -1298,7 +1298,7 @@ class _UpdatesCardState extends State<_UpdatesCard> {
       case 'installing':
         line = l.updateInstalling(u.latest);
       case 'error':
-        line = l.updateFailed(u.error);
+        line = u.offline ? l.updateOffline : l.updateFailed(u.error);
       default:
         line = u.enabled ? l.updateUpToDate : l.updateDevBuild;
     }
