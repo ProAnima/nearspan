@@ -5,7 +5,8 @@
 // (package daemon), so the Flutter UI talks to the same local API on
 // 127.0.0.1. On iOS the app runs the core itself while the tunnel is off
 // and hands it to the extension for the tunnel; on macOS it runs only in
-// the system extension (docs/apple.md).
+// the system extension (docs/apple.md). The port and the API token are in
+// <state>/api.json (package access).
 //
 // Only gomobile-friendly types cross the boundary: strings, ints, bools and
 // interfaces with such methods.
@@ -76,7 +77,10 @@ type TunOptions struct {
 	ExcludePackages string
 }
 
-// DefaultListen is where the Flutter UI finds the core.
+// DefaultListen is where the core's API listens unless another program
+// holds that port: then on a free one, which api.json names. Not on iOS:
+// there the port is what keeps the app's core and the tunnel's from
+// running at once (daemon.Options.FixedPort).
 const DefaultListen = "127.0.0.1:47321"
 
 var (
@@ -85,7 +89,7 @@ var (
 	stopped chan struct{}
 	core    *coresvc.Service
 	// logFile is core.log, opened by the first Start (the extension tries
-	// again and again while the app still holds the port).
+	// again and again while the app's core still runs).
 	logFile *os.File
 
 	// networkExtension: this process is a Network Extension (Apple).
@@ -146,6 +150,7 @@ func Start(stateDir, deviceName string, platform Platform) error {
 		err := daemon.Run(ctx, daemon.Options{
 			StateDir:    stateDir,
 			Listen:      DefaultListen,
+			FixedPort:   platformKind == configgen.IOS,
 			Platform:    platformKind,
 			BaseContext: base,
 			DeviceName:  deviceName,

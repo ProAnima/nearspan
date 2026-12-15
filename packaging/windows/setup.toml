@@ -137,11 +137,12 @@ names = ["nearspan.exe", "nearspan-core.exe"]
 grace_ms = 0
 timeout_ms = 15000
 
-# A fresh token proves that the new service is up.
+# The service writes api.ready once its API is up (and removes it when it stops). api.token is
+# the token of a core up to 0.5, readable by every user: it goes (the new core removes it too).
 [[step]]
-delete = ['{commonappdata}\Nearspan\state\api.token']
+delete = ['{commonappdata}\Nearspan\state\api.ready', '{commonappdata}\Nearspan\state\api.token']
 run = ['{dir}\nearspan-core.exe', "service", "install"]
-wait_file = '{commonappdata}\Nearspan\state\api.token'
+wait_file = '{commonappdata}\Nearspan\state\api.ready'
 wait_seconds = 30
 [step.label]
 en = "Starting the Nearspan service…"
@@ -233,7 +234,7 @@ tree = true
 [uninstall.data]
 dirs = ['{commonappdata}\Nearspan\state']
 files = ['{commonappdata}\Nearspan\install.log']
-dirs_if_empty = ['{commonappdata}\Nearspan']
+dirs_if_empty = ['{commonappdata}\Nearspan\access', '{commonappdata}\Nearspan']
 [uninstall.data.label]
 en = "Also remove this device's enrollment and settings"
 ru = "Удалить также регистрацию этого устройства и настройки"
