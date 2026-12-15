@@ -120,8 +120,20 @@ class FeedbackClient {
   Uri _route(String route) => hub.resolve(route.replaceFirst('{project}', project));
 
   /// Sends [report]; returns the Hub's number for it. Throws
-  /// [FeedbackException].
+  /// [FeedbackException], and only that: whatever else goes wrong (an
+  /// answer nobody expected) is 'unexpected', so the form says it could
+  /// not send and keeps the text.
   Future<String> send(FeedbackReport report) async {
+    try {
+      return await _send(report);
+    } on FeedbackException {
+      rethrow;
+    } on Object {
+      throw const FeedbackException('unexpected');
+    }
+  }
+
+  Future<String> _send(FeedbackReport report) async {
     var answer = await _post(report);
     if (answer.code == 'human.required' || answer.code == 'human.invalid') {
       answer = await _post(report, human: await _solveTask());
@@ -152,7 +164,8 @@ class FeedbackClient {
     if (task.status != HttpStatus.ok) throw FeedbackException(task.code.isEmpty ? 'challenge' : task.code);
     final salt = '${task.body['salt'] ?? ''}';
     final challenge = '${task.body['challenge'] ?? ''}';
-    final max = (task.body['maxnumber'] as num?)?.toInt() ?? 0;
+    final maxNumber = task.body['maxnumber'];
+    final max = maxNumber is num ? maxNumber.toInt() : 0;
     final signature = '${task.body['signature'] ?? ''}';
     final number = await Isolate.run(() => solveHubTask(salt, challenge, max));
     if (number == null) throw const FeedbackException('challenge');
@@ -168,7 +181,12 @@ class FeedbackClient {
       write(req);
       // A form may carry megabytes over a slow line.
       final resp = await req.close().timeout(const Duration(seconds: 90));
-      final text = await resp.transform(utf8.decoder).join().timeout(const Duration(seconds: 30));
+      // A captive portal's page need not be UTF-8: read it anyway, the
+      // status says what happened.
+      final text = await resp
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join()
+          .timeout(const Duration(seconds: 30));
       Map<String, dynamic> body = const {};
       try {
         final decoded = text.isEmpty ? null : jsonDecode(text);
