@@ -60,6 +60,7 @@ func extraByLabel(t *testing.T, svc *Service) map[string]contract.ExtraRoute {
 }
 
 func TestConfigsOfOtherAppsBecomeOwnRoutes(t *testing.T) {
+	t.Parallel()
 	var opts Options
 	r := newLiveRigWith(t, nil, func(o *Options) { opts = *o })
 	ctx := context.Background()
@@ -147,6 +148,7 @@ func TestUnusableInputIsRefusedWithAReason(t *testing.T) {
 }
 
 func TestSingBoxChecksImportedOutbounds(t *testing.T) {
+	t.Parallel()
 	entries, err := links.Import(singBoxInput + "\n")
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("%v %v", entries, err)
@@ -162,6 +164,7 @@ func TestSingBoxChecksImportedOutbounds(t *testing.T) {
 }
 
 func TestOwnRoutesAreLimited(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
 	var b strings.Builder

@@ -42,6 +42,7 @@ func speedsByID(t *testing.T, results []RouteSpeed, err error) map[string]RouteS
 // With the VPN off every route is timed by a real request through it, on
 // an engine of its own; nothing is started, pinned or changed.
 func TestSpeedTestWithTheVPNOff(t *testing.T) {
+	t.Parallel()
 	var rig *liveRig
 	rig = newLiveRigWith(t, nil, func(o *Options) {
 		o.BuildProbe = func(in configgen.Input) ([]byte, error) { return probeBuild(rig)(in) }
@@ -70,6 +71,7 @@ func TestSpeedTestWithTheVPNOff(t *testing.T) {
 // With the VPN on the routes are timed through the running engine, the way
 // the failover controller checks them.
 func TestSpeedTestWithTheVPNOn(t *testing.T) {
+	t.Parallel()
 	rig := newLiveRigWith(t, nil, func(o *Options) {
 		o.BuildProbe = func(configgen.Input) ([]byte, error) { return nil, errors.New("must not be used") }
 	})
@@ -90,6 +92,7 @@ func TestSpeedTestWithTheVPNOn(t *testing.T) {
 // One test at a time: requests made while one runs get its result, and only
 // one engine is started for them.
 func TestSpeedTestRequestsMadeMeanwhileJoinIt(t *testing.T) {
+	t.Parallel()
 	var rig *liveRig
 	var builds atomic.Int32
 	release := make(chan struct{})
@@ -144,6 +147,7 @@ func TestSpeedTestRequestsMadeMeanwhileJoinIt(t *testing.T) {
 
 // The wait grows with the ladder: every batch of routes its own timeout.
 func TestSpeedDeadlineFollowsTheRoutes(t *testing.T) {
+	t.Parallel()
 	if SpeedDeadline(1) != speedTimeout+3*time.Second || SpeedDeadline(speedParallel) != SpeedDeadline(1) {
 		t.Fatalf("one batch: %v", SpeedDeadline(1))
 	}

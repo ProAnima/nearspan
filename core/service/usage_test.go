@@ -12,6 +12,7 @@ import (
 )
 
 func TestParseUserInfo(t *testing.T) {
+	t.Parallel()
 	for header, want := range map[string]contract.SubscriptionUsage{
 		"upload=455727941; download=6174315083; total=1073741824000; expire=1671815872": {
 			Upload: 455727941, Download: 6174315083, Total: 1073741824000, Expire: 1671815872,

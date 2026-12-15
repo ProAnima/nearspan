@@ -43,6 +43,7 @@ func statusSet(svc *Service, id string) (RuleSetInfo, bool) {
 // An own set is made, changed and removed through the core, which checks
 // it, gives it its id and keeps it with the settings across a restart.
 func TestOwnRuleSetLifecycle(t *testing.T) {
+	t.Parallel()
 	svc := newSetService(t)
 	ctx := context.Background()
 	if st := svc.Status(); len(st.RuleSets) != 0 {
@@ -112,6 +113,7 @@ func TestOwnRuleSetLifecycle(t *testing.T) {
 
 // The number of sets and of all their entries is bounded.
 func TestOwnRuleSetCaps(t *testing.T) {
+	t.Parallel()
 	svc := newSetService(t)
 	ctx := context.Background()
 	big := make([]string, contract.MaxOwnRuleSetEntries)
@@ -159,6 +161,7 @@ func setFile(id, name string, domains ...string) contract.RuleSetFile {
 // An import adds new sets, replaces own sets with the same id and refuses
 // the bad files alone; a dry run says the same without storing anything.
 func TestImportRuleSets(t *testing.T) {
+	t.Parallel()
 	svc := newSetService(t)
 	ctx := context.Background()
 	existing, err := svc.CreateRuleSet(ctx, contract.OwnRuleSet{Name: "Existing", Action: contract.ActionProxy,
@@ -251,6 +254,7 @@ func TestImportRuleSets(t *testing.T) {
 // relay set's id becomes an own set beside it, and copying a relay's set
 // makes a new own set.
 func TestOwnSetsBesideRelaySets(t *testing.T) {
+	t.Parallel()
 	svc := newSetService(t)
 	ctx := context.Background()
 	cfg := `{"schema": "proanima.client-config/v1", "revision": "r1", "issued_at": "2026-12-01T00:00:00Z",

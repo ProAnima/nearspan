@@ -33,6 +33,7 @@ func waitStatus(t *testing.T, svc *Service, what string, ok func(Status) bool) {
 }
 
 func TestPrivateNetworkStaysUpWithoutVPN(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -89,6 +90,7 @@ func TestPrivateNetworkStaysUpWithoutVPN(t *testing.T) {
 }
 
 func TestPrivateNetworkCoversAFailedVPNStart(t *testing.T) {
+	t.Parallel()
 	fail := &atomic.Int32{}
 	fail.Store(2)
 	r := newLiveRig(t, fail)
