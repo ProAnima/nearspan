@@ -2743,4 +2743,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get errAdminRequired =>
       'Só um administrador deste computador pode fazer isso. Entre como administrador e tente novamente.';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return '$device foi movido para a pasta $folder';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return '$device não está mais em nenhuma pasta';
+  }
+
+  @override
+  String get folderDropOut => 'Solte aqui para tirar o dispositivo da pasta';
 }

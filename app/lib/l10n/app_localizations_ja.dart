@@ -2651,4 +2651,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get errAdminRequired =>
       'この操作はこのコンピューターの管理者のみが行えます。管理者としてサインインしてから、もう一度お試しください。';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return '$device をフォルダー $folder に移動しました';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return '$device はどのフォルダーにも入っていません';
+  }
+
+  @override
+  String get folderDropOut => 'ここにドロップすると、デバイスをフォルダーから出します';
 }

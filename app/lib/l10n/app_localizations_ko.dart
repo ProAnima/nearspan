@@ -2652,4 +2652,17 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get errAdminRequired =>
       '이 작업은 이 컴퓨터의 관리자만 할 수 있어요. 관리자 계정으로 로그인한 뒤 다시 시도하세요.';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return '$device을(를) $folder 폴더로 옮겼습니다';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return '$device은(는) 이제 폴더에 없습니다';
+  }
+
+  @override
+  String get folderDropOut => '여기에 놓으면 기기를 폴더에서 뺍니다';
 }

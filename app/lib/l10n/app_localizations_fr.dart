@@ -2760,4 +2760,18 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get errAdminRequired =>
       'Seul un administrateur de cet ordinateur peut le faire. Connectez-vous en tant qu’administrateur et réessayez.';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return '$device déplacé dans le dossier $folder';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return '$device n\'est plus dans un dossier';
+  }
+
+  @override
+  String get folderDropOut =>
+      'Déposez ici pour sortir l\'appareil de son dossier';
 }

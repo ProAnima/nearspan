@@ -731,5 +731,8 @@
   "relayDeviceId": "Geräte-ID: {id}",
   "shareSubscriptionFailing": "Das Abo wird derzeit nicht aktualisiert ({error}). Möglicherweise funktioniert der Link nicht mehr.",
   "homeOpenDevices": "Geräte öffnen",
-  "errAdminRequired": "Das kann nur ein Administrator dieses Computers. Melden Sie sich als Administrator an und versuchen Sie es erneut."
+  "errAdminRequired": "Das kann nur ein Administrator dieses Computers. Melden Sie sich als Administrator an und versuchen Sie es erneut.",
+  "deviceMovedTo": "{device} in den Ordner {folder} verschoben",
+  "deviceMovedOut": "{device} ist jetzt in keinem Ordner",
+  "folderDropOut": "Hier ablegen, um das Gerät aus dem Ordner zu nehmen"
 }

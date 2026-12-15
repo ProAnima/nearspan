@@ -4507,6 +4507,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Это может сделать только администратор этого компьютера. Войдите под учётной записью администратора и повторите.'**
   String get errAdminRequired;
+
+  /// No description provided for @deviceMovedTo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройство {device} перенесено в папку {folder}'**
+  String deviceMovedTo(String device, String folder);
+
+  /// No description provided for @deviceMovedOut.
+  ///
+  /// In ru, this message translates to:
+  /// **'Устройство {device} больше не в папке'**
+  String deviceMovedOut(String device);
+
+  /// No description provided for @folderDropOut.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отпустите здесь, чтобы убрать устройство из папки'**
+  String get folderDropOut;
 }
 
 class _AppLocalizationsDelegate

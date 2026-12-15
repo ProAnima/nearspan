@@ -731,5 +731,8 @@
   "relayDeviceId": "设备 ID：{id}",
   "shareSubscriptionFailing": "订阅目前无法更新（{error}）。链接可能已失效。",
   "homeOpenDevices": "打开设备",
-  "errAdminRequired": "只有这台电脑的管理员可以执行此操作。请以管理员身份登录后重试。"
+  "errAdminRequired": "只有这台电脑的管理员可以执行此操作。请以管理员身份登录后重试。",
+  "deviceMovedTo": "{device} 已移到文件夹 {folder}",
+  "deviceMovedOut": "{device} 已不在任何文件夹中",
+  "folderDropOut": "拖放到这里，将设备移出文件夹"
 }

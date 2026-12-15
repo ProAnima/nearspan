@@ -2731,4 +2731,17 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get errAdminRequired =>
       'यह केवल इस कंप्यूटर का एडमिनिस्ट्रेटर कर सकता है। एडमिनिस्ट्रेटर के रूप में साइन इन करके फिर से कोशिश करें।';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return '$device को फ़ोल्डर $folder में ले जाया गया';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return '$device अब किसी फ़ोल्डर में नहीं है';
+  }
+
+  @override
+  String get folderDropOut => 'डिवाइस को फ़ोल्डर से निकालने के लिए यहाँ छोड़ें';
 }

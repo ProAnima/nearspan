@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
 import 'dialogs.dart';
+import 'folder_drag.dart';
 import 'network_setup.dart';
 import 'onboarding_screen.dart';
 
@@ -517,6 +518,37 @@ class _DeviceListState extends State<_DeviceList> {
       ]),
   ]);
 
+  /// The device being dragged onto a folder, by name.
+  String? _dragging;
+
+  /// The device that was just dropped, and how many drops there were: its
+  /// row sends one ring for each.
+  String? _landed;
+  var _drops = 0;
+
+  /// A device dropped from one folder on another (null: "No folder"); the
+  /// snackbar says where it went and can take it back.
+  Future<void> _drop(MeshDevice d, String? from, String? to) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await _move(d, to);
+    if (!mounted || state.actionError != null) return;
+    setState(() {
+      _landed = d.name;
+      _drops++;
+    });
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(to == null ? l.deviceMovedOut(d.name) : l.deviceMovedTo(d.name, to)),
+        action: SnackBarAction(label: l.undo, onPressed: () => _move(d, from)),
+      ),
+    );
+  }
+
+  void _dragged(String? name) {
+    if (_dragging != name) setState(() => _dragging = name);
+  }
+
   bool _matches(MeshDevice d) {
     final q = _query.trim().toLowerCase();
     return q.isEmpty || d.name.toLowerCase().contains(q) || d.address.contains(q) || d.os.toLowerCase().contains(q);
@@ -570,7 +602,75 @@ class _DeviceListState extends State<_DeviceList> {
       if (!searching || members.isNotEmpty) groups.add((f, members));
     }
     final rest = [for (final d in shown) if (!placed.contains(d.name)) d];
-    if (rest.isNotEmpty || (folders.isEmpty && !searching)) groups.add((null, rest));
+    // Devices drag onto the device's own folders only: the relay's are not
+    // changed here.
+    final canDrag = _local && folders.isNotEmpty;
+    if (rest.isNotEmpty || (folders.isEmpty && !searching)) {
+      groups.add((null, rest));
+    } else if (canDrag && _dragging != null) {
+      // Every device is in a folder: "No folder" shows up while one is
+      // dragged, as the place to take it out of its folder, right under
+      // the folder it comes from, so it is near and nothing above moves.
+      final from = groups.indexWhere((g) => g.$2.any((d) => d.name == _dragging));
+      groups.insert(from < 0 ? groups.length : from + 1, (null, const []));
+    }
+    // The folder each shown device is in, as the list shows it.
+    final home = {
+      for (final (folder, members) in groups)
+        for (final d in members) d.name: folder?.name,
+    };
+    Widget group(DeviceFolder? folder, List<MeshDevice> members) {
+      final collapsed = _collapsed.contains(folder?.name ?? '');
+      final column = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (folder != null || folders.isNotEmpty)
+            _FolderHeader(
+              name: folder?.name ?? l.folderNone,
+              online: members.where((d) => d.online).length,
+              total: members.length,
+              collapsed: collapsed,
+              onToggle: () => setState(() {
+                final key = folder?.name ?? '';
+                if (!_collapsed.remove(key)) _collapsed.add(key);
+              }),
+              onRename: _local && folder != null ? () => _rename(folder) : null,
+              onDelete: _local && folder != null ? () => _delete(folder) : null,
+            ),
+          if (folder == null && members.isEmpty && _dragging != null)
+            Padding(
+              key: const Key('folder-drop-out'),
+              padding: const EdgeInsetsDirectional.fromSTEB(30, 0, 8, 12),
+              child: Text(l.folderDropOut, style: TextStyle(color: Pa.muted, fontSize: 13)),
+            ),
+          if (!collapsed)
+            for (final d in members)
+              DraggableDevice(
+                key: ValueKey('device-${d.name}'),
+                device: d,
+                enabled: canDrag,
+                onDragging: _dragged,
+                child: _DeviceRow(
+                  state: state,
+                  device: d,
+                  // Moving is offered with own folders to move to.
+                  folders: canDrag ? [for (final f in folders) f.name] : null,
+                  folder: folder?.name,
+                  onMove: (to) => _move(d, to),
+                  ring: _landed == d.name ? _drops : null,
+                ),
+              ),
+        ],
+      );
+      if (!canDrag) return column;
+      return FolderDropZone(
+        key: Key('folder-drop-${folder?.name ?? ''}'),
+        // Not back where it came from.
+        accepts: (d) => home.containsKey(d.name) && home[d.name] != folder?.name,
+        onDrop: (d) => _drop(d, home[d.name], folder?.name),
+        child: column,
+      );
+    }
 
     return PaCard(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
@@ -640,31 +740,7 @@ class _DeviceListState extends State<_DeviceList> {
                 style: TextStyle(color: Pa.text2, fontSize: 14),
               ),
             ),
-          for (final (folder, members) in groups) ...[
-            if (folder != null || folders.isNotEmpty)
-              _FolderHeader(
-                name: folder?.name ?? l.folderNone,
-                online: members.where((d) => d.online).length,
-                total: members.length,
-                collapsed: _collapsed.contains(folder?.name ?? ''),
-                onToggle: () => setState(() {
-                  final key = folder?.name ?? '';
-                  if (!_collapsed.remove(key)) _collapsed.add(key);
-                }),
-                onRename: _local && folder != null ? () => _rename(folder) : null,
-                onDelete: _local && folder != null ? () => _delete(folder) : null,
-              ),
-            if (!_collapsed.contains(folder?.name ?? ''))
-              for (final d in members)
-                _DeviceRow(
-                  state: state,
-                  device: d,
-                  // Moving is offered with own folders to move to.
-                  folders: _local && folders.isNotEmpty ? [for (final f in folders) f.name] : null,
-                  folder: folder?.name,
-                  onMove: (to) => _move(d, to),
-                ),
-          ],
+          for (final (folder, members) in groups) group(folder, members),
         ],
       ),
     );
@@ -747,9 +823,14 @@ class _DeviceRow extends StatelessWidget {
     required this.folders,
     required this.folder,
     required this.onMove,
+    this.ring,
   });
   final AppState state;
   final MeshDevice device;
+
+  /// Set right after the device was dropped on a folder: its avatar sends
+  /// one ring for each new value.
+  final int? ring;
 
   /// This device's own folders (moving is offered), or null (the relay's,
   /// or none yet).
@@ -823,6 +904,7 @@ class _DeviceRow extends StatelessWidget {
     final avatar = Stack(
       clipBehavior: Clip.none,
       children: [
+        if (ring != null) Positioned.fill(child: LandingRing(key: ValueKey('ring-${device.name}-$ring'))),
         Container(
           width: 38,
           height: 38,

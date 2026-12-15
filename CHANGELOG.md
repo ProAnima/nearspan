@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+- **Devices move between folders by drag and drop.** On the Devices page a device drags onto one of this device's own folders, or onto "No folder" to take it out of its folder: with a mouse at once, with a finger after a long press, so the list still scrolls. "No folder" shows up under the device's folder during the drag even when every device is in a folder, and the page scrolls by itself near its top and bottom edge. The folder under the device gets a hatch and an outline in the accent; the moved device sends one ring, and a message says where it went, with Undo. The folder menu of each device stays for the keyboard and screen readers. The relay's folders are not changed in the app, so they take no drop.
+
 ## [0.6.0] - 2026-12-15
 
 - **Every Windows user has a key of their own** (Windows). The service no longer shares one key to its controls with every account of the computer: each signed-in user gets their own, which only they can read. Accounts that are not administrators keep the usual controls (connect, routes, exceptions, settings), but only an administrator can set up Remote Desktop, see a route's or a subscription's link, change the private network or make codes for other devices.

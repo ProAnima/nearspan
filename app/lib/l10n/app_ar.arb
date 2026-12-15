@@ -731,5 +731,8 @@
   "relayDeviceId": "معرّف الجهاز: {id}",
   "shareSubscriptionFailing": "الاشتراك لا يتحدّث حاليًا ({error}). ربما لم يعد الرابط يعمل.",
   "homeOpenDevices": "فتح الأجهزة",
-  "errAdminRequired": "لا يمكن القيام بذلك إلا لمسؤول هذا الكمبيوتر. سجّل الدخول كمسؤول ثم حاول مرة أخرى."
+  "errAdminRequired": "لا يمكن القيام بذلك إلا لمسؤول هذا الكمبيوتر. سجّل الدخول كمسؤول ثم حاول مرة أخرى.",
+  "deviceMovedTo": "نُقل {device} إلى المجلد {folder}",
+  "deviceMovedOut": "لم يعد {device} في أي مجلد",
+  "folderDropOut": "أفلِت هنا لإخراج الجهاز من مجلده"
 }
