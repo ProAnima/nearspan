@@ -1,29 +1,43 @@
 // Package api is the local control API the Flutter UI talks to: JSON over
-// HTTP on a private transport (a named pipe with an ACL on Windows, loopback
-// with a bearer token in development). It never accepts arbitrary commands;
-// every endpoint maps to one Service operation.
+// HTTP on 127.0.0.1 with a bearer token in every request (sec-net-listen).
+// The port and the token are in an access file (package access): a core run
+// by one person writes <state>/api.json, readable by its owner only; the
+// Windows service gives every signed-in user a file and a token of their
+// own, %ProgramData%\Nearspan\access\<SID>.json, and so knows who calls.
+// It never accepts arbitrary commands; every endpoint maps to one Service
+// operation.
+//
+// Every caller may use what the app's ordinary controls do. What changes
+// the computer beyond the VPN or gives out a secret is for administrators
+// of the computer only (403, code "admin_required", for others; marked
+// [admin] below): Remote Desktop, a route's or a subscription's link, the
+// private network (PUT /v1/network, "network" in PUT /v1/settings, an
+// imported config) and enrolment codes for other devices. A core run by
+// one person (Android, Apple, `nearspan-core run`) has one caller, who may
+// do everything (sec-auth-object).
 //
 //	GET    /v1/status
 //	POST   /v1/connect
 //	POST   /v1/disconnect
 //	GET    /v1/settings          own routes come without their links (see /v1/routes/share); a proxy
 //	                             comes with the fields of its form, never its password
-//	PUT    /v1/settings          own routes and subscriptions are not changed here
+//	PUT    /v1/settings          own routes and subscriptions are not changed here; a change of
+//	                             "network" is [admin]
 //	PUT    /v1/routes/pin        {"route": "vless-ingress"}
 //	DELETE /v1/routes/pin
 //	GET    /v1/traffic?since=N
 //	POST   /v1/network-changed
-//	POST   /v1/import            {"config": {...}, "mesh_auth_key": "..."}
+//	POST   /v1/import            {"config": {...}, "mesh_auth_key": "..."}  [admin]
 //	GET    /v1/devices
 //	POST   /v1/devices/ping      {"ip": "100.64.0.1"}
 //	GET    /v1/rdp[?user=PC\name]            checklist, incl. whether that account may sign in
-//	POST   /v1/rdp/allow[?user=PC\name]      one-click setup: RDP+NLA, service, mesh-only firewall, ping, account
-//	POST   /v1/rdp/disallow | /v1/rdp/close-builtin
+//	POST   /v1/rdp/allow[?user=PC\name]      one-click setup: RDP+NLA, service, mesh-only firewall, ping, account [admin]
+//	POST   /v1/rdp/disallow | /v1/rdp/close-builtin                                                          [admin]
 //	GET    /v1/enrollment
 //	POST   /v1/enroll            {"server": "relay.example.com", "code": "7KQ4-PX2M", "via": ["203.0.113.7:443"], "name": ""}
 //	                             server and code are required; via (the link's ingress addresses) and name are optional
 //	POST   /v1/config/refresh
-//	POST   /v1/enroll-codes      {"code", "expires_at", and from newer panels "display", "server", "link"}
+//	POST   /v1/enroll-codes      {"code", "expires_at", and from newer panels "display", "server", "link"}  [admin]
 //	POST   /v1/routes/custom      {"input": "vless://... | a config (sing-box, Xray, Clash) | https://subscription"}
 //	                              or {"proxy": {"type": "socks5|http|https", "host", "port", "username",
 //	                              "password", "name", "services"}}: a proxy by its fields
@@ -40,11 +54,11 @@
 //	PUT    /v1/routes/custom/{id}/proxy  the same "proxy" fields: edit a proxy (an empty password keeps it)
 //	DELETE /v1/routes/custom/{id}
 //	POST   /v1/routes/exit        {"id": "u-..."}: where the route's traffic comes out
-//	POST   /v1/routes/share       {"id": "u-..."} or {"subscription": "https://..."}: the link and its QR code
+//	POST   /v1/routes/share       {"id": "u-..."} or {"subscription": "https://..."}: the link and its QR code [admin]
 //	POST   /v1/subscriptions/remove  {"url": "..."}
 //	POST   /v1/subscriptions/refresh
 //	POST   /v1/relay/leave       forget the relay (own routes and network stay)
-//	PUT    /v1/network           {"kind": "headscale", "control_url": "https://...", "auth_key": "..."}
+//	PUT    /v1/network           {"kind": "headscale", "control_url": "https://...", "auth_key": "..."}  [admin]
 //	GET    /v1/rule-sets         the user's own rule sets with their entries (the status lists them without)
 //	POST   /v1/rule-sets         {"name", "action", "domains": [...], "ips": [...]}: a new own set
 //	POST   /v1/rule-sets/copy    {"id": "<relay set id>"}: an own set made of a relay's set
@@ -64,16 +78,18 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/netip"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/engine"
@@ -147,14 +163,40 @@ const (
 	maxImportBody = 32 << 20
 )
 
-// Handler serves the API. token may be empty only on a transport that is
-// already access-controlled (the Windows named pipe).
 // connectWait is how long POST /v1/connect waits for the start to finish
 // before answering with the status (the start goes on).
 var connectWait = 3 * time.Second
 
+// Handler serves the API to the holder of one token, who may do everything
+// (a core run by one person). An empty token accepts every request: tests
+// only.
 func Handler(core Core, token string) http.Handler {
+	return HandlerFor(core, access.Single(token))
+}
+
+// HandlerFor serves the API to the callers auth knows: each request's token
+// names its caller, and what is for administrators only is refused to
+// others (see the package comment).
+func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 	mux := http.NewServeMux()
+	// admin lets only an administrator of the computer through: what
+	// changes the computer beyond the VPN or gives out a secret. Such an
+	// action of a user of the Windows service is written to the core log
+	// with their name (sec-auth-object, sec-auth-admin).
+	admin := func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			c := callerOf(r)
+			if !c.Admin {
+				log.Printf("api: %s refused to %s (not an administrator)", r.Pattern, c.Name)
+				writeAdminRequired(w)
+				return
+			}
+			if c.SID != "" {
+				log.Printf("api: %s by %s", r.Pattern, c.Name)
+			}
+			next(w, r)
+		}
+	}
 	mux.HandleFunc("GET /v1/status", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, core.Status())
 	})
@@ -202,6 +244,12 @@ func Handler(core Core, token string) http.Handler {
 		// Overlay on the current settings: a field the caller does not send
 		// (an older UI) keeps its value instead of being wiped.
 		next := core.Settings()
+		// A copy: decoding writes into the network next points to.
+		var network *contract.Network
+		if next.Network != nil {
+			n := *next.Network
+			network = &n
+		}
 		// Own routes and subscriptions change only through their own
 		// endpoints, where every route is checked before it is stored:
 		// whatever a caller sends for them here is dropped.
@@ -219,6 +267,13 @@ func Handler(core Core, token string) http.Handler {
 			return
 		}
 		next.ExtraRoutes, next.Subscriptions, next.OwnRuleSets = routes, subscriptions, sets
+		// The private network is the administrators' (as PUT /v1/network);
+		// the app never sends it here, so the same value is fine.
+		if c := callerOf(r); !c.Admin && !sameNetwork(network, next.Network) {
+			log.Printf("api: %s refused to %s (the network; not an administrator)", r.Pattern, c.Name)
+			writeAdminRequired(w)
+			return
+		}
 		if next.Rules == nil {
 			next.Rules = rules
 		}
@@ -318,7 +373,7 @@ func Handler(core Core, token string) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"connections": records, "events": events})
 	})
-	mux.HandleFunc("POST /v1/import", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /v1/import", admin(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Config      json.RawMessage `json:"config"`
 			MeshAuthKey string          `json:"mesh_auth_key"`
@@ -331,7 +386,7 @@ func Handler(core Core, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, core.Status())
-	})
+	}))
 	mux.HandleFunc("GET /v1/devices", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, core.Mesh())
 	})
@@ -347,7 +402,7 @@ func Handler(core Core, token string) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, core.Status())
 	})
-	mux.HandleFunc("PUT /v1/network", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("PUT /v1/network", admin(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Kind       string `json:"kind"`
 			ControlURL string `json:"control_url"`
@@ -363,7 +418,7 @@ func Handler(core Core, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, core.Mesh())
-	})
+	}))
 	// How to reach a device of the private network over Remote Desktop
 	// (asked from the device itself): 502 when it does not answer.
 	mux.HandleFunc("GET /v1/devices/peer", func(w http.ResponseWriter, r *http.Request) {
@@ -402,14 +457,18 @@ func Handler(core Core, token string) http.Handler {
 	}
 	mux.HandleFunc("GET /v1/rdp", rdpStatus)
 	// Allow takes the signed-in Windows account so it can sign in remotely:
-	// POST /v1/rdp/allow?user=PC\name
+	// POST /v1/rdp/allow?user=PC\name. All three are an administrator's,
+	// also for the caller's own account: Allow turns Remote Desktop on for
+	// the whole computer, opens the firewall to the private network and
+	// adds the account to Remote Desktop Users, a right Windows gives by an
+	// administrator's decision only.
 	allow := func(ctx context.Context, r *http.Request) error { return core.AllowRDP(ctx, r.URL.Query().Get("user")) }
 	for path, action := range map[string]func(context.Context, *http.Request) error{
 		"POST /v1/rdp/allow":         allow,
 		"POST /v1/rdp/disallow":      func(ctx context.Context, _ *http.Request) error { return core.DisallowRDP(ctx) },
 		"POST /v1/rdp/close-builtin": func(ctx context.Context, _ *http.Request) error { return core.CloseBuiltinRDP(ctx) },
 	} {
-		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc(path, admin(func(w http.ResponseWriter, r *http.Request) {
 			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 			defer cancel()
 			if err := action(ctx, r); err != nil {
@@ -424,7 +483,7 @@ func Handler(core Core, token string) http.Handler {
 				return
 			}
 			rdpStatus(w, r)
-		})
+		}))
 	}
 	mux.HandleFunc("GET /v1/enrollment", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, core.Enrollment())
@@ -461,7 +520,8 @@ func Handler(core Core, token string) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"changed": changed})
 	})
-	mux.HandleFunc("POST /v1/enroll-codes", func(w http.ResponseWriter, r *http.Request) {
+	// A code enrols another device on this device's relay: a secret.
+	mux.HandleFunc("POST /v1/enroll-codes", admin(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
 		code, err := core.IssueCode(ctx)
@@ -470,7 +530,7 @@ func Handler(core Core, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, code)
-	})
+	}))
 	mux.HandleFunc("POST /v1/routes/custom", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Input string `json:"input"`
@@ -630,7 +690,7 @@ func Handler(core Core, token string) http.Handler {
 	})
 	// The link holds the server's secret: it is given out only when the
 	// user asks to share (POST, so it never lands in a URL or a log).
-	mux.HandleFunc("POST /v1/routes/share", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /v1/routes/share", admin(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			ID           string `json:"id"`
 			Subscription string `json:"subscription"`
@@ -644,7 +704,7 @@ func Handler(core Core, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, info)
-	})
+	}))
 	mux.HandleFunc("DELETE /v1/routes/custom/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if err := core.RemoveRoute(r.Context(), r.PathValue("id")); err != nil {
 			writeError(w, http.StatusNotFound, err)
@@ -788,18 +848,43 @@ func Handler(core Core, token string) http.Handler {
 		core.NetworkChanged()
 		w.WriteHeader(http.StatusNoContent)
 	})
-	return withAuth(mux, token)
+	return withAuth(mux, auth)
 }
 
-func withAuth(next http.Handler, token string) http.Handler {
+type callerKey struct{}
+
+// callerOf is who sent r (withAuth put it there).
+func callerOf(r *http.Request) access.Caller {
+	c, _ := r.Context().Value(callerKey{}).(access.Caller)
+	return c
+}
+
+// writeAdminRequired refuses what only an administrator of the computer
+// may do.
+func writeAdminRequired(w http.ResponseWriter) {
+	writeJSON(w, http.StatusForbidden, map[string]string{
+		"error": "only an administrator of this computer may do this", "code": "admin_required",
+	})
+}
+
+// sameNetwork: a and b choose the same private network.
+func sameNetwork(a, b *contract.Network) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func withAuth(next http.Handler, auth access.Authorizer) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token != "" {
-			got := r.Header.Get("Authorization")
-			want := "Bearer " + token
-			if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
-				writeError(w, http.StatusUnauthorized, errors.New("unauthorized"))
-				return
-			}
+		token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !bearer {
+			token = ""
+		}
+		caller, ok := auth.Caller(token)
+		if !ok {
+			writeError(w, http.StatusUnauthorized, errors.New("unauthorized"))
+			return
 		}
 		// Not a browser API: refuse cross-site requests outright.
 		if r.Header.Get("Origin") != "" {
@@ -807,7 +892,7 @@ func withAuth(next http.Handler, token string) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, caller)))
 	})
 }
 
