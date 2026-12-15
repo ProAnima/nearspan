@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-15
+
 - **Updates and subscriptions get through a DNS server that fails now and then** (Windows above all). When the router's DNS server cannot find the update server or a subscription's host ("server misbehaving"), Nearspan asks public DNS servers instead, and a check that cannot reach the update server is tried again in a few seconds before it counts as failed. If the server still cannot be reached, Settings says so in words and Nearspan tries again later by itself, instead of showing the network error.
 
 ## [0.7.0] - 2026-12-15
