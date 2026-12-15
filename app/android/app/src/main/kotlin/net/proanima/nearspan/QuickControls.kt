@@ -136,17 +136,33 @@ class VpnTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        val locked = isLocked
         qsTile?.apply {
             state = Tile.STATE_UNAVAILABLE
             updateTile()
         }
         Thread {
-            val done = QuickControls.toggle(this)
-            Handler(Looper.getMainLooper()).post {
-                if (!done) openTheApp()
-                onStartListening()
+            // On a locked phone, turning protection off waits for the person
+            // to unlock it; turning it on does not (it only protects).
+            val state = if (locked) CoreApi.status(this) else null
+            if (state?.on == true) {
+                Handler(Looper.getMainLooper()).post {
+                    draw(state)
+                    unlockAndRun { Thread { toggle() }.start() }
+                }
+            } else {
+                toggle()
             }
         }.start()
+    }
+
+    /** Toggles and draws the tile again. Off the main thread. */
+    private fun toggle() {
+        val done = QuickControls.toggle(this)
+        Handler(Looper.getMainLooper()).post {
+            if (!done) openTheApp()
+            onStartListening()
+        }
     }
 
     private fun draw(state: CoreApi.State?) {

@@ -10,6 +10,8 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.RequiresApi
 
 /**
@@ -27,7 +29,16 @@ class WifiWatcher(context: Context) {
     private val cm = app.getSystemService(ConnectivityManager::class.java)
     private val wm = app.getSystemService(WifiManager::class.java)
     private val names = mutableMapOf<Network, Pair<String, String>>()
+
+    /** What the core accepted last, and what is on its way to it. */
     private var last: Triple<String, String, Boolean>? = null
+    private var sending: Triple<String, String, Boolean>? = null
+
+    /** A report the core did not take, and how many times it was sent again. */
+    private var failed: Triple<String, String, Boolean>? = null
+    private var retries = 0
+    private val main = Handler(Looper.getMainLooper())
+    private val retry = Runnable { report() }
     private var callback: Callback? = null
 
     private inner class Callback : ConnectivityManager.NetworkCallback {
@@ -120,14 +131,48 @@ class WifiWatcher(context: Context) {
         val now = synchronized(this) {
             val (name, security) = names.values.firstOrNull() ?: ("" to "")
             val next = Triple(name, security, lockdown)
-            if (next == last) return
-            last = next
+            if (next == last || next == sending) return
+            sending = next
             next
         }
-        Thread { CoreApi.setWifi(app, now.first, now.second, now.third) }.start()
+        Thread { send(now) }.start()
+    }
+
+    /**
+     * Sends one report. It counts as said only once the core accepted it:
+     * a lost one goes again on the next change, or after RETRY_MS, at most
+     * MAX_RETRIES times for the same report.
+     */
+    private fun send(now: Triple<String, String, Boolean>) {
+        val ok = CoreApi.setWifi(app, now.first, now.second, now.third)
+        val again = synchronized(this) {
+            if (sending == now) sending = null
+            if (ok) {
+                last = now
+                failed = null
+                retries = 0
+                false
+            } else {
+                if (failed != now) {
+                    failed = now
+                    retries = 0
+                }
+                retries++ < MAX_RETRIES
+            }
+        }
+        if (ok) {
+            // The network may have changed while this one was on its way.
+            report()
+        } else if (again) {
+            main.removeCallbacks(retry)
+            main.postDelayed(retry, RETRY_MS)
+        }
     }
 
     companion object {
+        private const val RETRY_MS = 3000L
+        private const val MAX_RETRIES = 5
+
         /**
          * The name the core keeps for an SSID as Android gives it: the text
          * (Android puts it in quotes) when it is UTF-8 without control
