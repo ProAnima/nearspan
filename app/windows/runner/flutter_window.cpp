@@ -500,7 +500,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_GETMINMAXINFO: {
       // The window does not shrink below a narrow phone's width: under it
       // the layout has nothing left to fold and text would be cut
-      // (test/layout_sweep_test.dart covers 320 px of content and up).
+      // (test/layout_sweep covers 320 px of content and up).
       const double scale = ::GetDpiForWindow(hwnd) / 96.0;
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
       info->ptMinTrackSize.x = static_cast<LONG>(kMinWindowWidth * scale);
