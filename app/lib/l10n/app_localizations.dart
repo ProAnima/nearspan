@@ -1730,34 +1730,22 @@ abstract class AppLocalizations {
   /// **'ИИ-агенты'**
   String get agentsTitle;
 
-  /// No description provided for @agentsBody.
+  /// Settings, AI agents: what agents connected over MCP see and, when allowed, change; the one warning. No product names.
   ///
   /// In ru, this message translates to:
-  /// **'Claude Desktop, Claude Code и другие MCP-клиенты могут смотреть на VPN этого компьютера: состояние, маршруты, журнал соединений, устройства и исключения. Через этот сервер они не могут включить или выключить VPN и увидеть секреты маршрутов. Но агент, который запускает программы на этом компьютере (как Claude Code), может обратиться к ядру и в обход сервера: подключайте только агентов, которым доверяете.'**
+  /// **'Агенты видят состояние VPN, маршруты, журнал соединений, устройства и исключения, а с разрешением закрепляют маршруты и управляют исключениями и наборами правил. Агент, который запускает программы на этом компьютере, может обратиться к ядру напрямую, поэтому подключайте только тех, кому доверяете.'**
   String get agentsBody;
 
-  /// No description provided for @agentsAllowChanges.
+  /// Settings, AI agents, client Claude Desktop: where the JSON below goes. The menu path names the app's own menu items.
   ///
   /// In ru, this message translates to:
-  /// **'Разрешить агентам менять настройки'**
-  String get agentsAllowChanges;
-
-  /// No description provided for @agentsAllowChangesBody.
-  ///
-  /// In ru, this message translates to:
-  /// **'Смогут закреплять маршрут, добавлять и убирать исключения, включать и выключать наборы правил.'**
-  String get agentsAllowChangesBody;
-
-  /// No description provided for @agentsDesktopHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Claude Desktop: Settings → Developer → Edit Config, вставьте это и перезапустите Claude Desktop.'**
+  /// **'Settings → Developer → Edit Config: вставьте это и перезапустите приложение.'**
   String get agentsDesktopHint;
 
-  /// No description provided for @agentsCodeHint.
+  /// Settings, AI agents, client Claude Code: the command below is for PowerShell.
   ///
   /// In ru, this message translates to:
-  /// **'Claude Code: выполните это в PowerShell.'**
+  /// **'Выполните это в PowerShell.'**
   String get agentsCodeHint;
 
   /// No description provided for @agentsCopy.
@@ -4379,8 +4367,44 @@ abstract class AppLocalizations {
   /// Settings, AI agents: the choice only changes the commands shown; agents added before keep what they had.
   ///
   /// In ru, this message translates to:
-  /// **'Уже подключённых агентов это не меняет — вставьте команду заново.'**
+  /// **'Уже подключённых агентов это не меняет: подключите их заново.'**
   String get agentsChoiceNote;
+
+  /// Settings, AI agents: label above the chips that pick the MCP client the snippets below are for.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент'**
+  String get agentsClient;
+
+  /// Settings, AI agents: the first chip, snippets that suit any MCP client. The other chips are product names.
+  ///
+  /// In ru, this message translates to:
+  /// **'Любой клиент'**
+  String get agentsAnyClient;
+
+  /// Settings, AI agents, client "Any client": above the command line that starts the stdio server.
+  ///
+  /// In ru, this message translates to:
+  /// **'Любой MCP-клиент запускает сервер этой командой (stdio).'**
+  String get agentsCommandHint;
+
+  /// Settings, AI agents, client "Any client": above the generic mcpServers JSON.
+  ///
+  /// In ru, this message translates to:
+  /// **'Или вставьте это в настройки MCP клиента: такой формат понимает большинство.'**
+  String get agentsJsonHint;
+
+  /// Settings, AI agents, client Cursor: where the JSON below goes. {file} is a file path.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставьте это в {file}.'**
+  String agentsCursorHint(String file);
+
+  /// Settings, AI agents, client VS Code: where the JSON below goes. {file} is a project file path, {command} the VS Code command that opens the user MCP config.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вставьте это в {file} проекта или в общий конфиг через команду {command}.'**
+  String agentsVsCodeHint(String file, String command);
 
   /// Settings: title of the card and of the page with the service's detailed log (not the activity log of the main tabs).
   ///

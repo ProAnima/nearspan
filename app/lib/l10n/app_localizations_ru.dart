@@ -980,21 +980,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop, Claude Code и другие MCP-клиенты могут смотреть на VPN этого компьютера: состояние, маршруты, журнал соединений, устройства и исключения. Через этот сервер они не могут включить или выключить VPN и увидеть секреты маршрутов. Но агент, который запускает программы на этом компьютере (как Claude Code), может обратиться к ядру и в обход сервера: подключайте только агентов, которым доверяете.';
-
-  @override
-  String get agentsAllowChanges => 'Разрешить агентам менять настройки';
-
-  @override
-  String get agentsAllowChangesBody =>
-      'Смогут закреплять маршрут, добавлять и убирать исключения, включать и выключать наборы правил.';
+      'Агенты видят состояние VPN, маршруты, журнал соединений, устройства и исключения, а с разрешением закрепляют маршруты и управляют исключениями и наборами правил. Агент, который запускает программы на этом компьютере, может обратиться к ядру напрямую, поэтому подключайте только тех, кому доверяете.';
 
   @override
   String get agentsDesktopHint =>
-      'Claude Desktop: Settings → Developer → Edit Config, вставьте это и перезапустите Claude Desktop.';
+      'Settings → Developer → Edit Config: вставьте это и перезапустите приложение.';
 
   @override
-  String get agentsCodeHint => 'Claude Code: выполните это в PowerShell.';
+  String get agentsCodeHint => 'Выполните это в PowerShell.';
 
   @override
   String get agentsCopy => 'Скопировать';
@@ -2643,7 +2636,31 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get agentsChoiceNote =>
-      'Уже подключённых агентов это не меняет — вставьте команду заново.';
+      'Уже подключённых агентов это не меняет: подключите их заново.';
+
+  @override
+  String get agentsClient => 'Клиент';
+
+  @override
+  String get agentsAnyClient => 'Любой клиент';
+
+  @override
+  String get agentsCommandHint =>
+      'Любой MCP-клиент запускает сервер этой командой (stdio).';
+
+  @override
+  String get agentsJsonHint =>
+      'Или вставьте это в настройки MCP клиента: такой формат понимает большинство.';
+
+  @override
+  String agentsCursorHint(String file) {
+    return 'Вставьте это в $file.';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return 'Вставьте это в $file проекта или в общий конфиг через команду $command.';
+  }
 
   @override
   String get debugLogTitle => 'Технический журнал';

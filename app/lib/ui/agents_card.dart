@@ -16,16 +16,28 @@ String nearspanCorePath() {
   return File(here).existsSync() ? here : r'C:\Program Files\Nearspan\nearspan-core.exe';
 }
 
-/// The `mcpServers` entry of Claude Desktop's claude_desktop_config.json.
-String claudeDesktopConfig(String corePath, {required bool allowChanges}) =>
-    const JsonEncoder.withIndent('  ').convert({
-      'mcpServers': {
-        'nearspan': {
-          'command': corePath,
-          'args': ['mcp', if (allowChanges) '--allow-changes'],
-        },
-      },
-    });
+/// The arguments of the stdio server: read only unless [allowChanges].
+List<String> mcpArgs({required bool allowChanges}) => ['mcp', if (allowChanges) '--allow-changes'];
+
+/// The command line any MCP client starts the server with (stdio).
+String mcpCommandLine(String corePath, {required bool allowChanges}) =>
+    '"$corePath" ${mcpArgs(allowChanges: allowChanges).join(' ')}';
+
+/// The `mcpServers` entry most clients take: Claude Desktop's
+/// claude_desktop_config.json, Cursor's mcp.json and many others.
+String mcpServersConfig(String corePath, {required bool allowChanges}) => const JsonEncoder.withIndent('  ').convert({
+  'mcpServers': {
+    'nearspan': {'command': corePath, 'args': mcpArgs(allowChanges: allowChanges)},
+  },
+});
+
+/// VS Code's mcp.json (a project's .vscode\mcp.json or the user one): its
+/// servers are under `servers` and name their transport.
+String vsCodeConfig(String corePath, {required bool allowChanges}) => const JsonEncoder.withIndent('  ').convert({
+  'servers': {
+    'nearspan': {'type': 'stdio', 'command': corePath, 'args': mcpArgs(allowChanges: allowChanges)},
+  },
+});
 
 /// The PowerShell command that adds the server to Claude Code. It goes through
 /// cmd after --%, so PowerShell passes the line on untouched: npm's claude.ps1
@@ -34,11 +46,15 @@ String claudeDesktopConfig(String corePath, {required bool allowChanges}) =>
 String claudeCodeCommand(String corePath, {required bool allowChanges}) =>
     'cmd --% /c claude mcp add nearspan --scope user -- "$corePath" mcp${allowChanges ? ' --allow-changes' : ''}';
 
-/// Settings → "AI agents": what to copy into Claude Desktop or Claude Code so
-/// an agent can look at the VPN (`nearspan-core mcp`, docs/mcp.md) and, when
-/// "can change settings" is chosen, tune it. Read only by default (ProAnima
-/// Brand `sec-ai-mcp`); the choice only changes the commands shown here,
-/// nothing is stored.
+/// The clients the card has a snippet for. [any] comes first and is chosen
+/// at the start: every MCP client can start a stdio server.
+enum AgentClient { any, claudeDesktop, claudeCode, cursor, vsCode }
+
+/// Settings → "AI agents": what to give an MCP client so an agent can look at
+/// the VPN (`nearspan-core mcp`, docs/mcp.md) and, when "can change settings"
+/// is chosen, tune it. Read only by default (ProAnima Brand `sec-ai-mcp`);
+/// both choices only change the snippets shown here, nothing is stored.
+/// Product names appear only on the client chips.
 class AgentsCard extends StatefulWidget {
   const AgentsCard({super.key, required this.corePath});
   final String corePath;
@@ -49,6 +65,7 @@ class AgentsCard extends StatefulWidget {
 
 class _AgentsCardState extends State<AgentsCard> {
   bool _allowChanges = false;
+  AgentClient _client = AgentClient.any;
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +78,10 @@ class _AgentsCardState extends State<AgentsCard> {
           const SizedBox(height: 6),
           Text(l.agentsBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
           const SizedBox(height: 14),
-          // Not a setting: the choice only changes the commands below, so it
+          // Not a setting: the choice only changes the snippets below, so it
           // stands right above them, as two answers side by side (one under
           // the other where they do not fit, never shrunk).
-          Text(l.agentsAccess, style: TextStyle(color: Pa.text2, fontSize: 13, fontWeight: FontWeight.w600)),
+          _Label(l.agentsAccess),
           const SizedBox(height: 8),
           Semantics(
             container: true,
@@ -93,25 +110,84 @@ class _AgentsCardState extends State<AgentsCard> {
             ),
           ),
           const SizedBox(height: 8),
-          if (_allowChanges) ...[
-            Text(l.agentsAllowChangesBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-            const SizedBox(height: 4),
-          ],
           Text(l.agentsChoiceNote, style: TextStyle(color: Pa.muted, fontSize: 13)),
+          const SizedBox(height: 16),
+          _Label(l.agentsClient),
+          const SizedBox(height: 8),
+          Semantics(
+            container: true,
+            label: l.agentsClient,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _clientChip(AgentClient.any, l.agentsAnyClient),
+                _clientChip(AgentClient.claudeDesktop, 'Claude Desktop'),
+                _clientChip(AgentClient.claudeCode, 'Claude Code'),
+                _clientChip(AgentClient.cursor, 'Cursor'),
+                _clientChip(AgentClient.vsCode, 'VS Code'),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
-          _Snippet(
-            key: const Key('agents-desktop'),
-            hint: l.agentsDesktopHint,
-            text: claudeDesktopConfig(widget.corePath, allowChanges: _allowChanges),
-          ),
-          const SizedBox(height: 12),
-          _Snippet(
-            key: const Key('agents-code'),
-            hint: l.agentsCodeHint,
-            text: claudeCodeCommand(widget.corePath, allowChanges: _allowChanges),
-          ),
+          ..._snippets(l),
         ],
       ),
+    );
+  }
+
+  /// What to copy for the chosen client, with a line of where it goes.
+  List<Widget> _snippets(AppLocalizations l) {
+    final path = widget.corePath;
+    final allow = _allowChanges;
+    final json = mcpServersConfig(path, allowChanges: allow);
+    return switch (_client) {
+      AgentClient.any => [
+        _Snippet(
+          key: const Key('agents-command'),
+          hint: l.agentsCommandHint,
+          text: mcpCommandLine(path, allowChanges: allow),
+        ),
+        const SizedBox(height: 12),
+        _Snippet(key: const Key('agents-json'), hint: l.agentsJsonHint, text: json),
+      ],
+      AgentClient.claudeDesktop => [_Snippet(key: const Key('agents-json'), hint: l.agentsDesktopHint, text: json)],
+      AgentClient.claudeCode => [
+        _Snippet(
+          key: const Key('agents-claude-code'),
+          hint: l.agentsCodeHint,
+          text: claudeCodeCommand(path, allowChanges: allow),
+        ),
+      ],
+      AgentClient.cursor => [
+        _Snippet(
+          key: const Key('agents-json'),
+          hint: l.agentsCursorHint(_ltrIsolate(r'%USERPROFILE%\.cursor\mcp.json')),
+          text: json,
+        ),
+      ],
+      AgentClient.vsCode => [
+        _Snippet(
+          key: const Key('agents-vscode'),
+          hint: l.agentsVsCodeHint(_ltrIsolate(r'.vscode\mcp.json'), _ltrIsolate('MCP: Open User Configuration')),
+          text: vsCodeConfig(path, allowChanges: allow),
+        ),
+      ],
+    };
+  }
+
+  Widget _clientChip(AgentClient client, String label) {
+    final selected = _client == client;
+    return ChoiceChip(
+      key: Key('agents-client-${client.name}'),
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: Pa.well,
+      selectedColor: Pa.accentSurface,
+      side: BorderSide(color: selected ? Pa.accent : Pa.lineStrong),
+      labelStyle: TextStyle(color: selected ? Pa.text : Pa.text2, fontSize: 14, fontWeight: FontWeight.w600),
+      onSelected: (_) => setState(() => _client = client),
     );
   }
 
@@ -157,6 +233,22 @@ class _AgentsCardState extends State<AgentsCard> {
   }
 }
 
+/// A file name or a command kept left to right inside a sentence of any
+/// direction: Unicode's left-to-right isolate around it.
+String _ltrIsolate(String text) => '\u2066$text\u2069';
+
+/// The small heading above a choice.
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(color: Pa.text2, fontSize: 13, fontWeight: FontWeight.w600),
+  );
+}
+
 /// A line of what to do, the text to copy and its "Copy" button.
 class _Snippet extends StatelessWidget {
   const _Snippet({super.key, required this.hint, required this.text});
@@ -179,7 +271,9 @@ class _Snippet extends StatelessWidget {
             border: Border.all(color: Pa.line),
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // A one-line command sits level with its button; JSON starts at
+            // the top, next to it.
+            crossAxisAlignment: text.contains('\n') ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               // Code reads left to right in every language: in Arabic the
               // JSON would come out as `{ :"mcpServers"` otherwise.

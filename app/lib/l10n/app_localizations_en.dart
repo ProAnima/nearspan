@@ -975,21 +975,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop, Claude Code and other MCP clients can look at the VPN on this computer: its state, routes, connection log, devices and exceptions. Through this server they can never turn the VPN on or off or see the secrets of routes. An agent that runs programs on this computer (like Claude Code) can still reach the core around the server: connect only agents you trust.';
-
-  @override
-  String get agentsAllowChanges => 'Let agents change settings';
-
-  @override
-  String get agentsAllowChangesBody =>
-      'They can pin a route, add and remove exceptions, and turn rule sets on and off.';
+      'Agents see the VPN\'s state, routes, connection log, devices and exceptions; with changes allowed, they also pin routes and manage exceptions and rule sets. An agent that runs programs on this computer can reach the core directly, so connect only agents you trust.';
 
   @override
   String get agentsDesktopHint =>
-      'Claude Desktop: Settings → Developer → Edit Config, add this and restart Claude Desktop.';
+      'Settings → Developer → Edit Config: paste this, then restart the app.';
 
   @override
-  String get agentsCodeHint => 'Claude Code: run this in PowerShell.';
+  String get agentsCodeHint => 'Run this in PowerShell.';
 
   @override
   String get agentsCopy => 'Copy';
@@ -2646,7 +2639,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentsChoiceNote =>
-      'Agents set up earlier keep their access; to change it, paste the command again.';
+      'Agents added earlier keep their access: add them again to change it.';
+
+  @override
+  String get agentsClient => 'Client';
+
+  @override
+  String get agentsAnyClient => 'Any client';
+
+  @override
+  String get agentsCommandHint =>
+      'Every MCP client can start the server with this command (stdio).';
+
+  @override
+  String get agentsJsonHint =>
+      'Or paste this into the client\'s MCP config: most accept this format.';
+
+  @override
+  String agentsCursorHint(String file) {
+    return 'Paste this into $file.';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return 'Paste this into a project\'s $file, or into the user config via $command.';
+  }
 
   @override
   String get debugLogTitle => 'Debug log';

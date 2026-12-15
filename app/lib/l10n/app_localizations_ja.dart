@@ -954,21 +954,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'Claude Desktop、Claude Code などの MCP クライアントは、このコンピューターの VPN の状態、ルート、接続ログ、デバイス、例外を見ることができます。このサーバーを通じて VPN をオン・オフしたり、ルートの秘密情報を見たりすることはできません。ただし、このコンピューターでプログラムを実行できるエージェント（Claude Code など）は、サーバーを通さずにコアにアクセスできます。信頼できるエージェントだけを接続してください。';
-
-  @override
-  String get agentsAllowChanges => 'エージェントに設定の変更を許可';
-
-  @override
-  String get agentsAllowChangesBody =>
-      'ルートの固定、例外の追加と削除、ルール セットのオン・オフができるようになります。';
+      'エージェントは VPN の状態、ルート、接続ログ、デバイス、例外を見ることができ、変更を許可するとルートの固定や例外・ルール セットの管理もできます。このコンピューターでプログラムを実行できるエージェントはコアに直接アクセスできるため、信頼できるエージェントだけを接続してください。';
 
   @override
   String get agentsDesktopHint =>
-      'Claude Desktop：Settings → Developer → Edit Config に以下を追加し、Claude Desktop を再起動します。';
+      'Settings → Developer → Edit Config：これを貼り付けて、アプリを再起動します。';
 
   @override
-  String get agentsCodeHint => 'Claude Code：PowerShell で次を実行します。';
+  String get agentsCodeHint => 'PowerShell で次を実行します。';
 
   @override
   String get agentsCopy => 'コピー';
@@ -2572,7 +2565,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get agentsMayChange => 'エージェントが設定を変更できる';
 
   @override
-  String get agentsChoiceNote => '接続済みのエージェントは変わりません。コマンドをもう一度貼り付けてください。';
+  String get agentsChoiceNote => '接続済みのエージェントの権限は変わりません。変えるには接続し直してください。';
+
+  @override
+  String get agentsClient => 'クライアント';
+
+  @override
+  String get agentsAnyClient => '任意のクライアント';
+
+  @override
+  String get agentsCommandHint => 'どの MCP クライアントも、このコマンドでサーバーを起動します（stdio）。';
+
+  @override
+  String get agentsJsonHint =>
+      'または、クライアントの MCP 設定にこれを貼り付けます。ほとんどのクライアントがこの形式に対応しています。';
+
+  @override
+  String agentsCursorHint(String file) {
+    return 'これを $file に貼り付けます。';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return 'これをプロジェクトの $file に貼り付けるか、$command でユーザー設定に貼り付けます。';
+  }
 
   @override
   String get debugLogTitle => '技術ログ';

@@ -975,21 +975,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'يمكن لـ Claude Desktop وClaude Code وعملاء MCP الآخرين الاطلاع على VPN في هذا الكمبيوتر: حالته ومساراته وسجل اتصالاته وأجهزته واستثناءاته. ولا يمكنهم عبر هذا الخادم أبدًا تشغيل VPN أو إيقافه أو رؤية أسرار المسارات. لكن الوكيل الذي يشغّل برامج على هذا الكمبيوتر (مثل Claude Code) يمكنه الوصول إلى النواة متجاوزًا الخادم: لا توصل إلا الوكلاء الذين تثق بهم.';
-
-  @override
-  String get agentsAllowChanges => 'السماح للوكلاء بتغيير الإعدادات';
-
-  @override
-  String get agentsAllowChangesBody =>
-      'يمكنهم تثبيت مسار، وإضافة الاستثناءات وإزالتها، وتشغيل قوائم القواعد وإيقافها.';
+      'يرى الوكلاء حالة VPN ومساراته وسجل اتصالاته وأجهزته واستثناءاته، ومع السماح بالتغيير يثبّتون المسارات ويديرون الاستثناءات وقوائم القواعد أيضًا. الوكيل الذي يشغّل برامج على هذا الكمبيوتر يمكنه الوصول إلى النواة مباشرة، لذا لا توصل إلا الوكلاء الذين تثق بهم.';
 
   @override
   String get agentsDesktopHint =>
-      'في Claude Desktop: افتح Settings → Developer → Edit Config، وأضف هذا، ثم أعد تشغيل Claude Desktop.';
+      'افتح Settings → Developer → Edit Config، والصق هذا، ثم أعد تشغيل التطبيق.';
 
   @override
-  String get agentsCodeHint => 'في Claude Code: شغّل هذا في PowerShell.';
+  String get agentsCodeHint => 'شغّل هذا في PowerShell.';
 
   @override
   String get agentsCopy => 'نسخ';
@@ -2682,7 +2675,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get agentsChoiceNote =>
-      'يحتفظ الوكلاء المُعدّون سابقًا بصلاحياتهم؛ لتغييرها الصق الأمر من جديد.';
+      'يحتفظ الوكلاء الموصولون سابقًا بصلاحياتهم؛ لتغييرها أعد توصيلهم.';
+
+  @override
+  String get agentsClient => 'العميل';
+
+  @override
+  String get agentsAnyClient => 'أي عميل';
+
+  @override
+  String get agentsCommandHint =>
+      'يشغّل أي عميل MCP الخادم بهذا الأمر (stdio).';
+
+  @override
+  String get agentsJsonHint =>
+      'أو الصق هذا في إعدادات MCP للعميل: معظم العملاء يقبلون هذا التنسيق.';
+
+  @override
+  String agentsCursorHint(String file) {
+    return 'الصق هذا في $file.';
+  }
+
+  @override
+  String agentsVsCodeHint(String file, String command) {
+    return 'الصق هذا في $file الخاص بالمشروع، أو في إعدادات المستخدم عبر $command.';
+  }
 
   @override
   String get debugLogTitle => 'سجل التصحيح';
