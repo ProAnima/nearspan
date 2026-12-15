@@ -2586,4 +2586,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeOpenDevices => '打开设备';
+
+  @override
+  String get errAdminRequired => '只有这台电脑的管理员可以执行此操作。请以管理员身份登录后重试。';
 }

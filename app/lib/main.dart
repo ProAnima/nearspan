@@ -77,15 +77,15 @@ Future<void> main(List<String> args) async {
   final coreInApp = Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
   if (coreInApp) {
     // The core runs inside the app (on iOS, or in its packet tunnel; on
-    // macOS in the system extension, which hands the token over); its token
-    // and the UI settings live in the app's private files (the App Group on
-    // Apple).
+    // macOS in the system extension, which hands its port and token over);
+    // its access file (api.json: the port and the token) and the UI
+    // settings live in the app's private files (the App Group on Apple).
     final stateDir = await _startCoreOnAndroid();
     locale = LocaleController(File('$stateDir/ui.json'));
     state = AppState(
       CoreClient(
-        base: Uri.parse('http://127.0.0.1:47321'),
-        tokenFile: File('$stateDir/api.token'),
+        base: Uri.parse('http://127.0.0.1:${CoreClient.defaultPort}'),
+        tokenFile: File('$stateDir/api.json'),
         tokenSource: Platform.isMacOS ? AndroidBridge.token : null,
       ),
       // Apple: the VPN configuration, then the core moves to the tunnel.

@@ -726,5 +726,6 @@
   "relayDeviceLine": "Dieses Gerät: {name} · Relay {server}",
   "relayDeviceId": "Geräte-ID: {id}",
   "shareSubscriptionFailing": "Das Abo wird derzeit nicht aktualisiert ({error}). Möglicherweise funktioniert der Link nicht mehr.",
-  "homeOpenDevices": "Geräte öffnen"
+  "homeOpenDevices": "Geräte öffnen",
+  "errAdminRequired": "Das kann nur ein Administrator dieses Computers. Melden Sie sich als Administrator an und versuchen Sie es erneut."
 }
