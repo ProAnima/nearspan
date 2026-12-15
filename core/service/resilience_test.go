@@ -139,6 +139,25 @@ func TestRestartWithoutOffComesBackUp(t *testing.T) {
 	}
 }
 
+// ticked waits for a supervisor tick that read the clock at or after at.
+func ticked(t *testing.T, svc *Service, at time.Time) {
+	t.Helper()
+	waitFor(t, "a supervisor tick", func() bool {
+		svc.mu.Lock()
+		defer svc.mu.Unlock()
+		return !svc.lastTick.Before(at.Round(0))
+	})
+}
+
+// wake moves the clock d ahead, as a sleep of the computer does, right
+// after a supervisor tick ended: the next tick sees the jump. (A tick under
+// way would count the jump as its own length, which is not a sleep.)
+func wake(t *testing.T, svc *Service, c *clock, d time.Duration) {
+	t.Helper()
+	ticked(t, svc, c.now())
+	c.sleep(d)
+}
+
 // clock is a wall clock that can jump ahead, as it does over a sleep.
 type clock struct{ ahead atomic.Int64 }
 
@@ -180,13 +199,13 @@ func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
 	go r.svc.RunSupervisor(ctx)
 	r.waitFor("primary", failover.ModePrimary, "vless-main")
 	engine, _ := r.svc.running()
-	time.Sleep(1200 * time.Millisecond) // at least one tick before the first jump
 	events := countEvents(r.svc)
 
 	// Wakes on a healthy route: one probe each and nothing to see.
 	for range 3 {
-		c.sleep(5 * time.Minute)
-		time.Sleep(1300 * time.Millisecond)
+		wake(t, r.svc, &c, 5*time.Minute)
+		ticked(t, r.svc, c.now())          // the tick that saw the jump
+		time.Sleep(300 * time.Millisecond) // the check resumeSettle later
 	}
 	if st := r.svc.Status(); st.Failover.Mode != failover.ModePrimary || st.Failover.Active != "vless-main" {
 		t.Fatalf("wakes on a healthy route change nothing: %+v", st.Failover)
@@ -202,11 +221,11 @@ func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
 
 	// The primary dies. Without a wake nobody would know for an hour.
 	r.set(false, "vless-main")
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(5 * supervisorTick)
 	if f := r.svc.Status().Failover; f.Active != "vless-main" {
 		t.Fatalf("no check is due yet: %+v", f)
 	}
-	c.sleep(10 * time.Minute)
+	wake(t, r.svc, &c, 10*time.Minute)
 	r.waitFor("a reserve after the wake", failover.ModeReserve, "vless-ingress")
 	if hasEvent(r.svc, failover.EventNetworkReset) {
 		t.Fatal("found by a check of the active route, not by a reselection")
@@ -238,11 +257,11 @@ func TestWakeFromSleepRetriesAFailedStartAtOnce(t *testing.T) {
 	// let it fail as well, so nothing is in flight.
 	time.Sleep(300 * time.Millisecond)
 	fail.Store(0) // the next attempt would work, but it is an hour away
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(5 * supervisorTick)
 	if st := r.svc.Status(); st.Connected || !st.Wanted {
 		t.Fatalf("waiting an hour for the retry: %+v", st)
 	}
-	c.sleep(time.Minute) // far less than the hour the retry waits
+	wake(t, r.svc, &c, time.Minute) // far less than the hour the retry waits
 	waitStatus(t, r.svc, "connected right after the wake", func(st Status) bool { return st.Connected })
 }
 
@@ -442,7 +461,7 @@ func TestRevokedVPNGoesOffAndStaysOff(t *testing.T) {
 	if err := r.svc.VPNRevoked(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(1500 * time.Millisecond) // a supervisor tick or two
+	time.Sleep(5 * supervisorTick) // a few supervisor ticks
 	if st := r.svc.Status(); st.Connected || st.Wanted || st.MeshOnly {
 		t.Fatalf("revoked: everything is off and stays off: %+v", st)
 	}
