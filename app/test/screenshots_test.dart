@@ -11,6 +11,7 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
@@ -305,7 +306,10 @@ void _themes() {
               matchesGoldenFile('../build/screenshots/themes/${name}_$palette-${mode}_$w$suffix.png'),
             );
           }
-          // The program's own licence, as the reader shows it.
+          // The program's own licence, as the reader shows it. Read afresh:
+          // the text cached by an earlier test never arrives in this one,
+          // which would show the reader's spinner.
+          rootBundle.clear();
           tester.view.physicalSize = size;
           await tester.pump();
           final own = find.text(lang == 'ru' ? 'Лицензия' : 'Licence');
@@ -316,6 +320,7 @@ void _themes() {
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
             await tester.pump(const Duration(milliseconds: 400));
           }
+          expect(find.text('Preamble'), findsWidgets, reason: 'the licence is on screen, not the spinner');
           await expectLater(
             find.byType(MaterialApp),
             matchesGoldenFile('../build/screenshots/themes/licence_$palette-${mode}_$w$suffix.png'),
