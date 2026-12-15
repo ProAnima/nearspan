@@ -379,6 +379,67 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a click on a row button with a shaky mouse stays a click; the menu says and undoes too', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc', 'phone'],
+      });
+      await _openDevices(tester, state, 'en');
+      final menu = find.descendant(
+        of: find.byKey(const ValueKey('device-home-pc')),
+        matching: find.byIcon(Icons.drive_file_move_outline),
+      );
+      await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
+      final click = await tester.startGesture(tester.getCenter(menu), kind: PointerDeviceKind.mouse);
+      await click.moveBy(const Offset(3, 2));
+      await tester.pump();
+      expect(find.byKey(const Key('folder-drop-out')), findsNothing, reason: 'no drag from a 3 px shake');
+      await click.up();
+      await tester.pumpAndSettle();
+      // The menu opened: its move says where the device went, with Undo.
+      await tester.tap(find.text('No folder').last);
+      await afterAction(tester);
+      expect(savedFolders(core), {
+        'Office': ['phone'],
+      });
+      expect(find.text('home-pc is in no folder now'), findsOneWidget);
+      // The ring plays once and is gone.
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(LandingRing), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await afterAction(tester);
+      expect(savedFolders(core), {
+        'Office': ['phone', 'home-pc'],
+      });
+      expect(find.text('home-pc moved to Office'), findsOneWidget, reason: 'Undo says where it went back');
+      expect(find.text('Undo'), findsNothing, reason: 'an Undo is not undone again');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a drop while a save is on its way waits for it', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc'],
+      });
+      await _openDevices(tester, state, 'en');
+      state.busy = true;
+      final gesture = await grab(tester, 'phone', PointerDeviceKind.mouse);
+      await gesture.moveTo(tester.getCenter(find.text('Office')));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(core.saved, isNull, reason: 'not while the other save runs');
+      state.busy = false;
+      await tester.pump(const Duration(milliseconds: 200));
+      await afterAction(tester);
+      expect(savedFolders(core), {
+        'Office': ['home-pc', 'phone'],
+      });
+      expect(find.text('phone moved to Office'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets("the relay's folders take no drop", (tester) async {
       final core = _DevicesCore();
       final state = folderState(core, {

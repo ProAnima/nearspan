@@ -531,18 +531,28 @@ class _DeviceListState extends State<_DeviceList> {
   String? _dragging;
 
 
-  /// The device that was just dropped, and how many drops there were: its
-  /// row sends one ring for each.
+  /// The device that was just moved, and how many moves there were: its
+  /// row sends one ring for each, until the ring is over.
   String? _landed;
   var _drops = 0;
 
-  /// A device dropped from one folder on another (null: "No folder"); the
-  /// snackbar says where it went and can take it back.
-  Future<void> _drop(MeshDevice d, String? from, String? to) async {
+  /// A device moved from one folder to another (null: "No folder"), by a
+  /// drop, its menu or Undo. It waits for a save already on its way; the
+  /// snackbar says where the device went, or why not, and can take it back.
+  Future<void> _drop(MeshDevice d, String? from, String? to, {bool undo = true}) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    for (var i = 0; i < 100 && state.busy; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted) return;
     await _move(d, to);
-    if (!mounted || state.actionError != null) return;
+    if (!mounted) return;
+    messenger.removeCurrentSnackBar();
+    if (state.actionError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l, state.errorCode, state.actionError))));
+      return;
+    }
     setState(() {
       _landed = d.name;
       _drops++;
@@ -550,9 +560,23 @@ class _DeviceListState extends State<_DeviceList> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(to == null ? l.deviceMovedOut(d.name) : l.deviceMovedTo(d.name, to)),
-        action: SnackBarAction(label: l.undo, onPressed: () => _move(d, from)),
+        action: undo ? SnackBarAction(label: l.undo, onPressed: () => _undo(d.name, from, to)) : null,
       ),
     );
+  }
+
+  /// Back where the device was, only if nothing moved it since and its old
+  /// folder is still there.
+  void _undo(String name, String? from, String? to) {
+    final folders = _ownFolders;
+    final now = folders.where((f) => f.devices.contains(name)).firstOrNull?.name;
+    if (now != to || (from != null && !folders.any((f) => f.name == from))) return;
+    final d = widget.peers.where((p) => p.name == name).firstOrNull;
+    if (d != null) _drop(d, to, from, undo: false);
+  }
+
+  void _ringDone(String name) {
+    if (mounted && _landed == name) setState(() => _landed = null);
   }
 
   void _dragged() {
@@ -666,8 +690,9 @@ class _DeviceListState extends State<_DeviceList> {
                   // Moving is offered with own folders to move to.
                   folders: canDrag ? [for (final f in folders) f.name] : null,
                   folder: folder?.name,
-                  onMove: (to) => _move(d, to),
+                  onMove: (to) => _drop(d, folder?.name, to),
                   ring: _landed == d.name ? _drops : null,
+                  onRingDone: () => _ringDone(d.name),
                 ),
               ),
         ],
@@ -843,6 +868,7 @@ class _DeviceRow extends StatelessWidget {
     required this.folder,
     required this.onMove,
     this.ring,
+    this.onRingDone,
   });
   final AppState state;
   final MeshDevice device;
@@ -850,6 +876,7 @@ class _DeviceRow extends StatelessWidget {
   /// Set right after the device was dropped on a folder: its avatar sends
   /// one ring for each new value.
   final int? ring;
+  final VoidCallback? onRingDone;
 
   /// This device's own folders (moving is offered), or null (the relay's,
   /// or none yet).
@@ -923,7 +950,10 @@ class _DeviceRow extends StatelessWidget {
     final avatar = Stack(
       clipBehavior: Clip.none,
       children: [
-        if (ring != null) Positioned.fill(child: LandingRing(key: ValueKey('ring-${device.name}-$ring'))),
+        if (ring != null)
+          Positioned.fill(
+            child: LandingRing(key: ValueKey('ring-${device.name}-$ring'), onDone: onRingDone),
+          ),
         Container(
           width: 38,
           height: 38,

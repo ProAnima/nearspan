@@ -189,6 +189,17 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
   }
 
   @override
+  void didUpdateWidget(DraggableDevice old) {
+    super.didUpdateWidget(old);
+    // The list stopped offering folders during the drag: its Draggable is
+    // gone and will not say when the drag ends.
+    if (_dragging && widget.drag != old.drag) {
+      if (old.drag?.device?.name == widget.device.name) old.drag?._cancel();
+      _stop();
+    }
+  }
+
+  @override
   void dispose() {
     // A row that leaves the list during its drag lands nowhere.
     if (_dragging && widget.drag?.device?.name == widget.device.name) widget.drag?._cancel();
@@ -209,6 +220,9 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
       child: _DragFeedback(device: widget.device, drag: drag),
     );
     Offset anchor(Draggable<Object> _, BuildContext _, Offset _) => Offset(rtl ? -14 : 14, 14);
+    // One device at a time: a second finger on another row drags nothing.
+    final other = drag.device != null && drag.device!.name != widget.device.name;
+    final most = other ? 0 : 1;
     final dimmed = Opacity(opacity: 0.45, child: child);
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
@@ -217,6 +231,7 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
         feedback: feedback,
         childWhenDragging: dimmed,
         dragAnchorStrategy: anchor,
+        maxSimultaneousDrags: most,
         onDragStarted: () => _started(touch: false),
         onDragUpdate: _moved,
         onDragEnd: _ended,
@@ -225,6 +240,7 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
           feedback: feedback,
           childWhenDragging: dimmed,
           dragAnchorStrategy: anchor,
+          maxSimultaneousDrags: most,
           onDragStarted: () => _started(touch: true),
           onDragUpdate: _moved,
           onDragEnd: _ended,
@@ -235,13 +251,16 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
   }
 }
 
-/// Starts at once, for a mouse or a trackpad only.
+/// Starts once a mouse or a trackpad has moved a few pixels with the button
+/// down: a click on the row's buttons, with a hand that shakes a pixel,
+/// stays a click.
 class _MouseDraggable<T extends Object> extends Draggable<T> {
   const _MouseDraggable({
     super.data,
     required super.feedback,
     super.childWhenDragging,
     super.dragAnchorStrategy,
+    super.maxSimultaneousDrags,
     super.onDragStarted,
     super.onDragUpdate,
     super.onDragEnd,
@@ -249,11 +268,37 @@ class _MouseDraggable<T extends Object> extends Draggable<T> {
   });
 
   @override
-  MultiDragGestureRecognizer createRecognizer(GestureMultiDragStartCallback onStart) =>
-      ImmediateMultiDragGestureRecognizer(
-        supportedDevices: const {PointerDeviceKind.mouse, PointerDeviceKind.trackpad},
-        allowedButtonsFilter: allowedButtonsFilter,
-      )..onStart = onStart;
+  MultiDragGestureRecognizer createRecognizer(GestureMultiDragStartCallback onStart) => _SlopDragRecognizer(
+    supportedDevices: const {PointerDeviceKind.mouse, PointerDeviceKind.trackpad},
+    allowedButtonsFilter: allowedButtonsFilter,
+  )..onStart = onStart;
+}
+
+/// A drag that a mouse starts past [_mouseSlop]; the stock one starts after
+/// one pixel and takes the click from a button under the pointer.
+class _SlopDragRecognizer extends MultiDragGestureRecognizer {
+  _SlopDragRecognizer({super.supportedDevices, super.allowedButtonsFilter}) : super(debugOwner: null);
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) =>
+      _SlopPointerState(event.position, event.kind, gestureSettings);
+
+  @override
+  String get debugDescription => 'device drag';
+}
+
+const _mouseSlop = 6.0;
+
+class _SlopPointerState extends MultiDragPointerState {
+  _SlopPointerState(super.initialPosition, super.kind, super.deviceGestureSettings);
+
+  @override
+  void checkForResolutionAfterMove() {
+    if (pendingDelta!.distance > _mouseSlop) resolve(GestureDisposition.accepted);
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) => starter(initialPosition);
 }
 
 /// Starts after a long press, for a finger or a stylus only.
@@ -263,6 +308,7 @@ class _TouchDraggable<T extends Object> extends LongPressDraggable<T> {
     required super.feedback,
     super.childWhenDragging,
     super.dragAnchorStrategy,
+    super.maxSimultaneousDrags,
     super.onDragStarted,
     super.onDragUpdate,
     super.onDragEnd,
@@ -305,19 +351,20 @@ class _DragFeedback extends StatelessWidget {
         curve: ProAnimaMotion.easeExit,
         child: child,
       ),
-      child: _card(),
+      child: _card(context),
     );
   }
 
-  Widget _card() {
+  Widget _card(BuildContext context) {
     final os = device.os.toLowerCase();
     final phone = os.contains('android') || os.contains('ios');
     return Material(
       color: Pa.popover,
       elevation: 6,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(ProAnimaRadius.lg),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 260),
+        // Room for the same name at a larger text size.
+        constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(260)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
@@ -469,7 +516,11 @@ class _OutlinePainter extends CustomPainter {
 /// One ring in the accent from the avatar of a device that just landed in a
 /// folder; nothing with reduced motion.
 class LandingRing extends StatefulWidget {
-  const LandingRing({super.key});
+  const LandingRing({super.key, this.onDone});
+
+  /// The ring is over (at once with reduced motion): it should not play
+  /// again when the row is built anew.
+  final VoidCallback? onDone;
 
   @override
   State<LandingRing> createState() => _LandingRingState();
@@ -481,7 +532,12 @@ class _LandingRingState extends State<LandingRing> with SingleTickerProviderStat
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_c.isAnimating && _c.value == 0 && !MediaQuery.disableAnimationsOf(context)) _c.forward();
+    if (_c.isAnimating || _c.value != 0) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onDone?.call());
+    } else {
+      _c.forward().then((_) => widget.onDone?.call());
+    }
   }
 
   @override
