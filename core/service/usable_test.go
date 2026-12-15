@@ -186,6 +186,7 @@ func TestPluginOptionsNeverReachSingBoxWithAPath(t *testing.T) {
 }
 
 func TestSecretsAreKeptOutOfMessages(t *testing.T) {
+	t.Parallel()
 	ob := map[string]any{
 		"type": "tuic", "server": "example.com", "uuid": "0123-not-a-uuid", "password": "hunter2hunter2",
 		"obfs": map[string]any{"type": "salamander", "password": "obfs-secret"}, "pre_shared_key": "c2hvcnQ=", "flow": "x",
@@ -214,6 +215,7 @@ func TestSecretsAreKeptOutOfMessages(t *testing.T) {
 // failing it (with the kill switch on, a failed start is no internet), and
 // a route that worked before the bounds of today goes on working.
 func TestBrokenStoredRouteDoesNotStopTheVPN(t *testing.T) {
+	t.Parallel()
 	var opts Options
 	r := newLiveRigWith(t, nil, func(o *Options) { opts = *o })
 	ctx := context.Background()
@@ -360,6 +362,7 @@ func TestBrokenStoredRouteDoesNotStopTheVPN(t *testing.T) {
 // cannot build must be left out of it too: otherwise the user's devices
 // stop reaching each other for as long as that route is in the settings.
 func TestBrokenStoredRouteIsLeftOutOfThePrivateNetwork(t *testing.T) {
+	t.Parallel()
 	var (
 		opts Options
 		mu   sync.Mutex

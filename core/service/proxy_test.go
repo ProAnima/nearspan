@@ -215,6 +215,7 @@ func fakeSOCKS(t *testing.T, opts fakeproxy.Options) *fakeproxy.Proxy {
 // the second when the first is cut and comes back; the passwords reach the
 // servers exactly as typed (the fakes refuse anything else).
 func TestTwoProxiesAreTheLadderOfADeviceWithNoRelay(t *testing.T) {
+	t.Parallel()
 	r := newProxyRig(t)
 	ctx := context.Background()
 	creds := fakeproxy.Options{Username: testLogin, Password: testPassword}
@@ -278,6 +279,7 @@ func TestTwoProxiesAreTheLadderOfADeviceWithNoRelay(t *testing.T) {
 // service says about it afterwards holds its password, except the share
 // link the user asks for.
 func TestProxyByFieldsIsStoredAndItsPasswordStaysPut(t *testing.T) {
+	t.Parallel()
 	r := newProxyRig(t)
 	ctx := context.Background()
 
@@ -351,6 +353,7 @@ func TestProxyByFieldsIsStoredAndItsPasswordStaysPut(t *testing.T) {
 // route: the rules, a rule set, the pin, the order, what it is used for.
 // The stored password is kept when the form leaves it empty.
 func TestEditingAProxyKeepsWhatPointsAtIt(t *testing.T) {
+	t.Parallel()
 	r := newProxyRig(t)
 	ctx := context.Background()
 	original := ProxyInput{Type: "http", Host: "gate.example.net", Port: 7000, Username: testLogin, Password: testPassword, Name: "Bought"}

@@ -56,6 +56,7 @@ func hasEvent(svc *Service, kind failover.EventKind) bool {
 // While a start is under way the status says so: the app shows
 // "connecting", not "no connection, retrying in 0 s".
 func TestStatusSaysStartingWhileAStartIsUnderWay(t *testing.T) {
+	t.Parallel()
 	r, g := gatedRig(t, nil)
 	hold := make(chan struct{})
 	g.hold.Store(&hold)
@@ -86,8 +87,10 @@ func TestStatusSaysStartingWhileAStartIsUnderWay(t *testing.T) {
 // its turn or is under way: the restart does not bring the VPN back up.
 // Whichever of the two gets its turn first, no engine is started again.
 func TestOffDuringARestartStaysOff(t *testing.T) {
+	t.Parallel()
 	for _, platform := range []configgen.Platform{configgen.Windows, configgen.Android} {
 		t.Run(string(platform), func(t *testing.T) {
+			t.Parallel()
 			r, g := gatedRig(t, func(o *Options) { o.Platform = platform })
 			ctx := context.Background()
 			for round := range 10 {
@@ -120,8 +123,10 @@ func TestOffDuringARestartStaysOff(t *testing.T) {
 
 // A restart with nothing pressed still restarts, on every platform.
 func TestRestartWithoutOffComesBackUp(t *testing.T) {
+	t.Parallel()
 	for _, platform := range []configgen.Platform{configgen.Windows, configgen.Android} {
 		t.Run(string(platform), func(t *testing.T) {
+			t.Parallel()
 			r, _ := gatedRig(t, func(o *Options) { o.Platform = platform })
 			ctx := context.Background()
 			if err := r.svc.Start(ctx); err != nil {
@@ -183,10 +188,10 @@ func countEvents(svc *Service) int {
 // route that died in the sleep is left. Nothing else happens: a wake is not
 // a network change, so nothing known is dropped, nothing is reselected and
 // nothing is logged - a phone in doze wakes many times an hour.
+//
+// Not in parallel with other tests: wake needs the supervisor's ticks to be
+// short, and on a loaded machine they are not.
 func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
-	settle := resumeSettle
-	resumeSettle = 50 * time.Millisecond
-	t.Cleanup(func() { resumeSettle = settle })
 	var c clock
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		c.use(o)
@@ -234,6 +239,7 @@ func TestWakeFromSleepChecksTheActiveRoute(t *testing.T) {
 
 // A start that failed before the sleep and was to be retried much later is
 // retried on waking: the wait made sense for the old network only.
+// Not in parallel, for the reason given above.
 func TestWakeFromSleepRetriesAFailedStartAtOnce(t *testing.T) {
 	var c clock
 	var fail atomic.Int32
@@ -290,6 +296,7 @@ func TestNetworkComingBackIsUsedAtOnce(t *testing.T) {
 // Real connections that all fail through the active route make the
 // controller check it now, long before its next scheduled check.
 func TestFailingConnectionsTriggerAnEarlyCheck(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		o.Policy = fastPolicy()
 		o.Policy.CheckInterval = time.Hour // only the passive signal can help
@@ -324,6 +331,7 @@ func TestFailingConnectionsTriggerAnEarlyCheck(t *testing.T) {
 
 // The same burst on a route that works (the probe answers) changes nothing.
 func TestFailingConnectionsOnAHealthyRouteDoNotSwitch(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, func(o *Options) {
 		o.Policy = fastPolicy()
 		o.Policy.CheckInterval = time.Hour
@@ -345,6 +353,7 @@ func TestFailingConnectionsOnAHealthyRouteDoNotSwitch(t *testing.T) {
 }
 
 func TestFailureWatch(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	at := func(sec int) time.Time { return t0.Add(time.Duration(sec) * time.Second) }
 	quick := time.Second
@@ -447,6 +456,7 @@ func TestFailureWatch(t *testing.T) {
 // a dead interface, nothing retries, and the always-on private network -
 // it needs the same interface - stays down until the user asks again.
 func TestRevokedVPNGoesOffAndStaysOff(t *testing.T) {
+	t.Parallel()
 	r := newLiveRigWith(t, nil, func(o *Options) { o.Platform = configgen.Android })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -480,6 +490,7 @@ func TestRevokedVPNGoesOffAndStaysOff(t *testing.T) {
 // The platform is told when the core starts and stops having (or wanting)
 // a tunnel: Android keeps its foreground service exactly that long.
 func TestHoldFollowsTheTunnel(t *testing.T) {
+	t.Parallel()
 	var hold atomic.Int32 // -1 nothing yet, 0 released, 1 held
 	hold.Store(-1)
 	r := newLiveRigWith(t, nil, func(o *Options) {
@@ -536,6 +547,7 @@ func TestHoldFollowsTheTunnel(t *testing.T) {
 // two gets its turn first, the engine that came up is not taken down and
 // started again.
 func TestOnAfterOffKeepsTheVPNThatCameUp(t *testing.T) {
+	t.Parallel()
 	r, g := gatedRig(t, nil)
 	ctx := context.Background()
 	if err := r.svc.Start(ctx); err != nil {

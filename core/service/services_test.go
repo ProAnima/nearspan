@@ -14,6 +14,7 @@ import (
 // services: outside the ladder, reached through the VPN, and what names it
 // follows it through every change of its use, down to its removal.
 func TestBoughtProxyIsKeptForChosenServices(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
 
@@ -97,6 +98,7 @@ func TestBoughtProxyIsKeptForChosenServices(t *testing.T) {
 // With nothing else to connect through, a proxy is an ordinary route, and
 // stays one: the only route cannot be kept for chosen services.
 func TestTheOnlyRouteIsNotKeptForServices(t *testing.T) {
+	t.Parallel()
 	svc, err := New(Options{
 		StateDir: t.TempDir(), Platform: configgen.Windows, Policy: fastPolicy(),
 		Build: liveBuild(map[string]*switchableProxy{}, nil), BuildMesh: stubMeshBuild,

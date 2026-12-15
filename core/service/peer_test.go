@@ -31,6 +31,7 @@ func (p *peerRDP) CloseBuiltin(context.Context) error  { return nil }
 // Remote Desktop (the account that set it up in the app) and whether it
 // accepts connections; nobody else is answered.
 func TestPeerInfoTellsHowToSignIn(t *testing.T) {
+	t.Parallel()
 	host := &peerRDP{st: rdp.Status{
 		Supported: true, RDPEnabled: true, ServiceRunning: true, Listening: true, MeshRule: true, UserAllowed: true,
 	}}
@@ -78,6 +79,7 @@ func TestPeerInfoTellsHowToSignIn(t *testing.T) {
 // The asking side: a peer's answer is read; an address outside the private
 // network is never asked; a peer that does not answer is an error.
 func TestFetchPeer(t *testing.T) {
+	t.Parallel()
 	svc, err := New(Options{StateDir: t.TempDir(), Platform: configgen.Windows, RDP: &peerRDP{}, BuildMesh: stubMeshBuild})
 	if err != nil {
 		t.Fatal(err)

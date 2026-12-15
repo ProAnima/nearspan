@@ -12,6 +12,7 @@ import (
 // install a new id (ProAnima Brand rule stat-switch). Answering "no" to the
 // first question, turning them on, and other changes do not.
 func TestStatsOffIsReportedOnce(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	svc, err := New(Options{
 		StateDir: t.TempDir(), Platform: configgen.Windows, BuildMesh: stubMeshBuild,

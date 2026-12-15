@@ -34,6 +34,7 @@ func (f *fakePinger) StartTailscalePing(ctx context.Context, _ string, fn func(*
 }
 
 func TestPingReturnsTheFirstSuccessNotTheContextError(t *testing.T) {
+	t.Parallel()
 	f := &fakePinger{results: []*adapter.TailscalePingResult{
 		{Error: "no path yet"},
 		{LatencyMs: 4.2, IsDirect: true},
@@ -49,6 +50,7 @@ func TestPingReturnsTheFirstSuccessNotTheContextError(t *testing.T) {
 }
 
 func TestPingReportsTheLastErrorWhenNothingAnswers(t *testing.T) {
+	t.Parallel()
 	f := &fakePinger{results: []*adapter.TailscalePingResult{{Error: "no matching peer"}}}
 	info, err := pingPeer(context.Background(), f, "100.64.0.9", 200*time.Millisecond)
 	if err != nil || info.Error != "no matching peer" {
@@ -57,6 +59,7 @@ func TestPingReportsTheLastErrorWhenNothingAnswers(t *testing.T) {
 }
 
 func TestPingRelaysAndRealFailures(t *testing.T) {
+	t.Parallel()
 	f := &fakePinger{results: []*adapter.TailscalePingResult{{LatencyMs: 80, DERPRegionCode: "pa"}}}
 	info, _ := pingPeer(context.Background(), f, "100.64.0.5", time.Second)
 	if info.Relay != "derp:pa" || info.Direct {

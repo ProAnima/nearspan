@@ -76,6 +76,7 @@ func TestUserRoutesAndSubscriptions(t *testing.T) {
 }
 
 func TestFailoverReachesTheUsersOwnRoute(t *testing.T) {
+	t.Parallel()
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
 	// A user route that works through its own switchable proxy.
