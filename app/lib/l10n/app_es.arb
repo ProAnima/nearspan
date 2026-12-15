@@ -731,5 +731,8 @@
   "relayDeviceId": "ID del dispositivo: {id}",
   "shareSubscriptionFailing": "La suscripción no se está actualizando ({error}). Puede que el enlace ya no funcione.",
   "homeOpenDevices": "Abrir dispositivos",
-  "errAdminRequired": "Solo un administrador de este equipo puede hacerlo. Inicia sesión como administrador y vuelve a intentarlo."
+  "errAdminRequired": "Solo un administrador de este equipo puede hacerlo. Inicia sesión como administrador y vuelve a intentarlo.",
+  "deviceMovedTo": "{device} se movió a la carpeta {folder}",
+  "deviceMovedOut": "{device} ya no está en ninguna carpeta",
+  "folderDropOut": "Suelta aquí para sacar el dispositivo de su carpeta"
 }

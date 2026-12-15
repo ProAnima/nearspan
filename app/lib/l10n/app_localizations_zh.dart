@@ -2605,4 +2605,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errAdminRequired => '只有这台电脑的管理员可以执行此操作。请以管理员身份登录后重试。';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return '$device 已移到文件夹 $folder';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return '$device 已不在任何文件夹中';
+  }
+
+  @override
+  String get folderDropOut => '拖放到这里，将设备移出文件夹';
 }

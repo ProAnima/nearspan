@@ -2724,4 +2724,18 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get errAdminRequired =>
       'Это может сделать только администратор этого компьютера. Войдите под учётной записью администратора и повторите.';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return 'Устройство $device перенесено в папку $folder';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return 'Устройство $device больше не в папке';
+  }
+
+  @override
+  String get folderDropOut =>
+      'Отпустите здесь, чтобы убрать устройство из папки';
 }

@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
 import 'package:nearspan/core/autostart.dart';
 import 'package:nearspan/core/models.dart';
+import 'package:nearspan/ui/folder_drag.dart';
 
 import 'fixtures.dart';
 import 'screens_test.dart' show FakeCore, afterAction, desktop, phone, pumpApp, settle;
@@ -192,6 +194,147 @@ void main() {
     await tester.tap(find.byKey(const Key('folder-save')));
     await afterAction(tester);
     expect(core.saved!.folders.map((f) => f.name), ['Office', 'Home']);
+  });
+
+  group('devices move between own folders by drag and drop', () {
+    /// Own folders (or the relay's), the same in the settings and the list.
+    AppState folderState(_DevicesCore core, Map<String, List<String>> folders, {String source = 'local'}) {
+      final json = [
+        for (final MapEntry(:key, :value) in folders.entries) {'name': key, 'devices': value},
+      ];
+      return _state(core)
+        ..settings = LocalSettings.fromJson({...settingsJson(), 'folder_source': source, 'folders': json})
+        ..mesh = MeshInfo.fromJson({
+          ...meshJson(),
+          'folder_source': source,
+          'relay_folders': source == 'relay',
+          'folders': json,
+        });
+    }
+
+    Map<String, List<String>> savedFolders(_DevicesCore core) => {
+      for (final f in core.saved!.folders) f.name: f.devices,
+    };
+
+    Future<TestGesture> grab(WidgetTester tester, String device, PointerDeviceKind kind) async {
+      await tester.ensureVisible(find.text(device));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(tester.getCenter(find.text(device)), kind: kind);
+      if (kind == PointerDeviceKind.touch) await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveBy(const Offset(0, -12));
+      await tester.pump();
+      return gesture;
+    }
+
+    /// Below the window, the target is reached by holding the pointer at
+    /// the bottom edge: the page scrolls by itself.
+    Future<void> dropOn(WidgetTester tester, TestGesture gesture, Finder target) async {
+      final bottom = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      for (var i = 0; i < 60 && tester.getRect(target).bottom > bottom - 4; i++) {
+        await gesture.moveTo(Offset(tester.getCenter(target).dx, bottom - 2));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // While the page scrolls its rows take no pointer: let it stop first.
+      await tester.pump(const Duration(milliseconds: 500));
+      await gesture.moveTo(tester.getCenter(target));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.moveBy(const Offset(4, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await afterAction(tester);
+    }
+
+    testWidgets('a mouse drags a device onto a folder; the snackbar can take it back', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc'],
+      });
+      await _openDevices(tester, state, 'en');
+      expect(find.byType(DraggableDevice), findsNWidgets(2));
+      final gesture = await grab(tester, 'phone', PointerDeviceKind.mouse);
+      await dropOn(tester, gesture, find.text('Office'));
+      expect(savedFolders(core), {
+        'Office': ['home-pc', 'phone'],
+      });
+      expect(find.text('phone moved to Office'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Undo'));
+      await afterAction(tester);
+      expect(savedFolders(core), {
+        'Office': ['home-pc'],
+      }, reason: 'back in no folder');
+    });
+
+    testWidgets('"No folder" shows up during a drag when every device is in a folder', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc', 'phone'],
+      });
+      await _openDevices(tester, state, 'ru');
+      expect(find.text('Без папки'), findsNothing);
+      final gesture = await grab(tester, 'home-pc', PointerDeviceKind.mouse);
+      expect(find.byKey(const Key('folder-drop-out')), findsOneWidget);
+      // Right under the folder the device comes from.
+      expect(tester.getTopLeft(find.text('Без папки')).dy, greaterThan(tester.getTopLeft(find.text('phone')).dy));
+      expect(find.text('Отпустите здесь, чтобы убрать устройство из папки'), findsOneWidget);
+      await dropOn(tester, gesture, find.text('Без папки'));
+      expect(savedFolders(core), {
+        'Office': ['phone'],
+      });
+      expect(find.text('Устройство home-pc больше не в папке'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a drop back on its own folder changes nothing', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc'],
+        'Home': <String>[],
+      });
+      await _openDevices(tester, state, 'en');
+      final gesture = await grab(tester, 'home-pc', PointerDeviceKind.mouse);
+      await dropOn(tester, gesture, find.text('Office'));
+      expect(core.saved, isNull);
+    });
+
+    testWidgets('on a phone a finger holds the row first; a quick swipe still scrolls', (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc'],
+      });
+      await _openDevices(tester, state, 'en', phone);
+      await tester.scrollUntilVisible(find.text('phone'), 300, scrollable: find.byType(Scrollable).last);
+      await tester.pumpAndSettle();
+
+      final swipe = await tester.startGesture(tester.getCenter(find.text('phone')));
+      await swipe.moveBy(const Offset(0, -40));
+      await tester.pump();
+      await swipe.up();
+      await tester.pumpAndSettle();
+      expect(core.saved, isNull, reason: 'a swipe is a scroll, not a drag');
+
+      await tester.scrollUntilVisible(find.text('Office'), -300, scrollable: find.byType(Scrollable).last);
+      await tester.pumpAndSettle();
+      final gesture = await grab(tester, 'phone', PointerDeviceKind.touch);
+      await dropOn(tester, gesture, find.text('Office'));
+      expect(savedFolders(core), {
+        'Office': ['home-pc', 'phone'],
+      });
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("the relay's folders take no drop", (tester) async {
+      final core = _DevicesCore();
+      final state = folderState(core, {
+        'Office': ['home-pc'],
+      }, source: 'relay');
+      await _openDevices(tester, state, 'en');
+      expect(find.byType(FolderDropZone), findsNothing);
+      final gesture = await grab(tester, 'phone', PointerDeviceKind.mouse);
+      await dropOn(tester, gesture, find.text('Office'));
+      expect(core.saved, isNull);
+    });
   });
 
   testWidgets('switching to another private network asks first', (tester) async {

@@ -2763,4 +2763,17 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errAdminRequired =>
       'لا يمكن القيام بذلك إلا لمسؤول هذا الكمبيوتر. سجّل الدخول كمسؤول ثم حاول مرة أخرى.';
+
+  @override
+  String deviceMovedTo(String device, String folder) {
+    return 'نُقل $device إلى المجلد $folder';
+  }
+
+  @override
+  String deviceMovedOut(String device) {
+    return 'لم يعد $device في أي مجلد';
+  }
+
+  @override
+  String get folderDropOut => 'أفلِت هنا لإخراج الجهاز من مجلده';
 }

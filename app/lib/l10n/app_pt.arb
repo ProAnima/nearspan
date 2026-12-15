@@ -731,5 +731,8 @@
   "relayDeviceId": "ID do dispositivo: {id}",
   "shareSubscriptionFailing": "A assinatura não está atualizando agora ({error}). Talvez o link não funcione mais.",
   "homeOpenDevices": "Abrir dispositivos",
-  "errAdminRequired": "Só um administrador deste computador pode fazer isso. Entre como administrador e tente novamente."
+  "errAdminRequired": "Só um administrador deste computador pode fazer isso. Entre como administrador e tente novamente.",
+  "deviceMovedTo": "{device} foi movido para a pasta {folder}",
+  "deviceMovedOut": "{device} não está mais em nenhuma pasta",
+  "folderDropOut": "Solte aqui para tirar o dispositivo da pasta"
 }

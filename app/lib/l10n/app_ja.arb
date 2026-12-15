@@ -731,5 +731,8 @@
   "relayDeviceId": "デバイス ID：{id}",
   "shareSubscriptionFailing": "購読は現在更新できていません（{error}）。リンクがもう使えない可能性があります。",
   "homeOpenDevices": "デバイスを開く",
-  "errAdminRequired": "この操作はこのコンピューターの管理者のみが行えます。管理者としてサインインしてから、もう一度お試しください。"
+  "errAdminRequired": "この操作はこのコンピューターの管理者のみが行えます。管理者としてサインインしてから、もう一度お試しください。",
+  "deviceMovedTo": "{device} をフォルダー {folder} に移動しました",
+  "deviceMovedOut": "{device} はどのフォルダーにも入っていません",
+  "folderDropOut": "ここにドロップすると、デバイスをフォルダーから出します"
 }
