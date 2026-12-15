@@ -198,6 +198,50 @@ void main() {
       );
     });
 
+    test('a page that is not the Hub (a captive portal, not UTF-8) is a failure the form can show', () async {
+      final (server, _) = await localHub((req, body, n) async {
+        req.response.statusCode = 200;
+        req.response.headers.contentType = ContentType('text', 'html', charset: 'windows-1251');
+        req.response.add([0x3c, 0x68, 0x31, 0x3e, 0xc2, 0xf5, 0xee, 0xe4, 0xff, 0xfe, 0x3c, 0x2f, 0x68, 0x31, 0x3e]);
+        await req.response.close();
+      });
+      addTearDown(() => server.close(force: true));
+      final client = FeedbackClient(hub: Uri.parse('http://127.0.0.1:${server.port}'));
+      await expectLater(
+        client.send(const FeedbackReport(message: 'Hi', meta: meta)),
+        throwsA(
+          isA<FeedbackException>().having((e) => e.code, 'code', 'unexpected').having((e) => e.status, 'status', 200),
+        ),
+      );
+    });
+
+    test('a task with a maxnumber that is not a number is a failure, not a crash', () async {
+      final (server, _) = await localHub((req, body, n) async {
+        if (req.uri.path == '/v1/nearspan/challenge') {
+          return answer(req, 200, {'salt': 's', 'challenge': 'c', 'maxnumber': '1000', 'signature': 'f'});
+        }
+        return answer(req, 403, {
+          'error': {'code': 'human.required', 'params': {}},
+        });
+      });
+      addTearDown(() => server.close(force: true));
+      final client = FeedbackClient(hub: Uri.parse('http://127.0.0.1:${server.port}'));
+      await expectLater(
+        client.send(const FeedbackReport(message: 'Hi', meta: meta)),
+        throwsA(isA<FeedbackException>().having((e) => e.code, 'code', 'challenge')),
+      );
+    });
+
+    test('anything else that goes wrong is a failure the form can show', () async {
+      // An address HttpClient refuses with an ArgumentError, not an
+      // exception the client names.
+      final client = FeedbackClient(hub: Uri.parse('ftp://127.0.0.1:9'));
+      await expectLater(
+        client.send(const FeedbackReport(message: 'Hi', meta: meta)),
+        throwsA(isA<FeedbackException>().having((e) => e.code, 'code', 'unexpected')),
+      );
+    });
+
     test("solves the Hub's task when it asks for one and sends the form again", () async {
       const salt = '0123456789abcdef01234567.1796000600';
       final (server, seen) = await localHub((req, body, n) async {

@@ -93,6 +93,11 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
     final lockdown = state.status?.wifiLockdown == true;
     // On a trusted network the VPN is paused: not a safe state, a warning.
     final paused = state.status?.trustedPause == true && state.status?.trustedNetwork == current;
+    // An open network is never offered: it could not be trusted.
+    final offerCurrent = current.isNotEmpty && !open && !list.contains(current);
+    // With no network saved and nothing else to say, "Add a network by
+    // name" follows "More" with no gap between them.
+    final above = _more || list.isNotEmpty || (open && current.isNotEmpty) || offerCurrent;
     return PaCard(
       key: const Key('trusted-wifi'),
       child: Column(
@@ -112,7 +117,7 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
             ),
           ),
           if (_more) Text(l.trustedMore, style: TextStyle(color: Pa.text2, fontSize: 14)),
-          const SizedBox(height: 8),
+          if (list.isNotEmpty) const SizedBox(height: 8),
           for (final name in list)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -153,8 +158,7 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
             const SizedBox(height: 10),
             Text(l.trustedLockdown, style: TextStyle(color: Pa.warning, fontSize: 13)),
           ],
-          // An open network is never offered: it could not be trusted.
-          if (current.isNotEmpty && !open && !list.contains(current)) ...[
+          if (offerCurrent) ...[
             const SizedBox(height: 10),
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -166,7 +170,7 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          if (above) const SizedBox(height: 10),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(

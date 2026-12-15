@@ -103,6 +103,21 @@ void main() {
     expect(trayStateFor(s.status, coreDown: false), TrayState.off);
   });
 
+  testWidgets('with no network saved "Add a network by name" follows "More" with no gap', (tester) async {
+    final s = _state(_AutoCore());
+    await pumpApp(tester, s, 'en', const Size(1264, 900));
+    await _openSettingsAt(tester, find.byKey(const Key('trusted-add')));
+    final more = tester.getRect(find.byKey(const Key('trusted-more')));
+    final add = tester.getRect(find.byKey(const Key('trusted-add')));
+    expect(add.top - more.bottom, 0, reason: '$more, $add');
+
+    // Opened, "More" has its text, and a gap before the button.
+    await tester.tap(find.byKey(const Key('trusted-more')));
+    await settle(tester);
+    final text = tester.getRect(find.byKey(const Key('trusted-more')));
+    expect(tester.getRect(find.byKey(const Key('trusted-add'))).top - text.bottom, greaterThan(10));
+  });
+
   testWidgets('an open network is said, and never offered to trust', (tester) async {
     final core = _AutoCore()..current = {...statusJson(mode: 'primary'), 'wifi': 'Cafe', 'wifi_open': true};
     final s = _state(core);
