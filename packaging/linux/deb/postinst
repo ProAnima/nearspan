@@ -1,0 +1,19 @@
+#!/bin/sh
+# Installed or upgraded: the service starts (again) with the new core.
+set -e
+if [ "$1" = configure ]; then
+    # Enabled even where systemd is not running (an image being built, a
+    # chroot): enabling only makes links. Started only where it runs.
+    systemctl enable nearspan.service >/dev/null 2>&1 || true
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        systemctl restart nearspan.service >/dev/null 2>&1 || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q /usr/share/applications || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+    fi
+fi
+exit 0

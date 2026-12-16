@@ -116,9 +116,9 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: state.busy ? null : state.setKillSwitch,
                 report: state,
                 // The last row where nothing follows it.
-                last: !Platform.isWindows && !Platform.isAndroid,
+                last: !_desktop && !Platform.isAndroid,
               ),
-              if (Platform.isWindows)
+              if (_desktop)
                 _SwitchRow(
                   title: l.launchAtLogin,
                   body: l.launchAtLoginBody,
@@ -133,7 +133,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: Pa.gap),
         // Nothing reports the Wi-Fi name on Apple yet.
-        if (Platform.isWindows || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
+        if (_desktop || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,7 +169,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: Pa.gap),
         _PrivacyCard(state: state, locale: locale),
         // MCP for AI agents runs on the computer (nearspan-core mcp).
-        if (Platform.isWindows) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
+        if (_desktop) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
         const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(
@@ -220,6 +220,9 @@ String _ltrIsolate(String text) => '\u2066$text\u2069';
 /// A phone or a tablet: texts that speak of the computer and remote desktop
 /// have their own wording there.
 bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+/// The computers whose core is a system service: Windows and Linux.
+bool get _desktop => Platform.isWindows || Platform.isLinux;
 
 /// "Language · Русский ›" on a phone: the list opens in a window.
 class _LanguageRow extends StatelessWidget {

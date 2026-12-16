@@ -1,0 +1,13 @@
+#!/bin/sh
+# Removed (not upgraded): the service stops and the kill switch's firewall
+# table goes, should the core have left it.
+set -e
+case "$1" in
+    remove|deconfigure)
+        if [ -d /run/systemd/system ]; then
+            systemctl disable --now nearspan.service >/dev/null 2>&1 || true
+        fi
+        /opt/nearspan/nearspan-core service release >/dev/null 2>&1 || true
+        ;;
+esac
+exit 0

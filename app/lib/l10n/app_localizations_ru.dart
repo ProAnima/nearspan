@@ -804,11 +804,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'При включении компьютера и после сбоев Nearspan подключится автоматически';
 
   @override
-  String get launchAtLogin => 'Запускать в трее при входе в Windows';
+  String get launchAtLogin => 'Запускать в трее при входе в систему';
 
   @override
   String get launchAtLoginBody =>
-      'Nearspan запустится свёрнутым в значок у часов, когда вы входите в Windows.';
+      'Nearspan запустится свёрнутым в значок в трее, когда вы входите в систему.';
 
   @override
   String get customRoutesTitle => 'Свои маршруты';
@@ -2317,6 +2317,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'Не похоже на сайт, IP или приложение. Примеры: youtube.com, 10.0.0.0/8, com.example.app. Приложение проще выбрать из списка в разделе «$section»';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'Ссылка, домен или IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'Не похоже на сайт или IP. Примеры: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'Пустить сайт напрямую';
 
   @override
   String detectedSkippedNamed(int count, String list) {

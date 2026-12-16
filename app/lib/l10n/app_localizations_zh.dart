@@ -774,10 +774,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoConnectBody => '开机时和出现故障后，Nearspan 会自动连接';
 
   @override
-  String get launchAtLogin => '登录 Windows 时在托盘中启动';
+  String get launchAtLogin => '登录时在托盘中启动';
 
   @override
-  String get launchAtLoginBody => '登录 Windows 时，Nearspan 会最小化到时钟旁的图标中启动。';
+  String get launchAtLoginBody => '登录电脑时，Nearspan 会最小化到托盘图标中启动。';
 
   @override
   String get customRoutesTitle => '自定义线路';
@@ -2202,6 +2202,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return '看起来不是网站、IP 或应用。示例：youtube.com、10.0.0.0/8、com.example.app。应用更容易在“$section”的列表中选择';
   }
+
+  @override
+  String get smartFieldHintNoApps => '链接、域名或 IP';
+
+  @override
+  String get detectedNothingNoApps => '看起来不是网站或 IP。示例：youtube.com、10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => '让网站直连';
 
   @override
   String detectedSkippedNamed(int count, String list) {

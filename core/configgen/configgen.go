@@ -54,10 +54,19 @@ const (
 	// tunnel that grows past about 50 MB.
 	IOS   Platform = "ios"
 	MacOS Platform = "macos"
+	// Linux runs the core as a system service (systemd), as Windows does:
+	// a tunnel interface of its own, the private network on an interface of
+	// its own, and a kill switch of its own (docs/linux.md).
+	Linux Platform = "linux"
 )
 
 // supported reports whether Build and BuildMesh know the platform.
-func supported(p Platform) bool { return p == Windows || p == Android || IsApple(p) }
+func supported(p Platform) bool { return p == Windows || p == Android || IsApple(p) || p == Linux }
+
+// IsDesktop reports the computers whose core is a system service that
+// outlives the app: Windows and Linux. The service keeps the user's intent
+// across restarts, owns the kill switch and installs updates itself.
+func IsDesktop(p Platform) bool { return p == Windows || p == Linux }
 
 // IsApple reports iOS and macOS, whose packet tunnels behave alike.
 func IsApple(p Platform) bool { return p == IOS || p == MacOS }
@@ -95,10 +104,10 @@ func meshOn(in Input) bool { return MeshInVPN(in.Platform) && in.Server.Mesh.Con
 
 // MeshInVPN reports whether the VPN config carries the private network.
 // Android allows one VpnService, and Apple one packet tunnel, so the mesh
-// lives inside it. On Windows the
+// lives inside it. On Windows and Linux the
 // mesh runs in its own engine (BuildMesh) and is never restarted when the VPN
 // connects or disconnects: stopping Tailscale while routes change can hang
-// in winipcfg, and RDP sessions should not drop on a VPN toggle anyway.
+// in winipcfg, and sessions over it should not drop on a VPN toggle anyway.
 func MeshInVPN(p Platform) bool { return p == Android || IsApple(p) }
 
 // Input is everything the generator needs.
@@ -110,11 +119,12 @@ type Input struct {
 	StateDir string
 	// MeshAuthKey is only set for the first start after enrollment.
 	MeshAuthKey string
-	// LogPath is a file path on Windows; empty logs to stderr.
+	// LogPath is a file path on Windows and Linux; empty logs to stderr.
 	LogPath  string
 	LogLevel string
-	// TunSlot picks the Windows VPN adapter (0 or 1): a restart brings the
-	// new engine up on the other one before the old one stops.
+	// TunSlot picks the VPN adapter (0 or 1). On Windows a restart brings
+	// the new engine up on the other one before the old one stops; Linux
+	// uses slot 0 only.
 	TunSlot int
 	// StartRoute is the route new connections use until the failover
 	// controller has checked them all (the one that worked last).
@@ -457,8 +467,9 @@ func TunStack(p Platform) string {
 	return "mixed"
 }
 
-// TunName names the Windows VPN adapter of a slot (the kill switch lets
-// its traffic through). Two, so a restart can overlap the old engine.
+// TunName names the VPN adapter of a slot on Windows and Linux (the kill
+// switch lets its traffic through). Two, so a restart on Windows can overlap
+// the old engine.
 func TunName(slot int) string {
 	if slot == 1 {
 		return "nearspan-tun2"
@@ -484,10 +495,10 @@ func buildTun(in Input) object {
 		"strict_route": in.Local.KillSwitch,
 		"stack":        TunStack(in.Platform),
 	}
-	if in.Platform == Windows {
+	if IsDesktop(in.Platform) {
 		tun["interface_name"] = TunName(in.TunSlot)
-		// On Windows the mesh has its own system interface (needed for
-		// inbound RDP); keep its ranges out of the VPN tunnel.
+		// On Windows and Linux the mesh has its own system interface (needed
+		// for inbound RDP and SSH); keep its ranges out of the VPN tunnel.
 		tun["route_exclude_address"] = MeshPrefixes
 	}
 	if ex := ExcludedPackages(in); len(ex) > 0 {
@@ -597,7 +608,7 @@ func buildMesh(in Input) object {
 	if in.MeshAuthKey != "" {
 		mesh["auth_key"] = in.MeshAuthKey
 	}
-	if in.Platform == Windows {
+	if IsDesktop(in.Platform) {
 		mesh["system_interface"] = true
 		mesh["system_interface_name"] = "nearspan-mesh"
 	}
@@ -741,7 +752,9 @@ func buildRoute(in Input) (object, error) {
 				match["package_name"] = []string{r.Value}
 			default:
 				// Apple tells a packet tunnel nothing about the app behind a
-				// connection: an app rule matches nothing there.
+				// connection: an app rule matches nothing there. Linux has no
+				// .exe names and no packages: a rule written for Windows or
+				// Android matches nothing either (docs/linux.md).
 				continue
 			}
 		}
@@ -801,7 +814,9 @@ func buildRoute(in Input) (object, error) {
 		"auto_detect_interface":   true,
 		"default_domain_resolver": TagDNSDirect,
 	}
-	if in.Platform == Windows {
+	if IsDesktop(in.Platform) {
+		// App rules (Windows) and the Activity tab need the program
+		// behind each connection.
 		route["find_process"] = true
 	}
 	return route, nil

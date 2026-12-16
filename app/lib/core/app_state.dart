@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_info.dart' show appVersion;
 import 'autostart.dart';
 import 'android_bridge.dart';
 import 'core_client.dart';
@@ -11,6 +12,7 @@ import 'enroll_input.dart';
 import 'enroll_links.dart';
 import 'feedback.dart';
 import 'link_offer.dart';
+import 'linux_update.dart';
 import 'models.dart';
 
 /// Single source of truth for the UI. Polls the core and exposes actions.
@@ -145,7 +147,7 @@ class AppState extends ChangeNotifier {
   void _schedule() {
     _timer?.cancel();
     _timer = null;
-    if (_disposed || (!_visible && !Platform.isWindows && !Platform.isMacOS)) return;
+    if (_disposed || (!_visible && !Platform.isWindows && !Platform.isLinux && !Platform.isMacOS)) return;
     _timer = Timer.periodic(_period, (_) => refresh());
   }
 
@@ -217,12 +219,33 @@ class AppState extends ChangeNotifier {
       // answers that did not come does not make it "not running" (the home
       // screen would call its state unknown); the next refresh tells.
       error = failed == 'core-not-running' ? null : failed;
+      _syncVpnOptions();
     } on CoreException catch (e) {
       error = e.message;
     } on Object catch (e) {
       error = '$e';
     }
     _notify();
+  }
+
+  /// The kill switch value last sent to the macOS tunnel configuration.
+  bool? _sentKillSwitch;
+
+  /// macOS: the core in the system extension cannot block traffic itself;
+  /// the system's includeAllNetworks does, set by the app. It follows the
+  /// core's own rule (service.applyKillSwitch): on while the VPN is wanted
+  /// with the kill switch on and something to connect through.
+  void _syncVpnOptions() {
+    if (!Platform.isMacOS || !settingsLoaded) return;
+    final st = status;
+    if (st == null) return;
+    final on = st.wanted && st.canConnect && settings.killSwitch;
+    if (on == _sentKillSwitch) return;
+    _sentKillSwitch = on;
+    AndroidBridge.vpnOptions(killSwitch: on).then((ok) {
+      // Not saved: try again on the next refresh.
+      if (!ok) _sentKillSwitch = null;
+    }, onError: (Object _) => _sentKillSwitch = null);
   }
 
   Future<void> _run(Future<void> Function() action, {bool toggle = false, bool home = false}) async {
@@ -473,6 +496,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setKillSwitch(bool on) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(killSwitch: on));
+    _syncVpnOptions();
   });
 
   Future<void> setMeshAlways(bool on) => _run(() async {
@@ -560,6 +584,9 @@ class AppState extends ChangeNotifier {
       return;
     }
     await core.installUpdate(pid: pid, show: show);
+    // Linux: the package tool replaces the app under it; the new one starts
+    // once the new core answers (on Windows the service starts it).
+    if (Platform.isLinux) await relaunchAfterUpdate(from: appVersion, show: show);
     await quitApp?.call();
   });
 

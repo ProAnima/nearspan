@@ -804,11 +804,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'O Nearspan se conecta sozinho quando o computador liga e após falhas';
 
   @override
-  String get launchAtLogin => 'Iniciar na bandeja ao entrar no Windows';
+  String get launchAtLogin => 'Iniciar na bandeja ao entrar na sessão';
 
   @override
   String get launchAtLoginBody =>
-      'O Nearspan inicia minimizado no ícone ao lado do relógio quando você entra no Windows.';
+      'O Nearspan inicia minimizado no ícone da bandeja quando você entra na sessão do computador.';
 
   @override
   String get customRoutesTitle => 'Suas próprias rotas';
@@ -2322,6 +2322,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'Isto não parece um site, IP ou app. Exemplos: youtube.com, 10.0.0.0/8, com.example.app. É mais fácil escolher um app na lista em “$section”';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'Link, domínio ou IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'Isto não parece um site ou IP. Exemplos: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'Enviar um site direto';
 
   @override
   String detectedSkippedNamed(int count, String list) {

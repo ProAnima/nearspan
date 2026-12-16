@@ -135,7 +135,7 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 | Android 7.0 and later | available | `Nearspan-<version>.apk` |
 | macOS 12 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
 | iOS 15 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
-| Linux | planned | |
+| Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and later) | in the next release ([docs/linux.md](docs/linux.md)) | `nearspan_<version>_amd64.deb`, `nearspan-<version>-1.x86_64.rpm` |
 
 <p align="center">
   <img src="docs/images/android.png" alt="The Nearspan home screen on Android" width="320">

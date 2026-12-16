@@ -26,13 +26,24 @@ const (
 func Target() string { return runtime.GOOS }
 
 // PlatformName names this build's entry in latest.json. Android builds
-// (net.proanima.nearspan) use "android-nearspan-<arch>".
+// (net.proanima.nearspan) use "android-nearspan-<arch>"; Linux builds name
+// their package too, "linux-<arch>-deb" or "linux-<arch>-rpm", so each
+// install gets the package its system installs. A Linux build from no
+// package (a developer's) names none and finds no update.
 func PlatformName() string {
 	if Target() == "android" {
 		return "android-nearspan-" + Arch()
 	}
-	return PlatformKey(Target(), Arch())
+	key := PlatformKey(Target(), Arch())
+	if Target() == "linux" && packageFormat != "" {
+		key += "-" + packageFormat
+	}
+	return key
 }
+
+// packageFormat is the Linux package this core came in, "deb" or "rpm",
+// set when the package is built (packaging/linux: -ldflags -X).
+var packageFormat string
 
 // Arch names this architecture the way the hub (and Tauri) does.
 func Arch() string {

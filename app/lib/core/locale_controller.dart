@@ -3,18 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import 'user_dirs.dart';
+
 /// Remembers the UI language (null = follow the system), the theme (mode and
 /// palette, ProAnima Brand's `theme.mode` and `theme.palette`) and whether the
 /// introduction tour is still owed, in a small file.
 class LocaleController extends ChangeNotifier {
   LocaleController(this._file);
 
-  factory LocaleController.forUser() {
-    final env = Platform.environment;
-    final base = env['APPDATA'] ?? env['HOME'] ?? '.';
-    final sep = Platform.pathSeparator;
-    return LocaleController(File('$base${sep}Nearspan${sep}ui.json'));
-  }
+  factory LocaleController.forUser() => LocaleController(File('${userConfigDir()}${Platform.pathSeparator}ui.json'));
 
   /// The brand's language set (ProAnima Brand, `standard.languages`), in its
   /// order and with its BCP 47 codes (`l10n-codes`). Flutter names the

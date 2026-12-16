@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'linux_user.dart';
 import 'models.dart';
 import 'windows_user.dart';
 
@@ -43,7 +44,8 @@ class CoreClient {
 
   /// The installed Windows service gives every signed-in user an access
   /// file of their own, %ProgramData%\Nearspan\access\<SID>.json, which
-  /// only they can read; a development core (`nearspan-core run`) writes
+  /// only they can read (the Linux service:
+  /// `/run/nearspan/access/<uid>.json`); a development core (`nearspan-core run`) writes
   /// api.json into its state in %LOCALAPPDATA%. Which one runs is decided on
   /// every read, not once at start: the app may start (at sign-in, or on a
   /// new computer) before the service has written the file, and must find
@@ -66,6 +68,15 @@ class CoreClient {
       );
     }
     final devFile = File('$dev${sep}api.json');
+    final uid = linuxUserId();
+    if (uid != null) {
+      return CoreClient(
+        base: base,
+        tokenFile: File(linuxAccessFile(uid)),
+        fallbackTokenFile: devFile,
+        portFromFile: fromFile,
+      );
+    }
     final sid = Platform.isWindows ? windowsUserSid() : null;
     if (sid == null) return CoreClient(base: base, tokenFile: devFile, portFromFile: fromFile);
     return CoreClient(

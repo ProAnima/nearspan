@@ -72,8 +72,9 @@ TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
   return TrayState.off;
 }
 
-/// Keeps the Windows tray icon (drawn by the runner, see flutter_window.cpp)
-/// in step with the app state: mark, taskbar overlay, tooltip and menu.
+/// Keeps the tray icon (drawn by the runner: windows/runner/flutter_window.cpp,
+/// linux/runner/tray.cc) in step with the app state: mark, taskbar overlay,
+/// tooltip and menu.
 class TrayController {
   TrayController(this.state, this.locale, {MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('nearspan/tray');
@@ -88,8 +89,9 @@ class TrayController {
   static const _idQuit = 3;
   static const _idUpdate = 4;
 
-  /// Windows' tray icon and macOS' menu bar item (app/apple/App/StatusItem.swift).
-  static bool get supported => Platform.isWindows || Platform.isMacOS;
+  /// Windows' and Linux's tray icon and macOS' menu bar item
+  /// (app/apple/App/StatusItem.swift).
+  static bool get supported => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
   void start() {
     if (!supported) return;
