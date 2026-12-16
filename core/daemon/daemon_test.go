@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/crashreport"
 )
 
 // iOS (FixedPort): a second core on a taken port gives up before it writes
@@ -174,5 +176,72 @@ func TestRunAccessGetsThePort(t *testing.T) {
 	case <-stopped:
 	default:
 		t.Fatal("the access files were not taken back at the stop")
+	}
+}
+
+// A start finds the crash of the run before it once: the report is made and
+// the new start mark closes that run, so the next start finds nothing.
+func TestAStartKeepsTheLastRunsCrashOnce(t *testing.T) {
+	dir := t.TempDir()
+	releaseCrashLog(t) // after TempDir: cleanups run last first
+	crashLog := filepath.Join(dir, CrashLog)
+	before := crashreport.StartMark(time.Now().Add(-time.Hour), "0.7.0") + "panic: something broke\n"
+	if err := os.WriteFile(crashLog, []byte(before), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	keepCrashes(dir)
+	reports := crashreport.List(dir)
+	if len(reports) != 1 {
+		t.Fatalf("%d reports after a crash, want 1", len(reports))
+	}
+	got, _ := os.ReadFile(crashLog)
+	if !strings.HasPrefix(string(got), before) || !strings.Contains(string(got)[len(before):], "== core started ") {
+		t.Fatalf("crash.log has no new start mark:\n%s", got)
+	}
+	keepCrashes(dir)
+	if n := crashreport.Count(dir); n != 1 {
+		t.Fatalf("%d reports after a clean run, want 1", n)
+	}
+}
+
+// A real crash, end to end: a child process sends its crash output where a
+// core does and dies of a panic in a goroutine; the next start finds it and
+// keeps it as a report with the panic and the end of the core log.
+func TestARealCrashBecomesAReport(t *testing.T) {
+	if dir := os.Getenv("NEARSPAN_TEST_CRASH_DIR"); dir != "" {
+		keepCrashes(dir)
+		done := make(chan struct{})
+		go func() {
+			var routes []string
+			_ = routes[3] // index out of range: an unrecovered panic
+			close(done)
+		}()
+		<-done
+		return
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "core.log"), []byte("core: the line before the crash\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestARealCrashBecomesAReport$", "-test.count=1")
+	cmd.Env = append(os.Environ(), "NEARSPAN_TEST_CRASH_DIR="+dir)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("the child did not crash:\n%s", out)
+	}
+	releaseCrashLog(t)
+	keepCrashes(dir)
+	reports := crashreport.List(dir)
+	if len(reports) != 1 {
+		t.Fatalf("%d reports after a real crash, want 1; child said:\n%s", len(reports), out)
+	}
+	r, err := crashreport.Read(dir, reports[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"panic: runtime error: index out of range [3] with length 0", "goroutine ", "TestARealCrashBecomesAReport", "core: the line before the crash"} {
+		if !strings.Contains(r.Text, want) {
+			t.Errorf("the report has no %q:\n%s", want, r.Text)
+		}
 	}
 }

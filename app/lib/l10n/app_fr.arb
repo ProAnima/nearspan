@@ -735,5 +735,18 @@
   "errAdminRequired": "Seul un administrateur de cet ordinateur peut le faire. Connectez-vous en tant qu’administrateur et réessayez.",
   "deviceMovedTo": "{device} déplacé dans le dossier {folder}",
   "deviceMovedOut": "{device} n'est plus dans un dossier",
-  "folderDropOut": "Déposez ici pour sortir l'appareil de son dossier"
+  "folderDropOut": "Déposez ici pour sortir l'appareil de son dossier",
+  "crashTitle": "{product} s’est fermé à cause d’une erreur",
+  "crashBody": "Un rapport aide à la corriger. Vous pouvez voir son contenu avant l’envoi.",
+  "crashShow": "Afficher le rapport",
+  "crashSend": "Envoyer le rapport",
+  "crashSkip": "Ne pas envoyer",
+  "crashReportsLabel": "Rapports de plantage",
+  "crashAsk": "Demander avant l’envoi",
+  "crashAlways": "Toujours envoyer",
+  "crashNever": "Ne jamais envoyer",
+  "crashReportSent": "Rapport envoyé. Numéro : {id}.",
+  "crashReportFailed": "Le rapport n’a pas pu être envoyé. Il est conservé : l’application le proposera de nouveau au prochain démarrage.",
+  "crashReportsBody": "Si Nearspan se ferme à cause d’une erreur, l’application propose d’envoyer un rapport au démarrage suivant. Les noms et les adresses sont retirés de son journal.",
+  "crashReportView": "Rapport de plantage"
 }

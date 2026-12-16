@@ -2780,4 +2780,50 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get folderDropOut => 'أفلِت هنا لإخراج الجهاز من مجلده';
+
+  @override
+  String crashTitle(String product) {
+    return 'أُغلق $product بسبب خطأ';
+  }
+
+  @override
+  String get crashBody =>
+      'يساعد التقرير على إصلاحه. يمكن الاطلاع على محتواه قبل الإرسال.';
+
+  @override
+  String get crashShow => 'عرض التقرير';
+
+  @override
+  String get crashSend => 'إرسال التقرير';
+
+  @override
+  String get crashSkip => 'عدم الإرسال';
+
+  @override
+  String get crashReportsLabel => 'تقارير الأعطال';
+
+  @override
+  String get crashAsk => 'السؤال قبل الإرسال';
+
+  @override
+  String get crashAlways => 'الإرسال دائمًا';
+
+  @override
+  String get crashNever => 'عدم الإرسال أبدًا';
+
+  @override
+  String crashReportSent(String id) {
+    return 'أُرسل التقرير. الرقم: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'تعذّر إرسال التقرير. سيُحفظ وسيعرضه التطبيق مرة أخرى عند التشغيل التالي.';
+
+  @override
+  String get crashReportsBody =>
+      'إذا أُغلق Nearspan بسبب خطأ، يعرض التطبيق إرسال تقرير عند التشغيل التالي. تُزال الأسماء والعناوين من سجله.';
+
+  @override
+  String get crashReportView => 'تقرير العطل';
 }

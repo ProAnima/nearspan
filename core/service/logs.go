@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/ProAnima/nearspan/core/crashreport"
 )
 
 // Logs returns the last lines of the core log and the sing-box log, for the
@@ -20,6 +22,28 @@ func (s *Service) Logs(lines int) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// CrashReports are the crashes of the core the app has not asked about yet,
+// the oldest first.
+func (s *Service) CrashReports() []crashreport.Report {
+	out := crashreport.List(s.opts.StateDir)
+	if out == nil {
+		out = []crashreport.Report{}
+	}
+	return out
+}
+
+// CrashReport gives one report with its text (raw: the app cleans it).
+func (s *Service) CrashReport(id string) (crashreport.Report, error) {
+	return crashreport.Read(s.opts.StateDir, id)
+}
+
+// RemoveCrashReport deletes a report once it was sent or declined.
+func (s *Service) RemoveCrashReport(id string) error {
+	err := crashreport.Remove(s.opts.StateDir, id)
+	s.crashReports.Store(int32(crashreport.Count(s.opts.StateDir)))
+	return err
 }
 
 // tail reads at most the last 256 KB of path and keeps the last n lines.

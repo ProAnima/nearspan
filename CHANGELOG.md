@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+- **Crash reports.** When Nearspan's core closes because of an error, the next start keeps a report of it: what the core said as it stopped and the last lines of its log. The app then asks whether to send it, with the report a press away; names of the computer, the user and the device, the user's folders, addresses and secrets are taken out before it is shown, and what is shown is what goes. The report goes to ProAnima Hub the way the feedback form does, and the app shows the number it got. Settings → "Privacy" → "Crash reports" chooses between asking (the default), always sending and never sending. A report that could not be sent, or a question closed without an answer, waits for the next start; the core keeps the last five.
+
 ## [0.7.1] - 2026-12-15
 
 - **Updates and subscriptions get through a DNS server that fails now and then** (Windows above all). When the router's DNS server cannot find the update server or a subscription's host ("server misbehaving"), Nearspan asks public DNS servers instead, and a check that cannot reach the update server is tried again in a few seconds before it counts as failed. If the server still cannot be reached, Settings says so in words and Nearspan tries again later by itself, instead of showing the network error.

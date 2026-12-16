@@ -2621,4 +2621,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderDropOut => '拖放到这里，将设备移出文件夹';
+
+  @override
+  String crashTitle(String product) {
+    return '$product 因错误而关闭';
+  }
+
+  @override
+  String get crashBody => '报告有助于修复此错误。发送前您可以查看其中的内容。';
+
+  @override
+  String get crashShow => '查看报告';
+
+  @override
+  String get crashSend => '发送报告';
+
+  @override
+  String get crashSkip => '不发送';
+
+  @override
+  String get crashReportsLabel => '崩溃报告';
+
+  @override
+  String get crashAsk => '发送前询问';
+
+  @override
+  String get crashAlways => '始终发送';
+
+  @override
+  String get crashNever => '从不发送';
+
+  @override
+  String crashReportSent(String id) {
+    return '报告已发送。编号：$id。';
+  }
+
+  @override
+  String get crashReportFailed => '报告未能发送。它已保留，下次启动时应用会再次提出发送。';
+
+  @override
+  String get crashReportsBody =>
+      '如果 Nearspan 因错误而关闭，应用会在下次启动时提出发送报告。报告日志中的名称和地址已被移除。';
+
+  @override
+  String get crashReportView => '崩溃报告';
 }

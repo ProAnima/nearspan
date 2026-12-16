@@ -2770,4 +2770,50 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get folderDropOut =>
       'Hier ablegen, um das Gerät aus dem Ordner zu nehmen';
+
+  @override
+  String crashTitle(String product) {
+    return '$product wurde wegen eines Fehlers beendet';
+  }
+
+  @override
+  String get crashBody =>
+      'Ein Bericht hilft, ihn zu beheben. Vor dem Senden können Sie sehen, was er enthält.';
+
+  @override
+  String get crashShow => 'Bericht anzeigen';
+
+  @override
+  String get crashSend => 'Bericht senden';
+
+  @override
+  String get crashSkip => 'Nicht senden';
+
+  @override
+  String get crashReportsLabel => 'Absturzberichte';
+
+  @override
+  String get crashAsk => 'Vor dem Senden fragen';
+
+  @override
+  String get crashAlways => 'Immer senden';
+
+  @override
+  String get crashNever => 'Nie senden';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Bericht gesendet. Nummer: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'Der Bericht konnte nicht gesendet werden. Er bleibt gespeichert: Die App bietet ihn beim nächsten Start erneut an.';
+
+  @override
+  String get crashReportsBody =>
+      'Wenn Nearspan wegen eines Fehlers beendet wird, bietet die App beim nächsten Start an, einen Bericht zu senden. Namen und Adressen sind aus seinem Protokoll entfernt.';
+
+  @override
+  String get crashReportView => 'Absturzbericht';
 }

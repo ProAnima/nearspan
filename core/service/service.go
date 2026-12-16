@@ -26,6 +26,7 @@ import (
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/crashreport"
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
 	"github.com/ProAnima/nearspan/core/killswitch"
@@ -177,6 +178,9 @@ type Status struct {
 	LastError string       `json:"last_error,omitempty"`
 	// Wanted is the user's intent; with Connected false it means "retrying".
 	Wanted bool `json:"wanted"`
+	// CrashReports: how many crashes of the core wait for the app to ask
+	// about them (GET /v1/crash-reports).
+	CrashReports int `json:"crash_reports,omitempty"`
 	// Starting: a start of the VPN is under way right now (the adapter is
 	// coming up), as opposed to waiting for the next retry.
 	Starting bool `json:"starting,omitempty"`
@@ -343,6 +347,10 @@ type Service struct {
 
 	// starting counts VPN engine starts under way (Status.Starting).
 	starting atomic.Int32
+	// crashReports is Status.CrashReports: reports are made only at a start
+	// (before New) and go only through RemoveCrashReport, so the folder is
+	// read then and not on every Status.
+	crashReports atomic.Int32
 	// stopping counts Stop calls that have set the intent and are waiting
 	// for their turn: a restart under way does not bring the VPN back up
 	// only for them to take it down again.
@@ -416,6 +424,7 @@ func New(opts Options) (*Service, error) {
 		opts.TrafficLog = defaultTrafficLog
 	}
 	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
+	s.crashReports.Store(int32(crashreport.Count(opts.StateDir)))
 	s.enroll.kick = make(chan struct{}, 1)
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)
@@ -1899,6 +1908,7 @@ func (s *Service) Status() Status {
 	}
 	st.Groups = s.groupStatesLocked()
 	st.SelectedGroup = s.local.SelectedGroup
+	st.CrashReports = int(s.crashReports.Load())
 	return st
 }
 

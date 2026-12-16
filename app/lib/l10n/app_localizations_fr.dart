@@ -2778,4 +2778,50 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get folderDropOut =>
       'Déposez ici pour sortir l\'appareil de son dossier';
+
+  @override
+  String crashTitle(String product) {
+    return '$product s’est fermé à cause d’une erreur';
+  }
+
+  @override
+  String get crashBody =>
+      'Un rapport aide à la corriger. Vous pouvez voir son contenu avant l’envoi.';
+
+  @override
+  String get crashShow => 'Afficher le rapport';
+
+  @override
+  String get crashSend => 'Envoyer le rapport';
+
+  @override
+  String get crashSkip => 'Ne pas envoyer';
+
+  @override
+  String get crashReportsLabel => 'Rapports de plantage';
+
+  @override
+  String get crashAsk => 'Demander avant l’envoi';
+
+  @override
+  String get crashAlways => 'Toujours envoyer';
+
+  @override
+  String get crashNever => 'Ne jamais envoyer';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Rapport envoyé. Numéro : $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'Le rapport n’a pas pu être envoyé. Il est conservé : l’application le proposera de nouveau au prochain démarrage.';
+
+  @override
+  String get crashReportsBody =>
+      'Si Nearspan se ferme à cause d’une erreur, l’application propose d’envoyer un rapport au démarrage suivant. Les noms et les adresses sont retirés de son journal.';
+
+  @override
+  String get crashReportView => 'Rapport de plantage';
 }
