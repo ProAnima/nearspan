@@ -735,5 +735,18 @@
   "errAdminRequired": "Solo un administrador de este equipo puede hacerlo. Inicia sesión como administrador y vuelve a intentarlo.",
   "deviceMovedTo": "{device} se movió a la carpeta {folder}",
   "deviceMovedOut": "{device} ya no está en ninguna carpeta",
-  "folderDropOut": "Suelta aquí para sacar el dispositivo de su carpeta"
+  "folderDropOut": "Suelta aquí para sacar el dispositivo de su carpeta",
+  "crashTitle": "{product} se cerró por un error",
+  "crashBody": "Un informe ayuda a corregirlo. Antes de enviarlo puede ver lo que contiene.",
+  "crashShow": "Ver el informe",
+  "crashSend": "Enviar el informe",
+  "crashSkip": "No enviar",
+  "crashReportsLabel": "Informes de errores",
+  "crashAsk": "Preguntar antes de enviar",
+  "crashAlways": "Enviar siempre",
+  "crashNever": "No enviar nunca",
+  "crashReportSent": "Informe enviado. Número: {id}.",
+  "crashReportFailed": "No se pudo enviar el informe. Se conserva: la aplicación lo ofrecerá de nuevo en el próximo inicio.",
+  "crashReportsBody": "Si Nearspan se cierra por un error, la aplicación ofrece enviar un informe en el siguiente inicio. Los nombres y las direcciones se quitan de su registro.",
+  "crashReportView": "Informe de error"
 }

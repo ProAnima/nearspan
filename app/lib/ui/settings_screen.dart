@@ -166,7 +166,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: Pa.gap),
         _UpdatesCard(state: state),
         const SizedBox(height: Pa.gap),
-        _PrivacyCard(state: state),
+        _PrivacyCard(state: state, locale: locale),
         // MCP for AI agents runs on the computer (nearspan-core mcp).
         if (Platform.isWindows) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
         const SizedBox(height: Pa.gap),
@@ -1421,8 +1421,9 @@ class _UpdatesCardState extends State<_UpdatesCard> {
 /// the studio and route reports to the relay, each with its switch, and a
 /// word on update checks, which are not statistics (stat-updates).
 class _PrivacyCard extends StatelessWidget {
-  const _PrivacyCard({required this.state});
+  const _PrivacyCard({required this.state, required this.locale});
   final AppState state;
+  final LocaleController locale;
 
   @override
   Widget build(BuildContext context) {
@@ -1447,6 +1448,47 @@ class _PrivacyCard extends StatelessWidget {
             value: state.settings.serverReports,
             onChanged: state.busy ? null : state.setServerReports,
             report: state,
+          ),
+          // Crash reports (ProAnima Brand `stat-crash`): ask, always, never.
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 0),
+            child: Text(
+              l.crashReportsLabel,
+              style: TextStyle(color: Pa.text, fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 6, 8),
+            child: Text(l.crashReportsBody, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
+          ),
+          ListenableBuilder(
+            listenable: locale,
+            builder: (context, _) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final MapEntry(key: mode, value: label) in {
+                  'ask': l.crashAsk,
+                  'always': l.crashAlways,
+                  'never': l.crashNever,
+                }.entries)
+                  ChoiceChip(
+                    key: Key('crash-reports-$mode'),
+                    label: Text(label),
+                    selected: locale.crashReports == mode,
+                    showCheckmark: false,
+                    backgroundColor: Pa.well,
+                    selectedColor: Pa.accentSurface,
+                    side: BorderSide(color: locale.crashReports == mode ? Pa.accent : Pa.lineStrong),
+                    labelStyle: TextStyle(
+                      color: locale.crashReports == mode ? Pa.text : Pa.text2,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onSelected: (_) => locale.setCrashReports(mode),
+                  ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 4),

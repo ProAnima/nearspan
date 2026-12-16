@@ -4531,6 +4531,84 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Отпустите здесь, чтобы убрать устройство из папки'**
   String get folderDropOut;
+
+  /// ProAnima Brand crash.title: the question after a crash
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложение {product} закрылось из-за ошибки'**
+  String crashTitle(String product);
+
+  /// No description provided for @crashBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.'**
+  String get crashBody;
+
+  /// No description provided for @crashShow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать отчёт'**
+  String get crashShow;
+
+  /// No description provided for @crashSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить отчёт'**
+  String get crashSend;
+
+  /// No description provided for @crashSkip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отправлять'**
+  String get crashSkip;
+
+  /// No description provided for @crashReportsLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёты об ошибках'**
+  String get crashReportsLabel;
+
+  /// No description provided for @crashAsk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спрашивать перед отправкой'**
+  String get crashAsk;
+
+  /// No description provided for @crashAlways.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправлять всегда'**
+  String get crashAlways;
+
+  /// No description provided for @crashNever.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отправлять'**
+  String get crashNever;
+
+  /// No description provided for @crashReportSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёт отправлен. Номер: {id}.'**
+  String crashReportSent(String id);
+
+  /// No description provided for @crashReportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось отправить отчёт. Он сохранён: приложение предложит его снова при следующем запуске.'**
+  String get crashReportFailed;
+
+  /// Privacy: what the crash reports setting does
+  ///
+  /// In ru, this message translates to:
+  /// **'Если Nearspan закроется из-за ошибки, при следующем запуске приложение предложит отправить отчёт. Имена и адреса из его журнала убраны.'**
+  String get crashReportsBody;
+
+  /// Title of the window that shows a crash report as it would be sent
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёт об ошибке'**
+  String get crashReportView;
 }
 
 class _AppLocalizationsDelegate

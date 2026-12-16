@@ -108,18 +108,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
   /// not answer.
   Future<String?> _readLog() async {
     try {
-      final raw = await widget.state.core.debugLog();
-      final device = widget.state.status?.deviceName ?? '';
-      final account = widget.state.windowsAccount.split(r'\');
-      final privacy = LogPrivacy.ofThisDevice(deviceName: device);
-      return scrubLog(
-        raw,
-        LogPrivacy(
-          computer: [...privacy.computer, if (account.length > 1) account.first],
-          users: [...privacy.users, account.last],
-          folders: privacy.folders,
-        ),
-      );
+      return cleanLog(widget.state, await widget.state.core.debugLog());
     } on Object {
       return null;
     }
@@ -271,7 +260,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                       if (ready)
                         TextButton(
                           key: const Key('feedback-show-log'),
-                          onPressed: () => _showLog(context, l, log),
+                          onPressed: () => showLogText(context, l.debugLogTitle, log),
                           child: Text(l.showLog),
                         ),
                     ],
@@ -381,38 +370,59 @@ class _FeedbackPageState extends State<FeedbackPage> {
     );
   }
 
-  /// The log exactly as it would go.
-  void _showLog(BuildContext context, AppLocalizations l, String log) => showPaDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l.debugLogTitle),
-      content: SizedBox(
-        width: 720,
-        height: 480,
-        child: Scrollbar(
-          child: SingleChildScrollView(
-            reverse: true,
-            // A log reads left to right in every language.
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: SelectableText(
-                log,
-                style: TextStyle(
-                  fontFamily: fontMono,
-                  fontFamilyFallback: fontMonoFallback,
-                  fontSize: 11.5,
-                  color: Pa.text2,
-                  height: 1.35,
-                ),
+}
+
+/// [raw] (a log of the core) with the names of this computer, its user and
+/// the device, the user's folders, addresses and secrets taken out
+/// ([scrubLog]): what a person sees and what is sent.
+String cleanLog(AppState state, String raw) {
+  final device = state.status?.deviceName ?? '';
+  final account = state.windowsAccount.split(r'\');
+  final privacy = LogPrivacy.ofThisDevice(deviceName: device);
+  return scrubLog(
+    raw,
+    LogPrivacy(
+      computer: [...privacy.computer, if (account.length > 1) account.first],
+      users: [...privacy.users, account.last],
+      folders: privacy.folders,
+    ),
+  );
+}
+
+/// A log exactly as it would go, under [title]; it opens at its end (the
+/// newest lines), or at its start with [fromEnd] false.
+Future<void> showLogText(BuildContext context, String title, String log, {bool fromEnd = true}) => showPaDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(title),
+    content: SizedBox(
+      width: 720,
+      height: 480,
+      child: Scrollbar(
+        child: SingleChildScrollView(
+          reverse: fromEnd,
+          // A log reads left to right in every language.
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: SelectableText(
+              log,
+              style: TextStyle(
+                fontFamily: fontMono,
+                fontFamilyFallback: fontMonoFallback,
+                fontSize: 11.5,
+                color: Pa.text2,
+                height: 1.35,
               ),
             ),
           ),
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close))],
     ),
-  );
-}
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(AppLocalizations.of(context).close)),
+    ],
+  ),
+);
 
 /// What goes with a message, as a person reads it: "Nearspan 0.4.0 (18) ·
 /// Windows 11 Pro · x64 · ru · settings". The same values as [FeedbackMeta]

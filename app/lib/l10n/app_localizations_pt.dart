@@ -2760,4 +2760,50 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get folderDropOut => 'Solte aqui para tirar o dispositivo da pasta';
+
+  @override
+  String crashTitle(String product) {
+    return 'O $product foi fechado por causa de um erro';
+  }
+
+  @override
+  String get crashBody =>
+      'Um relatório ajuda a corrigi-lo. Antes de enviar, você pode ver o que há nele.';
+
+  @override
+  String get crashShow => 'Mostrar o relatório';
+
+  @override
+  String get crashSend => 'Enviar o relatório';
+
+  @override
+  String get crashSkip => 'Não enviar';
+
+  @override
+  String get crashReportsLabel => 'Relatórios de erros';
+
+  @override
+  String get crashAsk => 'Perguntar antes de enviar';
+
+  @override
+  String get crashAlways => 'Sempre enviar';
+
+  @override
+  String get crashNever => 'Nunca enviar';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Relatório enviado. Número: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'Não foi possível enviar o relatório. Ele foi guardado: o app vai oferecê-lo de novo na próxima vez que abrir.';
+
+  @override
+  String get crashReportsBody =>
+      'Se o Nearspan fechar por causa de um erro, o app oferece enviar um relatório na próxima vez que abrir. Nomes e endereços são retirados do registro.';
+
+  @override
+  String get crashReportView => 'Relatório de erro';
 }

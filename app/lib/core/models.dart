@@ -335,6 +335,20 @@ class RuleSetImportReport {
       RuleSetImportReport(added: added, updated: updated, skipped: [...more, ...skipped]);
 }
 
+/// One crash of the core as it keeps it (GET /v1/crash-reports); [text]
+/// is raw, only when read one by one, and is cleaned before it is shown.
+class CrashReportInfo {
+  CrashReportInfo({required this.id, required this.time, this.text = ''});
+  CrashReportInfo.fromJson(Map<String, dynamic> j)
+    : id = _str(j['id']),
+      time = _time(j['time']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      text = _str(j['text']);
+
+  final String id;
+  final DateTime time;
+  final String text;
+}
+
 class CoreStatus {
   CoreStatus.fromJson(Map<String, dynamic> j)
     : enrolled = j['enrolled'] == true,
@@ -362,6 +376,7 @@ class CoreStatus {
       wifiOpen = j['wifi_open'] == true,
       wifiLockdown = j['wifi_lockdown'] == true,
       trustedNetwork = _str(j['trusted_network']),
+      crashReports = (j['crash_reports'] as num?)?.toInt() ?? 0,
       selectedGroup = _str(j['selected_group']),
       groups = _list(j['groups']).map(GroupState.fromJson).toList();
 
@@ -387,6 +402,9 @@ class CoreStatus {
   /// Android's always-on VPN blocks connections without it: no trusted
   /// network pauses the VPN.
   final bool wifiLockdown;
+
+  /// Crashes of the core the app has not asked about yet (ui/crash_report.dart).
+  final int crashReports;
 
   /// The VPN is paused because the device is on this trusted Wi-Fi network.
   /// It stays wanted and comes back on another network.
