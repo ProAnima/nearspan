@@ -810,11 +810,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get launchAtLogin =>
-      'Démarrer dans la zone de notification à l’ouverture de session Windows';
+      'Démarrer dans la zone de notification à l’ouverture de session';
 
   @override
   String get launchAtLoginBody =>
-      'Nearspan démarre réduit dans l’icône près de l’horloge à l’ouverture de session Windows.';
+      'Nearspan démarre réduit dans son icône de la zone de notification à l’ouverture de session.';
 
   @override
   String get customRoutesTitle => 'Vos propres routes';
@@ -2338,6 +2338,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'Ceci ne ressemble ni à un site, ni à une IP, ni à une app. Exemples : youtube.com, 10.0.0.0/8, com.example.app. Une app se choisit plus facilement dans la liste de « $section »';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'Lien, domaine ou IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'Ceci ne ressemble ni à un site, ni à une IP. Exemples : youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'Envoyer un site en direct';
 
   @override
   String detectedSkippedNamed(int count, String list) {

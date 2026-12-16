@@ -801,12 +801,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'يتصل Nearspan من تلقاء نفسه عند تشغيل الكمبيوتر وبعد الأعطال';
 
   @override
-  String get launchAtLogin =>
-      'التشغيل في علبة النظام عند تسجيل الدخول إلى Windows';
+  String get launchAtLogin => 'التشغيل في علبة النظام عند تسجيل الدخول';
 
   @override
   String get launchAtLoginBody =>
-      'يبدأ Nearspan مصغّرًا إلى الأيقونة بجوار الساعة عند تسجيل الدخول إلى Windows.';
+      'يبدأ Nearspan مصغّرًا إلى أيقونته في علبة النظام عند تسجيل الدخول إلى الحاسوب.';
 
   @override
   String get customRoutesTitle => 'مساراتك الخاصة';
@@ -2320,6 +2319,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'لا يبدو هذا موقعًا أو IP أو تطبيقًا. أمثلة: youtube.com، 10.0.0.0/8، com.example.app. اختيار التطبيق من القائمة في «$section» أسهل';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'رابط أو نطاق أو IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'لا يبدو هذا موقعًا أو IP. أمثلة: youtube.com، 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'تمرير موقع مباشرة';
 
   @override
   String detectedSkippedNamed(int count, String list) {

@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Nearspan
+GenericName=VPN
+GenericName[ru]=VPN
+Comment=A VPN and a private network for your devices.
+Comment[ru]=VPN и частная сеть для ваших устройств.
+Comment[es]=Una VPN y una red privada para tus dispositivos.
+Comment[zh_CN]=为你的设备提供 VPN 和私有网络。
+Comment[ja]=あなたのデバイスのための VPN とプライベート ネットワーク。
+Comment[hi]=आपके डिवाइसों के लिए VPN और निजी नेटवर्क।
+Exec=/usr/bin/nearspan %u
+Icon=net.proanima.nearspan
+Terminal=false
+Categories=Network;
+Keywords=VPN;Proxy;Mesh;Network;
+MimeType=x-scheme-handler/nearspan;
+StartupNotify=true
+StartupWMClass=net.proanima.nearspan
+SingleMainWindow=true

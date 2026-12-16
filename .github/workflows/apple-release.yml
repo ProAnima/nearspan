@@ -1,0 +1,197 @@
+name: Apple release
+
+# The signed macOS app: Nearspan.app with its system extension, signed with
+# Developer ID, notarized by Apple and stapled, in Nearspan-<version>.dmg,
+# attached to the draft GitHub release that packaging/release.ps1 made.
+# iOS waits for the App Store question (docs/apple.md, "GPL v3 and the App
+# Store").
+#
+# Run by hand (Actions -> Apple release -> Run workflow) after release.ps1
+# has made the draft vX.Y.Z, with the commit the draft was built from.
+# Only in the protected environment "apple-release", whose secrets are:
+#   APPLE_TEAM_ID                  the team id (10 characters)
+#   MACOS_DEVELOPER_ID_P12         "Developer ID Application" certificate
+#                                  with its key, .p12, base64
+#   MACOS_DEVELOPER_ID_P12_PASSWORD
+#   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Admin) for
+#   ASC_KEY_P8                     signing profiles and notarytool; .p8, base64
+# Security: sec-dep-ci (secrets only in this environment, nothing printed,
+# the keychain and key files deleted at the end), sec-upd-key, sec-dep-actions
+# (only the actions apple.yml pins). Not run yet: the first run is the check.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The draft release to attach to (vX.Y.Z)
+        required: true
+      ref:
+        description: The commit the draft was built from (full hash)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-release
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+  # The same Flutter as ci.yml.
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  macos:
+    name: macOS (Developer ID, notarized)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    environment: apple-release
+    permissions:
+      # gh release upload into the draft.
+      contents: write
+    steps:
+      - name: Inputs
+        env:
+          TAG: ${{ inputs.tag }}
+          REF: ${{ inputs.ref }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must be vX.Y.Z"; exit 1; }
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "ref must be a full commit hash"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+
+      - name: The version matches the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' app/pubspec.yaml)
+          [ "v$version" = "$TAG" ] || { echo "pubspec.yaml says $version, the tag is $TAG"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # A keychain of this run only, with the Developer ID certificate, and
+      # the App Store Connect key for signing profiles and notarization.
+      - name: Signing material
+        env:
+          P12: ${{ secrets.MACOS_DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          pass=$(uuidgen)
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          umask 077
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Core for macOS
+        run: bash packaging/apple/build-core.sh
+
+      # Xcode signs with the team's Developer ID and makes the Developer ID
+      # profiles both targets need (Network Extension, System Extension)
+      # through the API key.
+      - name: Archive
+        working-directory: app
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build macos --release --config-only
+          xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=macOS' -archivePath "$RUNNER_TEMP/Nearspan.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
+            archive
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>developer-id</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>export</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Nearspan.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          app="$RUNNER_TEMP/export/Nearspan.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - "$app/Contents/Library/SystemExtensions/net.proanima.nearspan.tunnel.systemextension"
+
+      # The disk image people download: the app and a link to Applications
+      # (the system extension activates only from /Applications), signed,
+      # notarized and stapled, so Gatekeeper passes it offline too.
+      - name: Notarized disk image
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          app="$RUNNER_TEMP/export/Nearspan.app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Nearspan.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/Nearspan.zip" --key "$key" --key-id "$ASC_KEY_ID" \
+            --issuer "$ASC_ISSUER_ID" --wait --timeout 60m
+          xcrun stapler staple "$app"
+          stage="$RUNNER_TEMP/dmg"
+          mkdir -p "$stage"
+          ditto "$app" "$stage/Nearspan.app"
+          ln -s /Applications "$stage/Applications"
+          dmg="$RUNNER_TEMP/Nearspan-$VERSION.dmg"
+          hdiutil create -volname Nearspan -srcfolder "$stage" -format UDZO -fs HFS+ "$dmg"
+          identity=$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n 's/.*"\(Developer ID Application: .*(\('"$TEAM"'\))\)".*/\1/p' | head -1)
+          [ -n "$identity" ] || { echo "no Developer ID Application identity of team $TEAM"; exit 1; }
+          codesign --sign "$identity" --keychain "$KEYCHAIN" --timestamp "$dmg"
+          xcrun notarytool submit "$dmg" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
+            --wait --timeout 60m
+          xcrun stapler staple "$dmg"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          spctl --assess --type execute --verbose=2 "$app"
+          shasum -a 256 "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx true \
+            || { echo "$TAG is not a draft release: attach by hand if that is meant"; exit 1; }
+          gh release upload "$TAG" "$DMG" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Clean up
+        if: always()
+        run: |
+          [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/developer-id.p12"

@@ -151,14 +151,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// In the background nobody reads the screens: the state stops asking the
-  /// core for them. On Windows the runner says when the window is hidden in
-  /// the tray or minimised (core/tray.dart): Flutter's lifecycle does not
-  /// see that, and would report a hidden window that lost focus as visible.
+  /// core for them. On Windows and Linux the runner says when the window is
+  /// hidden in the tray or minimised (core/tray.dart): Flutter's lifecycle
+  /// does not see that, and would report a hidden window that lost focus as
+  /// visible.
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     // Back in front: a link copied meanwhile may be offered.
     if (lifecycle == AppLifecycleState.resumed) _offerClipboard();
-    if (Platform.isWindows) return;
+    if (Platform.isWindows || Platform.isLinux) return;
     widget.state.setVisible(lifecycle == AppLifecycleState.resumed || lifecycle == AppLifecycleState.inactive);
   }
 

@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	aead.dev/minisign v0.3.0
 	github.com/amnezia-vpn/amneziawg-go v1.0.4
+	github.com/google/nftables v0.2.1-0.20240414091927-5e242ec57806
 	github.com/miekg/dns v1.1.74
 	github.com/sagernet/gvisor v0.0.0-20260727.0-sing-box-mod.1
 	github.com/sagernet/sing v0.9.7-0.20261023115459-5dc452e537bf
@@ -61,7 +62,6 @@ require (
 	github.com/google/certificate-transparency-go v1.3.2 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/gopacket v1.1.19 // indirect
-	github.com/google/nftables v0.2.1-0.20240414091927-5e242ec57806 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/yamux v0.1.2 // indirect
 	github.com/hdevalence/ed25519consensus v0.2.0 // indirect

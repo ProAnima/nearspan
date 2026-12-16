@@ -1445,13 +1445,13 @@ abstract class AppLocalizations {
   /// No description provided for @launchAtLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Запускать в трее при входе в Windows'**
+  /// **'Запускать в трее при входе в систему'**
   String get launchAtLogin;
 
   /// No description provided for @launchAtLoginBody.
   ///
   /// In ru, this message translates to:
-  /// **'Nearspan запустится свёрнутым в значок у часов, когда вы входите в Windows.'**
+  /// **'Nearspan запустится свёрнутым в значок в трее, когда вы входите в систему.'**
   String get launchAtLoginBody;
 
   /// No description provided for @customRoutesTitle.
@@ -3842,7 +3842,7 @@ abstract class AppLocalizations {
   /// **'данные на {time}'**
   String statAsOf(String time);
 
-  /// Home, quick-add card on phones: what can be typed (no apps there).
+  /// Home, quick-add card everywhere but Windows: what can be typed (no apps there).
   ///
   /// In ru, this message translates to:
   /// **'Домен, ссылка или IP'**
@@ -3937,6 +3937,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не похоже на сайт, IP или приложение. Примеры: youtube.com, 10.0.0.0/8, com.example.app. Приложение проще выбрать из списка в разделе «{section}»'**
   String detectedNothingAndroid(String section);
+
+  /// Exceptions screen on Linux, macOS and iOS: hint inside the single field where people paste sites and addresses (apps cannot be sent direct there).
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка, домен или IP'**
+  String get smartFieldHintNoApps;
+
+  /// Exceptions and Home screens on Linux, macOS and iOS: under the field when nothing typed is recognised as a site or an address.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не похоже на сайт или IP. Примеры: youtube.com, 10.0.0.0/8'**
+  String get detectedNothingNoApps;
+
+  /// Home, quick-add card title everywhere but Windows, where only sites and addresses can be typed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пустить сайт напрямую'**
+  String get quickAddTitleNoApps;
 
   /// Exceptions screen: under the field, after 'Recognised: N ·', how many pasted pieces were not recognised and the first few of them, separated by commas.
   ///

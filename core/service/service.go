@@ -43,10 +43,12 @@ const (
 	meshStateDir = "mesh"
 	maxEvents    = 500
 
-	// wantFile is there while the user wants the VPN on (Windows): a core
-	// that crashed or was stopped for an update comes back connected, and
-	// the kill switch, whose filters left with the old process, closes the
-	// internet again at once instead of leaving it open until someone looks.
+	// wantFile is there while the user wants the VPN on (Windows, Linux,
+	// macOS): a core that crashed or was stopped for an update (on macOS
+	// also with the tunnel the app restarts to change the kill switch)
+	// comes back connected, and the kill switch, whose filters left with
+	// the old process, closes the internet again at once instead of leaving
+	// it open until someone looks.
 	wantFile = "vpn-wanted"
 )
 
@@ -1247,14 +1249,20 @@ func (s *Service) VPNRevoked() error {
 	return s.Stop()
 }
 
-// syncWant keeps the user's intent on disk (see wantFile). Windows only:
-// on Android the system owns the VPN's life (its always-on setting), and a
-// process it killed must not bring the VPN back the next time the app opens.
+// keepsIntent: the platforms whose core keeps the user's intent across its
+// restarts (wantFile): the system services, and the macOS system extension,
+// which is the core's home there as the service is on Windows.
+func keepsIntent(p configgen.Platform) bool { return configgen.IsDesktop(p) || p == configgen.MacOS }
+
+// syncWant keeps the user's intent on disk (see wantFile). Windows and
+// Linux only (the service outlives the app): on Android the system owns the
+// VPN's life (its always-on setting), and a process it killed must not
+// bring the VPN back the next time the app opens.
 // It writes what want says when it runs, under wantMu, not what the caller
 // stored: an Off pressed while an On was still writing the file (Start and
 // Stop do not wait for each other here) leaves no file behind.
 func (s *Service) syncWant() {
-	if s.opts.Platform != configgen.Windows {
+	if !keepsIntent(s.opts.Platform) {
 		return
 	}
 	s.wantMu.Lock()
@@ -1273,11 +1281,22 @@ func (s *Service) syncWant() {
 
 // wantedBefore: the VPN was on when the last core stopped (see wantFile).
 func (s *Service) wantedBefore() bool {
-	if s.opts.Platform != configgen.Windows {
+	if !keepsIntent(s.opts.Platform) {
 		return false
 	}
-	_, err := os.Stat(s.path(wantFile))
-	return err == nil
+	fi, err := os.Stat(s.path(wantFile))
+	if err != nil {
+		return false
+	}
+	// No shutdown reaches the macOS system extension (the services call
+	// ForgetIntentUnlessAutoConnect): an intent written before the Mac
+	// started is one its restart ended, and auto-connect alone decides.
+	if s.opts.Platform == configgen.MacOS {
+		if boot, ok := bootTime(); ok && fi.ModTime().Before(boot) {
+			return false
+		}
+	}
+	return true
 }
 
 // ForgetIntentUnlessAutoConnect drops wantFile when the computer shuts down

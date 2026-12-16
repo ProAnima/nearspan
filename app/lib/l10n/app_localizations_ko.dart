@@ -785,11 +785,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoConnectBody => '컴퓨터가 켜질 때와 장애 후에 Nearspan이 알아서 연결해요';
 
   @override
-  String get launchAtLogin => 'Windows 로그인 시 트레이에서 시작';
+  String get launchAtLogin => '로그인 시 트레이에서 시작';
 
   @override
-  String get launchAtLoginBody =>
-      'Windows에 로그인하면 Nearspan이 시계 옆 아이콘으로 최소화된 채 시작돼요.';
+  String get launchAtLoginBody => '컴퓨터에 로그인하면 Nearspan이 트레이 아이콘으로 최소화된 채 시작돼요.';
 
   @override
   String get customRoutesTitle => '내 경로';
@@ -2243,6 +2242,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return '사이트, IP, 앱이 아닌 것 같아요. 예: youtube.com, 10.0.0.0/8, com.example.app. 앱은 “$section” 목록에서 고르는 게 더 쉬워요';
   }
+
+  @override
+  String get smartFieldHintNoApps => '링크, 도메인 또는 IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      '사이트나 IP가 아닌 것 같아요. 예: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => '사이트를 직접 연결로';
 
   @override
   String detectedSkippedNamed(int count, String list) {

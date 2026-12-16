@@ -799,11 +799,11 @@ class AppLocalizationsHi extends AppLocalizations {
       'कंप्यूटर चालू होने पर और गड़बड़ी के बाद Nearspan खुद कनेक्ट हो जाएगा';
 
   @override
-  String get launchAtLogin => 'Windows में साइन इन करने पर ट्रे में शुरू करें';
+  String get launchAtLogin => 'साइन इन करने पर ट्रे में शुरू करें';
 
   @override
   String get launchAtLoginBody =>
-      'Windows में साइन इन करने पर Nearspan घड़ी के पास के आइकन में छोटा होकर शुरू होता है।';
+      'कंप्यूटर में साइन इन करने पर Nearspan ट्रे के आइकन में छोटा होकर शुरू होता है।';
 
   @override
   String get customRoutesTitle => 'आपके अपने रूट';
@@ -2311,6 +2311,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'यह साइट, IP या ऐप जैसा नहीं लगता। उदाहरण: youtube.com, 10.0.0.0/8, com.example.app। ऐप को “$section” की सूची से चुनना आसान है';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'लिंक, डोमेन या IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'यह साइट या IP जैसा नहीं लगता। उदाहरण: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'साइट को सीधे भेजें';
 
   @override
   String detectedSkippedNamed(int count, String list) {

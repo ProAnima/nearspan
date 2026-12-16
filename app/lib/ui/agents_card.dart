@@ -12,6 +12,10 @@ import 'common.dart';
 /// Where nearspan-core.exe is: next to the app when installed, the installer's
 /// folder otherwise (a development build of the app).
 String nearspanCorePath() {
+  if (Platform.isLinux) {
+    final here = '${File(Platform.resolvedExecutable).parent.path}/nearspan-core';
+    return File(here).existsSync() ? here : '/opt/nearspan/nearspan-core';
+  }
   final here = '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}nearspan-core.exe';
   return File(here).existsSync() ? here : r'C:\Program Files\Nearspan\nearspan-core.exe';
 }

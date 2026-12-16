@@ -7,7 +7,11 @@ abstract class Autostart {
   Future<bool> enabled();
   Future<void> set(bool on);
 
-  factory Autostart.forPlatform() => Platform.isWindows ? WindowsAutostart() : const NoAutostart();
+  factory Autostart.forPlatform() {
+    if (Platform.isWindows) return WindowsAutostart();
+    if (Platform.isLinux) return LinuxAutostart();
+    return const NoAutostart();
+  }
 }
 
 class NoAutostart implements Autostart {
@@ -46,6 +50,65 @@ class WindowsAutostart implements Autostart {
         : await Process.run('reg', ['delete', _key, '/v', _value, '/f']);
     if (r.exitCode != 0 && on) {
       throw Exception('reg: ${'${r.stderr}'.trim()}');
+    }
+  }
+}
+
+/// An XDG autostart entry, ~/.config/autostart/net.proanima.nearspan.desktop:
+/// per user, read by every desktop that follows the freedesktop spec (GNOME,
+/// KDE, Xfce, Cinnamon, MATE).
+class LinuxAutostart implements Autostart {
+  LinuxAutostart({String? exe, Map<String, String>? environment})
+    : exe = exe ?? Platform.resolvedExecutable,
+      _env = environment ?? Platform.environment;
+
+  final String exe;
+  final Map<String, String> _env;
+
+  File get file {
+    final xdg = _env['XDG_CONFIG_HOME'] ?? '';
+    final base = xdg.startsWith('/') ? xdg : '${_env['HOME'] ?? '.'}/.config';
+    return File('$base/autostart/net.proanima.nearspan.desktop');
+  }
+
+  /// [arg] quoted for an Exec line: the quoting rule escapes `"`, `` ` ``,
+  /// `$` and `\` inside the quotes, then the string rule doubles every `\`
+  /// (Desktop Entry Specification, "The Exec key").
+  static String execArgument(String arg) {
+    final quoted = arg.replaceAllMapped(RegExp(r'["`$\\]'), (m) => '\\${m[0]}');
+    return '"${quoted.replaceAll(r'\', r'\\')}"';
+  }
+
+  /// The entry: the app, started hidden in the tray.
+  String get entry =>
+      '[Desktop Entry]\n'
+      'Type=Application\n'
+      'Name=Nearspan\n'
+      'Exec=${execArgument(exe)} --tray\n'
+      'Icon=net.proanima.nearspan\n'
+      'Terminal=false\n'
+      'NoDisplay=true\n'
+      'X-GNOME-Autostart-enabled=true\n';
+
+  @override
+  Future<bool> enabled() async {
+    try {
+      final text = await file.readAsString();
+      return text.contains(execArgument(exe)) &&
+          !text.contains('Hidden=true') &&
+          !text.contains('X-GNOME-Autostart-enabled=false');
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> set(bool on) async {
+    if (on) {
+      await file.parent.create(recursive: true);
+      await file.writeAsString(entry, flush: true);
+    } else if (await file.exists()) {
+      await file.delete();
     }
   }
 }

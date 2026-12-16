@@ -46,6 +46,9 @@ final class CoreHost: NSObject {
   /// The start in progress: the app asks again every few seconds while
   /// the person has not allowed the system extension yet.
   private var starting: Task<String?, Never>?
+  /// The kill switch the app asked for ("vpnOptions"); nil until it asks,
+  /// and the saved configuration's value stays.
+  private var killSwitch: Bool?
   #endif
 
   static let maxLinkLength = 8192
@@ -113,6 +116,17 @@ final class CoreHost: NSObject {
         let outcome = await self.startTunnelCore()
         result(outcome == nil)
       }
+      #endif
+    case "vpnOptions":
+      #if os(macOS)
+      let on = args["killSwitch"] as? Bool ?? false
+      Task { @MainActor in
+        result(await self.setKillSwitch(on))
+      }
+      #else
+      // iOS: TODO(apple), the kill switch needs the hand-over at launch
+      // (docs/apple.md).
+      result(false)
       #endif
     case "token":
       #if os(macOS)
@@ -301,8 +315,23 @@ final class CoreHost: NSObject {
     proto.providerBundleIdentifier = NearspanShared.tunnelBundle
     proto.serverAddress = "Nearspan"
     proto.providerConfiguration = nil
-    // TODO(apple): the kill switch (includeAllNetworks) and connect on
-    // demand (onDemandRules) from the core's settings.
+    #if os(macOS)
+    // The kill switch: with includeAllNetworks the system sends every
+    // packet into the tunnel and lets nothing out past it, also while the
+    // core reconnects; the local network stays reachable, as on Windows.
+    // The app turns it on while the VPN is wanted ("vpnOptions").
+    if let killSwitch { proto.includeAllNetworks = killSwitch }
+    proto.excludeLocalNetworks = true
+    // Started with the system, as the Windows service is: the "always" rule
+    // brings the tunnel, and with it the core in the system extension, up
+    // at boot and again after the system ended it. A person who disconnects
+    // it in System Settings turns the rule off with it; the app's next
+    // start turns it on again.
+    manager.onDemandRules = [NEOnDemandRuleConnect()]
+    manager.isOnDemandEnabled = true
+    #endif
+    // iOS: TODO(apple), the kill switch and connect on demand need the
+    // hand-over at launch (docs/apple.md).
     manager.protocolConfiguration = proto
     manager.localizedDescription = "Nearspan"
     manager.isEnabled = true
@@ -379,6 +408,45 @@ final class CoreHost: NSObject {
     }
     starting = task
     return await task.value
+  }
+
+  /// The kill switch of the configuration (includeAllNetworks). It takes
+  /// effect when the tunnel starts, so a running tunnel is restarted: the
+  /// core in the extension comes back with the VPN as it was (it keeps the
+  /// intent, service.keepsIntent). True once the configuration says so.
+  @MainActor
+  private func setKillSwitch(_ on: Bool) async -> Bool {
+    killSwitch = on
+    guard let current = try? await loadManager(),
+          let proto = current.protocolConfiguration as? NETunnelProviderProtocol
+    else {
+      // Not set up yet: the first save takes it.
+      return true
+    }
+    if proto.includeAllNetworks == on { return true }
+    let wasUp: Bool
+    switch current.connection.status {
+    case .connecting, .connected, .reasserting: wasUp = true
+    default: wasUp = false
+    }
+    let manager: NETunnelProviderManager
+    do {
+      manager = try await savedManager()
+    } catch {
+      NSLog("nearspan: kill switch: \(error.localizedDescription)")
+      return false
+    }
+    guard wasUp else { return true }
+    manager.connection.stopVPNTunnel()
+    let deadline = Date().addingTimeInterval(10)
+    while Date() < deadline {
+      let status = manager.connection.status
+      if status == .disconnected || status == .invalid { break }
+      try? await Task.sleep(nanoseconds: 200_000_000)
+    }
+    // The on-demand rule may already be bringing it back: the start waits
+    // for that instead of asking twice.
+    return await startTunnelCore() == nil
   }
 
   /// Whether the extension's core answers, on the port it says it took

@@ -23,9 +23,6 @@ import (
 
 const serviceName = "Nearspan"
 
-// readyFile in the service's state says that its API is up (the port).
-const readyFile = "api.ready"
-
 // serviceStateDir is where the service keeps its state (SYSTEM-owned).
 func serviceStateDir() string {
 	base := os.Getenv("ProgramData")
@@ -268,12 +265,4 @@ func sessionEvent(kind uint32) (access.SessionEvent, bool) {
 		return access.SessionEnded, true
 	}
 	return 0, false
-}
-
-// openLog appends to the core log, starting over above 5 MB.
-func openLog(path string) (*os.File, error) {
-	if info, err := os.Stat(path); err == nil && info.Size() > 5<<20 {
-		_ = os.Rename(path, path+".1")
-	}
-	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 }

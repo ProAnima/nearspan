@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="192 192 640 640">
+  <defs>
+  <mask id="pa-nearspan-offline-light-t" maskUnits="userSpaceOnUse" x="192" y="192" width="640" height="640">
+  <rect x="192" y="192" width="640" height="640" fill="#fff"/>
+  <circle cx="704" cy="704" r="176" fill="#000"/>
+  </mask>
+  </defs>
+  <g mask="url(#pa-nearspan-offline-light-t)">
+  <path d="M 268 404 H 412 V 620 H 268 Z" fill="none" stroke="#0A0E14" stroke-width="87" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"/>
+  <path d="M 612 404 H 756 V 620 H 612 Z" fill="none" stroke="#0A0E14" stroke-width="87" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"/>
+  <circle cx="512" cy="512" r="76" fill="#0A0E14"/>
+  </g>
+  <circle cx="704" cy="704" r="107.52" fill="none" stroke="#7A8494" stroke-width="40.96"/>
+</svg>

@@ -786,11 +786,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoConnectBody => 'コンピューターの起動時や障害の後に Nearspan が自動で接続します';
 
   @override
-  String get launchAtLogin => 'Windows へのサインイン時にトレイで起動';
+  String get launchAtLogin => 'サインイン時にトレイで起動';
 
   @override
   String get launchAtLoginBody =>
-      'Windows にサインインすると、Nearspan は時計の横のアイコンに最小化された状態で起動します。';
+      'コンピューターにサインインすると、Nearspan はトレイのアイコンに最小化された状態で起動します。';
 
   @override
   String get customRoutesTitle => '自分のルート';
@@ -2243,6 +2243,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'サイト、IP、アプリのいずれでもないようです。例：youtube.com、10.0.0.0/8、com.example.app。アプリは「$section」の一覧から選ぶほうが簡単です';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'リンク、ドメイン、IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'サイトでもIPでもないようです。例：youtube.com、10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'サイトを直接接続に';
 
   @override
   String detectedSkippedNamed(int count, String list) {

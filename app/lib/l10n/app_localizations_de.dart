@@ -805,12 +805,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nearspan verbindet sich von selbst, wenn der Computer startet und nach Störungen';
 
   @override
-  String get launchAtLogin =>
-      'Bei der Windows-Anmeldung im Infobereich starten';
+  String get launchAtLogin => 'Bei der Anmeldung im Infobereich starten';
 
   @override
   String get launchAtLoginBody =>
-      'Nearspan startet bei der Windows-Anmeldung minimiert als Symbol neben der Uhr.';
+      'Nearspan startet bei der Anmeldung am Computer minimiert als Symbol im Infobereich.';
 
   @override
   String get customRoutesTitle => 'Eigene Routen';
@@ -2329,6 +2328,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String detectedNothingAndroid(String section) {
     return 'Das sieht nicht nach Website, IP oder App aus. Beispiele: youtube.com, 10.0.0.0/8, com.example.app. Eine App wählen Sie einfacher aus der Liste unter „$section“';
   }
+
+  @override
+  String get smartFieldHintNoApps => 'Link, Domain oder IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'Das sieht nicht nach Website oder IP aus. Beispiele: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'Website direkt leiten';
 
   @override
   String detectedSkippedNamed(int count, String list) {

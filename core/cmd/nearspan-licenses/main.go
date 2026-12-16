@@ -33,11 +33,19 @@ import (
 // buildTags are the tags of the release builds (packaging/*/build.ps1).
 const buildTags = "with_tailscale,with_utls,with_quic,with_gvisor"
 
-// targets are what ships: the Windows service and the Android library. Their
-// module sets differ (platform-only dependencies), the file lists both.
-var targets = []struct{ goos, goarch, pkg string }{
-	{"windows", "amd64", "./cmd/nearspan-core"},
-	{"android", "arm64", "./mobile"},
+// targets are what ships: the Windows and Linux service, and the library
+// gomobile builds for Android, iOS and macOS (every Apple slice is GOOS=ios,
+// the macOS one with the tag macos: packaging/apple/build-core.sh). Their
+// module sets differ (platform-only dependencies), the file lists them all.
+var targets = []struct {
+	goos, goarch, pkg, tags string
+	cgo                     bool
+}{
+	{"windows", "amd64", "./cmd/nearspan-core", "", false},
+	{"linux", "amd64", "./cmd/nearspan-core", "", false},
+	{"android", "arm64", "./mobile", "", true},
+	{"ios", "arm64", "./mobile", "", true},
+	{"ios", "arm64", "./mobile", "macos", true},
 }
 
 // extraModules are linked by the build tools rather than imported: gomobile
@@ -220,13 +228,17 @@ func linkedModules(coreDir string) ([]module, error) {
 		}
 	}
 	for _, t := range targets {
-		env := []string{"GOOS=" + t.goos, "GOARCH=" + t.goarch, "CGO_ENABLED=1"}
-		if t.goos == "windows" {
-			env[2] = "CGO_ENABLED=0"
+		env := []string{"GOOS=" + t.goos, "GOARCH=" + t.goarch, "CGO_ENABLED=0"}
+		if t.cgo {
+			env[2] = "CGO_ENABLED=1"
+		}
+		tags := buildTags
+		if t.tags != "" {
+			tags += "," + t.tags
 		}
 		// One object per package, each with the module it belongs to (none
 		// for the standard library).
-		out, err := goOutput(coreDir, env, "list", "-e", "-deps", "-tags", buildTags, "-json=Module", t.pkg)
+		out, err := goOutput(coreDir, env, "list", "-e", "-deps", "-tags", tags, "-json=Module", t.pkg)
 		if err != nil {
 			return nil, err
 		}

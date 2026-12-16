@@ -102,4 +102,13 @@ void main() {
     expect(detectRule('hello world'), isNull);
     expect(detectRule('localhost'), isNull);
   });
+
+  test('apps are not taken where app rules match nothing', () {
+    expect(detectRule('steam.exe', apps: false), isNull);
+    expect(detectRule('com.example.bank', apps: false), isNull);
+    expect(detectRule('example.com', apps: false)!.value, 'example.com');
+    final found = detectRules('example.net steam.exe', apps: false);
+    expect(found.rules.map((r) => r.value).toList(), ['example.net']);
+    expect(found.unknown, ['steam.exe']);
+  });
 }

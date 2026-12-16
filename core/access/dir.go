@@ -14,10 +14,11 @@ import (
 	"time"
 )
 
-// Dir keeps the access files of the Windows service: one per user signed
-// in to the computer, <SID>.json, readable by that user only (and by
-// SYSTEM and Administrators), each with a token of its own. The folder
-// lists nothing to users: they may only open their own file by its name.
+// Dir keeps the access files of the system service: one per user signed
+// in to the computer, readable by that user only, each with a token of its
+// own. On Windows the file is <SID>.json (SYSTEM and Administrators read it
+// too); on Linux <uid>.json (root reads it too). The folder lists nothing
+// to users: they may only open their own file by its name.
 //
 // The users come from the interactive sessions (Users); Sync brings the
 // files in line with them, Watch does so on every session event.
@@ -40,9 +41,15 @@ type entry struct {
 	token  string
 }
 
-// sidPattern is the shape of a SID as Windows writes it; nothing else
-// becomes a file name (sec-inj-path).
-var sidPattern = regexp.MustCompile(`^S-1-[0-9]+(-[0-9]+){1,15}$`)
+// sidPattern is the shape of a SID as Windows writes it, uidPattern of a
+// Linux user id; nothing else becomes a file name (sec-inj-path).
+var (
+	sidPattern = regexp.MustCompile(`^S-1-[0-9]+(-[0-9]+){1,15}$`)
+	uidPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,9})$`)
+)
+
+// validUser reports a user key (Caller.SID) that may name a file.
+func validUser(key string) bool { return sidPattern.MatchString(key) || uidPattern.MatchString(key) }
 
 // OpenDir makes the folder only SYSTEM and Administrators may change (see
 // prepareDir), removes every file a core before this one left there, and
@@ -125,7 +132,7 @@ func (d *Dir) Sync() error {
 	}
 	now := map[string]Caller{}
 	for _, c := range list {
-		if !sidPattern.MatchString(c.SID) {
+		if !validUser(c.SID) {
 			continue
 		}
 		// Two sessions of one user: an administrator if either says so.
@@ -239,7 +246,8 @@ func (d *Dir) Close() {
 	d.stale = map[string]bool{}
 }
 
-// SessionEvent is what Windows tells the service of a session.
+// SessionEvent is what Windows tells the service of a session (Linux
+// tells nothing: the files follow logind's list at every check).
 type SessionEvent int
 
 const (

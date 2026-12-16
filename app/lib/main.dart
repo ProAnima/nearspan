@@ -14,6 +14,7 @@ import 'core/link_channel.dart';
 import 'core/link_offer.dart';
 import 'core/locale_controller.dart';
 import 'core/tray.dart';
+import 'core/user_dirs.dart';
 import 'core/window_frame.dart';
 import 'theme/tokens.dart';
 import 'l10n/app_localizations.dart';
@@ -94,11 +95,9 @@ Future<void> main(List<String> args) async {
     );
   } else {
     locale = LocaleController.forUser();
-    final env = Platform.environment;
-    final sep = Platform.pathSeparator;
     state = AppState(
       CoreClient.fromEnvironment(),
-      offers: ClipboardOffers.besides(File('${env['APPDATA'] ?? env['HOME'] ?? '.'}${sep}Nearspan${sep}ui.json')),
+      offers: ClipboardOffers.besides(File('${userConfigDir()}${Platform.pathSeparator}ui.json')),
     );
   }
   await locale.load();
@@ -108,9 +107,9 @@ Future<void> main(List<String> args) async {
   if (args.contains('--tray')) state.setVisible(false);
   state.start();
   // nearspan://enroll links from a relay's panel fill the connect step.
-  if (coreInApp || Platform.isWindows) LinkChannel.listen(state.openLink);
-  // Windows and macOS: the tray icon (the menu bar item) shows the VPN's
-  // state; the window can be closed.
+  if (coreInApp || Platform.isWindows || Platform.isLinux) LinkChannel.listen(state.openLink);
+  // Windows, Linux and macOS: the tray icon (the menu bar item) shows the
+  // VPN's state; the window can be closed.
   TrayController(state, locale).start();
   runApp(NearspanApp(state: state, locale: locale));
 }
