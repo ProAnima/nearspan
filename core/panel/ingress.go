@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ProAnima/nearspan/core/internal/fallbackdns"
 )
 
 // Ingress addresses are entry points that forward TCP to the panel's server
@@ -41,7 +43,9 @@ var directHandshake = 6 * time.Second
 type ingressDialer struct {
 	ingress []string
 	covers  func(host, port string) bool
-	dialer  net.Dialer
+	// dialer resolves names through the system's DNS and, when it fails or
+	// keeps quiet, public servers (as with another VPN's strict routing).
+	dialer *fallbackdns.Dialer
 	// tlsConfig is the client TLS config for a host (tests add their CA).
 	tlsConfig func(host string) *tls.Config
 	// paths remembers blocked direct paths; New shares one across clients.
@@ -61,7 +65,7 @@ func newBlockedPaths() *blockedPaths { return &blockedPaths{until: map[string]ti
 var sharedPaths = newBlockedPaths()
 
 func newIngressDialer(ingress []string, covers func(host, port string) bool) *ingressDialer {
-	return &ingressDialer{ingress: ingress, covers: covers, paths: newBlockedPaths()}
+	return &ingressDialer{ingress: ingress, covers: covers, dialer: &fallbackdns.Dialer{}, paths: newBlockedPaths()}
 }
 
 // envIngress is NEARSPAN_INGRESS, a development override of the ingress

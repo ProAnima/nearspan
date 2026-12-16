@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/engine"
+	"github.com/ProAnima/nearspan/core/internal/fallbackdns"
 )
 
 // How a route's speed was measured (RouteSpeed.Method).
@@ -225,9 +227,19 @@ func dialTime(ctx context.Context, e endpoint, err error) (time.Duration, error)
 	if e.udp {
 		return 0, ErrSpeedNeedsVPN
 	}
+	// The name is looked up first (through the system's DNS or, when it
+	// keeps quiet, public servers), so the time is the connection's alone.
+	host := e.host
+	if _, err := netip.ParseAddr(host); err != nil {
+		addrs, err := (&fallbackdns.Dialer{}).Lookup(ctx, "ip", host)
+		if err != nil {
+			return 0, err
+		}
+		host = addrs[0].String()
+	}
 	var d net.Dialer
 	start := time.Now()
-	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(e.host, strconv.Itoa(e.port)))
+	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(e.port)))
 	if err != nil {
 		return 0, err
 	}
