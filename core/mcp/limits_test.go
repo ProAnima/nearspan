@@ -420,3 +420,78 @@ func TestOutsideTextIsClipped(t *testing.T) {
 		t.Errorf("invalid UTF-8: %q", got)
 	}
 }
+
+// A rule of the person's that blocks traffic or keeps it in the VPN is
+// theirs: an agent can neither remove it nor replace it with a looser one,
+// so text it read (a page, a connection log) cannot get it to undo the
+// person's protection. Its own rules it changes freely, and it may still
+// tighten the person's.
+func TestThePersonsBlockAndProxyRulesStay(t *testing.T) {
+	f, client := newFake(t)
+	f.rules = []apiRule{
+		{Kind: "domain", Value: "tracker.example", Action: "block"},
+		{Kind: "domain", Value: "news.example", Action: "proxy"},
+		{Kind: "ip", Value: "198.51.100.0/24", Action: "proxy", Route: "hy2-direct"},
+		{Kind: "app", Value: "Torrent.exe", Action: "block"},
+		{Kind: "domain", Value: "bank.example", Action: "direct"},
+	}
+	s := New(Options{API: client, AllowChanges: true})
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"remove_exception_rule", map[string]any{"kind": "domain", "value": "tracker.example"}, "may not remove it"},
+		{"remove_exception_rule", map[string]any{"kind": "domain", "value": "News.Example"}, "may not remove it"},
+		{"remove_exception_rule", map[string]any{"kind": "ip", "value": "198.51.100.0/24"}, "may not remove it"},
+		{"remove_exception_rule", map[string]any{"kind": "app", "value": "Torrent.exe"}, "may not remove it"},
+		{"add_exception_rule", map[string]any{"kind": "domain", "value": "tracker.example", "action": "proxy"},
+			"may not change it to proxy"},
+		{"add_exception_rule", map[string]any{"kind": "domain", "value": "tracker.example", "action": "direct"},
+			"may not change it to direct"},
+		{"add_exception_rule", map[string]any{"kind": "domain", "value": "news.example", "action": "direct"},
+			"may not change it to direct"},
+		{"add_exception_rule", map[string]any{"kind": "ip", "value": "198.51.100.7/24", "action": "direct"},
+			"may not change it to direct"},
+	} {
+		if _, msg := call(t, s, c.tool, c.args); !strings.Contains(msg, c.want) {
+			t.Errorf("%s %v: %q, want %q", c.tool, c.args, msg, c.want)
+		}
+	}
+	if len(f.bodies["PUT /v1/settings"]) != 0 {
+		t.Fatalf("a refused change reached the core: %v", f.bodies["PUT /v1/settings"])
+	}
+
+	// Tighter is fine: proxy to block, proxy through another route, and
+	// the person's direct rule may go (its traffic goes back into the VPN).
+	for _, args := range []map[string]any{
+		{"kind": "domain", "value": "news.example", "action": "block"},
+		{"kind": "ip", "value": "198.51.100.0/24", "action": "proxy"},
+	} {
+		if _, msg := call(t, s, "add_exception_rule", args); msg != "" {
+			t.Errorf("%v: %q", args, msg)
+		}
+	}
+	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "domain", "value": "bank.example"}); msg != "" {
+		t.Errorf("the person's direct rule: %q", msg)
+	}
+
+	// What the session added is its own: news.example is its block rule now.
+	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "domain", "value": "news.example"}); msg != "" {
+		t.Errorf("its own rule: %q", msg)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "domain", "value": "own.example",
+		"action": "block"}); msg != "" {
+		t.Fatal(msg)
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "domain", "value": "own.example",
+		"action": "proxy"}); msg != "" {
+		t.Errorf("relaxing its own block rule: %q", msg)
+	}
+	// A new session does not inherit what the last one added.
+	again := New(Options{API: client, AllowChanges: true})
+	if _, msg := call(t, again, "remove_exception_rule", map[string]any{"kind": "domain", "value": "own.example"}); !strings.Contains(msg, "may not remove it") {
+		t.Errorf("another session: %q", msg)
+	}
+	f.checkNoForbidden()
+}

@@ -1,7 +1,7 @@
 // Package wifi names the Wi-Fi network the computer is on, for the trusted
-// networks (service/trusted.go). Windows asks the WLAN service; elsewhere
-// the platform reports the network itself (Android: the app, which needs
-// the location permission for it).
+// networks (service/trusted.go). Windows asks the WLAN service, Linux
+// NetworkManager; elsewhere the platform reports the network itself
+// (Android: the app, which needs the location permission for it).
 package wifi
 
 import (
@@ -45,7 +45,7 @@ type Network struct {
 
 // ForPlatform is the reader of the platform, or nil where the core is told.
 func ForPlatform(p configgen.Platform) func() (Network, error) {
-	if p != configgen.Windows {
+	if !configgen.IsDesktop(p) {
 		return nil
 	}
 	return current

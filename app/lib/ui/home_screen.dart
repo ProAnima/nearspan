@@ -1621,10 +1621,10 @@ class _QuickAddState extends State<_QuickAdd> {
   Future<void> _add() async {
     final l = AppLocalizations.of(context);
     if (_ctrl.text.trim().isEmpty) return;
-    final detected = detectRule(_ctrl.text);
+    final detected = detectRule(_ctrl.text, apps: appRulesWork);
     if (detected == null) {
       // Not silently: the line under the field says it in red.
-      setState(() => _result = (l.detectedNothing, false));
+      setState(() => _result = (_nothing(l), false));
       return;
     }
     await widget.state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
@@ -1639,17 +1639,19 @@ class _QuickAddState extends State<_QuickAdd> {
     });
   }
 
+  String _nothing(AppLocalizations l) => appRulesWork ? l.detectedNothing : l.detectedNothingNoApps;
+
   /// The line under the field: the result of the last Add, what the typed
   /// text was read as, or what can be typed.
   (String, Color) _line(AppLocalizations l) {
     final result = _result;
     if (result != null) return (result.$1, result.$2 ? Pa.success : Pa.critical);
     if (_text.trim().isEmpty) {
-      // A phone has no .exe to send direct.
-      return (Platform.isAndroid || Platform.isIOS ? l.quickAddHintPhone : l.quickAddHint, Pa.muted);
+      // Only Windows has an .exe to send direct.
+      return (Platform.isWindows ? l.quickAddHint : l.quickAddHintPhone, Pa.muted);
     }
-    final d = detectRule(_text);
-    if (d == null) return (l.detectedNothing, Pa.critical);
+    final d = detectRule(_text, apps: appRulesWork);
+    if (d == null) return (_nothing(l), Pa.critical);
     return (
       switch (d.kind) {
         RuleKind.domain => l.detectedSite(isolate(d.value)),
@@ -1682,7 +1684,7 @@ class _QuickAddState extends State<_QuickAdd> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionTitle(l.quickAddTitle),
+          SectionTitle(Platform.isWindows ? l.quickAddTitle : l.quickAddTitleNoApps),
           const SizedBox(height: 10),
           if (stacked) ...[
             field,

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/ProAnima/nearspan/core/api"
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/crashreport"
 	"github.com/ProAnima/nearspan/core/killswitch"
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
@@ -107,8 +109,11 @@ func Run(ctx context.Context, o Options) error {
 	}
 	defer ln.Close()
 	port := ln.Addr().(*net.TCPAddr).Port
-	keepCrashes(filepath.Join(o.StateDir, CrashLog))
+	keepCrashes(o.StateDir)
 	var svc *service.Service
+	// The usage statistics, when they run (a released build): turning them
+	// off or deleting the person's data erases what waits to be sent.
+	var stats *update.Stats
 	// The statistics and the update checks send the same install id
 	// (ProAnima Brand rule stat-updates); turning the statistics off
 	// replaces it (stat-switch).
@@ -146,8 +151,20 @@ func Run(ctx context.Context, o Options) error {
 		OnHold:        o.OnHold,
 		TrafficLog:    trafficLog,
 		OnStatsOff: func() {
+			if stats != nil {
+				stats.Erase()
+			}
 			if err := installID.Renew(); err != nil {
 				log.Printf("stats: the new install id is not saved: %v", err)
+			}
+		},
+		InstallID: installID.Get,
+		OnErase: func() {
+			if stats != nil {
+				stats.Erase()
+			}
+			if err := installID.Renew(); err != nil {
+				log.Printf("erase: the new install id is not saved: %v", err)
 			}
 		},
 	})
@@ -197,14 +214,16 @@ func Run(ctx context.Context, o Options) error {
 		go updater.Run(bg)
 	}
 	if version.Released() {
-		stats := &update.Stats{
+		s := &update.Stats{
 			Hub: update.HubURL, Project: update.Project, Version: version.Version,
 			Target: update.Target(), Arch: update.Arch(),
 			InstallID: installID.Get, Channel: channel,
 			Enabled:          func() bool { return settings().StatsOn() },
 			JustUpdatedEvent: updated,
+			Dir:              o.StateDir,
 		}
-		go stats.Run(bg)
+		stats = s
+		go s.Run(bg)
 	}
 	if o.Connect {
 		if err := svc.Start(bg); err != nil {
@@ -281,9 +300,17 @@ func grantAccess(o Options, port int) (access.Authorizer, func(), error) {
 const CrashLog = "crash.log"
 
 // keepCrashes sends the runtime's crash output (an unrecovered panic in any
-// goroutine, a fatal error) to path as well as stderr; each crash is
-// appended, and a log grown past 1 MB starts over.
-func keepCrashes(path string) {
+// goroutine, a fatal error) to the crash log in stateDir as well as stderr;
+// each run's output comes after a start mark, and a log grown past 1 MB
+// starts over. A crash of the run before this one becomes a report for the
+// app to ask about first (crashreport.Collect).
+func keepCrashes(stateDir string) {
+	path := filepath.Join(stateDir, CrashLog)
+	if id, err := crashreport.Collect(stateDir, path, filepath.Join(stateDir, "core.log"), time.Now()); err != nil {
+		log.Printf("crash report: %v", err)
+	} else if id != "" {
+		log.Printf("the last run crashed: kept as crash report %s", id)
+	}
 	if info, err := os.Stat(path); err == nil && info.Size() > 1<<20 {
 		_ = os.Remove(path)
 	}
@@ -291,7 +318,7 @@ func keepCrashes(path string) {
 	if err != nil {
 		return
 	}
-	fmt.Fprintf(f, "\n== core started %s ==\n", time.Now().Format(time.RFC3339))
+	_, _ = io.WriteString(f, crashreport.StartMark(time.Now(), version.Version))
 	if err := debug.SetCrashOutput(f, debug.CrashOptions{}); err != nil {
 		log.Printf("crash log: %v", err)
 	}

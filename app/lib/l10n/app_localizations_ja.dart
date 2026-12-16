@@ -786,11 +786,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoConnectBody => 'コンピューターの起動時や障害の後に Nearspan が自動で接続します';
 
   @override
-  String get launchAtLogin => 'Windows へのサインイン時にトレイで起動';
+  String get launchAtLogin => 'サインイン時にトレイで起動';
 
   @override
   String get launchAtLoginBody =>
-      'Windows にサインインすると、Nearspan は時計の横のアイコンに最小化された状態で起動します。';
+      'コンピューターにサインインすると、Nearspan はトレイのアイコンに最小化された状態で起動します。';
 
   @override
   String get customRoutesTitle => '自分のルート';
@@ -2245,6 +2245,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get smartFieldHintNoApps => 'リンク、ドメイン、IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'サイトでもIPでもないようです。例：youtube.com、10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'サイトを直接接続に';
+
+  @override
   String detectedSkippedNamed(int count, String list) {
     return '認識できない: $count（$list）';
   }
@@ -2667,4 +2677,88 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get folderDropOut => 'ここにドロップすると、デバイスをフォルダーから出します';
+
+  @override
+  String crashTitle(String product) {
+    return 'エラーのため $product が終了しました';
+  }
+
+  @override
+  String get crashBody => 'レポートはエラーの修正に役立ちます。送信前に内容を確認できます。';
+
+  @override
+  String get crashShow => 'レポートを表示';
+
+  @override
+  String get crashSend => 'レポートを送信';
+
+  @override
+  String get crashSkip => '送信しない';
+
+  @override
+  String get crashReportsLabel => 'クラッシュレポート';
+
+  @override
+  String get crashAsk => '送信前に確認する';
+
+  @override
+  String get crashAlways => '常に送信する';
+
+  @override
+  String get crashNever => '送信しない';
+
+  @override
+  String crashReportSent(String id) {
+    return 'レポートを送信しました。番号: $id';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'レポートを送信できませんでした。レポートは保存されており、次回の起動時にもう一度送信を提案します。';
+
+  @override
+  String get crashReportsBody =>
+      'Nearspan がエラーで終了した場合、次回の起動時にレポートの送信を提案します。ログから名前とアドレスは取り除かれます。';
+
+  @override
+  String get crashReportView => 'クラッシュレポート';
+
+  @override
+  String get dataTitle => 'あなたのデータ';
+
+  @override
+  String get dataBody =>
+      'Nearspan がこのデバイスに保存しているすべての内容のコピーを JSON ファイルで保存します：リンク付きのルート、サブスクリプション、ルールセット、設定、クラッシュレポート。削除すると、新規インストール時と同じようにすべて消去されます。';
+
+  @override
+  String get dataExport => 'コピーを保存';
+
+  @override
+  String get dataErase => 'データを削除';
+
+  @override
+  String get dataEraseTitle => 'データを削除しますか？';
+
+  @override
+  String get dataEraseBody =>
+      'VPN がオフになり、このデバイスはリレーから外れ、ルート、サブスクリプション、ルールセット、フォルダー、信頼済みネットワーク、設定、ログ、クラッシュレポートが削除されます。元に戻すことはできません。コピーが必要になりそうなら、先に保存してください。';
+
+  @override
+  String get dataEraseConfirm => '削除';
+
+  @override
+  String dataSaved(String path) {
+    return 'コピーを保存しました：$path';
+  }
+
+  @override
+  String get dataSavedHere => 'コピーを保存しました';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'ファイルを保存できませんでした：$reason';
+  }
+
+  @override
+  String get dataErased => 'データを削除しました';
 }

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'app_info.dart' show appVersion;
 import 'autostart.dart';
 import 'android_bridge.dart';
 import 'core_client.dart';
@@ -10,6 +12,7 @@ import 'enroll_input.dart';
 import 'enroll_links.dart';
 import 'feedback.dart';
 import 'link_offer.dart';
+import 'linux_update.dart';
 import 'models.dart';
 
 /// Single source of truth for the UI. Polls the core and exposes actions.
@@ -144,7 +147,7 @@ class AppState extends ChangeNotifier {
   void _schedule() {
     _timer?.cancel();
     _timer = null;
-    if (_disposed || (!_visible && !Platform.isWindows && !Platform.isMacOS)) return;
+    if (_disposed || (!_visible && !Platform.isWindows && !Platform.isLinux && !Platform.isMacOS)) return;
     _timer = Timer.periodic(_period, (_) => refresh());
   }
 
@@ -216,12 +219,33 @@ class AppState extends ChangeNotifier {
       // answers that did not come does not make it "not running" (the home
       // screen would call its state unknown); the next refresh tells.
       error = failed == 'core-not-running' ? null : failed;
+      _syncVpnOptions();
     } on CoreException catch (e) {
       error = e.message;
     } on Object catch (e) {
       error = '$e';
     }
     _notify();
+  }
+
+  /// The kill switch value last sent to the macOS tunnel configuration.
+  bool? _sentKillSwitch;
+
+  /// macOS: the core in the system extension cannot block traffic itself;
+  /// the system's includeAllNetworks does, set by the app. It follows the
+  /// core's own rule (service.applyKillSwitch): on while the VPN is wanted
+  /// with the kill switch on and something to connect through.
+  void _syncVpnOptions() {
+    if (!Platform.isMacOS || !settingsLoaded) return;
+    final st = status;
+    if (st == null) return;
+    final on = st.wanted && st.canConnect && settings.killSwitch;
+    if (on == _sentKillSwitch) return;
+    _sentKillSwitch = on;
+    AndroidBridge.vpnOptions(killSwitch: on).then((ok) {
+      // Not saved: try again on the next refresh.
+      if (!ok) _sentKillSwitch = null;
+    }, onError: (Object _) => _sentKillSwitch = null);
   }
 
   Future<void> _run(Future<void> Function() action, {bool toggle = false, bool home = false}) async {
@@ -472,6 +496,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setKillSwitch(bool on) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(killSwitch: on));
+    _syncVpnOptions();
   });
 
   Future<void> setMeshAlways(bool on) => _run(() async {
@@ -501,6 +526,24 @@ class AppState extends ChangeNotifier {
   /// Forgets the relay (its routes, network and folders); own routes stay.
   Future<void> leaveRelay() => _run(core.leaveRelay);
 
+  /// A copy of the person's data (ProAnima Brand `set-data`): the core's
+  /// document (nearspan.data/v1) with this app's own settings under "app",
+  /// as indented JSON. Null when the core refused or failed: the reason is
+  /// in [actionError] and [errorCode].
+  Future<String?> exportData({required Map<String, dynamic> app}) async {
+    String? out;
+    await _run(() async {
+      final data = await core.exportData();
+      data['app'] = app;
+      out = const JsonEncoder.withIndent('  ').convert(data);
+    });
+    return out;
+  }
+
+  /// Deletes the person's data in the core (`sec-data-delete`); the app's
+  /// own settings go with [LocaleController.erase].
+  Future<void> eraseData() => _run(core.eraseData);
+
   /// Device folders: the relay's or this device's own.
   Future<void> setFolderSource(String source) => _run(() async {
     // Switching to own folders for the first time starts from the relay's.
@@ -517,9 +560,11 @@ class AppState extends ChangeNotifier {
   });
 
   /// The statistics switch, and the answer to the question the app asks
-  /// once: either way the person has now been asked.
+  /// once: either way the person has now been asked, on the day of the
+  /// first answer (`statistics.asked`).
   Future<void> setShareStats(bool on) => _run(() async {
-    settings = await core.updateSettings(settings.copyWith(noStats: !on, statsAsked: true));
+    final asked = settings.statsAsked ? settings.statisticsAsked : isoDay(DateTime.now());
+    settings = await core.updateSettings(settings.copyWith(statisticsEnabled: on, statisticsAsked: asked));
   });
 
   /// Route reports to the relay; off also erases the ones not yet sent.
@@ -539,6 +584,9 @@ class AppState extends ChangeNotifier {
       return;
     }
     await core.installUpdate(pid: pid, show: show);
+    // Linux: the package tool replaces the app under it; the new one starts
+    // once the new core answers (on Windows the service starts it).
+    if (Platform.isLinux) await relaunchAfterUpdate(from: appVersion, show: show);
     await quitApp?.call();
   });
 

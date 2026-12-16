@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'linux_user.dart';
 import 'models.dart';
 import 'windows_user.dart';
 
@@ -43,7 +44,8 @@ class CoreClient {
 
   /// The installed Windows service gives every signed-in user an access
   /// file of their own, %ProgramData%\Nearspan\access\<SID>.json, which
-  /// only they can read; a development core (`nearspan-core run`) writes
+  /// only they can read (the Linux service:
+  /// `/run/nearspan/access/<uid>.json`); a development core (`nearspan-core run`) writes
   /// api.json into its state in %LOCALAPPDATA%. Which one runs is decided on
   /// every read, not once at start: the app may start (at sign-in, or on a
   /// new computer) before the service has written the file, and must find
@@ -66,6 +68,15 @@ class CoreClient {
       );
     }
     final devFile = File('$dev${sep}api.json');
+    final uid = linuxUserId();
+    if (uid != null) {
+      return CoreClient(
+        base: base,
+        tokenFile: File(linuxAccessFile(uid)),
+        fallbackTokenFile: devFile,
+        portFromFile: fromFile,
+      );
+    }
     final sid = Platform.isWindows ? windowsUserSid() : null;
     if (sid == null) return CoreClient(base: base, tokenFile: devFile, portFromFile: fromFile);
     return CoreClient(
@@ -255,6 +266,13 @@ class CoreClient {
   /// Forgets the relay; own routes and network stay.
   Future<void> leaveRelay() => _call('POST', '/v1/relay/leave');
 
+  /// A copy of the person's data (nearspan.data/v1): an administrator's on
+  /// a shared Windows computer.
+  Future<Map<String, dynamic>> exportData() async => await _call('GET', '/v1/data') as Map<String, dynamic>;
+
+  /// Deletes the person's data, as on a fresh install.
+  Future<void> eraseData() => _call('POST', '/v1/data/erase');
+
   Future<UpdateInfo> update() async => UpdateInfo.fromJson(await _call('GET', '/v1/update') as Map<String, dynamic>);
 
   Future<void> checkUpdate() => _call('POST', '/v1/update/check');
@@ -384,6 +402,19 @@ class CoreClient {
   Future<ShareInfo> share({String id = '', String subscription = ''}) async => ShareInfo.fromJson(
     await _call('POST', '/v1/routes/share', body: {'id': id, 'subscription': subscription}) as Map<String, dynamic>,
   );
+
+  /// Crashes of the core not asked about yet, the oldest first.
+  Future<List<CrashReportInfo>> crashReports() async {
+    final j = await _call('GET', '/v1/crash-reports') as Map<String, dynamic>;
+    return [for (final r in (j['reports'] as List<dynamic>? ?? const [])) CrashReportInfo.fromJson(r as Map<String, dynamic>)];
+  }
+
+  /// One crash report with its raw text.
+  Future<CrashReportInfo> crashReport(String id) async =>
+      CrashReportInfo.fromJson(await _call('GET', '/v1/crash-reports/${Uri.encodeComponent(id)}') as Map<String, dynamic>);
+
+  /// Sent, or the person did not want it sent.
+  Future<void> removeCrashReport(String id) => _call('DELETE', '/v1/crash-reports/${Uri.encodeComponent(id)}');
 
   Future<void> removeRoute(String id) => _call('DELETE', '/v1/routes/custom/${Uri.encodeComponent(id)}');
 

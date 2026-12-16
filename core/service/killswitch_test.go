@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -361,5 +363,37 @@ func TestTunBusyOnlyOnWindows(t *testing.T) {
 	android := &Service{opts: Options{Platform: configgen.Android}}
 	if android.tunBusy(err) {
 		t.Fatal("Android has no wintun adapter")
+	}
+}
+
+// macOS keeps the intent like the services, but no shutdown reaches its
+// system extension: an intent from before the Mac started does not count.
+func TestIntentAcrossMacRestart(t *testing.T) {
+	saved := bootTime
+	t.Cleanup(func() { bootTime = saved })
+	dir := t.TempDir()
+	mac := &Service{opts: Options{Platform: configgen.MacOS, StateDir: dir}}
+	file := filepath.Join(dir, wantFile)
+	if err := os.WriteFile(file, []byte("on\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	boot := time.Now().Add(-time.Hour)
+	bootTime = func() (time.Time, bool) { return boot, true }
+	if !mac.wantedBefore() {
+		t.Fatal("written since the Mac started (the tunnel restarted): the VPN comes back")
+	}
+	if err := os.Chtimes(file, boot.Add(-time.Minute), boot.Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if mac.wantedBefore() {
+		t.Fatal("written before the Mac started: the restart ended the intent")
+	}
+	bootTime = func() (time.Time, bool) { return time.Time{}, false }
+	if !mac.wantedBefore() {
+		t.Fatal("no boot time: the file counts")
+	}
+	ios := &Service{opts: Options{Platform: configgen.IOS, StateDir: dir}}
+	if ios.wantedBefore() {
+		t.Fatal("iOS keeps no intent")
 	}
 }

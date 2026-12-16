@@ -785,11 +785,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoConnectBody => '컴퓨터가 켜질 때와 장애 후에 Nearspan이 알아서 연결해요';
 
   @override
-  String get launchAtLogin => 'Windows 로그인 시 트레이에서 시작';
+  String get launchAtLogin => '로그인 시 트레이에서 시작';
 
   @override
-  String get launchAtLoginBody =>
-      'Windows에 로그인하면 Nearspan이 시계 옆 아이콘으로 최소화된 채 시작돼요.';
+  String get launchAtLoginBody => '컴퓨터에 로그인하면 Nearspan이 트레이 아이콘으로 최소화된 채 시작돼요.';
 
   @override
   String get customRoutesTitle => '내 경로';
@@ -2245,6 +2244,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get smartFieldHintNoApps => '링크, 도메인 또는 IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      '사이트나 IP가 아닌 것 같아요. 예: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => '사이트를 직접 연결로';
+
+  @override
   String detectedSkippedNamed(int count, String list) {
     return '인식 안 됨: $count개($list)';
   }
@@ -2668,4 +2677,88 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get folderDropOut => '여기에 놓으면 기기를 폴더에서 뺍니다';
+
+  @override
+  String crashTitle(String product) {
+    return '오류로 인해 $product이(가) 종료되었습니다';
+  }
+
+  @override
+  String get crashBody => '보고서는 오류를 고치는 데 도움이 됩니다. 보내기 전에 내용을 확인할 수 있습니다.';
+
+  @override
+  String get crashShow => '보고서 보기';
+
+  @override
+  String get crashSend => '보고서 보내기';
+
+  @override
+  String get crashSkip => '보내지 않기';
+
+  @override
+  String get crashReportsLabel => '충돌 보고서';
+
+  @override
+  String get crashAsk => '보내기 전에 묻기';
+
+  @override
+  String get crashAlways => '항상 보내기';
+
+  @override
+  String get crashNever => '보내지 않기';
+
+  @override
+  String crashReportSent(String id) {
+    return '보고서를 보냈습니다. 번호: $id';
+  }
+
+  @override
+  String get crashReportFailed =>
+      '보고서를 보내지 못했습니다. 보고서는 보관되며 다음 실행 때 다시 보내기를 제안합니다.';
+
+  @override
+  String get crashReportsBody =>
+      'Nearspan이 오류로 종료되면 다음 실행 때 앱이 보고서 보내기를 제안합니다. 로그에서 이름과 주소는 제거됩니다.';
+
+  @override
+  String get crashReportView => '충돌 보고서';
+
+  @override
+  String get dataTitle => '내 데이터';
+
+  @override
+  String get dataBody =>
+      'Nearspan이 이 기기에 보관하는 모든 것의 사본을 JSON 파일로 저장합니다: 링크가 포함된 경로, 구독, 규칙 세트, 설정, 충돌 보고서. 삭제하면 새로 설치한 것처럼 모두 지워집니다.';
+
+  @override
+  String get dataExport => '사본 저장';
+
+  @override
+  String get dataErase => '내 데이터 삭제';
+
+  @override
+  String get dataEraseTitle => '데이터를 삭제할까요?';
+
+  @override
+  String get dataEraseBody =>
+      'VPN이 꺼지고 이 기기는 릴레이에서 나가며, 경로, 구독, 규칙 세트, 폴더, 신뢰할 수 있는 네트워크, 설정, 로그, 충돌 보고서가 삭제됩니다. 되돌릴 수 없습니다. 사본이 필요할 수 있다면 먼저 저장하세요.';
+
+  @override
+  String get dataEraseConfirm => '삭제';
+
+  @override
+  String dataSaved(String path) {
+    return '사본을 저장했습니다: $path';
+  }
+
+  @override
+  String get dataSavedHere => '사본을 저장했습니다';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return '파일을 저장하지 못했습니다: $reason';
+  }
+
+  @override
+  String get dataErased => '데이터가 삭제되었습니다';
 }

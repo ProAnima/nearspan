@@ -1,0 +1,31 @@
+[Unit]
+Description=Nearspan VPN and private network
+Documentation=https://github.com/ProAnima/nearspan
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/nearspan/nearspan-core service run
+# The kill switch's firewall table goes with the core, however it ended.
+ExecStopPost=/opt/nearspan/nearspan-core service release
+Restart=on-failure
+RestartSec=1
+TimeoutStopSec=15
+# /var/lib/nearspan: the core's state (routes, keys, log), root only.
+StateDirectory=nearspan
+StateDirectoryMode=0700
+# /run/nearspan: the users' access files, each readable by its user only.
+RuntimeDirectory=nearspan
+RuntimeDirectoryMode=0711
+# The core needs the network stack (TUN, routes, nftables) and reads
+# /proc for the app rules; it needs neither homes nor the system files.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

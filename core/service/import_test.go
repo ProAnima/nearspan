@@ -308,3 +308,46 @@ func checkQR(t *testing.T, rows []string) {
 		}
 	}
 }
+
+// A subscription on https is not followed down to plain http, where its
+// routes' keys could be read or swapped on the way; a redirect that stays on
+// https is followed.
+func TestSubscriptionRedirectStaysOnHTTPS(t *testing.T) {
+	var plainHit atomic.Bool
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		plainHit.Store(true)
+		_, _ = w.Write([]byte(singBoxInput))
+	}))
+	defer plain.Close()
+	sub := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/down":
+			http.Redirect(w, r, plain.URL+"/sub", http.StatusFound)
+		case "/moved":
+			http.Redirect(w, r, "/sub", http.StatusMovedPermanently)
+		case "/loop":
+			http.Redirect(w, r, "/loop", http.StatusFound)
+		default:
+			_, _ = w.Write([]byte(singBoxInput))
+		}
+	}))
+	defer sub.Close()
+	prev := subscriptionClient
+	subscriptionClient = sub.Client()
+	subscriptionClient.CheckRedirect = keepTLS
+	defer func() { subscriptionClient = prev }()
+	ctx := context.Background()
+
+	if _, _, err := fetchSubscription(ctx, sub.URL+"/down"); err == nil || !strings.Contains(err.Error(), "plain http") {
+		t.Errorf("https to http: %v", err)
+	}
+	if plainHit.Load() {
+		t.Error("the plain http server was asked")
+	}
+	if _, _, err := fetchSubscription(ctx, sub.URL+"/loop"); err == nil || !strings.Contains(err.Error(), "too many redirects") {
+		t.Errorf("a loop: %v", err)
+	}
+	if routes, _, err := fetchSubscription(ctx, sub.URL+"/moved"); err != nil || len(routes) != 2 {
+		t.Errorf("https to https: %d %v", len(routes), err)
+	}
+}

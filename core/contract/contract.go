@@ -470,12 +470,14 @@ type LocalSettings struct {
 	Subscriptions []Subscription `json:"subscriptions"`
 	// UpdateChannel is the ProAnima Hub channel: "" or "stable", or "beta".
 	UpdateChannel string `json:"update_channel,omitempty"`
-	// NoStats turns off the anonymous usage statistics sent to the hub.
-	NoStats bool `json:"no_stats,omitempty"`
-	// StatsAsked is set once the person answered the statistics question
-	// (ProAnima Brand rule stat-consent): until then nothing is sent, and
-	// the app asks. See StatsOn.
-	StatsAsked bool `json:"stats_asked,omitempty"`
+	// StatisticsEnabled is ProAnima Brand's `statistics.enabled`: the person
+	// agreed to send ProAnima Hub the anonymous usage statistics. See StatsOn.
+	StatisticsEnabled bool `json:"statistics.enabled"`
+	// StatisticsAsked is `statistics.asked`: the day the person answered the
+	// statistics question (ISO 8601, "2026-12-16"); empty until then, and
+	// until then the app asks. Cores up to 0.7 kept the answer as no_stats and
+	// stats_asked: UnmarshalJSON reads them.
+	StatisticsAsked string `json:"statistics.asked,omitempty"`
 	// ServerReports sends route reports to the relay that issued the config
 	// (ProAnima Brand shared setting "server_reports", on by default): nil
 	// means on. See ServerReportsOn.
@@ -554,7 +556,47 @@ func (l LocalSettings) Clone() LocalSettings {
 // StatsOn reports whether usage statistics may go to ProAnima Hub: only
 // after the person was asked and agreed (statistics are off by default).
 func (l LocalSettings) StatsOn() bool {
-	return l.StatsAsked && !l.NoStats
+	return l.StatisticsAsked != "" && l.StatisticsEnabled
+}
+
+// UnmarshalJSON reads the settings, the statistics answer of a core or an
+// app up to 0.7 too (no_stats, stats_asked; ProAnima Brand rule set-keys
+// moved it to statistics.*). The day of that answer is not known: it counts
+// as given on the day it is read, and the next save keeps it so.
+func (l *LocalSettings) UnmarshalJSON(b []byte) error {
+	type plain LocalSettings
+	var v struct {
+		plain
+		NoStats    *bool `json:"no_stats"`
+		StatsAsked *bool `json:"stats_asked"`
+	}
+	// Decoded over what l holds, as encoding/json does: a partial document
+	// (PUT /v1/settings) changes only the fields it names.
+	v.plain = plain(*l)
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*l = LocalSettings(v.plain)
+	if v.StatsAsked == nil {
+		return nil
+	}
+	// The old keys count only in a document without the new ones.
+	var current struct {
+		Enabled *bool   `json:"statistics.enabled"`
+		Asked   *string `json:"statistics.asked"`
+	}
+	if json.Unmarshal(b, &current) != nil || current.Enabled != nil || current.Asked != nil {
+		return nil
+	}
+	if !*v.StatsAsked {
+		l.StatisticsAsked, l.StatisticsEnabled = "", false
+		return nil
+	}
+	if l.StatisticsAsked == "" {
+		l.StatisticsAsked = time.Now().UTC().Format(time.DateOnly)
+	}
+	l.StatisticsEnabled = v.NoStats == nil || !*v.NoStats
+	return nil
 }
 
 // ServerReportsOn reports whether route reports may go to the relay (the

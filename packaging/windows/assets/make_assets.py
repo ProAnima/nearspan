@@ -26,13 +26,19 @@ colours; nothing here is drawn by hand. The script:
   runner cycles them while the VPN connects;
 - copies the taskbar overlays of the brand rule sys-overlay
   (icons/status/overlay/<state>.ico) to app/assets/tray/overlay/;
+- copies the Linux tray marks the brand draws as SVG (status.tray.linux,
+  icons/products/tray/nearspan/<state>-{dark,light}.svg) to
+  app/assets/tray/linux/nearspan-<state>.svg and nearspan-<state>-light.svg
+  (for a light panel), the working arc turning in TURN_FRAMES PNG frames
+  (nearspan-working-<n>.png), and the app icon in the hicolor sizes to
+  packaging/linux/icons/<size>.png for the packages;
 - copies the iOS app icon (icons/platform/nearspan/ios), the macOS app
   icon (macos/macos-<size>.png) and the macOS menu bar marks
   (tray/macos/<state>Template.png) into the Xcode asset catalogs of
   app/ios and app/macos.
 
 The app picks the state (app/lib/core/tray.dart), the runner shows the
-files (app/windows/runner/flutter_window.cpp).
+files (app/windows/runner/flutter_window.cpp, app/linux/runner/tray.cc).
 
 Needs Python 3.10+ and Pillow.
 """
@@ -64,6 +70,13 @@ OVERLAY_MARKS = ["working", "error"]
 TURN_FRAMES = 8
 # The taskbar themes of the brand's tray icons and the suffix of their files here.
 TRAY_THEMES = [("dark", ""), ("light", "-light")]
+
+# The size of the Linux tray's turning frames: panels draw 16 to 32 px, 2x on
+# a HiDPI screen; the SVG marks scale by themselves.
+LINUX_TRAY_PX = 64
+
+# The hicolor sizes of the Linux app icon (packaging/linux/build.sh installs them).
+LINUX_ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512]
 
 # Legacy launcher icons for Android 7.x (no adaptive icons there).
 LEGACY_MIPMAPS = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
@@ -374,6 +387,40 @@ def copy_windows(platform):
     shutil.copyfile(platform / "png" / f"{PRODUCT}-512.png", HERE / f"{PRODUCT}-512.png")
 
 
+def linux(brand, platform):
+    """The Linux tray marks and app icons. The folders hold only what this
+    script writes."""
+    if brand_tokens_tray(brand) != "svg":
+        sys.exit("the brand no longer draws the Linux tray marks as SVG")
+    pictures = brand / "icons" / "products" / "tray" / PRODUCT
+    tray = APP / "assets" / "tray" / "linux"
+    tray.mkdir(parents=True, exist_ok=True)
+    for old in list(tray.glob("*.svg")) + list(tray.glob("*.png")):
+        old.unlink()
+    for theme, suffix in TRAY_THEMES:
+        # The working arc turning, as on Windows: TURN_FRAMES pictures the
+        # runner cycles (kTrayTurnFrames in linux/runner/tray.cc).
+        picture = read_working_tray(pictures / f"working-{theme}.svg")
+        for n in range(TURN_FRAMES):
+            frame = working_frame(picture, LINUX_TRAY_PX, 360 * n / TURN_FRAMES)
+            frame.save(tray / f"{PRODUCT}-working-{n}{suffix}.png", optimize=True)
+        for mark in TRAY_MARKS:
+            # Named after the product: the tray looks the name up in the
+            # icon theme too, which has its own "error".
+            shutil.copyfile(pictures / f"{mark}-{theme}.svg", tray / f"{PRODUCT}-{mark}{suffix}.svg")
+    icons = ROOT / "packaging" / "linux" / "icons"
+    icons.mkdir(parents=True, exist_ok=True)
+    for old in icons.glob("*.png"):
+        old.unlink()
+    for size in LINUX_ICON_SIZES:
+        shutil.copyfile(platform / "png" / f"{PRODUCT}-{size}.png", icons / f"{size}.png")
+
+
+def brand_tokens_tray(brand):
+    tokens = json.loads((brand / "dist" / "json" / "brand.json").read_text(encoding="utf-8"))
+    return tokens["status"]["tray"].get("linux")
+
+
 def in_app_mark(platform):
     """The product icon for the sidebar and the first start, 40 px at 1x/2x/3x:
     the brand's own PNG where it has the size, else resampled from 1024 px."""
@@ -490,6 +537,7 @@ def main():
     in_app_mark(platform)
     android(platform)
     apple(platform)
+    linux(brand, platform)
     sizes, sheets = tray_icons(brand, tokens)
     if opts.preview:
         tray_preview(sizes, sheets, opts.preview)

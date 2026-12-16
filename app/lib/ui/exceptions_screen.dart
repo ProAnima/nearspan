@@ -74,7 +74,10 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
 
   String _detectedText(AppLocalizations l, DetectedRules found) {
     if (_ctrl.text.trim().isEmpty) return l.detectedEmpty;
-    if (found.rules.isEmpty) return _android ? l.detectedNothingAndroid(l.appBypassTitle) : l.detectedNothing;
+    if (found.rules.isEmpty) {
+      if (_android) return l.detectedNothingAndroid(l.appBypassTitle);
+      return appRulesWork ? l.detectedNothing : l.detectedNothingNoApps;
+    }
     if (found.rules.length == 1 && found.skipped == 0) {
       final d = found.rules.single;
       return switch (d.kind) {
@@ -152,7 +155,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final state = widget.state;
-    final detected = detectRules(_ctrl.text);
+    final detected = detectRules(_ctrl.text, apps: appRulesWork);
     final nothing = detected.rules.isEmpty;
     final rules = state.settings.rules;
     // A route is worth picking once there is one kept for chosen services
@@ -227,7 +230,9 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                   keyboardType: TextInputType.multiline,
                   autocorrect: false,
                   decoration: InputDecoration(
-                    hintText: _android ? l.smartFieldHintAndroid : l.smartFieldHint,
+                    hintText: _android
+                        ? l.smartFieldHintAndroid
+                        : (appRulesWork ? l.smartFieldHint : l.smartFieldHintNoApps),
                     hintMaxLines: 2,
                     helperText: l.smartFieldBulkHint,
                     helperMaxLines: 3,

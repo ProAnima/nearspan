@@ -1,0 +1,14 @@
+#!/bin/sh
+# Purged: the state goes too (routes, keys, the enrollment).
+set -e
+case "$1" in
+    remove)
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload >/dev/null 2>&1 || true
+        fi
+        ;;
+    purge)
+        rm -rf /var/lib/nearspan
+        ;;
+esac
+exit 0
