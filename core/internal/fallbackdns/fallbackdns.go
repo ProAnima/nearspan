@@ -1,13 +1,20 @@
-// Package fallbackdns dials a host name through the system's DNS servers
-// and, when they fail, through public ones.
+// Package fallbackdns dials a host name through the system's DNS and, when
+// it fails or keeps quiet, through public servers.
 //
-// The Windows service resolves with Go's own resolver (the kill switch lets
-// only the core's DNS out), which asks the servers of the network adapters
-// and nothing else. A home router that answers SERVFAIL now and then ("server
-// misbehaving") or a DNS server that does not answer then leaves the core
-// without the hub or a subscription, while every other program on the
-// computer still works through Windows' own client. A second try through
-// public resolvers covers that.
+// On Windows the system's DNS is asked two ways at once (systemResolvers).
+// Windows' own DNS client is what every other program uses: it follows
+// another VPN on the computer, such as Throne, whose TUN with strict routing
+// lets no DNS query out of the other adapters. Go's own resolver asks the
+// servers of the adapters straight from the core's process: it is the one
+// that works while the kill switch is on, which lets only the core's DNS
+// out. Whichever answers first is used.
+//
+// A home router that answers SERVFAIL now and then ("server misbehaving")
+// or a DNS server that does not answer at all still leaves the core without
+// the relay, the hub or a subscription. The public servers are therefore
+// asked as well when the system's fail, when they have been quiet for a
+// moment (HedgeAfter), and right away for a while after they were found
+// quiet.
 package fallbackdns
 
 import (
@@ -25,14 +32,33 @@ import (
 // first: it answers from Russia, where foreign resolvers are sometimes cut.
 var Servers = []string{"77.88.8.8:53", "1.1.1.1:53", "8.8.8.8:53"}
 
+// hedgeAfter is how long the system's servers are asked alone before the
+// public ones are asked as well.
+const hedgeAfter = time.Second
+
+// quietFor is how long, after the system's servers did not answer in time,
+// the public ones are asked together with them from the start.
+const quietFor = 2 * time.Minute
+
+// systemQuiet is until when (Unix nanoseconds) the computer's own servers
+// count as quiet; it is shared by every Dialer that asks them.
+var systemQuiet atomic.Int64
+
 // Dialer resolves the name itself and dials the addresses it got.
 type Dialer struct {
-	// System is asked first; nil means net.DefaultResolver.
+	// System is asked first; nil means the system's DNS (systemResolvers).
 	System *net.Resolver
-	// Fallback is asked when System fails; nil means Servers.
+	// Fallback is asked when System fails or keeps quiet; nil means Servers.
 	Fallback *net.Resolver
 	// Timeout bounds each address tried; zero means ten seconds.
 	Timeout time.Duration
+	// HedgeAfter is how long System is asked alone; zero means a second.
+	HedgeAfter time.Duration
+
+	// systems replaces the system's DNS in tests (several, as on Windows).
+	systems []*net.Resolver
+	// quiet is systemQuiet for a Dialer with its own System.
+	quiet atomic.Int64
 }
 
 // Transport is http.DefaultTransport dialing through a Dialer.
@@ -96,30 +122,112 @@ func (d *Dialer) DialContext(ctx context.Context, network, addr string) (net.Con
 
 // Lookup returns the addresses of host, IPv4 first (IPv6 is the one more
 // often broken at home). network is "ip", "ip4" or "ip6".
+//
+// The system's DNS is asked first. The public servers are asked as well
+// when it fails, when it has not answered within HedgeAfter, or at once
+// while it counts as quiet; the first answer with addresses wins. A name
+// the system's DNS knows is thus never sent to the public servers while it
+// works.
 func (d *Dialer) Lookup(ctx context.Context, network, host string) ([]netip.Addr, error) {
-	system := d.System
-	if system == nil {
-		system = net.DefaultResolver
+	systems, fallback := systemResolvers(), d.Fallback
+	if d.System != nil {
+		systems = []*net.Resolver{d.System}
 	}
-	addrs, err := system.LookupNetIP(ctx, network, host)
-	if err != nil && ctx.Err() == nil {
-		fallback := d.Fallback
-		if fallback == nil {
-			fallback = public
+	if d.systems != nil {
+		systems = d.systems
+	}
+	if fallback == nil {
+		fallback = public
+	}
+	quiet := d.quietUntil()
+	hedge := d.HedgeAfter
+	if hedge <= 0 {
+		hedge = hedgeAfter
+	}
+	if time.Now().UnixNano() < quiet.Load() {
+		hedge = 0
+	}
+
+	type answer struct {
+		addrs  []netip.Addr
+		err    error
+		public bool
+	}
+	lookupCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	answers := make(chan answer, 2)
+	ask := func(r *net.Resolver, public bool) {
+		go func() {
+			addrs, err := r.LookupNetIP(lookupCtx, network, host)
+			if err == nil && len(addrs) == 0 {
+				err = &net.DNSError{Err: "no addresses", Name: host, IsNotFound: true}
+			}
+			answers <- answer{addrs, err, public}
+		}()
+	}
+	for _, r := range systems {
+		ask(r, false)
+	}
+	timer := time.NewTimer(hedge)
+	defer timer.Stop()
+	hedged := timer.C
+	var systemErr, publicErr error
+	asked, systemsLeft, publicAsked := len(systems), len(systems), false
+	askPublic := func() {
+		if !publicAsked {
+			publicAsked, hedged = true, nil
+			asked++
+			ask(fallback, true)
 		}
-		var fallbackErr error
-		if addrs, fallbackErr = fallback.LookupNetIP(ctx, network, host); fallbackErr != nil {
-			return nil, fmt.Errorf("%w (public DNS: %v)", err, fallbackErr)
+	}
+	for asked > 0 {
+		select {
+		case <-hedged:
+			askPublic()
+		case a := <-answers:
+			asked--
+			if a.err == nil {
+				if a.public {
+					if systemErr == nil {
+						// The system's servers had their head start and
+						// said nothing.
+						quiet.Store(time.Now().Add(quietFor).UnixNano())
+					}
+				} else {
+					quiet.Store(0)
+				}
+				return order(a.addrs), nil
+			}
+			if a.public {
+				publicErr = a.err
+				continue
+			}
+			if systemErr == nil {
+				systemErr = a.err
+			}
+			if systemsLeft--; systemsLeft == 0 && ctx.Err() == nil {
+				askPublic()
+			}
+		case <-ctx.Done():
+			if systemErr == nil {
+				systemErr = &net.DNSError{Err: ctx.Err().Error(), Name: host, IsTimeout: true}
+			}
+			return nil, systemErr
 		}
-		err = nil
 	}
-	if err != nil {
-		return nil, err
+	if publicErr != nil {
+		return nil, fmt.Errorf("%w (public DNS: %v)", systemErr, publicErr)
 	}
-	if len(addrs) == 0 {
-		return nil, &net.DNSError{Err: "no addresses", Name: host, IsNotFound: true}
+	return nil, systemErr
+}
+
+// quietUntil is where this Dialer keeps until when its system servers count
+// as quiet: shared for the computer's own servers, its own otherwise.
+func (d *Dialer) quietUntil() *atomic.Int64 {
+	if d.System == nil && d.systems == nil {
+		return &systemQuiet
 	}
-	return order(addrs), nil
+	return &d.quiet
 }
 
 func order(addrs []netip.Addr) []netip.Addr {

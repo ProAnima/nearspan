@@ -167,3 +167,129 @@ func TestIPv4First(t *testing.T) {
 		t.Fatalf("order = %v, want IPv4 first", got)
 	}
 }
+
+// quietServer takes every question and never answers, like the router's
+// DNS behind another VPN's strict routing; asked counts the questions.
+func quietServer(t *testing.T) (*net.Resolver, *atomic.Int32) {
+	t.Helper()
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	asked := new(atomic.Int32)
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			if _, _, err := pc.ReadFrom(buf); err != nil {
+				return
+			}
+			asked.Add(1)
+		}
+	}()
+	resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, "udp", pc.LocalAddr().String())
+	}}
+	return resolver, asked
+}
+
+func lookupOne(t *testing.T, d *Dialer) (string, time.Duration) {
+	t.Helper()
+	start := time.Now()
+	addrs, err := d.Lookup(ctx(t), "ip", "relay.example.com")
+	took := time.Since(start)
+	if err != nil {
+		t.Fatalf("lookup after %v: %v", took, err)
+	}
+	return addrs[0].String(), took
+}
+
+// Another VPN with strict routing (Throne): the adapter's server, asked by
+// Go's resolver, never answers, while Windows' own client does, through
+// that VPN. The answer comes from Windows' client, as before 0.6.0, without
+// waiting for the quiet server and without the public servers.
+func TestTheSystemClientAnswersWhenTheAdaptersServerKeepsQuiet(t *testing.T) {
+	t.Parallel()
+	adapter, _ := quietServer(t)
+	client, _ := dnsServer(t, "192.0.2.10")
+	public, asked := dnsServer(t, "198.51.100.10")
+	d := &Dialer{systems: []*net.Resolver{client, adapter}, Fallback: public, HedgeAfter: 5 * time.Second}
+	got, took := lookupOne(t, d)
+	if got != "192.0.2.10" || took > 3*time.Second {
+		t.Fatalf("got %s after %v, want Windows' client's answer at once", got, took)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Fatalf("the public servers were asked %d times", n)
+	}
+}
+
+// The kill switch on: Windows' client is blocked (it fails), Go's resolver
+// still reaches the adapter's server.
+func TestTheCoresOwnResolverAnswersWhenTheSystemClientFails(t *testing.T) {
+	t.Parallel()
+	client, _ := dnsServer(t, "")
+	adapter, _ := dnsServer(t, "192.0.2.11")
+	public, asked := dnsServer(t, "198.51.100.11")
+	d := &Dialer{systems: []*net.Resolver{client, adapter}, Fallback: public, HedgeAfter: 5 * time.Second}
+	if got, _ := lookupOne(t, d); got != "192.0.2.11" {
+		t.Fatalf("got %s, want the adapter's server's answer", got)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Fatalf("the public servers were asked %d times", n)
+	}
+}
+
+// Nothing of the system answers: the public servers are asked after the
+// head start, not after Go's resolver gives up (ten seconds), and right
+// away while the system counts as quiet.
+func TestQuietSystemServersAreNotWaitedFor(t *testing.T) {
+	t.Parallel()
+	system, _ := quietServer(t)
+	public, _ := dnsServer(t, "198.51.100.12")
+	d := &Dialer{System: system, Fallback: public, HedgeAfter: 300 * time.Millisecond}
+	got, took := lookupOne(t, d)
+	if got != "198.51.100.12" || took < 300*time.Millisecond || took > 3*time.Second {
+		t.Fatalf("got %s after %v, want the public answer after the head start", got, took)
+	}
+	if d.quiet.Load() <= time.Now().UnixNano() {
+		t.Fatal("the system's servers do not count as quiet")
+	}
+	d.HedgeAfter = 10 * time.Second
+	if got, took := lookupOne(t, d); got != "198.51.100.12" || took > 3*time.Second {
+		t.Fatalf("while quiet: got %s after %v, want the public answer at once", got, took)
+	}
+}
+
+// The system's servers answer again: they are used, and no longer count as
+// quiet.
+func TestSystemServersThatAnswerAgainAreUsed(t *testing.T) {
+	t.Parallel()
+	system, _ := dnsServer(t, "192.0.2.13")
+	public, _ := quietServer(t)
+	d := &Dialer{System: system, Fallback: public}
+	d.quiet.Store(time.Now().Add(time.Minute).UnixNano())
+	if got, _ := lookupOne(t, d); got != "192.0.2.13" {
+		t.Fatalf("got %s, want the system's answer", got)
+	}
+	if d.quiet.Load() != 0 {
+		t.Fatal("the system's servers still count as quiet")
+	}
+}
+
+// A lookup gives up with its context, also while every server is quiet.
+func TestALookupEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	system, _ := quietServer(t)
+	public, _ := quietServer(t)
+	d := &Dialer{System: system, Fallback: public, HedgeAfter: 50 * time.Millisecond}
+	c, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := d.Lookup(c, "ip", "relay.example.com"); err == nil {
+		t.Fatal("lookup succeeded")
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("gave up after %v", took)
+	}
+}
