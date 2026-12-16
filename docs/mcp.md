@@ -81,6 +81,7 @@ Direct and block domain and app rules have limits of their own, since one of the
 - an app rule may not name a browser or a program that carries the whole system's traffic (`chrome.exe`, `msedge.exe`, `firefox.exe`, `com.android.chrome`, `svchost.exe`, `explorer.exe` and the like);
 - one session (one run of the server) adds at most 5 of them; removing one it added frees its place;
 - a rule set whose action is direct (a relay's set can hold a whole country's sites) is not turned on by an agent, unless that session turned it off before.
+- your own block and proxy rules stay yours: an agent does not remove them, and does not replace one with a looser rule (block with anything else, proxy with direct). Text an agent read in a page or in the connection log therefore cannot get it to undo your protection. It may still tighten them (proxy to block), and it changes the rules its own session added as it likes.
 
 You can add or turn on any of these in the app.
 

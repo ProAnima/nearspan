@@ -255,8 +255,9 @@ func toolset(api *Client) []tool {
 				"or a /16 (IPv6), and such rules for public addresses together no more than that. A direct or block " +
 				"domain rule needs a registrable domain (example.co.uk, not co.uk); a direct or block app rule may " +
 				"not name a browser or a system-wide program (chrome.exe, svchost.exe); and one session may add " +
-				"at most " + strconv.Itoa(maxSessionExceptions) + " direct or block domain and app rules. The person " +
-				"can add any of these in the app. The VPN applies it at once and may reconnect for a moment; it is " +
+				"at most " + strconv.Itoa(maxSessionExceptions) + " direct or block domain and app rules. A rule of the " +
+				"person's that blocks or keeps traffic in the VPN is not replaced by a looser one (block by anything " +
+				"else, proxy by direct). The person can add any of these in the app. The VPN applies it at once and may reconnect for a moment; it is " +
 				"not turned on or off.",
 			schema: object([]string{"kind", "value", "action"}, map[string]any{
 				"kind":   enum("What the rule matches.", "domain", "ip", "app"),
@@ -272,7 +273,8 @@ func toolset(api *Client) []tool {
 			name:  "remove_exception_rule",
 			title: "Remove an exception rule",
 			description: "Changes: removes the person's exception rule for this kind and value (as list_exception_rules " +
-				"shows it). The VPN applies it at once and may reconnect for a moment; it is not turned on or off.",
+				"shows it). A block or proxy rule is removed only if this session added it: the person's own ones " +
+				"keep traffic blocked or in the VPN, and the person removes them in the app. The VPN applies it at once and may reconnect for a moment; it is not turned on or off.",
 			schema: object([]string{"kind", "value"}, map[string]any{
 				"kind":  enum("What the rule matches.", "domain", "ip", "app"),
 				"value": str("The rule's value exactly as list_exception_rules shows it.", 255),
@@ -1059,6 +1061,47 @@ type sessionLimits struct {
 	// turnedOff are the direct rule sets this session turned off: it may
 	// turn those on again, and no other.
 	turnedOff map[string]bool
+	// ours are all the rules this session stored and has not removed
+	// (sessionKey): it may change or remove them as it likes.
+	ours map[string]bool
+}
+
+// loosens: a rule doing old, changed to do next ("" when it is removed),
+// lets through traffic it held: block no longer blocks, or proxy traffic
+// may go past the VPN (removed, it may fall to a direct rule set).
+func loosens(old, next string) bool {
+	switch old {
+	case "block":
+		return next != "block"
+	case "proxy":
+		return next == "direct" || next == ""
+	}
+	return false
+}
+
+// checkLoosen refuses to loosen a rule of the person's (sec-ai-tools): a
+// block or proxy rule they made is theirs to remove or relax in the app;
+// one this session added is the agent's own.
+func (s *sessionLimits) checkLoosen(kind, value string, old apiRule, next string) error {
+	if !loosens(old.Action, next) {
+		return nil
+	}
+	s.mu.Lock()
+	ours := s.ours[sessionKey(kind, value)]
+	s.mu.Unlock()
+	if ours {
+		return nil
+	}
+	held := "blocked"
+	if old.Action == "proxy" {
+		held = "in the VPN"
+	}
+	change := "remove it"
+	if next != "" {
+		change = "change it to " + next
+	}
+	return fmt.Errorf("the %s rule for %q is the person's own and keeps this traffic %s: an agent may not %s; "+
+		"the person can do it in the app", old.Action, clip(value, 64), held, change)
 }
 
 func sessionKey(kind, value string) string {
@@ -1093,7 +1136,16 @@ func (s *sessionLimits) stored(kind, value string, r *apiRule) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := sessionKey(kind, value)
-	if r != nil && counted(*r) {
+	if r == nil {
+		delete(s.ours, key)
+		delete(s.exceptions, key)
+		return
+	}
+	if s.ours == nil {
+		s.ours = map[string]bool{}
+	}
+	s.ours[key] = true
+	if counted(*r) {
 		if s.exceptions == nil {
 			s.exceptions = map[string]bool{}
 		}
@@ -1272,6 +1324,9 @@ func addRule(ctx context.Context, api *Client, ses *sessionLimits, args json.Raw
 				return map[string]any{"changed": "nothing: this rule is already there",
 					"rules": ruleViews(s.Rules)}, nil
 			}
+			if err := ses.checkLoosen(a.Kind, a.Value, r, a.Action); err != nil {
+				return nil, err
+			}
 			verb = "replaced"
 			continue
 		}
@@ -1318,6 +1373,9 @@ func removeRule(ctx context.Context, api *Client, ses *sessionLimits, args json.
 	}
 	if removed == nil {
 		return nil, fmt.Errorf("there is no %s rule for %q: list_exception_rules shows them", a.Kind, a.Value)
+	}
+	if err := ses.checkLoosen(a.Kind, a.Value, *removed, ""); err != nil {
+		return nil, err
 	}
 	if err := putRules(ctx, api, rules); err != nil {
 		return nil, err
