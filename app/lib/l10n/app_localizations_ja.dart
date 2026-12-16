@@ -2712,4 +2712,43 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get crashReportView => 'クラッシュレポート';
+
+  @override
+  String get dataTitle => 'あなたのデータ';
+
+  @override
+  String get dataBody =>
+      'Nearspan がこのデバイスに保存しているすべての内容のコピーを JSON ファイルで保存します：リンク付きのルート、サブスクリプション、ルールセット、設定、クラッシュレポート。削除すると、新規インストール時と同じようにすべて消去されます。';
+
+  @override
+  String get dataExport => 'コピーを保存';
+
+  @override
+  String get dataErase => 'データを削除';
+
+  @override
+  String get dataEraseTitle => 'データを削除しますか？';
+
+  @override
+  String get dataEraseBody =>
+      'VPN がオフになり、このデバイスはリレーから外れ、ルート、サブスクリプション、ルールセット、フォルダー、信頼済みネットワーク、設定、ログ、クラッシュレポートが削除されます。元に戻すことはできません。コピーが必要になりそうなら、先に保存してください。';
+
+  @override
+  String get dataEraseConfirm => '削除';
+
+  @override
+  String dataSaved(String path) {
+    return 'コピーを保存しました：$path';
+  }
+
+  @override
+  String get dataSavedHere => 'コピーを保存しました';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'ファイルを保存できませんでした：$reason';
+  }
+
+  @override
+  String get dataErased => 'データを削除しました';
 }

@@ -75,6 +75,9 @@
 //	GET    /v1/crash-reports     crashes of the core not asked about yet: {"reports": [{id, time}]}
 //	GET    /v1/crash-reports/{id}  one report with its raw text: {id, time, text}
 //	DELETE /v1/crash-reports/{id}  sent, or the person did not want it sent
+//	GET    /v1/data              a copy of the person's data: nearspan.data/v1 (service.DataExport), with the
+//	                             links and passwords of the own routes  [admin]
+//	POST   /v1/data/erase        delete the person's data, as on a fresh install  [admin]
 //
 // Errors are {"error": message, "code": machine_code}; the UI translates the code.
 package api
@@ -159,6 +162,8 @@ type Core interface {
 	CrashReports() []crashreport.Report
 	CrashReport(id string) (crashreport.Report, error)
 	RemoveCrashReport(id string) error
+	ExportData() service.DataExport
+	EraseData(ctx context.Context) error
 }
 
 const maxBody = 1 << 20
@@ -875,6 +880,21 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// The person's data (ProAnima Brand set-data, sec-data-delete): a copy
+	// and its deletion. Both are an administrator's: the copy holds the
+	// links and passwords of the own routes, and the data of a core that
+	// serves every user of the computer is the computer's.
+	mux.HandleFunc("GET /v1/data", admin(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Disposition", `attachment; filename="nearspan-data.json"`)
+		writeJSON(w, http.StatusOK, core.ExportData())
+	}))
+	mux.HandleFunc("POST /v1/data/erase", admin(func(w http.ResponseWriter, r *http.Request) {
+		if err := core.EraseData(r.Context()); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	}))
 	mux.HandleFunc("GET /v1/debug/stacks", func(w http.ResponseWriter, r *http.Request) {
 		buf := make([]byte, 4<<20)
 		n := runtime.Stack(buf, true)

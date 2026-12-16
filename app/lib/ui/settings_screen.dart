@@ -25,6 +25,7 @@ import 'proxy_form.dart';
 import 'qr_scan.dart';
 import 'share_dialog.dart';
 import 'trusted_wifi.dart';
+import 'your_data.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state, required this.locale, this.startTour});
@@ -1438,7 +1439,7 @@ class _PrivacyCard extends StatelessWidget {
           _SwitchRow(
             title: l.shareStats,
             body: l.shareStatsBody,
-            value: state.settings.statsAsked && !state.settings.noStats,
+            value: state.settings.statsOn,
             onChanged: state.busy ? null : state.setShareStats,
             report: state,
           ),
@@ -1494,6 +1495,7 @@ class _PrivacyCard extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 4),
             child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
+          YourDataBlock(state: state, locale: locale),
           // What is sent and kept, in full (ProAnima Brand `about-links`).
           Align(
             alignment: AlignmentDirectional.centerStart,

@@ -84,6 +84,8 @@ func TestAdministratorsOnly(t *testing.T) {
 		{"PUT", "/v1/settings", `{"network": {"kind": "headscale", "control_url": "https://hs.evil.example"}}`},
 		{"POST", "/v1/import", `{"config": {"schema": "v0"}}`},
 		{"POST", "/v1/enroll-codes", ""},
+		{"GET", "/v1/data", ""},
+		{"POST", "/v1/data/erase", ""},
 	}
 	for _, call := range adminOnly {
 		code, body := c.as("user-token", call.method, call.path, call.body)

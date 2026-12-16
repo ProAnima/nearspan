@@ -748,5 +748,16 @@
   "crashReportSent": "Informe enviado. Número: {id}.",
   "crashReportFailed": "No se pudo enviar el informe. Se conserva: la aplicación lo ofrecerá de nuevo en el próximo inicio.",
   "crashReportsBody": "Si Nearspan se cierra por un error, la aplicación ofrece enviar un informe en el siguiente inicio. Los nombres y las direcciones se quitan de su registro.",
-  "crashReportView": "Informe de error"
+  "crashReportView": "Informe de error",
+  "dataTitle": "Tus datos",
+  "dataBody": "Una copia de todo lo que Nearspan guarda en este dispositivo, en un archivo JSON: rutas con sus enlaces, suscripciones, conjuntos de reglas, ajustes e informes de fallos. Al eliminar se borra todo, como en una instalación nueva.",
+  "dataExport": "Guardar una copia",
+  "dataErase": "Eliminar mis datos",
+  "dataEraseTitle": "¿Eliminar tus datos?",
+  "dataEraseBody": "La VPN se apaga, este dispositivo sale del relay y se eliminan tus rutas, suscripciones, conjuntos de reglas, carpetas, redes de confianza, ajustes, registros e informes de fallos. No se puede deshacer. Si puedes necesitar una copia, guárdala antes.",
+  "dataEraseConfirm": "Eliminar",
+  "dataSaved": "Copia guardada: {path}",
+  "dataSavedHere": "Copia guardada",
+  "dataSaveFailed": "No se pudo guardar el archivo: {reason}",
+  "dataErased": "Tus datos se han eliminado"
 }

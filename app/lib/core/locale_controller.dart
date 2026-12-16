@@ -93,6 +93,42 @@ class LocaleController extends ChangeNotifier {
   /// introduction" in Settings works either way.
   bool tours = true;
 
+  /// `setup.handoff` (ProAnima Brand `standard.handoff`): the `written_at`
+  /// of the installer's choice already taken, so it is taken once.
+  int? setupHandoff;
+
+  /// The installer's choice (rule `inst-handoff`): `setup-choice.json` next
+  /// to the app, written only when the person picked another language in
+  /// the installer's window. Windows only; elsewhere there is no installer.
+  static File? setupChoiceFile() {
+    if (!Platform.isWindows) return null;
+    return File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}setup-choice.json');
+  }
+
+  /// Takes the language of the installer's choice in [file] if it is one
+  /// not taken yet: from then on the language changes only in Settings.
+  /// A language outside the set is ignored, but the choice still counts as
+  /// taken. Returns whether anything was taken.
+  Future<bool> takeSetupChoice(File? file) async {
+    if (file == null) return false;
+    try {
+      final j = jsonDecode(await file.readAsString());
+      if (j is! Map) return false;
+      final at = j['written_at'];
+      if (at is! int || at == setupHandoff) return false;
+      setupHandoff = at;
+      var lang = j['language'];
+      if (lang is String) lang = _aliases[lang] ?? lang;
+      if (lang is String && supported.contains(lang)) code = lang;
+      notifyListeners();
+      await _save();
+      return true;
+    } catch (_) {
+      // No choice from the installer, or not readable: nothing to take.
+      return false;
+    }
+  }
+
   Future<void> load() async {
     try {
       final j = jsonDecode(await _file.readAsString()) as Map<String, dynamic>;
@@ -109,6 +145,8 @@ class LocaleController extends ChangeNotifier {
       if (pal is String && pal.isNotEmpty) palette = pal;
       final crash = j['crash_reports'];
       if (crash is String && crashModes.contains(crash)) crashReports = crash;
+      final handoff = j['setup.handoff'];
+      if (handoff is int) setupHandoff = handoff;
     } catch (_) {
       // First start or unreadable file: follow the system language.
     }
@@ -165,6 +203,37 @@ class LocaleController extends ChangeNotifier {
     await _save();
   }
 
+  /// The choices kept in the file, under their ProAnima Brand keys.
+  Map<String, dynamic> toJson() => {
+    'language': code ?? 'system',
+    'tours': tours,
+    'theme.mode': themeMode,
+    'theme.palette': palette,
+    'crash_reports': crashReports,
+    'setup.handoff': ?setupHandoff,
+    if (tourPending) 'tour': 'pending' else if (tourDone) 'tour': 'done',
+  };
+
+  /// Forgets every choice (the person deleted their data): the file goes,
+  /// and the app is as on a fresh install.
+  Future<void> erase() async {
+    await _saving;
+    code = null;
+    themeMode = 'system';
+    palette = 'graphite';
+    tourPending = false;
+    tourDone = false;
+    crashReports = 'ask';
+    tours = true;
+    setupHandoff = null;
+    try {
+      await _file.delete();
+    } on Object {
+      // Never written, or already gone.
+    }
+    notifyListeners();
+  }
+
   // One write at a time: the tour started and skipped at once must not
   // leave "pending" in the file.
   Future<void> _saving = Future.value();
@@ -173,16 +242,7 @@ class LocaleController extends ChangeNotifier {
   Future<void> _write() async {
     try {
       await _file.parent.create(recursive: true);
-      await _file.writeAsString(
-        jsonEncode({
-          'language': code ?? 'system',
-          'tours': tours,
-          'theme.mode': themeMode,
-          'theme.palette': palette,
-          'crash_reports': crashReports,
-          if (tourPending) 'tour': 'pending' else if (tourDone) 'tour': 'done',
-        }),
-      );
+      await _file.writeAsString(jsonEncode(toJson()));
     } catch (_) {
       // Not being able to remember the choice must not break the UI.
     }

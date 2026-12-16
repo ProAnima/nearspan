@@ -123,6 +123,14 @@ func (l *Log) close(e *entry) {
 	}
 }
 
+// Clear forgets every connection (the person deleted their data). The ids
+// go on growing, so a reader's cursor (Since) stays good.
+func (l *Log) Clear() {
+	l.mu.Lock()
+	l.entries = nil
+	l.mu.Unlock()
+}
+
 // trimLocked enforces the capacity and retention bounds.
 func (l *Log) trimLocked() {
 	cut := 0

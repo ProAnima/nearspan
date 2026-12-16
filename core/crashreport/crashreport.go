@@ -173,6 +173,11 @@ func Remove(stateDir, id string) error {
 	return err
 }
 
+// RemoveAll deletes every report (the person deleted their data).
+func RemoveAll(stateDir string) error {
+	return os.RemoveAll(filepath.Join(stateDir, Dir))
+}
+
 // prune keeps the newest maxKept reports.
 func prune(dir string) {
 	reports := List(filepath.Dir(dir))

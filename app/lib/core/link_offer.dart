@@ -222,6 +222,19 @@ class ClipboardOffers {
     return _seen.contains(_hash(text));
   }
 
+  /// Forgets every text offered and the salt (the person deleted their
+  /// data).
+  Future<void> forget() async {
+    _seen.clear();
+    _salt = _newSalt();
+    _loaded = true;
+    try {
+      await _file?.delete();
+    } on Object {
+      // Never written, or already gone.
+    }
+  }
+
   Future<void> markSeen(String text) async {
     await _load();
     final h = _hash(text);

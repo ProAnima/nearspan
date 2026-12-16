@@ -2665,4 +2665,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get crashReportView => '崩溃报告';
+
+  @override
+  String get dataTitle => '您的数据';
+
+  @override
+  String get dataBody =>
+      'Nearspan 在此设备上保存的所有内容的副本，保存为 JSON 文件：路由及其链接、订阅、规则集、设置和崩溃报告。删除会清除这一切，如同全新安装。';
+
+  @override
+  String get dataExport => '保存副本';
+
+  @override
+  String get dataErase => '删除我的数据';
+
+  @override
+  String get dataEraseTitle => '删除您的数据？';
+
+  @override
+  String get dataEraseBody =>
+      'VPN 将关闭，此设备将退出中继，您的路由、订阅、规则集、文件夹、受信任网络、设置、日志和崩溃报告都将被删除。此操作无法撤销。如果您可能需要副本，请先保存。';
+
+  @override
+  String get dataEraseConfirm => '删除';
+
+  @override
+  String dataSaved(String path) {
+    return '副本已保存：$path';
+  }
+
+  @override
+  String get dataSavedHere => '副本已保存';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return '无法保存文件：$reason';
+  }
+
+  @override
+  String get dataErased => '您的数据已删除';
 }

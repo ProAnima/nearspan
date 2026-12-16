@@ -255,6 +255,13 @@ class CoreClient {
   /// Forgets the relay; own routes and network stay.
   Future<void> leaveRelay() => _call('POST', '/v1/relay/leave');
 
+  /// A copy of the person's data (nearspan.data/v1): an administrator's on
+  /// a shared Windows computer.
+  Future<Map<String, dynamic>> exportData() async => await _call('GET', '/v1/data') as Map<String, dynamic>;
+
+  /// Deletes the person's data, as on a fresh install.
+  Future<void> eraseData() => _call('POST', '/v1/data/erase');
+
   Future<UpdateInfo> update() async => UpdateInfo.fromJson(await _call('GET', '/v1/update') as Map<String, dynamic>);
 
   Future<void> checkUpdate() => _call('POST', '/v1/update/check');

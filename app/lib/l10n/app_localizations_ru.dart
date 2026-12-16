@@ -2788,4 +2788,43 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get crashReportView => 'Отчёт об ошибке';
+
+  @override
+  String get dataTitle => 'Ваши данные';
+
+  @override
+  String get dataBody =>
+      'Копия всего, что Nearspan хранит на этом устройстве, в файле JSON: маршруты со ссылками, подписки, наборы правил, настройки и отчёты об ошибках. Удаление стирает всё это, как после новой установки.';
+
+  @override
+  String get dataExport => 'Сохранить копию';
+
+  @override
+  String get dataErase => 'Удалить мои данные';
+
+  @override
+  String get dataEraseTitle => 'Удалить ваши данные?';
+
+  @override
+  String get dataEraseBody =>
+      'VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.';
+
+  @override
+  String get dataEraseConfirm => 'Удалить';
+
+  @override
+  String dataSaved(String path) {
+    return 'Копия сохранена: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Копия сохранена';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'Не удалось сохранить файл: $reason';
+  }
+
+  @override
+  String get dataErased => 'Ваши данные удалены';
 }

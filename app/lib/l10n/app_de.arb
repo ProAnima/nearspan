@@ -748,5 +748,16 @@
   "crashReportSent": "Bericht gesendet. Nummer: {id}.",
   "crashReportFailed": "Der Bericht konnte nicht gesendet werden. Er bleibt gespeichert: Die App bietet ihn beim nächsten Start erneut an.",
   "crashReportsBody": "Wenn Nearspan wegen eines Fehlers beendet wird, bietet die App beim nächsten Start an, einen Bericht zu senden. Namen und Adressen sind aus seinem Protokoll entfernt.",
-  "crashReportView": "Absturzbericht"
+  "crashReportView": "Absturzbericht",
+  "dataTitle": "Ihre Daten",
+  "dataBody": "Eine Kopie von allem, was Nearspan auf diesem Gerät speichert, als JSON-Datei: Routen mit ihren Links, Abonnements, Regelsätze, Einstellungen und Absturzberichte. Löschen entfernt all das wie bei einer Neuinstallation.",
+  "dataExport": "Kopie speichern",
+  "dataErase": "Meine Daten löschen",
+  "dataEraseTitle": "Ihre Daten löschen?",
+  "dataEraseBody": "Das VPN wird ausgeschaltet, dieses Gerät verlässt das Relay, und Ihre Routen, Abonnements, Regelsätze, Ordner, vertrauenswürdigen Netzwerke, Einstellungen, Protokolle und Absturzberichte werden gelöscht. Das lässt sich nicht rückgängig machen. Wenn Sie eine Kopie brauchen könnten, speichern Sie sie zuerst.",
+  "dataEraseConfirm": "Löschen",
+  "dataSaved": "Kopie gespeichert: {path}",
+  "dataSavedHere": "Kopie gespeichert",
+  "dataSaveFailed": "Die Datei konnte nicht gespeichert werden: {reason}",
+  "dataErased": "Ihre Daten wurden gelöscht"
 }

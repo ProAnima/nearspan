@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -501,6 +502,24 @@ class AppState extends ChangeNotifier {
   /// Forgets the relay (its routes, network and folders); own routes stay.
   Future<void> leaveRelay() => _run(core.leaveRelay);
 
+  /// A copy of the person's data (ProAnima Brand `set-data`): the core's
+  /// document (nearspan.data/v1) with this app's own settings under "app",
+  /// as indented JSON. Null when the core refused or failed: the reason is
+  /// in [actionError] and [errorCode].
+  Future<String?> exportData({required Map<String, dynamic> app}) async {
+    String? out;
+    await _run(() async {
+      final data = await core.exportData();
+      data['app'] = app;
+      out = const JsonEncoder.withIndent('  ').convert(data);
+    });
+    return out;
+  }
+
+  /// Deletes the person's data in the core (`sec-data-delete`); the app's
+  /// own settings go with [LocaleController.erase].
+  Future<void> eraseData() => _run(core.eraseData);
+
   /// Device folders: the relay's or this device's own.
   Future<void> setFolderSource(String source) => _run(() async {
     // Switching to own folders for the first time starts from the relay's.
@@ -517,9 +536,11 @@ class AppState extends ChangeNotifier {
   });
 
   /// The statistics switch, and the answer to the question the app asks
-  /// once: either way the person has now been asked.
+  /// once: either way the person has now been asked, on the day of the
+  /// first answer (`statistics.asked`).
   Future<void> setShareStats(bool on) => _run(() async {
-    settings = await core.updateSettings(settings.copyWith(noStats: !on, statsAsked: true));
+    final asked = settings.statsAsked ? settings.statisticsAsked : isoDay(DateTime.now());
+    settings = await core.updateSettings(settings.copyWith(statisticsEnabled: on, statisticsAsked: asked));
   });
 
   /// Route reports to the relay; off also erases the ones not yet sent.

@@ -2794,4 +2794,43 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get crashReportView => 'क्रैश रिपोर्ट';
+
+  @override
+  String get dataTitle => 'आपका डेटा';
+
+  @override
+  String get dataBody =>
+      'Nearspan इस डिवाइस पर जो कुछ रखता है उसकी एक प्रति JSON फ़ाइल में: लिंक सहित रूट, सदस्यताएँ, नियम सेट, सेटिंग्स और क्रैश रिपोर्ट। हटाने पर यह सब मिट जाता है, जैसे नई इंस्टॉल के बाद।';
+
+  @override
+  String get dataExport => 'प्रति सहेजें';
+
+  @override
+  String get dataErase => 'मेरा डेटा हटाएँ';
+
+  @override
+  String get dataEraseTitle => 'अपना डेटा हटाएँ?';
+
+  @override
+  String get dataEraseBody =>
+      'VPN बंद हो जाएगा, यह डिवाइस रिले से हट जाएगा, और आपके रूट, सदस्यताएँ, नियम सेट, फ़ोल्डर, भरोसेमंद नेटवर्क, सेटिंग्स, लॉग और क्रैश रिपोर्ट हटा दी जाएँगी। इसे वापस नहीं किया जा सकता। अगर प्रति की ज़रूरत पड़ सकती है, तो पहले उसे सहेज लें।';
+
+  @override
+  String get dataEraseConfirm => 'हटाएँ';
+
+  @override
+  String dataSaved(String path) {
+    return 'प्रति सहेजी गई: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'प्रति सहेजी गई';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'फ़ाइल सहेजी नहीं जा सकी: $reason';
+  }
+
+  @override
+  String get dataErased => 'आपका डेटा हटा दिया गया';
 }

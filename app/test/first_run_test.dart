@@ -56,7 +56,7 @@ Future<void> _tourFrames(WidgetTester tester) async {
 /// A new device whose statistics question has not been asked.
 AppState _newDevice() {
   final state = fakeState(enrolled: false)..settingsLoaded = true;
-  state.settings = state.settings.copyWith(statsAsked: false);
+  state.settings = state.settings.copyWith(statisticsAsked: '');
   return state;
 }
 

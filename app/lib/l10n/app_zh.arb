@@ -748,5 +748,16 @@
   "crashReportSent": "报告已发送。编号：{id}。",
   "crashReportFailed": "报告未能发送。它已保留，下次启动时应用会再次提出发送。",
   "crashReportsBody": "如果 Nearspan 因错误而关闭，应用会在下次启动时提出发送报告。报告日志中的名称和地址已被移除。",
-  "crashReportView": "崩溃报告"
+  "crashReportView": "崩溃报告",
+  "dataTitle": "您的数据",
+  "dataBody": "Nearspan 在此设备上保存的所有内容的副本，保存为 JSON 文件：路由及其链接、订阅、规则集、设置和崩溃报告。删除会清除这一切，如同全新安装。",
+  "dataExport": "保存副本",
+  "dataErase": "删除我的数据",
+  "dataEraseTitle": "删除您的数据？",
+  "dataEraseBody": "VPN 将关闭，此设备将退出中继，您的路由、订阅、规则集、文件夹、受信任网络、设置、日志和崩溃报告都将被删除。此操作无法撤销。如果您可能需要副本，请先保存。",
+  "dataEraseConfirm": "删除",
+  "dataSaved": "副本已保存：{path}",
+  "dataSavedHere": "副本已保存",
+  "dataSaveFailed": "无法保存文件：{reason}",
+  "dataErased": "您的数据已删除"
 }

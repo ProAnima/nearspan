@@ -63,9 +63,15 @@ void main() {
   test('statistics are off until the person agrees', () {
     expect(const LocalSettings().statsAsked, isFalse);
     expect(LocalSettings.fromJson(const {}).statsAsked, isFalse);
-    final yes = const LocalSettings().copyWith(statsAsked: true, noStats: false);
-    expect(yes.toJson()['stats_asked'], isTrue);
-    expect(LocalSettings.fromJson(yes.toJson()).statsAsked, isTrue);
+    final yes = const LocalSettings().copyWith(statisticsAsked: '2026-12-16', statisticsEnabled: true);
+    expect(yes.toJson()['statistics.asked'], '2026-12-16');
+    expect(yes.toJson()['statistics.enabled'], isTrue);
+    expect(yes.toJson().containsKey('no_stats'), isFalse, reason: 'the brand keys only (set-keys)');
+    expect(LocalSettings.fromJson(yes.toJson()).statsOn, isTrue);
+    // What a core up to 0.7 sends.
+    expect(LocalSettings.fromJson(const {'stats_asked': true}).statsOn, isTrue);
+    expect(LocalSettings.fromJson(const {'stats_asked': true, 'no_stats': true}).statsOn, isFalse);
+    expect(LocalSettings.fromJson(const {'no_stats': false}).statsAsked, isFalse);
   });
 
   for (final (answer, key) in [(false, 'consent-no'), (true, 'consent-yes')]) {
@@ -73,7 +79,7 @@ void main() {
       final core = _SavingCore();
       final state = AppState(core, autostart: const NoAutostart())
         ..status = CoreStatus.fromJson(statusJson())
-        ..settings = LocalSettings.fromJson({...settingsJson(), 'stats_asked': false})
+        ..settings = LocalSettings.fromJson({...settingsJson(), 'statistics.asked': ''})
         ..settingsLoaded = true
         ..mesh = MeshInfo.fromJson(meshJson());
       await pumpApp(tester, state, 'ru', desktop);
@@ -82,8 +88,8 @@ void main() {
       expect(find.byIcon(Icons.tune_rounded), findsNothing, reason: 'the app waits for the answer');
       await tester.tap(find.byKey(Key(key)));
       await settle(tester);
-      expect(core.saved?.statsAsked, isTrue);
-      expect(core.saved?.noStats, !answer);
+      expect(core.saved?.statisticsAsked, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+      expect(core.saved?.statisticsEnabled, answer);
       expect(find.text('Помочь улучшить Nearspan?'), findsNothing);
       expect(find.byIcon(Icons.tune_rounded), findsWidgets);
       expect(tester.takeException(), isNull);

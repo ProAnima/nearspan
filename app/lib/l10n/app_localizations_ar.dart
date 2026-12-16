@@ -2826,4 +2826,43 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get crashReportView => 'تقرير العطل';
+
+  @override
+  String get dataTitle => 'بياناتك';
+
+  @override
+  String get dataBody =>
+      'نسخة من كل ما يحفظه Nearspan على هذا الجهاز في ملف JSON: المسارات مع روابطها والاشتراكات ومجموعات القواعد والإعدادات وتقارير الأعطال. الحذف يمسح كل ذلك كما بعد تثبيت جديد.';
+
+  @override
+  String get dataExport => 'حفظ نسخة';
+
+  @override
+  String get dataErase => 'حذف بياناتي';
+
+  @override
+  String get dataEraseTitle => 'حذف بياناتك؟';
+
+  @override
+  String get dataEraseBody =>
+      'سيتوقف VPN، وسيغادر هذا الجهاز المرحّل، وستُحذف مساراتك واشتراكاتك ومجموعات القواعد والمجلدات والشبكات الموثوقة والإعدادات والسجلات وتقارير الأعطال. لا يمكن التراجع عن ذلك. إذا كنت قد تحتاج إلى نسخة، فاحفظها أولًا.';
+
+  @override
+  String get dataEraseConfirm => 'حذف';
+
+  @override
+  String dataSaved(String path) {
+    return 'حُفظت النسخة: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'حُفظت النسخة';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'تعذّر حفظ الملف: $reason';
+  }
+
+  @override
+  String get dataErased => 'حُذفت بياناتك';
 }

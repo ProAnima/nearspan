@@ -111,6 +111,9 @@ func Run(ctx context.Context, o Options) error {
 	port := ln.Addr().(*net.TCPAddr).Port
 	keepCrashes(o.StateDir)
 	var svc *service.Service
+	// The usage statistics, when they run (a released build): turning them
+	// off or deleting the person's data erases what waits to be sent.
+	var stats *update.Stats
 	// The statistics and the update checks send the same install id
 	// (ProAnima Brand rule stat-updates); turning the statistics off
 	// replaces it (stat-switch).
@@ -148,8 +151,20 @@ func Run(ctx context.Context, o Options) error {
 		OnHold:        o.OnHold,
 		TrafficLog:    trafficLog,
 		OnStatsOff: func() {
+			if stats != nil {
+				stats.Erase()
+			}
 			if err := installID.Renew(); err != nil {
 				log.Printf("stats: the new install id is not saved: %v", err)
+			}
+		},
+		InstallID: installID.Get,
+		OnErase: func() {
+			if stats != nil {
+				stats.Erase()
+			}
+			if err := installID.Renew(); err != nil {
+				log.Printf("erase: the new install id is not saved: %v", err)
 			}
 		},
 	})
@@ -199,14 +214,16 @@ func Run(ctx context.Context, o Options) error {
 		go updater.Run(bg)
 	}
 	if version.Released() {
-		stats := &update.Stats{
+		s := &update.Stats{
 			Hub: update.HubURL, Project: update.Project, Version: version.Version,
 			Target: update.Target(), Arch: update.Arch(),
 			InstallID: installID.Get, Channel: channel,
 			Enabled:          func() bool { return settings().StatsOn() },
 			JustUpdatedEvent: updated,
+			Dir:              o.StateDir,
 		}
-		go stats.Run(bg)
+		stats = s
+		go s.Run(bg)
 	}
 	if o.Connect {
 		if err := svc.Start(bg); err != nil {

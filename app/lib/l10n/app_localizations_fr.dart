@@ -2824,4 +2824,43 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get crashReportView => 'Rapport de plantage';
+
+  @override
+  String get dataTitle => 'Vos données';
+
+  @override
+  String get dataBody =>
+      'Une copie de tout ce que Nearspan garde sur cet appareil, dans un fichier JSON : routes avec leurs liens, abonnements, jeux de règles, réglages et rapports de plantage. La suppression efface tout cela, comme après une nouvelle installation.';
+
+  @override
+  String get dataExport => 'Enregistrer une copie';
+
+  @override
+  String get dataErase => 'Supprimer mes données';
+
+  @override
+  String get dataEraseTitle => 'Supprimer vos données ?';
+
+  @override
+  String get dataEraseBody =>
+      'Le VPN s’éteint, cet appareil quitte le relais, et vos routes, abonnements, jeux de règles, dossiers, réseaux de confiance, réglages, journaux et rapports de plantage sont supprimés. C’est irréversible. Si vous risquez d’avoir besoin d’une copie, enregistrez-la d’abord.';
+
+  @override
+  String get dataEraseConfirm => 'Supprimer';
+
+  @override
+  String dataSaved(String path) {
+    return 'Copie enregistrée : $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Copie enregistrée';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'Impossible d’enregistrer le fichier : $reason';
+  }
+
+  @override
+  String get dataErased => 'Vos données sont supprimées';
 }

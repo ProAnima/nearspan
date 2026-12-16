@@ -751,5 +751,16 @@
   "crashReportSent": "Report sent. Number: {id}.",
   "crashReportFailed": "The report could not be sent. It is kept: the app offers it again at the next start.",
   "crashReportsBody": "If Nearspan closes because of an error, the app offers to send a report at the next start. Names and addresses are taken out of its log.",
-  "crashReportView": "Crash report"
+  "crashReportView": "Crash report",
+  "dataTitle": "Your data",
+  "dataBody": "A copy of everything Nearspan keeps on this device, in a JSON file: routes with their links, subscriptions, rule sets, settings and crash reports. Deleting erases all of it, as on a fresh install.",
+  "dataExport": "Save a copy",
+  "dataErase": "Delete my data",
+  "dataEraseTitle": "Delete your data?",
+  "dataEraseBody": "The VPN turns off, this device leaves the relay, and your routes, subscriptions, rule sets, folders, trusted networks, settings, logs and crash reports are deleted. This cannot be undone. If you may need a copy, save it first.",
+  "dataEraseConfirm": "Delete",
+  "dataSaved": "Copy saved: {path}",
+  "dataSavedHere": "Copy saved",
+  "dataSaveFailed": "The file could not be saved: {reason}",
+  "dataErased": "Your data is deleted"
 }
