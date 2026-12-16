@@ -3,7 +3,7 @@ module github.com/ProAnima/nearspan/core
 go 1.27.5
 
 require (
-	aead.dev/minisign v0.3.0
+	aead.dev/minisign v0.4.0
 	github.com/amnezia-vpn/amneziawg-go v1.0.4
 	github.com/google/nftables v0.2.1-0.20240414091927-5e242ec57806
 	github.com/miekg/dns v1.1.74
