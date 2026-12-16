@@ -5,6 +5,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 ## [Unreleased]
 
 - **Crash reports.** When Nearspan's core closes because of an error, the next start keeps a report of it: what the core said as it stopped and the last lines of its log. The app then asks whether to send it, with the report a press away; names of the computer, the user and the device, the user's folders, addresses and secrets are taken out before it is shown, and what is shown is what goes. The report goes to ProAnima Hub the way the feedback form does, and the app shows the number it got. Settings → "Privacy" → "Crash reports" chooses between asking (the default), always sending and never sending. A report that could not be sent, or a question closed without an answer, waits for the next start; the core keeps the last five.
+- **AI agents keep your own blocks.** With changes allowed, an agent connected over MCP could remove a block or proxy rule you made, or replace it with a looser one; now it may only tighten your rules, and change the ones it added itself. You still change any rule in the app.
+- **Subscriptions stay on https.** A subscription on https that redirects to plain http is no longer followed: its routes' keys would travel unencrypted. At most five redirects are followed.
 
 ## [0.7.1] - 2026-12-15
 
