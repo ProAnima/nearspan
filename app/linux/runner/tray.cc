@@ -7,6 +7,7 @@
 #include <cctype>
 #include <climits>
 #include <fstream>
+#include <vector>
 
 namespace {
 
@@ -34,9 +35,10 @@ std::string Lower(std::string s) {
 
 std::string TrayIconDir() { return ExeDir() + "/data/flutter_assets/assets/tray/linux"; }
 
-bool PanelIsLight() {
-  const char* desktop = g_getenv("XDG_CURRENT_DESKTOP");
-  if (desktop == nullptr || Lower(desktop).find("kde") == std::string::npos) return false;
+namespace {
+
+// KDE Plasma: its colour scheme says.
+bool KdePanelIsLight() {
   const char* config = g_get_user_config_dir();
   std::ifstream in(std::string(config) + "/kdeglobals");
   std::string line;
@@ -54,10 +56,109 @@ bool PanelIsLight() {
   return true;
 }
 
+// Whether a GTK 3 theme of this name is installed; GTK draws with Adwaita
+// when it is not.
+bool ThemeInstalled(const std::string& name) {
+  const std::string tail = "/" + name + "/gtk-3.0/gtk.css";
+  std::vector<std::string> dirs = {std::string(g_get_home_dir()) + "/.themes",
+                                   std::string(g_get_user_data_dir()) + "/themes"};
+  for (const gchar* const* d = g_get_system_data_dirs(); *d != nullptr; d++) {
+    dirs.push_back(std::string(*d) + "/themes");
+  }
+  for (const auto& dir : dirs) {
+    if (g_file_test((dir + tail).c_str(), G_FILE_TEST_EXISTS)) return true;
+  }
+  return false;
+}
+
+// Whether a GTK theme's light variant (the one a panel draws with: the app
+// may ask GTK for the dark one for its own window) draws the panel light:
+// Xfce's panel where the theme styles it (Greybird's is dark under a light
+// window), else a window's background.
+bool ThemeIsLight(const char* name) {
+  GtkCssProvider* provider = gtk_css_provider_get_named(name, nullptr);  // GTK's own
+  if (provider == nullptr) return true;
+  GtkWidgetPath* path = gtk_widget_path_new();
+  gtk_widget_path_append_type(path, GTK_TYPE_WINDOW);
+  gtk_widget_path_iter_add_class(path, -1, "background");
+  gtk_widget_path_iter_add_class(path, -1, "xfce4-panel");
+  GtkStyleContext* context = gtk_style_context_new();
+  gtk_style_context_set_path(context, path);
+  gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_USER);
+  GdkRGBA* color = nullptr;
+  gtk_style_context_get(context, GTK_STATE_FLAG_NORMAL, "background-color", &color, nullptr);
+  bool light = true;
+  if (color != nullptr) {
+    light = 0.2126 * color->red + 0.7152 * color->green + 0.0722 * color->blue > 0.5;
+    gdk_rgba_free(color);
+  }
+  g_object_unref(context);
+  gtk_widget_path_unref(path);
+  return light;
+}
+
+}  // namespace
+
+void EnableGnomeAppIndicator() {
+  const char* env = g_getenv("XDG_CURRENT_DESKTOP");
+  if (env == nullptr || Lower(env).find("gnome") == std::string::npos) return;
+  // Ubuntu's own extension is on in its GNOME session already.
+  const char* kUbuntu = "ubuntu-appindicators@ubuntu.com";
+  const char* kUpstream = "appindicatorsupport@rgcjonas.gmail.com";
+  auto installed = [](const char* uuid) {
+    for (const char* dir : {"/usr/share/gnome-shell/extensions/", "/usr/local/share/gnome-shell/extensions/"}) {
+      if (g_file_test((std::string(dir) + uuid).c_str(), G_FILE_TEST_IS_DIR)) return true;
+    }
+    g_autofree gchar* own = g_build_filename(g_get_user_data_dir(), "gnome-shell", "extensions", uuid, nullptr);
+    return g_file_test(own, G_FILE_TEST_IS_DIR) != FALSE;
+  };
+  if (installed(kUbuntu) || !installed(kUpstream)) return;
+  // Once: whoever turns it off afterwards keeps it off.
+  g_autofree gchar* marker = g_build_filename(g_get_user_config_dir(), "nearspan", "gnome-appindicator", nullptr);
+  if (g_file_test(marker, G_FILE_TEST_EXISTS)) return;
+  GSettingsSchemaSource* source = g_settings_schema_source_get_default();
+  if (source == nullptr) return;
+  g_autoptr(GSettingsSchema) schema = g_settings_schema_source_lookup(source, "org.gnome.shell", TRUE);
+  if (schema == nullptr || !g_settings_schema_has_key(schema, "enabled-extensions")) return;
+  g_autoptr(GSettings) shell = g_settings_new("org.gnome.shell");
+  g_auto(GStrv) enabled = g_settings_get_strv(shell, "enabled-extensions");
+  if (!g_strv_contains(enabled, kUpstream)) {
+    g_autoptr(GStrvBuilder) builder = g_strv_builder_new();
+    g_strv_builder_addv(builder, const_cast<const char**>(enabled));
+    g_strv_builder_add(builder, kUpstream);
+    g_auto(GStrv) next = g_strv_builder_end(builder);
+    g_settings_set_strv(shell, "enabled-extensions", next);
+    g_settings_sync();
+  }
+  g_autofree gchar* dir = g_path_get_dirname(marker);
+  g_mkdir_with_parents(dir, 0700);
+  g_file_set_contents(marker, "", 0, nullptr);
+}
+
+bool PanelIsLight() {
+  const char* env = g_getenv("XDG_CURRENT_DESKTOP");
+  const std::string desktop = Lower(env != nullptr ? env : "");
+  if (desktop.find("kde") != std::string::npos) return KdePanelIsLight();
+  // Their panels are dark whatever the theme: GNOME's top bar, Ubuntu's,
+  // elementary's, Cinnamon's and Budgie's.
+  for (const char* dark : {"gnome", "unity", "pantheon", "cinnamon", "budgie"}) {
+    if (desktop.find(dark) != std::string::npos) return false;
+  }
+  // Xfce, MATE, LXDE and the rest draw the panel with the GTK theme.
+  gchar* name = nullptr;
+  g_object_get(gtk_settings_get_default(), "gtk-theme-name", &name, nullptr);
+  std::string theme = name != nullptr ? name : "";
+  g_free(name);
+  if (theme.empty() || !ThemeInstalled(theme)) theme = "Adwaita";
+  if (Lower(theme).find("dark") != std::string::npos) return false;
+  return ThemeIsLight(theme.c_str());
+}
+
 Tray::Tray(std::function<void(int)> on_menu, std::function<void(bool)> on_connected)
     : on_menu_(std::move(on_menu)), on_connected_(std::move(on_connected)) {}
 
 Tray::~Tray() {
+  if (theme_handler_ != 0) g_signal_handler_disconnect(gtk_settings_get_default(), theme_handler_);
   StopTurning();
   if (indicator_ != nullptr) g_object_unref(indicator_);
   DropMenu();
@@ -67,6 +168,17 @@ void Tray::OnConnectionChanged(GObject*, gboolean connected, gpointer self) {
   auto* tray = static_cast<Tray*>(self);
   tray->connected_ = connected != FALSE;
   if (tray->on_connected_) tray->on_connected_(tray->connected_);
+}
+
+void Tray::OnThemeChanged(GObject*, GParamSpec*, gpointer self) {
+  auto* tray = static_cast<Tray*>(self);
+  if (tray->indicator_ == nullptr) return;
+  const std::string suffix = PanelIsLight() ? "-light" : "";
+  if (tray->mark_ == "working") {
+    tray->turn_suffix_ = suffix;  // the next frame
+  } else {
+    tray->SetIcon("nearspan-" + tray->mark_ + suffix);
+  }
 }
 
 void Tray::OnItemActivated(GtkMenuItem* item, gpointer self) {
@@ -99,6 +211,7 @@ void Tray::Update(const std::string& mark, const std::string& title, const std::
   const std::string suffix = PanelIsLight() ? "-light" : "";
   const std::string state = mark.empty() ? std::string("offline") : mark;
   title_ = title;
+  mark_ = state;
   if (indicator_ == nullptr) {
     const std::string first = "nearspan-" + state + suffix;
     AppIndicator* indicator = app_indicator_new(kIndicatorId, first.c_str(), APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
@@ -106,6 +219,9 @@ void Tray::Update(const std::string& mark, const std::string& title, const std::
     app_indicator_set_icon_theme_path(indicator, TrayIconDir().c_str());
     g_signal_connect(indicator_, "connection-changed", G_CALLBACK(OnConnectionChanged), this);
     app_indicator_set_status(indicator, APP_INDICATOR_STATUS_ACTIVE);
+    // A theme switched while running: the mark follows the panel.
+    theme_handler_ = g_signal_connect(gtk_settings_get_default(), "notify::gtk-theme-name", G_CALLBACK(OnThemeChanged),
+                                      this);
   }
   AppIndicator* indicator = APP_INDICATOR(indicator_);
   // assets/tray/linux/nearspan-<mark>[-light].svg, and for working the

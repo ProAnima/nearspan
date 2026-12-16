@@ -224,6 +224,7 @@ static void first_frame_cb(MyApplication* self, FlView*) {
 }
 
 static void create_window(MyApplication* self) {
+  EnableGnomeAppIndicator();
   GtkWindow* window = GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(self)));
   self->window = window;
   gtk_window_set_title(window, "Nearspan");
