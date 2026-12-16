@@ -738,5 +738,18 @@
   "errAdminRequired": "Only an administrator of this computer can do this. Sign in as an administrator and try again.",
   "deviceMovedTo": "{device} moved to {folder}",
   "deviceMovedOut": "{device} is in no folder now",
-  "folderDropOut": "Drop here to take the device out of its folder"
+  "folderDropOut": "Drop here to take the device out of its folder",
+  "crashTitle": "{product} closed because of an error",
+  "crashBody": "A report helps fix it. You can see what is in it before sending.",
+  "crashShow": "Show the report",
+  "crashSend": "Send the report",
+  "crashSkip": "Do not send",
+  "crashReportsLabel": "Crash reports",
+  "crashAsk": "Ask before sending",
+  "crashAlways": "Always send",
+  "crashNever": "Never send",
+  "crashReportSent": "Report sent. Number: {id}.",
+  "crashReportFailed": "The report could not be sent. It is kept: the app offers it again at the next start.",
+  "crashReportsBody": "If Nearspan closes because of an error, the app offers to send a report at the next start. Names and addresses are taken out of its log.",
+  "crashReportView": "Crash report"
 }

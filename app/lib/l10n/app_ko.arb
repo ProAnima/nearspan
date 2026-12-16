@@ -735,5 +735,18 @@
   "errAdminRequired": "이 작업은 이 컴퓨터의 관리자만 할 수 있어요. 관리자 계정으로 로그인한 뒤 다시 시도하세요.",
   "deviceMovedTo": "{device}을(를) {folder} 폴더로 옮겼습니다",
   "deviceMovedOut": "{device}은(는) 이제 폴더에 없습니다",
-  "folderDropOut": "여기에 놓으면 기기를 폴더에서 뺍니다"
+  "folderDropOut": "여기에 놓으면 기기를 폴더에서 뺍니다",
+  "crashTitle": "오류로 인해 {product}이(가) 종료되었습니다",
+  "crashBody": "보고서는 오류를 고치는 데 도움이 됩니다. 보내기 전에 내용을 확인할 수 있습니다.",
+  "crashShow": "보고서 보기",
+  "crashSend": "보고서 보내기",
+  "crashSkip": "보내지 않기",
+  "crashReportsLabel": "충돌 보고서",
+  "crashAsk": "보내기 전에 묻기",
+  "crashAlways": "항상 보내기",
+  "crashNever": "보내지 않기",
+  "crashReportSent": "보고서를 보냈습니다. 번호: {id}",
+  "crashReportFailed": "보고서를 보내지 못했습니다. 보고서는 보관되며 다음 실행 때 다시 보내기를 제안합니다.",
+  "crashReportsBody": "Nearspan이 오류로 종료되면 다음 실행 때 앱이 보고서 보내기를 제안합니다. 로그에서 이름과 주소는 제거됩니다.",
+  "crashReportView": "충돌 보고서"
 }

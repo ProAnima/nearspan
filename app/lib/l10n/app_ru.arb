@@ -1497,5 +1497,39 @@
       }
     }
   },
-  "folderDropOut": "Отпустите здесь, чтобы убрать устройство из папки"
+  "folderDropOut": "Отпустите здесь, чтобы убрать устройство из папки",
+  "crashTitle": "Приложение {product} закрылось из-за ошибки",
+  "@crashTitle": {
+    "description": "ProAnima Brand crash.title: the question after a crash",
+    "placeholders": {
+      "product": {
+        "type": "String"
+      }
+    }
+  },
+  "crashBody": "Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.",
+  "crashShow": "Показать отчёт",
+  "crashSend": "Отправить отчёт",
+  "crashSkip": "Не отправлять",
+  "crashReportsLabel": "Отчёты об ошибках",
+  "crashAsk": "Спрашивать перед отправкой",
+  "crashAlways": "Отправлять всегда",
+  "crashNever": "Не отправлять",
+  "crashReportSent": "Отчёт отправлен. Номер: {id}.",
+  "@crashReportSent": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "crashReportFailed": "Не удалось отправить отчёт. Он сохранён: приложение предложит его снова при следующем запуске.",
+  "crashReportsBody": "Если Nearspan закроется из-за ошибки, при следующем запуске приложение предложит отправить отчёт. Имена и адреса из его журнала убраны.",
+  "@crashReportsBody": {
+    "description": "Privacy: what the crash reports setting does"
+  },
+  "crashReportView": "Отчёт об ошибке",
+  "@crashReportView": {
+    "description": "Title of the window that shows a crash report as it would be sent"
+  }
 }

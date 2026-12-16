@@ -2667,4 +2667,49 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get folderDropOut => 'ここにドロップすると、デバイスをフォルダーから出します';
+
+  @override
+  String crashTitle(String product) {
+    return 'エラーのため $product が終了しました';
+  }
+
+  @override
+  String get crashBody => 'レポートはエラーの修正に役立ちます。送信前に内容を確認できます。';
+
+  @override
+  String get crashShow => 'レポートを表示';
+
+  @override
+  String get crashSend => 'レポートを送信';
+
+  @override
+  String get crashSkip => '送信しない';
+
+  @override
+  String get crashReportsLabel => 'クラッシュレポート';
+
+  @override
+  String get crashAsk => '送信前に確認する';
+
+  @override
+  String get crashAlways => '常に送信する';
+
+  @override
+  String get crashNever => '送信しない';
+
+  @override
+  String crashReportSent(String id) {
+    return 'レポートを送信しました。番号: $id';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'レポートを送信できませんでした。レポートは保存されており、次回の起動時にもう一度送信を提案します。';
+
+  @override
+  String get crashReportsBody =>
+      'Nearspan がエラーで終了した場合、次回の起動時にレポートの送信を提案します。ログから名前とアドレスは取り除かれます。';
+
+  @override
+  String get crashReportView => 'クラッシュレポート';
 }

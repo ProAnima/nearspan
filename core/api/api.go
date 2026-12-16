@@ -72,6 +72,9 @@
 //	POST   /v1/update/install    {"pid": 123, "show": true}: install the verified release
 //	GET    /v1/debug/stacks      goroutine stacks for diagnosing a hang
 //	GET    /v1/debug/log[?lines=400]  last lines of the core and sing-box logs
+//	GET    /v1/crash-reports     crashes of the core not asked about yet: {"reports": [{id, time}]}
+//	GET    /v1/crash-reports/{id}  one report with its raw text: {id, time, text}
+//	DELETE /v1/crash-reports/{id}  sent, or the person did not want it sent
 //
 // Errors are {"error": message, "code": machine_code}; the UI translates the code.
 package api
@@ -92,6 +95,7 @@ import (
 	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/crashreport"
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
 	"github.com/ProAnima/nearspan/core/panel"
@@ -152,6 +156,9 @@ type Core interface {
 	UpdateStatus() update.Status
 	CheckUpdate()
 	InstallUpdate(pid int, show bool) error
+	CrashReports() []crashreport.Report
+	CrashReport(id string) (crashreport.Report, error)
+	RemoveCrashReport(id string) error
 }
 
 const maxBody = 1 << 20
@@ -837,6 +844,36 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		lines, _ := strconv.Atoi(r.URL.Query().Get("lines"))
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, core.Logs(lines))
+	})
+	// Crash reports (ProAnima Brand stat-crash): the app asks the person and
+	// sends a report through ProAnima Hub itself; the core only keeps them.
+	// Like the log, a report is for whoever may read the log.
+	mux.HandleFunc("GET /v1/crash-reports", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"reports": core.CrashReports()})
+	})
+	mux.HandleFunc("GET /v1/crash-reports/{id}", func(w http.ResponseWriter, r *http.Request) {
+		report, err := core.CrashReport(r.PathValue("id"))
+		if errors.Is(err, crashreport.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "code": "not_found"})
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, report)
+	})
+	mux.HandleFunc("DELETE /v1/crash-reports/{id}", func(w http.ResponseWriter, r *http.Request) {
+		err := core.RemoveCrashReport(r.PathValue("id"))
+		if errors.Is(err, crashreport.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "code": "not_found"})
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /v1/debug/stacks", func(w http.ResponseWriter, r *http.Request) {
 		buf := make([]byte, 4<<20)
