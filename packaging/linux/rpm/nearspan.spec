@@ -13,6 +13,9 @@ Requires:       systemd
 Requires:       libEGL.so.1()(64bit)
 Requires:       libGLESv2.so.2()(64bit)
 Recommends:     NetworkManager
+# GNOME has no tray of its own; with GNOME only (no GNOME pulled in on KDE).
+# The app turns the extension on for the user (app/linux/runner/tray.h).
+Recommends:     (gnome-shell-extension-appindicator if gnome-shell)
 
 # The files are built already: no debug package, no rebuilding of what
 # the distribution's helper scripts would touch.

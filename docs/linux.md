@@ -16,8 +16,15 @@ network and the kill switch up for every user of the computer.
 - **systemd** is required: the core is the `nearspan.service` unit.
 - **Tray icon:** a StatusNotifierItem through libayatana-appindicator3. KDE,
   Xfce, Cinnamon, MATE and Budgie show it as is; Ubuntu's GNOME shows it with
-  its AppIndicator extension (on by default), Fedora's GNOME needs the
-  "AppIndicator and KStatusNotifierItem Support" extension. With no tray,
+  its AppIndicator extension (on by default). On Fedora's GNOME the .rpm
+  brings the "AppIndicator and KStatusNotifierItem Support" extension and the
+  app turns it on for the user at its first start under GNOME, once (turned
+  off afterwards, it stays off); GNOME Shell takes an extension installed
+  while it runs at the next sign-in. The mark is white on a dark panel and
+  dark on a light one: KDE's colour scheme says which, GNOME's, Cinnamon's
+  and Budgie's panels are dark, and Xfce's or MATE's follow the GTK theme.
+  The icon's menu has Connect or Disconnect (the VPN itself), Open and Quit
+  (the window and the icon; the VPN keeps running). With no tray,
   closing the window ends the app (the VPN keeps running in the service),
   and the app started at sign-in shows its window after 15 seconds instead
   of staying hidden.
@@ -78,7 +85,6 @@ starts it again once the new core answers.
   nothing yet.
 - Remote Desktop: the "Connect" button is not shown on Linux, and "Allow
   connections to this PC" is Windows only.
-- The tray's working mark does not turn: AppIndicator shows one picture.
 - arm64.
 
 ## Building

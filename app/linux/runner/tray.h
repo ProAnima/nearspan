@@ -45,6 +45,7 @@ class Tray {
   static void OnConnectionChanged(GObject* indicator, gboolean connected, gpointer self);
   static void OnItemActivated(GtkMenuItem* item, gpointer self);
   static gboolean OnTurn(gpointer self);
+  static void OnThemeChanged(GObject* settings, GParamSpec* pspec, gpointer self);
   void SetIcon(const std::string& icon);
   void StopTurning();
   void DropMenu();
@@ -61,17 +62,27 @@ class Tray {
   // The icon shown, and what a screen reader says for it.
   std::string icon_;
   std::string title_;
+  // The mark asked for last, and the theme watch.
+  std::string mark_;
+  gulong theme_handler_ = 0;
   // The working arc turning: its timer, frame and the panel's suffix.
   guint turn_timer_ = 0;
   int turn_frame_ = 0;
   std::string turn_suffix_;
 };
 
+// GNOME has no tray of its own: the "AppIndicator and KStatusNotifierItem
+// Support" extension gives it one. Where it is installed but not on (Fedora
+// installs it with the package, see nearspan.spec) this turns it on for
+// the user, once; Ubuntu's GNOME has its own extension on already.
+void EnableGnomeAppIndicator();
+
 // The folder of the tray icons next to the executable.
 std::string TrayIconDir();
 
-// Whether the panel the icon sits on is light (KDE Plasma with a light
-// colour scheme); GNOME's top bar and most others are dark.
+// Whether the panel the icon sits on is light: KDE Plasma with a light
+// colour scheme, or a desktop that draws its panel with a light GTK theme
+// (Xfce, MATE). GNOME's, Ubuntu's, Cinnamon's and Budgie's panels are dark.
 bool PanelIsLight();
 
 #endif  // RUNNER_TRAY_H_
