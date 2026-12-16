@@ -735,5 +735,18 @@
   "errAdminRequired": "Das kann nur ein Administrator dieses Computers. Melden Sie sich als Administrator an und versuchen Sie es erneut.",
   "deviceMovedTo": "{device} in den Ordner {folder} verschoben",
   "deviceMovedOut": "{device} ist jetzt in keinem Ordner",
-  "folderDropOut": "Hier ablegen, um das Gerät aus dem Ordner zu nehmen"
+  "folderDropOut": "Hier ablegen, um das Gerät aus dem Ordner zu nehmen",
+  "crashTitle": "{product} wurde wegen eines Fehlers beendet",
+  "crashBody": "Ein Bericht hilft, ihn zu beheben. Vor dem Senden können Sie sehen, was er enthält.",
+  "crashShow": "Bericht anzeigen",
+  "crashSend": "Bericht senden",
+  "crashSkip": "Nicht senden",
+  "crashReportsLabel": "Absturzberichte",
+  "crashAsk": "Vor dem Senden fragen",
+  "crashAlways": "Immer senden",
+  "crashNever": "Nie senden",
+  "crashReportSent": "Bericht gesendet. Nummer: {id}.",
+  "crashReportFailed": "Der Bericht konnte nicht gesendet werden. Er bleibt gespeichert: Die App bietet ihn beim nächsten Start erneut an.",
+  "crashReportsBody": "Wenn Nearspan wegen eines Fehlers beendet wird, bietet die App beim nächsten Start an, einen Bericht zu senden. Namen und Adressen sind aus seinem Protokoll entfernt.",
+  "crashReportView": "Absturzbericht"
 }

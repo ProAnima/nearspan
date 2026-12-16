@@ -735,5 +735,18 @@
   "errAdminRequired": "Só um administrador deste computador pode fazer isso. Entre como administrador e tente novamente.",
   "deviceMovedTo": "{device} foi movido para a pasta {folder}",
   "deviceMovedOut": "{device} não está mais em nenhuma pasta",
-  "folderDropOut": "Solte aqui para tirar o dispositivo da pasta"
+  "folderDropOut": "Solte aqui para tirar o dispositivo da pasta",
+  "crashTitle": "O {product} foi fechado por causa de um erro",
+  "crashBody": "Um relatório ajuda a corrigi-lo. Antes de enviar, você pode ver o que há nele.",
+  "crashShow": "Mostrar o relatório",
+  "crashSend": "Enviar o relatório",
+  "crashSkip": "Não enviar",
+  "crashReportsLabel": "Relatórios de erros",
+  "crashAsk": "Perguntar antes de enviar",
+  "crashAlways": "Sempre enviar",
+  "crashNever": "Nunca enviar",
+  "crashReportSent": "Relatório enviado. Número: {id}.",
+  "crashReportFailed": "Não foi possível enviar o relatório. Ele foi guardado: o app vai oferecê-lo de novo na próxima vez que abrir.",
+  "crashReportsBody": "Se o Nearspan fechar por causa de um erro, o app oferece enviar um relatório na próxima vez que abrir. Nomes e endereços são retirados do registro.",
+  "crashReportView": "Relatório de erro"
 }

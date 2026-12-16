@@ -735,5 +735,18 @@
   "errAdminRequired": "この操作はこのコンピューターの管理者のみが行えます。管理者としてサインインしてから、もう一度お試しください。",
   "deviceMovedTo": "{device} をフォルダー {folder} に移動しました",
   "deviceMovedOut": "{device} はどのフォルダーにも入っていません",
-  "folderDropOut": "ここにドロップすると、デバイスをフォルダーから出します"
+  "folderDropOut": "ここにドロップすると、デバイスをフォルダーから出します",
+  "crashTitle": "エラーのため {product} が終了しました",
+  "crashBody": "レポートはエラーの修正に役立ちます。送信前に内容を確認できます。",
+  "crashShow": "レポートを表示",
+  "crashSend": "レポートを送信",
+  "crashSkip": "送信しない",
+  "crashReportsLabel": "クラッシュレポート",
+  "crashAsk": "送信前に確認する",
+  "crashAlways": "常に送信する",
+  "crashNever": "送信しない",
+  "crashReportSent": "レポートを送信しました。番号: {id}",
+  "crashReportFailed": "レポートを送信できませんでした。レポートは保存されており、次回の起動時にもう一度送信を提案します。",
+  "crashReportsBody": "Nearspan がエラーで終了した場合、次回の起動時にレポートの送信を提案します。ログから名前とアドレスは取り除かれます。",
+  "crashReportView": "クラッシュレポート"
 }

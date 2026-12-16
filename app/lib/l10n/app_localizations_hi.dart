@@ -2748,4 +2748,50 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get folderDropOut => 'डिवाइस को फ़ोल्डर से निकालने के लिए यहाँ छोड़ें';
+
+  @override
+  String crashTitle(String product) {
+    return '$product एक त्रुटि के कारण बंद हो गया';
+  }
+
+  @override
+  String get crashBody =>
+      'रिपोर्ट इसे ठीक करने में मदद करती है। भेजने से पहले आप देख सकते हैं कि इसमें क्या है।';
+
+  @override
+  String get crashShow => 'रिपोर्ट दिखाएं';
+
+  @override
+  String get crashSend => 'रिपोर्ट भेजें';
+
+  @override
+  String get crashSkip => 'न भेजें';
+
+  @override
+  String get crashReportsLabel => 'क्रैश रिपोर्ट';
+
+  @override
+  String get crashAsk => 'भेजने से पहले पूछें';
+
+  @override
+  String get crashAlways => 'हमेशा भेजें';
+
+  @override
+  String get crashNever => 'कभी न भेजें';
+
+  @override
+  String crashReportSent(String id) {
+    return 'रिपोर्ट भेज दी गई। संख्या: $id।';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'रिपोर्ट नहीं भेजी जा सकी। वह सहेजी गई है: अगली बार शुरू होने पर ऐप उसे फिर से भेजने का सुझाव देगा।';
+
+  @override
+  String get crashReportsBody =>
+      'अगर Nearspan किसी त्रुटि के कारण बंद हो जाता है, तो अगली बार शुरू होने पर ऐप रिपोर्ट भेजने का सुझाव देता है। उसके लॉग से नाम और पते हटा दिए जाते हैं।';
+
+  @override
+  String get crashReportView => 'क्रैश रिपोर्ट';
 }

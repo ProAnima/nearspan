@@ -385,6 +385,19 @@ class CoreClient {
     await _call('POST', '/v1/routes/share', body: {'id': id, 'subscription': subscription}) as Map<String, dynamic>,
   );
 
+  /// Crashes of the core not asked about yet, the oldest first.
+  Future<List<CrashReportInfo>> crashReports() async {
+    final j = await _call('GET', '/v1/crash-reports') as Map<String, dynamic>;
+    return [for (final r in (j['reports'] as List<dynamic>? ?? const [])) CrashReportInfo.fromJson(r as Map<String, dynamic>)];
+  }
+
+  /// One crash report with its raw text.
+  Future<CrashReportInfo> crashReport(String id) async =>
+      CrashReportInfo.fromJson(await _call('GET', '/v1/crash-reports/${Uri.encodeComponent(id)}') as Map<String, dynamic>);
+
+  /// Sent, or the person did not want it sent.
+  Future<void> removeCrashReport(String id) => _call('DELETE', '/v1/crash-reports/${Uri.encodeComponent(id)}');
+
   Future<void> removeRoute(String id) => _call('DELETE', '/v1/routes/custom/${Uri.encodeComponent(id)}');
 
   Future<void> removeSubscription(String url) => _call('POST', '/v1/subscriptions/remove', body: {'url': url});

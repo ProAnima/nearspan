@@ -2668,4 +2668,49 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get folderDropOut => '여기에 놓으면 기기를 폴더에서 뺍니다';
+
+  @override
+  String crashTitle(String product) {
+    return '오류로 인해 $product이(가) 종료되었습니다';
+  }
+
+  @override
+  String get crashBody => '보고서는 오류를 고치는 데 도움이 됩니다. 보내기 전에 내용을 확인할 수 있습니다.';
+
+  @override
+  String get crashShow => '보고서 보기';
+
+  @override
+  String get crashSend => '보고서 보내기';
+
+  @override
+  String get crashSkip => '보내지 않기';
+
+  @override
+  String get crashReportsLabel => '충돌 보고서';
+
+  @override
+  String get crashAsk => '보내기 전에 묻기';
+
+  @override
+  String get crashAlways => '항상 보내기';
+
+  @override
+  String get crashNever => '보내지 않기';
+
+  @override
+  String crashReportSent(String id) {
+    return '보고서를 보냈습니다. 번호: $id';
+  }
+
+  @override
+  String get crashReportFailed =>
+      '보고서를 보내지 못했습니다. 보고서는 보관되며 다음 실행 때 다시 보내기를 제안합니다.';
+
+  @override
+  String get crashReportsBody =>
+      'Nearspan이 오류로 종료되면 다음 실행 때 앱이 보고서 보내기를 제안합니다. 로그에서 이름과 주소는 제거됩니다.';
+
+  @override
+  String get crashReportView => '충돌 보고서';
 }

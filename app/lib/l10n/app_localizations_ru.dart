@@ -2742,4 +2742,50 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get folderDropOut =>
       'Отпустите здесь, чтобы убрать устройство из папки';
+
+  @override
+  String crashTitle(String product) {
+    return 'Приложение $product закрылось из-за ошибки';
+  }
+
+  @override
+  String get crashBody =>
+      'Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.';
+
+  @override
+  String get crashShow => 'Показать отчёт';
+
+  @override
+  String get crashSend => 'Отправить отчёт';
+
+  @override
+  String get crashSkip => 'Не отправлять';
+
+  @override
+  String get crashReportsLabel => 'Отчёты об ошибках';
+
+  @override
+  String get crashAsk => 'Спрашивать перед отправкой';
+
+  @override
+  String get crashAlways => 'Отправлять всегда';
+
+  @override
+  String get crashNever => 'Не отправлять';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Отчёт отправлен. Номер: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'Не удалось отправить отчёт. Он сохранён: приложение предложит его снова при следующем запуске.';
+
+  @override
+  String get crashReportsBody =>
+      'Если Nearspan закроется из-за ошибки, при следующем запуске приложение предложит отправить отчёт. Имена и адреса из его журнала убраны.';
+
+  @override
+  String get crashReportView => 'Отчёт об ошибке';
 }

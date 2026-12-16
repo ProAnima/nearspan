@@ -83,6 +83,11 @@ class LocaleController extends ChangeNotifier {
   /// not bring it back by itself (Settings still can).
   bool tourDone = false;
 
+  /// `crash_reports` (ProAnima Brand `stat-crash`): what happens with a
+  /// report after a crash: ask (the default), always send, never send.
+  static const crashModes = ['ask', 'always', 'never'];
+  String crashReports = 'ask';
+
   /// `tours`: guided tours open by themselves (ProAnima Brand 2.13.9). Off,
   /// the introduction is not shown after the first setup; "Show the
   /// introduction" in Settings works either way.
@@ -102,6 +107,8 @@ class LocaleController extends ChangeNotifier {
       if (mode is String && themeModes.contains(mode)) themeMode = mode;
       final pal = j['theme.palette'];
       if (pal is String && pal.isNotEmpty) palette = pal;
+      final crash = j['crash_reports'];
+      if (crash is String && crashModes.contains(crash)) crashReports = crash;
     } catch (_) {
       // First start or unreadable file: follow the system language.
     }
@@ -124,6 +131,13 @@ class LocaleController extends ChangeNotifier {
   Future<void> setThemeMode(String mode) async {
     if (!themeModes.contains(mode) || mode == themeMode) return;
     themeMode = mode;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setCrashReports(String mode) async {
+    if (!crashModes.contains(mode) || mode == crashReports) return;
+    crashReports = mode;
     notifyListeners();
     await _save();
   }
@@ -165,6 +179,7 @@ class LocaleController extends ChangeNotifier {
           'tours': tours,
           'theme.mode': themeMode,
           'theme.palette': palette,
+          'crash_reports': crashReports,
           if (tourPending) 'tour': 'pending' else if (tourDone) 'tour': 'done',
         }),
       );

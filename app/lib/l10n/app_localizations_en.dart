@@ -2744,4 +2744,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderDropOut => 'Drop here to take the device out of its folder';
+
+  @override
+  String crashTitle(String product) {
+    return '$product closed because of an error';
+  }
+
+  @override
+  String get crashBody =>
+      'A report helps fix it. You can see what is in it before sending.';
+
+  @override
+  String get crashShow => 'Show the report';
+
+  @override
+  String get crashSend => 'Send the report';
+
+  @override
+  String get crashSkip => 'Do not send';
+
+  @override
+  String get crashReportsLabel => 'Crash reports';
+
+  @override
+  String get crashAsk => 'Ask before sending';
+
+  @override
+  String get crashAlways => 'Always send';
+
+  @override
+  String get crashNever => 'Never send';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Report sent. Number: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'The report could not be sent. It is kept: the app offers it again at the next start.';
+
+  @override
+  String get crashReportsBody =>
+      'If Nearspan closes because of an error, the app offers to send a report at the next start. Names and addresses are taken out of its log.';
+
+  @override
+  String get crashReportView => 'Crash report';
 }
