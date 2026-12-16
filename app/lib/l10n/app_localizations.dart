@@ -4609,6 +4609,72 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Отчёт об ошибке'**
   String get crashReportView;
+
+  /// Privacy: heading of the block with the copy and the deletion of the person's data (ProAnima Brand set-data)
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваши данные'**
+  String get dataTitle;
+
+  /// Privacy: what the copy holds and what deleting does
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия всего, что Nearspan хранит на этом устройстве, в файле JSON: маршруты со ссылками, подписки, наборы правил, настройки и отчёты об ошибках. Удаление стирает всё это, как после новой установки.'**
+  String get dataBody;
+
+  /// Privacy: button that saves a copy of the person's data to a JSON file
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить копию'**
+  String get dataExport;
+
+  /// Privacy: button that deletes the person's data (asks first)
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить мои данные'**
+  String get dataErase;
+
+  /// Title of the question before deleting the person's data
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить ваши данные?'**
+  String get dataEraseTitle;
+
+  /// Body of the question before deleting the person's data: what goes, that it cannot be undone
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.'**
+  String get dataEraseBody;
+
+  /// The button in that question that deletes (critical colour)
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get dataEraseConfirm;
+
+  /// The copy of the data was saved; path is where
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия сохранена: {path}'**
+  String dataSaved(String path);
+
+  /// The copy of the data was saved where the system chose (Android), no path known
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия сохранена'**
+  String get dataSavedHere;
+
+  /// The copy could not be written to the chosen file; reason is the system's message
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить файл: {reason}'**
+  String dataSaveFailed(String reason);
+
+  /// The person's data was deleted
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваши данные удалены'**
+  String get dataErased;
 }
 
 class _AppLocalizationsDelegate

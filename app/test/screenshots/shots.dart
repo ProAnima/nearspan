@@ -126,7 +126,7 @@ void statesShots() {
         await start(
           tester,
           () => fakeState()
-            ..settings = LocalSettings.fromJson({...settingsJson(), 'stats_asked': false})
+            ..settings = LocalSettings.fromJson({...settingsJson(), 'statistics.asked': ''})
             ..settingsLoaded = true,
         );
         await settle(tester);

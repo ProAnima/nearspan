@@ -2806,4 +2806,43 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get crashReportView => 'Relatório de erro';
+
+  @override
+  String get dataTitle => 'Seus dados';
+
+  @override
+  String get dataBody =>
+      'Uma cópia de tudo o que o Nearspan guarda neste dispositivo, em um arquivo JSON: rotas com seus links, assinaturas, conjuntos de regras, configurações e relatórios de falha. Excluir apaga tudo isso, como numa instalação nova.';
+
+  @override
+  String get dataExport => 'Salvar uma cópia';
+
+  @override
+  String get dataErase => 'Excluir meus dados';
+
+  @override
+  String get dataEraseTitle => 'Excluir seus dados?';
+
+  @override
+  String get dataEraseBody =>
+      'A VPN é desligada, este dispositivo sai do relay e suas rotas, assinaturas, conjuntos de regras, pastas, redes confiáveis, configurações, registros e relatórios de falha são excluídos. Isso não pode ser desfeito. Se você puder precisar de uma cópia, salve-a antes.';
+
+  @override
+  String get dataEraseConfirm => 'Excluir';
+
+  @override
+  String dataSaved(String path) {
+    return 'Cópia salva: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Cópia salva';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'Não foi possível salvar o arquivo: $reason';
+  }
+
+  @override
+  String get dataErased => 'Seus dados foram excluídos';
 }

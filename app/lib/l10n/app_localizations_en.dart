@@ -2790,4 +2790,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get crashReportView => 'Crash report';
+
+  @override
+  String get dataTitle => 'Your data';
+
+  @override
+  String get dataBody =>
+      'A copy of everything Nearspan keeps on this device, in a JSON file: routes with their links, subscriptions, rule sets, settings and crash reports. Deleting erases all of it, as on a fresh install.';
+
+  @override
+  String get dataExport => 'Save a copy';
+
+  @override
+  String get dataErase => 'Delete my data';
+
+  @override
+  String get dataEraseTitle => 'Delete your data?';
+
+  @override
+  String get dataEraseBody =>
+      'The VPN turns off, this device leaves the relay, and your routes, subscriptions, rule sets, folders, trusted networks, settings, logs and crash reports are deleted. This cannot be undone. If you may need a copy, save it first.';
+
+  @override
+  String get dataEraseConfirm => 'Delete';
+
+  @override
+  String dataSaved(String path) {
+    return 'Copy saved: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Copy saved';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'The file could not be saved: $reason';
+  }
+
+  @override
+  String get dataErased => 'Your data is deleted';
 }

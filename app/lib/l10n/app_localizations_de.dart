@@ -2816,4 +2816,43 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get crashReportView => 'Absturzbericht';
+
+  @override
+  String get dataTitle => 'Ihre Daten';
+
+  @override
+  String get dataBody =>
+      'Eine Kopie von allem, was Nearspan auf diesem Gerät speichert, als JSON-Datei: Routen mit ihren Links, Abonnements, Regelsätze, Einstellungen und Absturzberichte. Löschen entfernt all das wie bei einer Neuinstallation.';
+
+  @override
+  String get dataExport => 'Kopie speichern';
+
+  @override
+  String get dataErase => 'Meine Daten löschen';
+
+  @override
+  String get dataEraseTitle => 'Ihre Daten löschen?';
+
+  @override
+  String get dataEraseBody =>
+      'Das VPN wird ausgeschaltet, dieses Gerät verlässt das Relay, und Ihre Routen, Abonnements, Regelsätze, Ordner, vertrauenswürdigen Netzwerke, Einstellungen, Protokolle und Absturzberichte werden gelöscht. Das lässt sich nicht rückgängig machen. Wenn Sie eine Kopie brauchen könnten, speichern Sie sie zuerst.';
+
+  @override
+  String get dataEraseConfirm => 'Löschen';
+
+  @override
+  String dataSaved(String path) {
+    return 'Kopie gespeichert: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Kopie gespeichert';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'Die Datei konnte nicht gespeichert werden: $reason';
+  }
+
+  @override
+  String get dataErased => 'Ihre Daten wurden gelöscht';
 }

@@ -343,7 +343,7 @@ func TestBrokenStoredRouteDoesNotStopTheVPN(t *testing.T) {
 	}
 	// Other settings change, and the broken routes can be removed.
 	next := svc.Settings()
-	next.NoStats = !next.NoStats
+	next.StatisticsEnabled = !next.StatisticsEnabled
 	if err := svc.UpdateSettings(ctx, next); err != nil {
 		t.Fatalf("an unrelated change: %v", err)
 	}

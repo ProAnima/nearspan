@@ -748,5 +748,16 @@
   "crashReportSent": "Rapport envoyé. Numéro : {id}.",
   "crashReportFailed": "Le rapport n’a pas pu être envoyé. Il est conservé : l’application le proposera de nouveau au prochain démarrage.",
   "crashReportsBody": "Si Nearspan se ferme à cause d’une erreur, l’application propose d’envoyer un rapport au démarrage suivant. Les noms et les adresses sont retirés de son journal.",
-  "crashReportView": "Rapport de plantage"
+  "crashReportView": "Rapport de plantage",
+  "dataTitle": "Vos données",
+  "dataBody": "Une copie de tout ce que Nearspan garde sur cet appareil, dans un fichier JSON : routes avec leurs liens, abonnements, jeux de règles, réglages et rapports de plantage. La suppression efface tout cela, comme après une nouvelle installation.",
+  "dataExport": "Enregistrer une copie",
+  "dataErase": "Supprimer mes données",
+  "dataEraseTitle": "Supprimer vos données ?",
+  "dataEraseBody": "Le VPN s’éteint, cet appareil quitte le relais, et vos routes, abonnements, jeux de règles, dossiers, réseaux de confiance, réglages, journaux et rapports de plantage sont supprimés. C’est irréversible. Si vous risquez d’avoir besoin d’une copie, enregistrez-la d’abord.",
+  "dataEraseConfirm": "Supprimer",
+  "dataSaved": "Copie enregistrée : {path}",
+  "dataSavedHere": "Copie enregistrée",
+  "dataSaveFailed": "Impossible d’enregistrer le fichier : {reason}",
+  "dataErased": "Vos données sont supprimées"
 }

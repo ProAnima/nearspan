@@ -65,7 +65,8 @@ Map<String, dynamic> settingsJson() => {
   ],
   'rule_sets': {'partner-sites': true},
   // The statistics question was answered (the screens under test follow it).
-  'stats_asked': true,
+  'statistics.enabled': true,
+  'statistics.asked': '2026-12-01',
   'pinned_route': '',
   'kill_switch': true,
   'auto_connect': true,
