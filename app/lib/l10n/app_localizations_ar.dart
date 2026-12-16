@@ -801,12 +801,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'يتصل Nearspan من تلقاء نفسه عند تشغيل الكمبيوتر وبعد الأعطال';
 
   @override
-  String get launchAtLogin =>
-      'التشغيل في علبة النظام عند تسجيل الدخول إلى Windows';
+  String get launchAtLogin => 'التشغيل في علبة النظام عند تسجيل الدخول';
 
   @override
   String get launchAtLoginBody =>
-      'يبدأ Nearspan مصغّرًا إلى الأيقونة بجوار الساعة عند تسجيل الدخول إلى Windows.';
+      'يبدأ Nearspan مصغّرًا إلى أيقونته في علبة النظام عند تسجيل الدخول إلى الحاسوب.';
 
   @override
   String get customRoutesTitle => 'مساراتك الخاصة';
@@ -2322,6 +2321,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get smartFieldHintNoApps => 'رابط أو نطاق أو IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'لا يبدو هذا موقعًا أو IP. أمثلة: youtube.com، 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'تمرير موقع مباشرة';
+
+  @override
   String detectedSkippedNamed(int count, String list) {
     return 'لم يُتعرّف عليها: $count ($list)';
   }
@@ -2780,4 +2789,89 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get folderDropOut => 'أفلِت هنا لإخراج الجهاز من مجلده';
+
+  @override
+  String crashTitle(String product) {
+    return 'أُغلق $product بسبب خطأ';
+  }
+
+  @override
+  String get crashBody =>
+      'يساعد التقرير على إصلاحه. يمكن الاطلاع على محتواه قبل الإرسال.';
+
+  @override
+  String get crashShow => 'عرض التقرير';
+
+  @override
+  String get crashSend => 'إرسال التقرير';
+
+  @override
+  String get crashSkip => 'عدم الإرسال';
+
+  @override
+  String get crashReportsLabel => 'تقارير الأعطال';
+
+  @override
+  String get crashAsk => 'السؤال قبل الإرسال';
+
+  @override
+  String get crashAlways => 'الإرسال دائمًا';
+
+  @override
+  String get crashNever => 'عدم الإرسال أبدًا';
+
+  @override
+  String crashReportSent(String id) {
+    return 'أُرسل التقرير. الرقم: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'تعذّر إرسال التقرير. سيُحفظ وسيعرضه التطبيق مرة أخرى عند التشغيل التالي.';
+
+  @override
+  String get crashReportsBody =>
+      'إذا أُغلق Nearspan بسبب خطأ، يعرض التطبيق إرسال تقرير عند التشغيل التالي. تُزال الأسماء والعناوين من سجله.';
+
+  @override
+  String get crashReportView => 'تقرير العطل';
+
+  @override
+  String get dataTitle => 'بياناتك';
+
+  @override
+  String get dataBody =>
+      'نسخة من كل ما يحفظه Nearspan على هذا الجهاز في ملف JSON: المسارات مع روابطها والاشتراكات ومجموعات القواعد والإعدادات وتقارير الأعطال. الحذف يمسح كل ذلك كما بعد تثبيت جديد.';
+
+  @override
+  String get dataExport => 'حفظ نسخة';
+
+  @override
+  String get dataErase => 'حذف بياناتي';
+
+  @override
+  String get dataEraseTitle => 'حذف بياناتك؟';
+
+  @override
+  String get dataEraseBody =>
+      'سيتوقف VPN، وسيغادر هذا الجهاز المرحّل، وستُحذف مساراتك واشتراكاتك ومجموعات القواعد والمجلدات والشبكات الموثوقة والإعدادات والسجلات وتقارير الأعطال. لا يمكن التراجع عن ذلك. إذا كنت قد تحتاج إلى نسخة، فاحفظها أولًا.';
+
+  @override
+  String get dataEraseConfirm => 'حذف';
+
+  @override
+  String dataSaved(String path) {
+    return 'حُفظت النسخة: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'حُفظت النسخة';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'تعذّر حفظ الملف: $reason';
+  }
+
+  @override
+  String get dataErased => 'حُذفت بياناتك';
 }

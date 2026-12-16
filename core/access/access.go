@@ -147,15 +147,17 @@ func WriteOwnerOnly(path string, f File) error {
 
 // Caller is who sent a request to the API.
 type Caller struct {
-	// SID and Name are the Windows account of a user of the Windows
-	// service ("S-1-5-21-...", `PC\anna`); empty for the one user of a
-	// core run by one person.
+	// SID and Name are the account of a user of the system service: on
+	// Windows the SID and the account ("S-1-5-21-...", `PC\anna`), on Linux
+	// the user id and the user name ("1000", "anna"). Empty for the one
+	// user of a core run by one person.
 	SID  string
 	Name string
 	// Admin: the user may do everything, also what changes the computer
 	// beyond the VPN or gives out secrets. On Windows a member of
 	// Administrators, also while UAC holds the membership back (they can
-	// elevate anyway).
+	// elevate anyway); on Linux root and the members of sudo, wheel or
+	// admin, who can become root anyway.
 	Admin bool
 }
 

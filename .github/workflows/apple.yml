@@ -1,9 +1,8 @@
 name: Apple
 
 # Builds the iOS app (for the simulator) and the macOS app, both unsigned, so
-# a change that breaks them shows here. Nothing is signed, notarized or
-# uploaded yet; the steps for that are at the end of this file and in
-# docs/apple.md.
+# a change that breaks them shows here. The signed, notarized macOS app is
+# apple-release.yml.
 
 on:
   pull_request:
@@ -82,19 +81,9 @@ jobs:
           ls -la "$app/Contents/Library/SystemExtensions"
           du -sh build/ios/iphonesimulator/Runner.app "$app"
 
-# TODO(apple-release), in this order, once the Apple Developer account
-# exists (docs/apple.md, "Signing and release"):
-#   1. Identifiers: net.proanima.nearspan, net.proanima.nearspan.tunnel; the
-#      App Group group.net.proanima.nearspan (iOS); the capabilities Network
-#      Extensions (packet tunnel; macOS: system extension) and App Groups.
-#   2. Secrets of a protected environment "apple-release": the Developer ID
-#      Application and Apple Distribution certificates (.p12, base64) and
-#      their password, the provisioning profiles, and an App Store Connect
-#      API key (key id, issuer id, .p8) for notarytool and uploads.
-#   3. A release job (on a tag, in that environment only): import the
-#      certificates into a temporary keychain, set DEVELOPMENT_TEAM, build
-#      signed (flutter build ipa --export-options-plist ...; xcodebuild
-#      archive for macOS with Developer ID), notarize the macOS app
-#      (xcrun notarytool submit --wait, then xcrun stapler staple), and
-#      upload the iOS build to TestFlight. Delete the keychain at the end.
-#   4. Upload the signed artifacts with an action pinned by commit hash.
+# The signed macOS release is apple-release.yml (run by hand, in the
+# protected environment "apple-release"). Still to do before it runs, once
+# the Apple Developer account exists (docs/apple.md, "Signing and release"):
+# the identifiers net.proanima.nearspan and net.proanima.nearspan.tunnel with
+# Network Extensions, App Groups and (macOS) System Extension, and the
+# environment's secrets. iOS (TestFlight) waits for the App Store question.

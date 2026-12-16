@@ -25,6 +25,7 @@ import 'proxy_form.dart';
 import 'qr_scan.dart';
 import 'share_dialog.dart';
 import 'trusted_wifi.dart';
+import 'your_data.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state, required this.locale, this.startTour});
@@ -115,9 +116,9 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: state.busy ? null : state.setKillSwitch,
                 report: state,
                 // The last row where nothing follows it.
-                last: !Platform.isWindows && !Platform.isAndroid,
+                last: !_desktop && !Platform.isAndroid,
               ),
-              if (Platform.isWindows)
+              if (_desktop)
                 _SwitchRow(
                   title: l.launchAtLogin,
                   body: l.launchAtLoginBody,
@@ -132,7 +133,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: Pa.gap),
         // Nothing reports the Wi-Fi name on Apple yet.
-        if (Platform.isWindows || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
+        if (_desktop || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,9 +167,9 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: Pa.gap),
         _UpdatesCard(state: state),
         const SizedBox(height: Pa.gap),
-        _PrivacyCard(state: state),
+        _PrivacyCard(state: state, locale: locale),
         // MCP for AI agents runs on the computer (nearspan-core mcp).
-        if (Platform.isWindows) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
+        if (_desktop) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
         const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(
@@ -219,6 +220,9 @@ String _ltrIsolate(String text) => '\u2066$text\u2069';
 /// A phone or a tablet: texts that speak of the computer and remote desktop
 /// have their own wording there.
 bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+/// The computers whose core is a system service: Windows and Linux.
+bool get _desktop => Platform.isWindows || Platform.isLinux;
 
 /// "Language · Русский ›" on a phone: the list opens in a window.
 class _LanguageRow extends StatelessWidget {
@@ -1421,8 +1425,9 @@ class _UpdatesCardState extends State<_UpdatesCard> {
 /// the studio and route reports to the relay, each with its switch, and a
 /// word on update checks, which are not statistics (stat-updates).
 class _PrivacyCard extends StatelessWidget {
-  const _PrivacyCard({required this.state});
+  const _PrivacyCard({required this.state, required this.locale});
   final AppState state;
+  final LocaleController locale;
 
   @override
   Widget build(BuildContext context) {
@@ -1437,7 +1442,7 @@ class _PrivacyCard extends StatelessWidget {
           _SwitchRow(
             title: l.shareStats,
             body: l.shareStatsBody,
-            value: state.settings.statsAsked && !state.settings.noStats,
+            value: state.settings.statsOn,
             onChanged: state.busy ? null : state.setShareStats,
             report: state,
           ),
@@ -1448,10 +1453,52 @@ class _PrivacyCard extends StatelessWidget {
             onChanged: state.busy ? null : state.setServerReports,
             report: state,
           ),
+          // Crash reports (ProAnima Brand `stat-crash`): ask, always, never.
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 0),
+            child: Text(
+              l.crashReportsLabel,
+              style: TextStyle(color: Pa.text, fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 6, 8),
+            child: Text(l.crashReportsBody, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
+          ),
+          ListenableBuilder(
+            listenable: locale,
+            builder: (context, _) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final MapEntry(key: mode, value: label) in {
+                  'ask': l.crashAsk,
+                  'always': l.crashAlways,
+                  'never': l.crashNever,
+                }.entries)
+                  ChoiceChip(
+                    key: Key('crash-reports-$mode'),
+                    label: Text(label),
+                    selected: locale.crashReports == mode,
+                    showCheckmark: false,
+                    backgroundColor: Pa.well,
+                    selectedColor: Pa.accentSurface,
+                    side: BorderSide(color: locale.crashReports == mode ? Pa.accent : Pa.lineStrong),
+                    labelStyle: TextStyle(
+                      color: locale.crashReports == mode ? Pa.text : Pa.text2,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    onSelected: (_) => locale.setCrashReports(mode),
+                  ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 4),
             child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
+          YourDataBlock(state: state, locale: locale),
           // What is sent and kept, in full (ProAnima Brand `about-links`).
           Align(
             alignment: AlignmentDirectional.centerStart,

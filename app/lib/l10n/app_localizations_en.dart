@@ -802,11 +802,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nearspan connects on its own when the computer starts and after failures';
 
   @override
-  String get launchAtLogin => 'Start in the tray when you sign in to Windows';
+  String get launchAtLogin => 'Start in the tray when you sign in';
 
   @override
   String get launchAtLoginBody =>
-      'Nearspan starts minimized to the icon by the clock when you sign in to Windows.';
+      'Nearspan starts minimized to its tray icon when you sign in to the computer.';
 
   @override
   String get customRoutesTitle => 'Your own routes';
@@ -2308,6 +2308,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get smartFieldHintNoApps => 'A link, domain or IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'This doesn\'t look like a site or IP. Examples: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'Send a site direct';
+
+  @override
   String detectedSkippedNamed(int count, String list) {
     return 'not recognised: $count ($list)';
   }
@@ -2744,4 +2754,89 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderDropOut => 'Drop here to take the device out of its folder';
+
+  @override
+  String crashTitle(String product) {
+    return '$product closed because of an error';
+  }
+
+  @override
+  String get crashBody =>
+      'A report helps fix it. You can see what is in it before sending.';
+
+  @override
+  String get crashShow => 'Show the report';
+
+  @override
+  String get crashSend => 'Send the report';
+
+  @override
+  String get crashSkip => 'Do not send';
+
+  @override
+  String get crashReportsLabel => 'Crash reports';
+
+  @override
+  String get crashAsk => 'Ask before sending';
+
+  @override
+  String get crashAlways => 'Always send';
+
+  @override
+  String get crashNever => 'Never send';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Report sent. Number: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'The report could not be sent. It is kept: the app offers it again at the next start.';
+
+  @override
+  String get crashReportsBody =>
+      'If Nearspan closes because of an error, the app offers to send a report at the next start. Names and addresses are taken out of its log.';
+
+  @override
+  String get crashReportView => 'Crash report';
+
+  @override
+  String get dataTitle => 'Your data';
+
+  @override
+  String get dataBody =>
+      'A copy of everything Nearspan keeps on this device, in a JSON file: routes with their links, subscriptions, rule sets, settings and crash reports. Deleting erases all of it, as on a fresh install.';
+
+  @override
+  String get dataExport => 'Save a copy';
+
+  @override
+  String get dataErase => 'Delete my data';
+
+  @override
+  String get dataEraseTitle => 'Delete your data?';
+
+  @override
+  String get dataEraseBody =>
+      'The VPN turns off, this device leaves the relay, and your routes, subscriptions, rule sets, folders, trusted networks, settings, logs and crash reports are deleted. This cannot be undone. If you may need a copy, save it first.';
+
+  @override
+  String get dataEraseConfirm => 'Delete';
+
+  @override
+  String dataSaved(String path) {
+    return 'Copy saved: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Copy saved';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'The file could not be saved: $reason';
+  }
+
+  @override
+  String get dataErased => 'Your data is deleted';
 }

@@ -2,7 +2,7 @@
 //
 //	nearspan-core run     --state DIR [--listen 127.0.0.1:47321] [--connect]
 //	nearspan-core import  --state DIR --config FILE [--mesh-key-file FILE]
-//	nearspan-core service install|uninstall|start|stop   (Windows, administrator)
+//	nearspan-core service install|uninstall|start|stop   (Windows, administrator; Linux, root)
 //	nearspan-core mcp     [--allow-changes] [--state DIR]  (MCP server for AI agents on stdio)
 //	nearspan-core version
 //
@@ -12,7 +12,10 @@
 // service runs the same core with its state in %ProgramData%\Nearspan\state,
 // starts with the system, auto-connects and is restarted by Windows after a
 // crash; it gives every signed-in user a token of their own, in
-// %ProgramData%\Nearspan\access\<SID>.json (package access).
+// %ProgramData%\Nearspan\access\<SID>.json (package access). The Linux
+// service (systemd, nearspan.service) does the same with its state in
+// /var/lib/nearspan/state and the users' files in
+// /run/nearspan/access/<uid>.json (docs/linux.md).
 package main
 
 import (
@@ -63,8 +66,11 @@ func usage() {
 }
 
 func platform() configgen.Platform {
-	if runtime.GOOS == "android" {
+	switch runtime.GOOS {
+	case "android":
 		return configgen.Android
+	case "linux":
+		return configgen.Linux
 	}
 	return configgen.Windows
 }

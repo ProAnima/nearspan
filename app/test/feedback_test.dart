@@ -48,7 +48,7 @@ class FakeFeedback extends FeedbackClient {
 AppState feedbackState(FakeFeedback hub, {bool stats = true}) {
   final s = AppState(LogCore(), autostart: const NoAutostart(), windowsAccount: r'HOME-PC\Анна', feedback: hub);
   s.status = CoreStatus.fromJson(statusJson());
-  s.settings = LocalSettings.fromJson({...settingsJson(), 'no_stats': !stats});
+  s.settings = LocalSettings.fromJson({...settingsJson(), 'statistics.enabled': stats});
   return s;
 }
 

@@ -133,7 +133,7 @@ flowchart LR
 | --- | --- | --- |
 | Windows 10 и 11 (x64) | доступно | `Nearspan-Setup-<версия>.exe` |
 | Android 7.0 и новее | доступно | `Nearspan-<версия>.apk` |
-| Linux | в планах | |
+| Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 и новее) | в следующем выпуске ([docs/linux.md](docs/linux.md)) | `nearspan_<версия>_amd64.deb`, `nearspan-<версия>-1.x86_64.rpm` |
 | iOS | в планах | |
 
 <p align="center">

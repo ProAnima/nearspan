@@ -1445,13 +1445,13 @@ abstract class AppLocalizations {
   /// No description provided for @launchAtLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Запускать в трее при входе в Windows'**
+  /// **'Запускать в трее при входе в систему'**
   String get launchAtLogin;
 
   /// No description provided for @launchAtLoginBody.
   ///
   /// In ru, this message translates to:
-  /// **'Nearspan запустится свёрнутым в значок у часов, когда вы входите в Windows.'**
+  /// **'Nearspan запустится свёрнутым в значок в трее, когда вы входите в систему.'**
   String get launchAtLoginBody;
 
   /// No description provided for @customRoutesTitle.
@@ -3842,7 +3842,7 @@ abstract class AppLocalizations {
   /// **'данные на {time}'**
   String statAsOf(String time);
 
-  /// Home, quick-add card on phones: what can be typed (no apps there).
+  /// Home, quick-add card everywhere but Windows: what can be typed (no apps there).
   ///
   /// In ru, this message translates to:
   /// **'Домен, ссылка или IP'**
@@ -3937,6 +3937,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не похоже на сайт, IP или приложение. Примеры: youtube.com, 10.0.0.0/8, com.example.app. Приложение проще выбрать из списка в разделе «{section}»'**
   String detectedNothingAndroid(String section);
+
+  /// Exceptions screen on Linux, macOS and iOS: hint inside the single field where people paste sites and addresses (apps cannot be sent direct there).
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка, домен или IP'**
+  String get smartFieldHintNoApps;
+
+  /// Exceptions and Home screens on Linux, macOS and iOS: under the field when nothing typed is recognised as a site or an address.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не похоже на сайт или IP. Примеры: youtube.com, 10.0.0.0/8'**
+  String get detectedNothingNoApps;
+
+  /// Home, quick-add card title everywhere but Windows, where only sites and addresses can be typed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пустить сайт напрямую'**
+  String get quickAddTitleNoApps;
 
   /// Exceptions screen: under the field, after 'Recognised: N ·', how many pasted pieces were not recognised and the first few of them, separated by commas.
   ///
@@ -4531,6 +4549,150 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Отпустите здесь, чтобы убрать устройство из папки'**
   String get folderDropOut;
+
+  /// ProAnima Brand crash.title: the question after a crash
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложение {product} закрылось из-за ошибки'**
+  String crashTitle(String product);
+
+  /// No description provided for @crashBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.'**
+  String get crashBody;
+
+  /// No description provided for @crashShow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать отчёт'**
+  String get crashShow;
+
+  /// No description provided for @crashSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить отчёт'**
+  String get crashSend;
+
+  /// No description provided for @crashSkip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отправлять'**
+  String get crashSkip;
+
+  /// No description provided for @crashReportsLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёты об ошибках'**
+  String get crashReportsLabel;
+
+  /// No description provided for @crashAsk.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спрашивать перед отправкой'**
+  String get crashAsk;
+
+  /// No description provided for @crashAlways.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправлять всегда'**
+  String get crashAlways;
+
+  /// No description provided for @crashNever.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не отправлять'**
+  String get crashNever;
+
+  /// No description provided for @crashReportSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёт отправлен. Номер: {id}.'**
+  String crashReportSent(String id);
+
+  /// No description provided for @crashReportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось отправить отчёт. Он сохранён: приложение предложит его снова при следующем запуске.'**
+  String get crashReportFailed;
+
+  /// Privacy: what the crash reports setting does
+  ///
+  /// In ru, this message translates to:
+  /// **'Если Nearspan закроется из-за ошибки, при следующем запуске приложение предложит отправить отчёт. Имена и адреса из его журнала убраны.'**
+  String get crashReportsBody;
+
+  /// Title of the window that shows a crash report as it would be sent
+  ///
+  /// In ru, this message translates to:
+  /// **'Отчёт об ошибке'**
+  String get crashReportView;
+
+  /// Privacy: heading of the block with the copy and the deletion of the person's data (ProAnima Brand set-data)
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваши данные'**
+  String get dataTitle;
+
+  /// Privacy: what the copy holds and what deleting does
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия всего, что Nearspan хранит на этом устройстве, в файле JSON: маршруты со ссылками, подписки, наборы правил, настройки и отчёты об ошибках. Удаление стирает всё это, как после новой установки.'**
+  String get dataBody;
+
+  /// Privacy: button that saves a copy of the person's data to a JSON file
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить копию'**
+  String get dataExport;
+
+  /// Privacy: button that deletes the person's data (asks first)
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить мои данные'**
+  String get dataErase;
+
+  /// Title of the question before deleting the person's data
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить ваши данные?'**
+  String get dataEraseTitle;
+
+  /// Body of the question before deleting the person's data: what goes, that it cannot be undone
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.'**
+  String get dataEraseBody;
+
+  /// The button in that question that deletes (critical colour)
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get dataEraseConfirm;
+
+  /// The copy of the data was saved; path is where
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия сохранена: {path}'**
+  String dataSaved(String path);
+
+  /// The copy of the data was saved where the system chose (Android), no path known
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия сохранена'**
+  String get dataSavedHere;
+
+  /// The copy could not be written to the chosen file; reason is the system's message
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить файл: {reason}'**
+  String dataSaveFailed(String reason);
+
+  /// The person's data was deleted
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваши данные удалены'**
+  String get dataErased;
 }
 
 class _AppLocalizationsDelegate

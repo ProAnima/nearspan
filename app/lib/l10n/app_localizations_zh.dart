@@ -774,10 +774,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoConnectBody => '开机时和出现故障后，Nearspan 会自动连接';
 
   @override
-  String get launchAtLogin => '登录 Windows 时在托盘中启动';
+  String get launchAtLogin => '登录时在托盘中启动';
 
   @override
-  String get launchAtLoginBody => '登录 Windows 时，Nearspan 会最小化到时钟旁的图标中启动。';
+  String get launchAtLoginBody => '登录电脑时，Nearspan 会最小化到托盘图标中启动。';
 
   @override
   String get customRoutesTitle => '自定义线路';
@@ -2204,6 +2204,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get smartFieldHintNoApps => '链接、域名或 IP';
+
+  @override
+  String get detectedNothingNoApps => '看起来不是网站或 IP。示例：youtube.com、10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => '让网站直连';
+
+  @override
   String detectedSkippedNamed(int count, String list) {
     return '未识别：$count（$list）';
   }
@@ -2621,4 +2630,87 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderDropOut => '拖放到这里，将设备移出文件夹';
+
+  @override
+  String crashTitle(String product) {
+    return '$product 因错误而关闭';
+  }
+
+  @override
+  String get crashBody => '报告有助于修复此错误。发送前您可以查看其中的内容。';
+
+  @override
+  String get crashShow => '查看报告';
+
+  @override
+  String get crashSend => '发送报告';
+
+  @override
+  String get crashSkip => '不发送';
+
+  @override
+  String get crashReportsLabel => '崩溃报告';
+
+  @override
+  String get crashAsk => '发送前询问';
+
+  @override
+  String get crashAlways => '始终发送';
+
+  @override
+  String get crashNever => '从不发送';
+
+  @override
+  String crashReportSent(String id) {
+    return '报告已发送。编号：$id。';
+  }
+
+  @override
+  String get crashReportFailed => '报告未能发送。它已保留，下次启动时应用会再次提出发送。';
+
+  @override
+  String get crashReportsBody =>
+      '如果 Nearspan 因错误而关闭，应用会在下次启动时提出发送报告。报告日志中的名称和地址已被移除。';
+
+  @override
+  String get crashReportView => '崩溃报告';
+
+  @override
+  String get dataTitle => '您的数据';
+
+  @override
+  String get dataBody =>
+      'Nearspan 在此设备上保存的所有内容的副本，保存为 JSON 文件：路由及其链接、订阅、规则集、设置和崩溃报告。删除会清除这一切，如同全新安装。';
+
+  @override
+  String get dataExport => '保存副本';
+
+  @override
+  String get dataErase => '删除我的数据';
+
+  @override
+  String get dataEraseTitle => '删除您的数据？';
+
+  @override
+  String get dataEraseBody =>
+      'VPN 将关闭，此设备将退出中继，您的路由、订阅、规则集、文件夹、受信任网络、设置、日志和崩溃报告都将被删除。此操作无法撤销。如果您可能需要副本，请先保存。';
+
+  @override
+  String get dataEraseConfirm => '删除';
+
+  @override
+  String dataSaved(String path) {
+    return '副本已保存：$path';
+  }
+
+  @override
+  String get dataSavedHere => '副本已保存';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return '无法保存文件：$reason';
+  }
+
+  @override
+  String get dataErased => '您的数据已删除';
 }

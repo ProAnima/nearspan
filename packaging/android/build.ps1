@@ -28,8 +28,13 @@ $env:GOTOOLCHAIN = 'local'
 
 # The JDK on Windows fails with "Unable to establish loopback connection"
 # when its temp or Gradle's home is under a non-ASCII user folder: keep
-# both on an ASCII path ($env:NEARSPAN_BUILD_TMP, default next to the repo).
-$scratch = if ($env:NEARSPAN_BUILD_TMP) { $env:NEARSPAN_BUILD_TMP } else { Join-Path (Split-Path $root) '.nearspan-build' }
+# both on an ASCII path. $env:NEARSPAN_BUILD_TMP names one that several
+# checkouts can share (Gradle's cache is large); by default it is
+# build\android-scratch of this checkout, which git ignores.
+$scratch = if ($env:NEARSPAN_BUILD_TMP) { $env:NEARSPAN_BUILD_TMP } else { Join-Path $root 'build\android-scratch' }
+if ($scratch -match '[^\x00-\x7F]') {
+    throw "The build folder $scratch is not an ASCII path: set NEARSPAN_BUILD_TMP to one, such as D:\nearspan-build."
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'tmp'), (Join-Path $scratch 'gradle-home') | Out-Null
 $env:TEMP = $env:TMP = Join-Path $scratch 'tmp'
 $env:GRADLE_USER_HOME = Join-Path $scratch 'gradle-home'
@@ -45,25 +50,18 @@ if ($pubspec -notmatch '(?m)^version:\s*(\d+\.\d+\.\d+)') { throw 'no version in
 $version = $Matches[1]
 
 # The release key: %USERPROFILE%\.proanima\nearspan-release.jks and its
-# .properties ($env:PROANIMA_SIGNING_DIR elsewhere). Gradle gets a copy on the
-# ASCII scratch path (the JDK cannot open the non-ASCII user folder) for the
-# build only. Without it the APK is signed with the debug key and cannot
-# update an installed release.
+# .properties ($env:PROANIMA_SIGNING_DIR elsewhere). Without it the APK is
+# signed with the debug key and cannot update an installed release.
 $signing = if ($env:PROANIMA_SIGNING_DIR) { $env:PROANIMA_SIGNING_DIR } else { Join-Path $env:USERPROFILE '.proanima' }
 $props = Join-Path $signing 'nearspan-release.properties'
-$keyCopy = $null
-if (Test-Path $props) {
-    $p = @{}
-    foreach ($line in Get-Content $props) { if ($line -match '^\s*([^=#]+)=(.*)$') { $p[$Matches[1].Trim()] = $Matches[2] } }
-    $keyCopy = Join-Path $scratch 'nearspan-release.jks'
-    Copy-Item (Join-Path $signing 'nearspan-release.jks') $keyCopy -Force
-    $env:NEARSPAN_KEYSTORE = $keyCopy
-    $env:NEARSPAN_KEYSTORE_PASSWORD = $p['storePassword']
-    $env:NEARSPAN_KEY_ALIAS = $p['keyAlias']
-    $env:NEARSPAN_KEY_PASSWORD = $p['keyPassword']
-} else {
+if (-not (Test-Path $props)) {
     Write-Warning "No release key in ${signing}: the APK is signed with the debug key."
 }
+# Gradle reads a copy of the key on the ASCII scratch path (the JDK cannot
+# open the non-ASCII user folder), which lives only while the APK is built.
+# A copy left by a build that was killed is removed here.
+$keyDir = Join-Path $scratch 'signing'
+Remove-Item (Join-Path $scratch 'nearspan-release.jks'), $keyDir -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host 'Building nearspan-core.aar (arm64, armv7)...'
 $libs = Join-Path $root 'app\android\app\libs'
@@ -83,12 +81,23 @@ try {
 Write-Host 'Building the APK...'
 Push-Location (Join-Path $root 'app')
 try {
+    if (Test-Path $props) {
+        $p = @{}
+        foreach ($line in Get-Content $props) { if ($line -match '^\s*([^=#]+)=(.*)$') { $p[$Matches[1].Trim()] = $Matches[2] } }
+        New-Item -ItemType Directory -Force -Path $keyDir | Out-Null
+        $env:NEARSPAN_KEYSTORE = Join-Path $keyDir 'nearspan-release.jks'
+        Copy-Item (Join-Path $signing 'nearspan-release.jks') $env:NEARSPAN_KEYSTORE -Force
+        $env:NEARSPAN_KEYSTORE_PASSWORD = $p['storePassword']
+        $env:NEARSPAN_KEY_ALIAS = $p['keyAlias']
+        $env:NEARSPAN_KEY_PASSWORD = $p['keyPassword']
+        $p = $null
+    }
     & $flutter build apk --release --target-platform android-arm64,android-arm
     if ($LASTEXITCODE) { throw 'flutter build apk failed' }
 } finally {
     Pop-Location
-    if ($keyCopy) { Remove-Item $keyCopy -Force -ErrorAction SilentlyContinue }
-    Remove-Item Env:NEARSPAN_KEYSTORE_PASSWORD, Env:NEARSPAN_KEY_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item $keyDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:NEARSPAN_KEYSTORE, Env:NEARSPAN_KEYSTORE_PASSWORD, Env:NEARSPAN_KEY_ALIAS, Env:NEARSPAN_KEY_PASSWORD -ErrorAction SilentlyContinue
 }
 
 $apk = Join-Path $root "build\Nearspan-$version.apk"

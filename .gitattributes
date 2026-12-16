@@ -38,6 +38,11 @@ go.sum text eol=lf
 *.xcworkspacedata text eol=lf
 *.storyboard text eol=lf
 *.xib text eol=lf
+# The Linux runner and packages are read and built on Linux (in Docker).
+app/linux/** text eol=lf
+packaging/linux/** text eol=lf
+packaging/linux/icons/*.png binary
+packaging/linux/*.ps1 text eol=crlf
 # Vendored upstream code: keep bytes exactly as published.
 core/third_party/tailscale/** -text
 core/third_party/amneziawg-go/** -text

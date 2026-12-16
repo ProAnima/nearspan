@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -136,7 +137,9 @@ func TestDirectPathIsPreferredWhenItWorks(t *testing.T) {
 // TCP to the server goes through but its TLS stalls (a Russian ISP's DPI):
 // the stalled direct path counts as blocked, the request goes through the
 // ingress, still verifying the real host's certificate, and the next one
-// skips the direct path at once.
+// skips the direct path: it does not even connect there again. (Counted,
+// not timed: under a loaded test run the ingress alone can take longer than
+// any bound short enough to tell the two apart.)
 func TestStalledTLSFallsBackToTheIngress(t *testing.T) {
 	panelSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ok")
@@ -148,15 +151,26 @@ func TestStalledTLSFallsBackToTheIngress(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stall.Close()
+	var dialed atomic.Int32
 	go func() {
 		for {
 			c, err := stall.Accept()
 			if err != nil {
 				return
 			}
+			dialed.Add(1)
 			defer c.Close()
 		}
 	}()
+	waitDialed := func(want int32) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); dialed.Load() < want && time.Now().Before(deadline); {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if got := dialed.Load(); got != want {
+			t.Fatalf("connections to the stalled direct path: %d, want %d", got, want)
+		}
+	}
 
 	old := directHandshake
 	directHandshake = 300 * time.Millisecond
@@ -168,7 +182,6 @@ func TestStalledTLSFallsBackToTheIngress(t *testing.T) {
 	}
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{DialTLSContext: d.DialTLSContext}}
 	for i := 0; i < 2; i++ {
-		start := time.Now()
 		resp, err := client.Get("https://" + stall.Addr().String() + "/client/v1/config")
 		if err != nil {
 			t.Fatal(err)
@@ -178,9 +191,11 @@ func TestStalledTLSFallsBackToTheIngress(t *testing.T) {
 		if string(body) != "ok" {
 			t.Fatalf("through the ingress: %q", body)
 		}
-		if i == 1 && time.Since(start) > 200*time.Millisecond {
-			t.Fatal("a known-stalled direct path must be skipped")
-		}
 		client.CloseIdleConnections()
+		// The first request tried the direct path once; the second one
+		// must not try it at all.
+		waitDialed(1)
 	}
+	time.Sleep(50 * time.Millisecond)
+	waitDialed(1)
 }

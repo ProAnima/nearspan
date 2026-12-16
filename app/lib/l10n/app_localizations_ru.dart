@@ -804,11 +804,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'При включении компьютера и после сбоев Nearspan подключится автоматически';
 
   @override
-  String get launchAtLogin => 'Запускать в трее при входе в Windows';
+  String get launchAtLogin => 'Запускать в трее при входе в систему';
 
   @override
   String get launchAtLoginBody =>
-      'Nearspan запустится свёрнутым в значок у часов, когда вы входите в Windows.';
+      'Nearspan запустится свёрнутым в значок в трее, когда вы входите в систему.';
 
   @override
   String get customRoutesTitle => 'Свои маршруты';
@@ -2319,6 +2319,16 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get smartFieldHintNoApps => 'Ссылка, домен или IP';
+
+  @override
+  String get detectedNothingNoApps =>
+      'Не похоже на сайт или IP. Примеры: youtube.com, 10.0.0.0/8';
+
+  @override
+  String get quickAddTitleNoApps => 'Пустить сайт напрямую';
+
+  @override
   String detectedSkippedNamed(int count, String list) {
     return 'не распознано: $count ($list)';
   }
@@ -2742,4 +2752,89 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get folderDropOut =>
       'Отпустите здесь, чтобы убрать устройство из папки';
+
+  @override
+  String crashTitle(String product) {
+    return 'Приложение $product закрылось из-за ошибки';
+  }
+
+  @override
+  String get crashBody =>
+      'Отчёт поможет её исправить. Перед отправкой можно посмотреть, что в нём.';
+
+  @override
+  String get crashShow => 'Показать отчёт';
+
+  @override
+  String get crashSend => 'Отправить отчёт';
+
+  @override
+  String get crashSkip => 'Не отправлять';
+
+  @override
+  String get crashReportsLabel => 'Отчёты об ошибках';
+
+  @override
+  String get crashAsk => 'Спрашивать перед отправкой';
+
+  @override
+  String get crashAlways => 'Отправлять всегда';
+
+  @override
+  String get crashNever => 'Не отправлять';
+
+  @override
+  String crashReportSent(String id) {
+    return 'Отчёт отправлен. Номер: $id.';
+  }
+
+  @override
+  String get crashReportFailed =>
+      'Не удалось отправить отчёт. Он сохранён: приложение предложит его снова при следующем запуске.';
+
+  @override
+  String get crashReportsBody =>
+      'Если Nearspan закроется из-за ошибки, при следующем запуске приложение предложит отправить отчёт. Имена и адреса из его журнала убраны.';
+
+  @override
+  String get crashReportView => 'Отчёт об ошибке';
+
+  @override
+  String get dataTitle => 'Ваши данные';
+
+  @override
+  String get dataBody =>
+      'Копия всего, что Nearspan хранит на этом устройстве, в файле JSON: маршруты со ссылками, подписки, наборы правил, настройки и отчёты об ошибках. Удаление стирает всё это, как после новой установки.';
+
+  @override
+  String get dataExport => 'Сохранить копию';
+
+  @override
+  String get dataErase => 'Удалить мои данные';
+
+  @override
+  String get dataEraseTitle => 'Удалить ваши данные?';
+
+  @override
+  String get dataEraseBody =>
+      'VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.';
+
+  @override
+  String get dataEraseConfirm => 'Удалить';
+
+  @override
+  String dataSaved(String path) {
+    return 'Копия сохранена: $path';
+  }
+
+  @override
+  String get dataSavedHere => 'Копия сохранена';
+
+  @override
+  String dataSaveFailed(String reason) {
+    return 'Не удалось сохранить файл: $reason';
+  }
+
+  @override
+  String get dataErased => 'Ваши данные удалены';
 }

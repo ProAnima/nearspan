@@ -43,8 +43,9 @@ func PermittedDNS() []netip.Addr {
 
 // ForPlatform returns the platform's blocker, or nil where there is none
 // (Android: the system's "Block connections without VPN" does this).
+// Windows filters with WFP, Linux with nftables.
 func ForPlatform(p configgen.Platform) Func {
-	if p != configgen.Windows {
+	if !configgen.IsDesktop(p) {
 		return nil
 	}
 	return platformFunc()

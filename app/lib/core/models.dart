@@ -335,6 +335,20 @@ class RuleSetImportReport {
       RuleSetImportReport(added: added, updated: updated, skipped: [...more, ...skipped]);
 }
 
+/// One crash of the core as it keeps it (GET /v1/crash-reports); [text]
+/// is raw, only when read one by one, and is cleaned before it is shown.
+class CrashReportInfo {
+  CrashReportInfo({required this.id, required this.time, this.text = ''});
+  CrashReportInfo.fromJson(Map<String, dynamic> j)
+    : id = _str(j['id']),
+      time = _time(j['time']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      text = _str(j['text']);
+
+  final String id;
+  final DateTime time;
+  final String text;
+}
+
 class CoreStatus {
   CoreStatus.fromJson(Map<String, dynamic> j)
     : enrolled = j['enrolled'] == true,
@@ -362,6 +376,7 @@ class CoreStatus {
       wifiOpen = j['wifi_open'] == true,
       wifiLockdown = j['wifi_lockdown'] == true,
       trustedNetwork = _str(j['trusted_network']),
+      crashReports = (j['crash_reports'] as num?)?.toInt() ?? 0,
       selectedGroup = _str(j['selected_group']),
       groups = _list(j['groups']).map(GroupState.fromJson).toList();
 
@@ -387,6 +402,9 @@ class CoreStatus {
   /// Android's always-on VPN blocks connections without it: no trusted
   /// network pauses the VPN.
   final bool wifiLockdown;
+
+  /// Crashes of the core the app has not asked about yet (ui/crash_report.dart).
+  final int crashReports;
 
   /// The VPN is paused because the device is on this trusted Wi-Fi network.
   /// It stays wanted and comes back on another network.
@@ -650,8 +668,8 @@ class LocalSettings {
     this.extraRoutes = const [],
     this.subscriptions = const [],
     this.updateChannel = '',
-    this.noStats = false,
-    this.statsAsked = false,
+    this.statisticsEnabled = false,
+    this.statisticsAsked = '',
     this.serverReports = true,
     this.routeOrder = const [],
     this.folderSource = '',
@@ -680,8 +698,13 @@ class LocalSettings {
       extraRoutes = _list(j['extra_routes']).map(ExtraRoute.fromJson).toList(),
       subscriptions = _list(j['subscriptions']).map(Subscription.fromJson).toList(),
       updateChannel = _str(j['update_channel']),
-      noStats = j['no_stats'] == true,
-      statsAsked = j['stats_asked'] == true,
+      // A core up to 0.7 sends no_stats and stats_asked instead.
+      statisticsEnabled = j['statistics.enabled'] is bool
+          ? j['statistics.enabled'] == true
+          : j['stats_asked'] == true && j['no_stats'] != true,
+      statisticsAsked = j['statistics.asked'] is String
+          ? j['statistics.asked'] as String
+          : (j['stats_asked'] == true ? isoDay(DateTime.now()) : ''),
       serverReports = j['server_reports'] != false,
       routeOrder = ((j['route_order'] as List?) ?? const []).whereType<String>().toList(),
       folderSource = _str(j['folder_source']),
@@ -731,12 +754,19 @@ class LocalSettings {
   /// ProAnima Hub channel: '' (stable) or 'beta'.
   final String updateChannel;
 
-  /// Anonymous usage statistics are off.
-  final bool noStats;
+  /// `statistics.enabled`: the person agreed to the anonymous usage
+  /// statistics (ProAnima Brand, off by default).
+  final bool statisticsEnabled;
 
-  /// The person answered the statistics question; until then nothing is
-  /// sent (ProAnima Brand rule stat-consent).
-  final bool statsAsked;
+  /// `statistics.asked`: the day the person answered the statistics
+  /// question (ISO 8601), empty until then; until then nothing is sent
+  /// (rule stat-consent).
+  final String statisticsAsked;
+
+  bool get statsAsked => statisticsAsked.isNotEmpty;
+
+  /// The statistics go to ProAnima Hub: asked, and the answer was yes.
+  bool get statsOn => statsAsked && statisticsEnabled;
 
   /// Route reports to the relay that issued the config (ProAnima Brand
   /// setting `server_reports`, on by default).
@@ -763,8 +793,8 @@ class LocalSettings {
     bool? autoConnect,
     bool? meshAlways,
     String? updateChannel,
-    bool? noStats,
-    bool? statsAsked,
+    bool? statisticsEnabled,
+    String? statisticsAsked,
     bool? serverReports,
     List<String>? routeOrder,
     String? folderSource,
@@ -783,8 +813,8 @@ class LocalSettings {
     extraRoutes: extraRoutes,
     subscriptions: subscriptions,
     updateChannel: updateChannel ?? this.updateChannel,
-    noStats: noStats ?? this.noStats,
-    statsAsked: statsAsked ?? this.statsAsked,
+    statisticsEnabled: statisticsEnabled ?? this.statisticsEnabled,
+    statisticsAsked: statisticsAsked ?? this.statisticsAsked,
     serverReports: serverReports ?? this.serverReports,
     routeOrder: routeOrder ?? this.routeOrder,
     folderSource: folderSource ?? this.folderSource,
@@ -812,8 +842,8 @@ class LocalSettings {
     'auto_connect': autoConnect,
     'mesh_always': meshAlways,
     'update_channel': updateChannel,
-    'no_stats': noStats,
-    'stats_asked': statsAsked,
+    'statistics.enabled': statisticsEnabled,
+    if (statisticsAsked.isNotEmpty) 'statistics.asked': statisticsAsked,
     'server_reports': serverReports,
     'route_order': routeOrder,
     'folder_source': folderSource,
@@ -1140,3 +1170,7 @@ class RouteSpeed {
   /// ErrSpeedNeedsVPN).
   bool get needsVpn => error == 'measured with the VPN on';
 }
+
+/// The day of [t] in UTC as ISO 8601 (2026-12-16): ProAnima Brand's
+/// `statistics.asked`.
+String isoDay(DateTime t) => t.toUtc().toIso8601String().substring(0, 10);

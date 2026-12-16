@@ -1,4 +1,17 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
 import 'models.dart';
+
+/// Overrides [appRulesWork] in tests.
+@visibleForTesting
+bool? debugAppRules;
+
+/// Whether this system's core matches app rules: programs on Windows,
+/// packages on Android. On Linux, macOS and iOS an app rule matches nothing
+/// (core/configgen), so typed apps are not taken there.
+bool get appRulesWork => debugAppRules ?? (Platform.isWindows || Platform.isAndroid);
 
 /// Result of reading whatever the user typed into the smart exception field.
 class DetectedRule {
@@ -46,8 +59,14 @@ const _zones = {
 /// package becomes an app rule. Domains are read the way the set editor
 /// reads them ([normalizeDomain]), except that a single rule is never a
 /// whole zone: the core takes a domain of two labels at least.
-/// Returns null when nothing sensible can be made of the input.
-DetectedRule? detectRule(String input) {
+/// Returns null when nothing sensible can be made of the input, and for an
+/// app when [apps] is false.
+DetectedRule? detectRule(String input, {bool apps = true}) {
+  final d = _detectRule(input);
+  return d == null || (!apps && d.kind == RuleKind.app) ? null : d;
+}
+
+DetectedRule? _detectRule(String input) {
   final v = input.trim();
   if (v.isEmpty) return null;
 
@@ -274,8 +293,8 @@ class DetectedRules {
 
 /// Reads a whole list (requirement T4): entries separated by new lines,
 /// commas, semicolons or spaces. "My App.exe" keeps its space. Duplicates
-/// are dropped, order is kept.
-DetectedRules detectRules(String input) {
+/// are dropped, order is kept. Apps count as unknown when [apps] is false.
+DetectedRules detectRules(String input, {bool apps = true}) {
   final pieces = <String>[];
   for (final chunk in input.split(RegExp(r'[\n\r,;]+'))) {
     final c = chunk.trim();
@@ -292,7 +311,7 @@ DetectedRules detectRules(String input) {
   final rules = <DetectedRule>[];
   final unknown = <String>[];
   for (final p in pieces) {
-    final d = detectRule(p);
+    final d = detectRule(p, apps: apps);
     if (d == null) {
       if (!unknown.contains(p)) unknown.add(p);
     } else if (seen.add('${d.kind.name}:${d.value}')) {

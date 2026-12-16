@@ -24,7 +24,21 @@ import (
 
 // subscriptionClient fetches subscriptions; tests replace it. Its DNS
 // falls back to public servers when the system's fail.
-var subscriptionClient = &http.Client{Transport: fallbackdns.Transport()}
+var subscriptionClient = &http.Client{Transport: fallbackdns.Transport(), CheckRedirect: keepTLS}
+
+// keepTLS follows at most five redirects of a subscription and never one
+// from https to plain http: a subscription carries the keys of its routes,
+// and on the way down anyone on the path could read them or put their own
+// server in their place (sec-net-tls).
+func keepTLS(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 {
+		return errors.New("subscription: too many redirects")
+	}
+	if strings.EqualFold(via[0].URL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
+		return errors.New("subscription: redirected from https to plain http, which is not followed")
+	}
+	return nil
+}
 
 // checkOutbound is sing-box's own reading of an outbound; tests replace it.
 var checkOutbound = engine.CheckOutbound

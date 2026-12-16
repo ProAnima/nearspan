@@ -27,13 +27,13 @@ func TestStatsOffIsReportedOnce(t *testing.T) {
 		change func(next *contract.LocalSettings)
 		want   int
 	}{
-		{"first answer no", func(n *contract.LocalSettings) { n.StatsAsked, n.NoStats = true, true }, 0},
-		{"turned on", func(n *contract.LocalSettings) { n.NoStats = false }, 0},
+		{"first answer no", func(n *contract.LocalSettings) { n.StatisticsAsked, n.StatisticsEnabled = "2026-12-16", false }, 0},
+		{"turned on", func(n *contract.LocalSettings) { n.StatisticsEnabled = true }, 0},
 		{"another setting", func(n *contract.LocalSettings) { n.AutoConnect = !n.AutoConnect }, 0},
-		{"turned off", func(n *contract.LocalSettings) { n.NoStats = true }, 1},
+		{"turned off", func(n *contract.LocalSettings) { n.StatisticsEnabled = false }, 1},
 		{"another setting while off", func(n *contract.LocalSettings) { n.AutoConnect = !n.AutoConnect }, 1},
-		{"turned on again", func(n *contract.LocalSettings) { n.NoStats = false }, 1},
-		{"turned off again", func(n *contract.LocalSettings) { n.NoStats = true }, 2},
+		{"turned on again", func(n *contract.LocalSettings) { n.StatisticsEnabled = true }, 1},
+		{"turned off again", func(n *contract.LocalSettings) { n.StatisticsEnabled = false }, 2},
 	} {
 		next := svc.Settings()
 		step.change(&next)

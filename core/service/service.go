@@ -26,6 +26,7 @@ import (
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/crashreport"
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
 	"github.com/ProAnima/nearspan/core/killswitch"
@@ -42,10 +43,12 @@ const (
 	meshStateDir = "mesh"
 	maxEvents    = 500
 
-	// wantFile is there while the user wants the VPN on (Windows): a core
-	// that crashed or was stopped for an update comes back connected, and
-	// the kill switch, whose filters left with the old process, closes the
-	// internet again at once instead of leaving it open until someone looks.
+	// wantFile is there while the user wants the VPN on (Windows, Linux,
+	// macOS): a core that crashed or was stopped for an update (on macOS
+	// also with the tunnel the app restarts to change the kill switch)
+	// comes back connected, and the kill switch, whose filters left with
+	// the old process, closes the internet again at once instead of leaving
+	// it open until someone looks.
 	wantFile = "vpn-wanted"
 )
 
@@ -112,6 +115,13 @@ type Options struct {
 	// statistics off (StatsOn from true to false); the daemon gives the
 	// install a new id there (ProAnima Brand rule stat-switch). nil: unused.
 	OnStatsOff func()
+	// InstallID is the install's random id, for the copy of the person's
+	// data (ExportData). nil: none.
+	InstallID func() string
+	// OnErase is called once EraseData deleted the person's data: the
+	// daemon gives the install a new id and forgets the statistics not
+	// sent. nil: unused.
+	OnErase func()
 }
 
 // DefaultRetryBackoff: quick first retries (network still coming up after
@@ -177,6 +187,9 @@ type Status struct {
 	LastError string       `json:"last_error,omitempty"`
 	// Wanted is the user's intent; with Connected false it means "retrying".
 	Wanted bool `json:"wanted"`
+	// CrashReports: how many crashes of the core wait for the app to ask
+	// about them (GET /v1/crash-reports).
+	CrashReports int `json:"crash_reports,omitempty"`
 	// Starting: a start of the VPN is under way right now (the adapter is
 	// coming up), as opposed to waiting for the next retry.
 	Starting bool `json:"starting,omitempty"`
@@ -343,6 +356,10 @@ type Service struct {
 
 	// starting counts VPN engine starts under way (Status.Starting).
 	starting atomic.Int32
+	// crashReports is Status.CrashReports: reports are made only at a start
+	// (before New) and go only through RemoveCrashReport, so the folder is
+	// read then and not on every Status.
+	crashReports atomic.Int32
 	// stopping counts Stop calls that have set the intent and are waiting
 	// for their turn: a restart under way does not bring the VPN back up
 	// only for them to take it down again.
@@ -416,6 +433,7 @@ func New(opts Options) (*Service, error) {
 		opts.TrafficLog = defaultTrafficLog
 	}
 	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
+	s.crashReports.Store(int32(crashreport.Count(opts.StateDir)))
 	s.enroll.kick = make(chan struct{}, 1)
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)
@@ -1231,14 +1249,20 @@ func (s *Service) VPNRevoked() error {
 	return s.Stop()
 }
 
-// syncWant keeps the user's intent on disk (see wantFile). Windows only:
-// on Android the system owns the VPN's life (its always-on setting), and a
-// process it killed must not bring the VPN back the next time the app opens.
+// keepsIntent: the platforms whose core keeps the user's intent across its
+// restarts (wantFile): the system services, and the macOS system extension,
+// which is the core's home there as the service is on Windows.
+func keepsIntent(p configgen.Platform) bool { return configgen.IsDesktop(p) || p == configgen.MacOS }
+
+// syncWant keeps the user's intent on disk (see wantFile). Windows and
+// Linux only (the service outlives the app): on Android the system owns the
+// VPN's life (its always-on setting), and a process it killed must not
+// bring the VPN back the next time the app opens.
 // It writes what want says when it runs, under wantMu, not what the caller
 // stored: an Off pressed while an On was still writing the file (Start and
 // Stop do not wait for each other here) leaves no file behind.
 func (s *Service) syncWant() {
-	if s.opts.Platform != configgen.Windows {
+	if !keepsIntent(s.opts.Platform) {
 		return
 	}
 	s.wantMu.Lock()
@@ -1257,11 +1281,22 @@ func (s *Service) syncWant() {
 
 // wantedBefore: the VPN was on when the last core stopped (see wantFile).
 func (s *Service) wantedBefore() bool {
-	if s.opts.Platform != configgen.Windows {
+	if !keepsIntent(s.opts.Platform) {
 		return false
 	}
-	_, err := os.Stat(s.path(wantFile))
-	return err == nil
+	fi, err := os.Stat(s.path(wantFile))
+	if err != nil {
+		return false
+	}
+	// No shutdown reaches the macOS system extension (the services call
+	// ForgetIntentUnlessAutoConnect): an intent written before the Mac
+	// started is one its restart ended, and auto-connect alone decides.
+	if s.opts.Platform == configgen.MacOS {
+		if boot, ok := bootTime(); ok && fi.ModTime().Before(boot) {
+			return false
+		}
+	}
+	return true
 }
 
 // ForgetIntentUnlessAutoConnect drops wantFile when the computer shuts down
@@ -1899,6 +1934,7 @@ func (s *Service) Status() Status {
 	}
 	st.Groups = s.groupStatesLocked()
 	st.SelectedGroup = s.local.SelectedGroup
+	st.CrashReports = int(s.crashReports.Load())
 	return st
 }
 

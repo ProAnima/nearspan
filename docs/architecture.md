@@ -340,3 +340,12 @@ Language, statistics and consent, feedback, recommendations of neighbouring prod
 ## Security and stack
 
 Security requirements and the rules for choosing a stack are the same for every product of the studio: the `engineering` group of ProAnima Brand (https://github.com/ProAnima/proanima-brand). Full text: `../proanima-brand/dist/engineering/security.md` and `../proanima-brand/dist/engineering/stack.md`; what applies to this product and which stack is recorded for it is in the sections "Стек" and "Безопасность" of the checklist `../proanima-brand/dist/standard/nearspan.md`. Another stack or a new technology is recorded in the brand first. More in `AGENTS.md`, section "Security and stack".
+
+### Accepted risks
+
+Reviewed on 16 December 2026 against `sec-net-tls`; kept on purpose, so a later review need not raise them again:
+
+- **Subscriptions on plain http.** A subscription URL may be `http://`: many providers hand out only such links, and refusing them would leave those people without their routes. The routes' keys then travel unencrypted on the way to the device. A subscription on https is never followed down to http (`keepTLS` in `core/service/routes.go`).
+- **Routes that skip the certificate check.** A share link or a config may say `allowInsecure` (`insecure`): the route then accepts any certificate, which servers with a self-signed one need. Such a route is imported as it is, without a mark; anyone on the path can stand in for the server and read the traffic of that route.
+
+Both come from what the person pastes or subscribes to, not from the relay or ProAnima Hub, whose addresses are fixed and on https.

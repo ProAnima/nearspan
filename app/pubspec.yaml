@@ -29,6 +29,8 @@ flutter:
     - assets/tray/
     # Taskbar overlays while the window is out of sight (flutter_window.cpp).
     - assets/tray/overlay/
+    # The Linux tray marks (SVG), read by linux/runner/tray.cc.
+    - assets/tray/linux/
     # Licences of the network core's modules (core/cmd/nearspan-licenses).
     - assets/licenses/
     # The brand's fonts' licences (SIL OFL 1.1), shown in About.

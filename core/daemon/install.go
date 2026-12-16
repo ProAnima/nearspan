@@ -12,6 +12,14 @@ import (
 // installerFor returns how this platform installs a verified release, or
 // nil where the app does it (Android: the system's package installer).
 func installerFor(p configgen.Platform, stateDir string) func(file, ver string, pid int, show bool) error {
+	if p == configgen.Linux {
+		// The package tool replaces the files and restarts the service; the
+		// app starts itself again once the new core answers.
+		return func(file, ver string, _ int, _ bool) error {
+			log.Printf("update: installing %s (from %s)", ver, version.Version)
+			return update.StartInstaller(file)
+		}
+	}
 	if p != configgen.Windows {
 		return nil
 	}

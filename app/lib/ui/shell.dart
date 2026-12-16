@@ -15,6 +15,7 @@ import '../theme/tokens.dart';
 import 'activity_screen.dart';
 import 'common.dart';
 import 'consent.dart';
+import 'crash_report.dart';
 import 'dialogs.dart';
 import 'motion.dart';
 import 'devices_screen.dart';
@@ -65,6 +66,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // Opened: the clipboard is looked at once the state has loaded.
     widget.state.addListener(_firstLook);
+    widget.state.addListener(_lookAtCrashes);
+    // The state may have loaded before the shell was built.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _lookAtCrashes());
+  }
+
+  /// After a crash of the core: ask about its report (ui/crash_report.dart).
+  late final _crashes = CrashReportFlow(widget.state, widget.locale);
+
+  void _lookAtCrashes() {
+    final count = widget.state.status?.crashReports ?? 0;
+    if (!mounted || !widget.state.settingsLoaded) return;
+    _crashes.look(context, count);
   }
 
   bool _looked = false;
@@ -132,19 +145,21 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     widget.state.removeListener(_firstLook);
+    widget.state.removeListener(_lookAtCrashes);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   /// In the background nobody reads the screens: the state stops asking the
-  /// core for them. On Windows the runner says when the window is hidden in
-  /// the tray or minimised (core/tray.dart): Flutter's lifecycle does not
-  /// see that, and would report a hidden window that lost focus as visible.
+  /// core for them. On Windows and Linux the runner says when the window is
+  /// hidden in the tray or minimised (core/tray.dart): Flutter's lifecycle
+  /// does not see that, and would report a hidden window that lost focus as
+  /// visible.
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     // Back in front: a link copied meanwhile may be offered.
     if (lifecycle == AppLifecycleState.resumed) _offerClipboard();
-    if (Platform.isWindows) return;
+    if (Platform.isWindows || Platform.isLinux) return;
     widget.state.setVisible(lifecycle == AppLifecycleState.resumed || lifecycle == AppLifecycleState.inactive);
   }
 

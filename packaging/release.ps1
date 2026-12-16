@@ -4,13 +4,15 @@
 
   1. The version comes from app\pubspec.yaml; CHANGELOG.md must have a
      "## [X.Y.Z]" section: it becomes the release notes.
-  2. Builds the Windows installer and the APK (packaging\windows\build.ps1,
-     packaging\android\build.ps1; the APK with the release key).
-  3. Signs both with the update key (%USERPROFILE%\.proanima\nearspan-update.key,
+  2. Builds the Windows installer, the APK and the Linux packages
+     (packaging\windows\build.ps1, packaging\android\build.ps1 with the
+     release key, packaging\linux\build.ps1 in Docker).
+  3. Signs them all with the update key (%USERPROFILE%\.proanima\nearspan-update.key,
      or $env:PROANIMA_SIGNING_DIR) and checks the signatures against the key
      built into the core.
   4. Writes latest.json and creates a draft GitHub release vX.Y.Z with the
-     installer, the APK and latest.json (as the ProAnima account).
+     installer, the APK, the .deb, the .rpm and latest.json (as the ProAnima
+     account).
 
   Then: publish the draft on GitHub, and promote the version to stable (or
   beta) in ProAnima Hub (https://hub.proanima.net). Installed copies pick it
@@ -60,10 +62,15 @@ if (-not $SkipBuild) {
     if (-not $?) { throw 'the Windows build failed' }
     & (Join-Path $PSScriptRoot 'android\build.ps1')
     if (-not $?) { throw 'the Android build failed' }
+    & (Join-Path $PSScriptRoot 'linux\build.ps1')
+    if (-not $?) { throw 'the Linux build failed' }
 }
 $setup = Join-Path $out "Nearspan-Setup-$version.exe"
 $apk = Join-Path $out "Nearspan-$version.apk"
-foreach ($f in $setup, $apk) { if (-not (Test-Path $f)) { throw "missing $f" } }
+$deb = Join-Path $out "linux\nearspan_${version}_amd64.deb"
+$rpm = Join-Path $out "linux\nearspan-$version-1.x86_64.rpm"
+$files = @($setup, $apk, $deb, $rpm)
+foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
 
 # The release tool (signing, verifying against the core's key, latest.json).
 $go = if ($env:GO) { $env:GO } elseif (Test-Path 'D:\Tools\go\bin\go.exe') { 'D:\Tools\go\bin\go.exe' } else { 'go' }
@@ -76,32 +83,36 @@ try {
 
 $key = Join-Path $signing 'nearspan-update.key'
 if (-not (Test-Path $key)) { throw "no update key at $key" }
-& $tool sign -key $key -version $version $setup $apk
+& $tool sign -key $key -version $version @files
 if ($LASTEXITCODE) { throw 'signing failed' }
-& $tool verify $setup $apk
+& $tool verify @files
 if ($LASTEXITCODE) { throw 'the signatures do not match the key built into the core' }
 
 $base = "https://github.com/$repo/releases/download/$tag"
 $setupName = Split-Path $setup -Leaf
 $apkName = Split-Path $apk -Leaf
+$debName = Split-Path $deb -Leaf
+$rpmName = Split-Path $rpm -Leaf
 $latest = Join-Path $out 'latest.json'
 & $tool manifest -version $version -notes $notesFile -out $latest `
     "windows-x86_64=$base/$setupName=$setup" `
     "android-nearspan-aarch64=$base/$apkName=$apk" `
-    "android-nearspan-armv7=$base/$apkName=$apk"
+    "android-nearspan-armv7=$base/$apkName=$apk" `
+    "linux-x86_64-deb=$base/$debName=$deb" `
+    "linux-x86_64-rpm=$base/$rpmName=$rpm"
 if ($LASTEXITCODE) { throw 'writing latest.json failed' }
 
 # The draft release, as the ProAnima account (the repository is private).
 $env:GH_TOKEN = (& gh auth token --user ProAnima)
 if (-not $env:GH_TOKEN) { throw 'gh has no ProAnima account: gh auth login' }
 try {
-    $hashes = foreach ($f in $setup, $apk) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
+    $hashes = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
     $fence = '```'
     $body = $notes + "`n`nSHA-256:`n$fence`n" + ($hashes -join "`n") + "`n$fence`n"
     $bodyFile = Join-Path $out "release-body-$version.md"
     [IO.File]::WriteAllText($bodyFile, $body, (New-Object Text.UTF8Encoding $false))
     $argv = @('release', 'create', $tag, '--repo', $repo, '--target', 'main', '--draft',
-        '--title', "Nearspan $version", '--notes-file', $bodyFile, $setup, $apk, $latest)
+        '--title', "Nearspan $version", '--notes-file', $bodyFile) + $files + @($latest)
     if ($Prerelease) { $argv += '--prerelease' }
     # gh writes to stderr when GitHub drops the connection; with 'Stop' that
     # ended the script before the retries below could run.
@@ -115,7 +126,7 @@ try {
             # A half-made draft: upload what is missing on the next try.
             & gh release view $tag --repo $repo *> $null
             if ($LASTEXITCODE -eq 0) {
-                & gh release upload $tag --repo $repo --clobber $setup $apk $latest
+                & gh release upload $tag --repo $repo --clobber @files $latest
                 if ($LASTEXITCODE -eq 0) { $done = $true }
             }
         }
