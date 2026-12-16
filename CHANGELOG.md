@@ -11,6 +11,11 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 - **Statistics wait for the network.** With statistics on, a launch or an update noticed without a connection is sent once the connection is back, with the time it happened, in batches of up to 50; one older than a week is dropped. Turning statistics off deletes what waits. The answer to the statistics question is now kept under the shared names of the ProAnima standard; the answer given in an earlier version is kept.
 - **The installer's language** (Windows). A language chosen in the installer's window, when it is not the one the window opened in, becomes the app's language at its first start; after that it changes only in Settings. Needs ProAnima Setup from ProAnima Brand 2.13.17.
 
+## [0.7.2] - 2026-12-16
+
+- **Nearspan works next to another VPN again** (Windows). With a VPN such as Throne running in TUN mode with strict routing, Nearspan could not add the device to a relay ("Cannot reach the server"), and could not get the relay's settings or its reports through: since 0.6.0 the core asked the network adapter's DNS server itself, and the other VPN lets no such query out. The core now asks Windows' own DNS as well, as before 0.6.0 and as every other program does, so it finds the relay through the other VPN; its own lookup stays for the kill switch, which lets only Nearspan's DNS out.
+- **A DNS server that does not answer is not waited for.** When neither answers within a second, Nearspan asks public DNS servers as well, for the relay, updates, subscriptions and the latency test, and for the next two minutes asks them at once; before, it waited ten seconds for the silent server, which was longer than the relay's sign-in allowed.
+
 ## [0.7.1] - 2026-12-15
 
 - **Updates and subscriptions get through a DNS server that fails now and then** (Windows above all). When the router's DNS server cannot find the update server or a subscription's host ("server misbehaving"), Nearspan asks public DNS servers instead, and a check that cannot reach the update server is tried again in a few seconds before it counts as failed. If the server still cannot be reached, Settings says so in words and Nearspan tries again later by itself, instead of showing the network error.
