@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
 import 'package:nearspan/core/locale_controller.dart';
 import 'package:nearspan/main.dart';
+import 'package:nearspan/theme/tokens.dart';
 
 import 'package:nearspan/core/models.dart';
 
@@ -273,12 +274,12 @@ void statesShots() {
   }
 }
 
-/// Every palette in both modes, in Russian, on a computer and a phone; the
+/// Every palette Nearspan offers (Pa.palettes) in both modes, in Russian, on a computer and a phone; the
 /// default palette in English too (the pictures of the README).
 /// Output: `build/screenshots/themes/<screen>_<palette>-<mode>_<width>.png`,
 /// `..._<width>_en.png` in English.
 void themesShots() {
-  for (final (palette, lang) in [('graphite', 'ru'), ('proanima', 'ru'), ('graphite', 'en')]) {
+  for (final (palette, lang) in [for (final p in Pa.palettes) (p, 'ru'), ('graphite', 'en')]) {
     final suffix = lang == 'ru' ? '' : '_$lang';
     for (final mode in ['dark', 'light']) {
       for (final size in [const Size(1280, 800), const Size(390, 844)]) {

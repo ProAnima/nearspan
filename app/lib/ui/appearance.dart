@@ -61,13 +61,25 @@ class AppearanceCard extends StatelessWidget {
             style: TextStyle(color: Pa.text2, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final id in Pa.palettes)
-                _PaletteTile(id: id, selected: Pa.scheme.palette == id, onTap: () => locale.setPalette(id)),
-            ],
+          // A row of tiles on a computer; on a phone two to a row, narrower,
+          // so the five palettes do not stack into one long column.
+          LayoutBuilder(
+            builder: (context, box) {
+              final width = ((box.maxWidth - 12) / 2).clamp(120.0, 168.0);
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final id in Pa.palettes)
+                    _PaletteTile(
+                      id: id,
+                      width: width,
+                      selected: Pa.scheme.palette == id,
+                      onTap: () => locale.setPalette(id),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -79,8 +91,9 @@ class AppearanceCard extends StatelessWidget {
 /// of text and the accent button, and its name in the brand's words for that
 /// mode ("Graphite" is "Frost" in the light).
 class _PaletteTile extends StatelessWidget {
-  const _PaletteTile({required this.id, required this.selected, required this.onTap});
+  const _PaletteTile({required this.id, required this.width, required this.selected, required this.onTap});
   final String id;
+  final double width;
   final bool selected;
   final VoidCallback onTap;
 
@@ -104,7 +117,7 @@ class _PaletteTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(Pa.radiusControl + 2),
           child: AnimatedContainer(
             duration: Pa.motion,
-            width: 168,
+            width: width,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: Pa.well,

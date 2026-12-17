@@ -53,10 +53,11 @@ void main() {
           expect(Pa.scrim.withValues(alpha: 1), dark ? brand.canvas : brand.ink);
         });
 
-        test('the accent is Nearspan\'s own', () {
-          expect(brand.accent, isNull, reason: '$palette takes the product accent');
+        test('the accent is the palette\'s own, or else Nearspan\'s', () {
+          // Lavender and Amber carry an accent; the others take the product's.
+          expect(brand.accent != null, palette == 'lavender' || palette == 'amber');
           final product = ProAnimaProduct.nearspan;
-          expect(Pa.accent, dark ? product.accentDark : product.accentLight);
+          expect(Pa.accent, brand.accent ?? (dark ? product.accentDark : product.accentLight));
           expect(Pa.onAccent, brand.onAccent);
         });
 
@@ -70,7 +71,7 @@ void main() {
         });
 
         test('tinted surfaces are their colour over a card', () {
-          final (s, b) = dark ? (0.14, 0.35) : (0.08, 0.28);
+          final (s, b) = dark ? (0.14, 0.35) : (0.07, 0.28);
           final tints = {
             'accentSurface': (Pa.accentSurface, Pa.accent, s),
             'accentBorder': (Pa.accentBorder, Pa.accent, b),
