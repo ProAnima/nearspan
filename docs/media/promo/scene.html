@@ -206,11 +206,11 @@ function cam(px, py, z) {
   const minX = 1100 - 1280 * s, minY = 720 - 800 * s;
   $('cam').style.transform = `translate(${clamp(tx, minX, 0)}px, ${clamp(ty, minY, 0)}px) scale(${s})`;
 }
-const camKeys = [ // t, px, py, zoom
-  [5.0, 640, 400, 1], [6.6, 640, 400, 1], [7.6, 500, 230, 1.75], [9.4, 500, 230, 1.75], [10.6, 640, 400, 1],
-  [11.6, 640, 400, 1], [12.4, 1010, 230, 1.7], [17.2, 1010, 230, 1.7], [18.2, 640, 400, 1],
-  [19.2, 640, 400, 1], [20.2, 760, 520, 1.55], [24.2, 760, 520, 1.55], [25.2, 640, 400, 1],
-  [26.0, 640, 400, 1], [26.8, 700, 260, 1.6], [28.8, 700, 260, 1.6], [29.6, 700, 400, 1.35], [31.4, 700, 400, 1.35],
+const camKeys = [ // t, px, py, zoom; every close-up frames whole cards, nothing cut at the edges
+  [5.0, 640, 400, 1], [6.6, 640, 400, 1], [7.6, 516, 237, 2.33], [9.4, 516, 237, 2.33], [10.6, 640, 400, 1],
+  [11.6, 640, 400, 1], [12.4, 1005, 237, 2.33], [17.2, 1005, 237, 2.33], [18.2, 640, 400, 1],
+  [19.2, 640, 400, 1], [20.2, 766, 418, 1.255], [24.2, 766, 418, 1.255], [25.2, 640, 400, 1],
+  [26.0, 640, 400, 1], [26.8, 766, 334, 1.255], [29.2, 766, 334, 1.255], [30.0, 766, 418, 1.255], [31.4, 766, 418, 1.255],
 ];
 function camAt(t) {
   let k = camKeys[0];
@@ -221,7 +221,7 @@ function camAt(t) {
   k = t < camKeys[0][0] ? camKeys[0] : camKeys[camKeys.length - 1];
   cam(k[1], k[2], k[3]);
 }
-function box(el, x, y, w, h, o) { Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', opacity: o }); }
+function box(el, x, y, w, h, o, r = 14) { Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', opacity: o, borderRadius: r + 'px' }); }
 const pulse = (t, a, b) => seg(t, a, a + .3) * (1 - seg(t, b - .3, b));
 
 function seek(t) {
@@ -256,12 +256,12 @@ function seek(t) {
     vis('s-devices', 18.6, 25.6);
     vis('s-exceptions', 25.6, 99);
     // Scene 1: the connect button.
-    box($('h1'), 412, 86, 208, 208, pulse(t, 7.7, 9.6));
+    box($('h1'), 424, 89, 184, 184, pulse(t, 7.7, 9.6), 92);
     // Scene 2: the primary stops answering, the backup takes over.
     box($('h2'), 790, 128, 443, 46, pulse(t, 12.5, 13.5));
     box($('h3'), 790, 128, 443, 46, pulse(t, 14.0, 17.0));
     // Scene 3: home-pc and its Connect button (scene 3 reuses h1).
-    if (t > 18.2 && t < 25.6) box($('h1'), 296, 442, 938, 40, pulse(t, 20.4, 24.0));
+    if (t > 18.2 && t < 25.6) box($('h1'), 291, 425, 946, 72, pulse(t, 20.4, 24.0));
     // Scene 4: the field takes an address, then the rules.
     const typedOn = seg(t, 26.6, 26.8) * (1 - seg(t, 29.4, 29.6));
     box($('typed'), 302, 156, 620, 36, typedOn);
@@ -270,7 +270,7 @@ function seek(t) {
     $('caret').style.opacity = Math.floor(t * 2.4) % 2 ? 0 : 1;
     if (t > 25.6) {
       box($('h1'), 294, 150, 940, 48, pulse(t, 26.9, 28.6));
-      box($('h3'), 294, 360, 940, 162, pulse(t, 29.6, 31.4));
+      box($('h3'), 284, 357, 958, 188, pulse(t, 29.6, 31.4));
     }
     // Captions.
     CAPS.forEach(([a, b], i) => {
