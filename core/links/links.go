@@ -211,10 +211,7 @@ func (p *parsed) tls(defaultOn bool) (map[string]any, error) {
 	if truthy(p.get("tls_record_fragment")) {
 		t["record_fragment"] = true
 	}
-	if fp := p.get("fp"); fp != "" || security == "reality" {
-		if fp == "" {
-			fp = "chrome"
-		}
+	if fp := utlsFingerprint(p.get("fp"), security == "reality"); fp != "" {
 		t["utls"] = map[string]any{"enabled": true, "fingerprint": fp}
 	}
 	if security == "reality" {
@@ -231,13 +228,37 @@ func (p *parsed) tls(defaultOn bool) (map[string]any, error) {
 	return t, nil
 }
 
+// utlsFingerprint is the browser fingerprint sing-box imitates for the one a
+// link asks for ("" for none). Xray has two names sing-box lacks:
+// randomizednoalpn (the random one, read as randomized) and unsafe (Go's own
+// TLS, none). REALITY needs one, chrome by default. Any other name is kept,
+// and the check of the route refuses it.
+func utlsFingerprint(fp string, reality bool) string {
+	switch fp = strings.ToLower(fp); fp {
+	case "randomizednoalpn":
+		fp = "randomized"
+	case "unsafe", "none":
+		fp = ""
+	}
+	if fp == "" && reality {
+		fp = "chrome"
+	}
+	return fp
+}
+
 // transport builds the v2ray transport block for ws/grpc/httpupgrade.
 func (p *parsed) transport() (map[string]any, error) {
 	switch typ := strings.ToLower(p.get("type")); typ {
 	case "", "tcp", "raw":
+		// Xray's TCP with an HTTP/1.1 header in front: sing-box has no such
+		// transport, and without the header the server answers nothing.
+		if h := strings.ToLower(p.get("headerType")); h != "" && h != "none" {
+			return nil, fmt.Errorf("TCP with a %q header (headerType) is not supported", h)
+		}
 		return nil, nil
 	case "ws":
-		t := map[string]any{"type": "ws", "path": orDefault(p.get("path"), "/")}
+		t := map[string]any{"type": "ws"}
+		wsPath(t, p.get("path"))
 		if host := p.get("host"); host != "" {
 			t["headers"] = map[string]any{"Host": host}
 		}
@@ -330,9 +351,15 @@ func parseTrojan(link string) (*Route, error) {
 }
 
 func parseHysteria2(link string) (*Route, error) {
+	// Hysteria's own form of port hopping: the ports in the address,
+	// host:443,20000-30000. url.Parse takes one port; the rest goes to mport.
+	link, authorityPorts := hysteriaPorts(link)
 	p, err := split(link)
 	if err != nil {
 		return nil, err
+	}
+	if authorityPorts != "" && p.get("mport") == "" {
+		p.q.Set("mport", authorityPorts)
 	}
 	password := p.u.User.Username()
 	if pw, ok := p.u.User.Password(); ok {
@@ -420,11 +447,17 @@ func parseShadowsocks(link string) (*Route, error) {
 	ob := map[string]any{
 		"type": "shadowsocks", "server": host, "server_port": port, "method": strings.ToLower(method), "password": password,
 	}
-	// SIP003: ?plugin=name;options. sing-box has obfs-local and v2ray-plugin
-	// built in; a link naming another plugin stays a plain route, as before.
+	// SIP003: ?plugin=name;options. sing-box has obfs-local (simple-obfs is
+	// its old name) and v2ray-plugin built in. A link naming another plugin
+	// is refused: without its plugin the server answers nothing.
 	if q, err := url.ParseQuery(query); err == nil {
 		name, opts, _ := strings.Cut(q.Get("plugin"), ";")
-		if name == "obfs-local" || name == "v2ray-plugin" {
+		if name == "simple-obfs" {
+			name = "obfs-local"
+		}
+		switch name {
+		case "", "none":
+		case "obfs-local", "v2ray-plugin":
 			// Only the options a route may set (plugin.go): sing-box would
 			// read a file for one of the others.
 			if opts, err = pluginOptions(name, opts); err != nil {
@@ -434,7 +467,37 @@ func parseShadowsocks(link string) (*Route, error) {
 			if opts != "" {
 				ob["plugin_opts"] = opts
 			}
+		default:
+			return nil, fmt.Errorf("Shadowsocks plugin %q is not supported", short(name))
 		}
 	}
 	return &Route{Label: label, Outbound: ob}, nil
+}
+
+// hysteriaPorts splits a port list out of a Hysteria link's address
+// ("hysteria2://auth@host:443,20000-30000/?..."): the link comes back with
+// the first port alone, and the whole list for port hopping. A link with one
+// port comes back as it is.
+func hysteriaPorts(link string) (string, string) {
+	scheme, rest, ok := strings.Cut(link, "://")
+	if !ok {
+		return link, ""
+	}
+	end := strings.IndexAny(rest, "/?#")
+	if end < 0 {
+		end = len(rest)
+	}
+	authority := rest[:end]
+	hostStart := strings.LastIndex(authority, "@") + 1
+	colon := strings.LastIndex(authority, ":")
+	if colon < hostStart || colon < strings.LastIndex(authority, "]") {
+		return link, ""
+	}
+	ports := authority[colon+1:]
+	if !strings.ContainsAny(ports, ",-") {
+		return link, ""
+	}
+	first, _, _ := strings.Cut(ports, ",")
+	first, _, _ = strings.Cut(first, "-")
+	return scheme + "://" + authority[:colon+1] + first + rest[end:], ports
 }
