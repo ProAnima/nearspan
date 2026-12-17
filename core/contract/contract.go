@@ -506,6 +506,15 @@ type LocalSettings struct {
 	FolderSource string `json:"folder_source,omitempty"`
 	// Folders are this device's own device folders.
 	Folders []Folder `json:"folders,omitempty"`
+	// DeviceMarks are what the user keeps about devices of the private
+	// network, by device name: their own name, a note, a star and groups.
+	// They stay on this device; the relay never gets them. At most
+	// MaxDeviceMarks.
+	DeviceMarks map[string]DeviceMark `json:"device_marks,omitempty"`
+	// DeviceGroups are the names of the user's device groups, in their
+	// order. A device may be in several (DeviceMark.Groups); a group named
+	// there must be here. At most MaxDeviceGroups.
+	DeviceGroups []string `json:"device_groups,omitempty"`
 	// TrustedWiFi are the names (SSIDs) of Wi-Fi networks where the VPN is
 	// not needed: on one of them the VPN turns off, on any other network it
 	// turns on (service/trusted.go). At most MaxTrustedWiFi.
@@ -514,6 +523,65 @@ type LocalSettings struct {
 
 // MaxTrustedWiFi bounds LocalSettings.TrustedWiFi.
 const MaxTrustedWiFi = 32
+
+// DeviceMark is what the user keeps about one device of the private
+// network (LocalSettings.DeviceMarks). Nothing here changes the network:
+// it only shapes the app's list of devices.
+type DeviceMark struct {
+	// Label is the user's own name for the device, shown instead of its
+	// network name.
+	Label string `json:"label,omitempty"`
+	// Note is a free text: who uses it, where it stands.
+	Note string `json:"note,omitempty"`
+	// Favorite puts the device in Favourites, above the folders.
+	Favorite bool `json:"favorite,omitempty"`
+	// Groups are names of LocalSettings.DeviceGroups.
+	Groups []string `json:"groups,omitempty"`
+}
+
+// Bounds of the device marks (LocalSettings.DeviceMarks, DeviceGroups), in
+// bytes for the texts.
+const (
+	MaxDeviceMarks     = 1024
+	MaxDeviceGroups    = 64
+	MaxDeviceLabel     = 256
+	MaxDeviceNote      = 2000
+	MaxDeviceGroupName = 128
+	maxDeviceName      = 255
+)
+
+// validDeviceMarks checks the device marks and groups.
+func (l *LocalSettings) validDeviceMarks() []error {
+	var errs []error
+	if len(l.DeviceGroups) > MaxDeviceGroups {
+		errs = append(errs, fmt.Errorf("device_groups: at most %d", MaxDeviceGroups))
+	}
+	groups := map[string]bool{}
+	for i, g := range l.DeviceGroups {
+		if strings.TrimSpace(g) == "" || len(g) > MaxDeviceGroupName || groups[g] {
+			errs = append(errs, fmt.Errorf("device_groups[%d]: invalid or repeated group %q", i, g))
+		}
+		groups[g] = true
+	}
+	if len(l.DeviceMarks) > MaxDeviceMarks {
+		errs = append(errs, fmt.Errorf("device_marks: at most %d", MaxDeviceMarks))
+	}
+	for name, m := range l.DeviceMarks {
+		if strings.TrimSpace(name) == "" || len(name) > maxDeviceName {
+			errs = append(errs, fmt.Errorf("device_marks: invalid device name %q", name))
+			continue
+		}
+		if len(m.Label) > MaxDeviceLabel || len(m.Note) > MaxDeviceNote || len(m.Groups) > MaxDeviceGroups {
+			errs = append(errs, fmt.Errorf("device_marks[%q]: too long", name))
+		}
+		for _, g := range m.Groups {
+			if !groups[g] {
+				errs = append(errs, fmt.Errorf("device_marks[%q]: group %q is not in device_groups", name, g))
+			}
+		}
+	}
+	return errs
+}
 
 // Clone returns settings that share no map or slice with l: a caller may
 // change its copy (or decode JSON over it, which writes into the maps it
@@ -541,6 +609,15 @@ func (l LocalSettings) Clone() LocalSettings {
 	l.TrustedWiFi = slices.Clone(l.TrustedWiFi)
 	for i := range l.Folders {
 		l.Folders[i].Devices = slices.Clone(l.Folders[i].Devices)
+	}
+	l.DeviceGroups = slices.Clone(l.DeviceGroups)
+	if l.DeviceMarks != nil {
+		marks := make(map[string]DeviceMark, len(l.DeviceMarks))
+		for name, m := range l.DeviceMarks {
+			m.Groups = slices.Clone(m.Groups)
+			marks[name] = m
+		}
+		l.DeviceMarks = marks
 	}
 	if l.Network != nil {
 		network := *l.Network
@@ -947,6 +1024,7 @@ func (l *LocalSettings) Validate(server *ServerConfig) error {
 			errs = append(errs, fmt.Errorf("folders[%d]: invalid folder %q", i, f.Name))
 		}
 	}
+	errs = append(errs, l.validDeviceMarks()...)
 	for i, sub := range l.Subscriptions {
 		if u, err := url.Parse(sub.URL); err != nil || u.Scheme != "https" || u.Host == "" {
 			errs = append(errs, fmt.Errorf("subscriptions[%d]: %q is not an https URL", i, sub.URL))
