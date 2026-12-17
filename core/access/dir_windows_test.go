@@ -8,9 +8,45 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
+
+// canonicalSDDL is sddl as Windows writes it back: a SID it has an alias for
+// shows as the alias. The built-in Administrator of this computer (RID 500,
+// the account of the GitHub Actions runner) is "LA", not its S-1-5-21-...-500.
+func canonicalSDDL(t *testing.T, sddl string) string {
+	t.Helper()
+	sd, err := windows.SecurityDescriptorFromString(sddl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sd.String()
+}
+
+// defaultOwner is the owner this process gives what it creates (the
+// token's TokenOwner): Administrators for an elevated administrator under
+// UAC, but the user themself for the built-in Administrator and for an
+// administrator with UAC off.
+func defaultOwner(t *testing.T) *windows.SID {
+	t.Helper()
+	token := windows.GetCurrentProcessToken()
+	var n uint32
+	_ = windows.GetTokenInformation(token, windows.TokenOwner, nil, 0, &n)
+	if n < uint32(unsafe.Sizeof(uintptr(0))) {
+		t.Fatalf("TokenOwner: %d bytes", n)
+	}
+	buf := make([]byte, n)
+	if err := windows.GetTokenInformation(token, windows.TokenOwner, &buf[0], n, &n); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := (*struct{ Owner *windows.SID })(unsafe.Pointer(&buf[0])).Owner.Copy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return owner
+}
 
 func sddlOf(t *testing.T, path string) string {
 	t.Helper()
@@ -53,18 +89,31 @@ func TestPrepareDirAccessList(t *testing.T) {
 			t.Fatal("a user put a file into the folder")
 		}
 	}
-	// Again, as at every start. The test runs as a user, who owns the
-	// folder it made: it is not trusted and is made anew (run as an
-	// administrator, it is kept); either way it has the same list.
+	// The folder belongs to whoever made it: the service (SYSTEM) trusts it
+	// only when that is SYSTEM or Administrators. A user's folder is not
+	// trusted, nor is one of the built-in Administrator (RID 500, owner of
+	// what it makes, as on the GitHub runner): never entered, moved aside
+	// and made anew. An elevated administrator's under UAC belongs to
+	// Administrators and is kept.
+	owner := defaultOwner(t)
+	wantTrusted := owner.IsWellKnown(windows.WinLocalSystemSid) || owner.IsWellKnown(windows.WinBuiltinAdministratorsSid)
+	if trusted, err := trustedDir(path); err != nil || trusted != wantTrusted {
+		t.Fatalf("a folder owned by %s: trusted = %v, %v", owner, trusted, err)
+	}
+	// Again, as at every start; either way it has the same list.
 	if err := prepareDir(path); err != nil {
 		t.Fatal(err)
 	}
 	if got := sddlOf(t, path); got != wantDirSDDL {
 		t.Fatalf("the folder at the second start: %s", got)
 	}
-	// An elevated administrator's folder belongs to Administrators.
-	if trusted, err := trustedDir(path); err != nil || trusted != windows.GetCurrentProcessToken().IsElevated() {
-		t.Fatalf("trusted = %v, %v", trusted, err)
+	aside, _ := filepath.Glob(path + ".untrusted-*")
+	wantAside := 1
+	if wantTrusted {
+		wantAside = 0
+	}
+	if len(aside) != wantAside {
+		t.Fatalf("a folder owned by %s: moved aside %v, want %d", owner, aside, wantAside)
 	}
 }
 
@@ -117,7 +166,7 @@ func TestWriteUserFileAccessList(t *testing.T) {
 		if err := writeUserFile(path, sid, File{Port: 50123, Token: token}.encode()); err != nil {
 			t.Fatal(err)
 		}
-		want := "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;" + sid + ")"
+		want := canonicalSDDL(t, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;"+sid+")")
 		if got := sddlOf(t, path); got != want {
 			t.Fatalf("the file: %s, want %s", got, want)
 		}
