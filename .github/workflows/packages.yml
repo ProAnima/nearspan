@@ -96,10 +96,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # 21, not 17: the lint of AGP 9 (lintVitalAnalyzeRelease, run by every
+      # release build) calls List.removeLast(), which Java 21 added; on 17 it
+      # fails with NoSuchMethodError. Android Studio runs Gradle on its JBR 21
+      # too. The app's bytecode stays at Java 17 (app/android/app/build.gradle.kts).
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: core/go.mod
