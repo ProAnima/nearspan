@@ -48,6 +48,8 @@ func parseVMess(link string) (*Route, error) {
 			q.Set(k, s)
 		}
 	}
+	// "type" in a VMess link is the header of a TCP transport (none, http).
+	q.Set("headerType", str("type"))
 	q.Set("type", str("net"))
 	if str("net") == "grpc" {
 		q.Set("serviceName", str("path"))
