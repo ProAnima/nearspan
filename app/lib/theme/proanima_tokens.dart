@@ -1,7 +1,7 @@
 // Copied unchanged from ProAnima Brand, dist/flutter/proanima_tokens.dart
 // (https://github.com/ProAnima/proanima-brand). Not edited in this repository:
 // a colour changes in the brand first, then the file is copied again.
-// ProAnima Brand 2.13.9 — generated. Do not edit.
+// ProAnima Brand 2.13.20 — generated. Do not edit.
 import 'package:flutter/animation.dart';
 
 class ProAnimaDark {
@@ -155,6 +155,9 @@ class ProAnimaPalette {
 class ProAnimaStandard {
   static const revision = 1;
   static const hub = 'https://hub.proanima.net';
+  /// "Support the project" address (rule about-support): free and open products only, released once supportPublished.
+  static const supportUrl = 'https://github.com/sponsors/ProAnima';
+  static const supportPublished = false;
   static const installIdHeader = 'X-Install-Id';
   static const settingLanguage = 'language';
   static const settingRecommendations = 'recommendations';
@@ -256,8 +259,13 @@ class ProAnimaStandard {
     'about.legal': {'ru': 'Правовая информация', 'en': 'Legal information'},
     'about.privacy': {'ru': 'Конфиденциальность', 'en': 'Privacy'},
     'about.copy': {'ru': 'Скопировать сведения', 'en': 'Copy details'},
+    'support.link': {'ru': 'Поддержать проект', 'en': 'Support the project'},
+    'support.note': {'ru': 'Добровольный подарок студии: он ничего не открывает, всё остаётся бесплатным.', 'en': 'A voluntary gift to the studio: it unlocks nothing, and everything stays free.'},
     'licence.restore': {'ru': 'Восстановить покупку', 'en': 'Restore purchase'},
     'licence.have_key': {'ru': 'У меня есть ключ', 'en': 'I have a key'},
+    'price.tax.included': {'ru': 'включая НДС', 'en': 'incl. VAT'},
+    'price.tax.included_named': {'ru': 'включая {tax}', 'en': 'incl. {tax}'},
+    'price.tax.added': {'ru': 'плюс налог', 'en': 'plus tax'},
     'action.not_now': {'ru': 'Не сейчас', 'en': 'Not now'},
     'action.close': {'ru': 'Закрыть', 'en': 'Close'},
     'dialog.unsaved.title': {'ru': 'Закрыть без сохранения?', 'en': 'Close without saving?'},

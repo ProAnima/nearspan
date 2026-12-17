@@ -7,13 +7,17 @@ import 'proanima_tokens.dart';
 /// nothing here is chosen by the app. test/theme_test.dart checks each value
 /// against the brand file and the contrast of text on its surfaces.
 ///
-/// Palettes: the ones the brand's palette catalogue offers Nearspan, Graphite
-/// (the default; "Frost" in its light mode) and ProAnima, each dark and light
-/// (`ProAnimaPalette`). The person picks the mode (as the system, dark, light)
-/// and the palette in Settings, Appearance; [Pa.use] switches every colour
-/// below at once. Accent: the product's own, `ProAnimaProduct.nearspan`
-/// (#43D9FF dark, #117991 light). It fills the main button, marks the
-/// selection, the active page and the focus; the rest stays neutral.
+/// Palettes: the five the brand's palette catalogue offers Nearspan, Graphite
+/// (the default; "Frost" in its light mode), ProAnima, Obsidian ("Parchment"
+/// in the light), Lavender and Amber, each dark and light (`ProAnimaPalette`).
+/// The person picks the mode (as the system, dark, light) and the palette in
+/// Settings, Appearance; [Pa.use] switches every colour below at once.
+/// Accent: the product's own, `ProAnimaProduct.nearspan` (#43D9FF dark,
+/// #117991 light). It fills the main button, marks the selection, the active
+/// page and the focus; the rest stays neutral. Lavender and Amber carry an
+/// accent of their own, which takes the product's place in those roles; the
+/// app icon and the mark keep the product's colour, and the state colours
+/// below are the same in every palette, as the brand asks.
 ///
 /// Each meaning the app gives a colour, and the brand colour it takes:
 ///
@@ -42,14 +46,15 @@ import 'proanima_tokens.dart';
 /// hue, #6F5FC2 (the light accent of the violet products, 5:1).
 ///
 /// The tinted surfaces under a coloured label or card are the state colour
-/// over [card]: 14 % (borders 35 %) in the dark, 8 % (borders 28 %) in the
-/// light, where a stronger tint would take the label under 4.5:1. They are
-/// worked out when the palette is chosen.
+/// over [card]: 14 % (borders 35 %) in the dark, 7 % (borders 28 %) in the
+/// light, where a stronger tint would take the label under 4.5:1 (on the
+/// warm card of Parchment the cyan and green labels drop below it at 8 %).
+/// They are worked out when the palette is chosen.
 /// Colour is always paired with an icon and text, never alone.
 abstract final class Pa {
   /// The palettes the brand offers Nearspan, in the order Settings lists
   /// them; the first is the default.
-  static const palettes = ['graphite', 'proanima'];
+  static const palettes = ['graphite', 'proanima', 'obsidian', 'lavender', 'amber'];
 
   static PaScheme _s = PaScheme.of('graphite', dark: true);
 
@@ -164,7 +169,7 @@ class PaScheme {
   final Color accent, onAccent, success, info, warning, critical, mesh, scrim;
 
   /// How strongly a state colour tints the card under it, and its border.
-  double get surfaceAlpha => dark ? 0.14 : 0.08;
+  double get surfaceAlpha => dark ? 0.14 : 0.07;
   double get borderAlpha => dark ? 0.35 : 0.28;
 
   Color _tint(Color c, double a) => Color.alphaBlend(c.withValues(alpha: a), card);
