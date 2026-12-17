@@ -166,7 +166,13 @@ You need Go (the version in `core/go.mod`) and Flutter (stable, the version in `
 .\packaging\android\build.ps1   # the core as an AAR with gomobile, and build\Nearspan-<version>.apk
 ```
 
+```powershell
+.\packaging\linux\build.ps1     # the core and, in Docker, build\linux\nearspan_<version>_amd64.deb and the .rpm
+```
+
 iOS and macOS build on a Mac: [docs/apple.md](docs/apple.md#building).
+
+Every change to `main` is also built in GitHub Actions: the "Packages" workflow keeps the Linux packages, an APK signed with the debug key and the Windows app as a zip, and the "Apple" workflow builds the iOS and macOS apps, all unsigned. They are for trying a change; the releases are the signed builds from ProAnima Hub.
 
 <details>
 <summary>The Windows installer, versions and third-party licences</summary>
@@ -202,6 +208,8 @@ cd core; go run ./cmd/nearspan-licenses -out ..\app\assets\licenses\core.json
 Nearspan is free software: you can redistribute it and modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License or, at your option, any later version. It is distributed in the hope that it will be useful, but without any warranty. The full text is in [LICENSE](LICENSE) and in the app: Settings → About → Licence.
 
 The network core is built on [sing-box](https://github.com/SagerNet/sing-box) (GPL-3.0-or-later) and on modified copies of two modules, kept in `core/third_party` with their own licences: `tailscale` (the sing-box fork) and `amneziawg-go`. Nearspan is not sing-box and is not endorsed by its authors. The licences of everything the program is built from are in the app: Settings → About → Third-party licences.
+
+The names Nearspan and ProAnima and their marks are not covered by the licence: a changed build you pass on needs a name and marks of its own. What is allowed and what a fork changes is in [TRADEMARKS.md](TRADEMARKS.md).
 
 ---
 

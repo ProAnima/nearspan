@@ -133,8 +133,9 @@ flowchart LR
 | --- | --- | --- |
 | Windows 10 и 11 (x64) | доступно | `Nearspan-Setup-<версия>.exe` |
 | Android 7.0 и новее | доступно | `Nearspan-<версия>.apk` |
+| macOS 12 и новее | в работе: собирается в CI, не выпущено ([docs/apple.md](docs/apple.md)) | |
+| iOS 15 и новее | в работе: собирается в CI, не выпущено ([docs/apple.md](docs/apple.md)) | |
 | Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 и новее) | в следующем выпуске ([docs/linux.md](docs/linux.md)) | `nearspan_<версия>_amd64.deb`, `nearspan-<версия>-1.x86_64.rpm` |
-| iOS | в планах | |
 
 <p align="center">
   <img src="docs/images/android-ru.png" alt="Главный экран Nearspan на Android" width="320">
@@ -162,7 +163,12 @@ flowchart LR
 ```powershell
 .\packaging\windows\build.ps1   # ядро, приложение и build\Nearspan-Setup-<версия>.exe
 .\packaging\android\build.ps1   # ядро как AAR через gomobile и build\Nearspan-<версия>.apk
+.\packaging\linux\build.ps1     # ядро и, в Docker, build\linux\nearspan_<версия>_amd64.deb и .rpm
 ```
+
+iOS и macOS собираются на Mac: [docs/apple.md](docs/apple.md#building).
+
+Каждое изменение в `main` собирается и в GitHub Actions: workflow «Packages» сохраняет пакеты Linux, APK с отладочной подписью и приложение Windows в zip, а workflow «Apple» собирает приложения для iOS и macOS, всё без подписи. Эти сборки нужны, чтобы попробовать изменение; выпуски — это подписанные сборки из ProAnima Hub.
 
 <details>
 <summary>Установщик Windows, версии и лицензии третьих сторон</summary>
@@ -199,6 +205,8 @@ cd core; go run ./cmd/nearspan-licenses -out ..\app\assets\licenses\core.json
 Nearspan — свободная программа: вы можете распространять и изменять её на условиях GNU General Public License в редакции Free Software Foundation, версии 3 или, по вашему выбору, любой более поздней. Программа распространяется в надежде, что будет полезной, но без каких-либо гарантий. Полный текст — в [LICENSE](LICENSE) и в приложении: «Настройки → О программе → Лицензия».
 
 Сетевое ядро построено на [sing-box](https://github.com/SagerNet/sing-box) (GPL-3.0-or-later) и на изменённых копиях двух модулей, которые лежат в `core/third_party` со своими лицензиями: `tailscale` (форк sing-box) и `amneziawg-go`. Nearspan — не sing-box и не одобрен его авторами. Лицензии всего, из чего собрана программа, — в приложении: «Настройки → О программе → Лицензии третьих сторон».
+
+Имена Nearspan и ProAnima и их знаки лицензия не покрывает: изменённой сборке, которую вы передаёте другим, нужны своё имя и свои знаки. Что можно и что меняет форк — в [TRADEMARKS.md](TRADEMARKS.md) (на английском).
 
 ---
 
