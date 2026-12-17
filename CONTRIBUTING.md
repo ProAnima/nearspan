@@ -23,6 +23,8 @@ software under the GNU GPL, version 3 or later.
 | App | Flutter stable, the version in `.github/workflows/ci.yml` | `flutter pub get`, then `flutter gen-l10n` |
 | Windows package | Rust (cargo) and ProAnima Setup | `packaging/windows/build.ps1` |
 | Android package | Android SDK and NDK, gomobile | `packaging/android/build.ps1` |
+| Linux packages | Docker | `packaging/linux/build.ps1` |
+| iOS and macOS apps | a Mac with Xcode, gomobile | `packaging/apple/build-core.sh`, then [docs/apple.md](docs/apple.md#building) |
 
 ```sh
 cd core
