@@ -2761,4 +2761,173 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dataErased => '데이터가 삭제되었습니다';
+
+  @override
+  String get devicesSort => '정렬';
+
+  @override
+  String get devicesSortName => '이름순';
+
+  @override
+  String get devicesSortOnline => '온라인 먼저';
+
+  @override
+  String get devicesSortOs => '운영체제별';
+
+  @override
+  String get filterOnline => '온라인';
+
+  @override
+  String get devicesFavorites => '즐겨찾기';
+
+  @override
+  String get devicesAll => '모든 기기';
+
+  @override
+  String get favoriteAdd => '즐겨찾기에 추가';
+
+  @override
+  String get favoriteRemove => '즐겨찾기에서 제거';
+
+  @override
+  String get deviceActions => '기기 작업';
+
+  @override
+  String get deviceEdit => '이름과 메모';
+
+  @override
+  String deviceEditBody(String device) {
+    return '이름과 메모는 이 기기에서만 보입니다. 네트워크 이름: $device';
+  }
+
+  @override
+  String get deviceLabel => '내가 붙인 이름';
+
+  @override
+  String get deviceNote => '메모';
+
+  @override
+  String get deviceGroups => '그룹';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '기기 $count대의 그룹',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => '새 그룹';
+
+  @override
+  String get deviceGroupExists => '같은 이름의 그룹이 이미 있습니다';
+
+  @override
+  String get deviceGroupsManage => '그룹 편집';
+
+  @override
+  String get deviceGroupsCreate => '그룹 만들기';
+
+  @override
+  String get deviceGroupsTitle => '기기 그룹';
+
+  @override
+  String get deviceGroupsBody =>
+      '그룹은 라벨입니다. 기기 하나가 여러 그룹에 속할 수 있습니다. 목록 위에서 그룹을 고르면 그 그룹의 기기만 보입니다.';
+
+  @override
+  String get deviceGroupsEmpty =>
+      '아직 그룹이 없습니다. 그룹은 라벨이라서 기기 하나가 \'사무실\'과 \'서버\'처럼 여러 그룹에 속할 수 있습니다.';
+
+  @override
+  String get deviceGroupName => '그룹 이름';
+
+  @override
+  String get deviceGroupRename => '그룹 이름 바꾸기';
+
+  @override
+  String get deviceGroupDelete => '그룹 삭제';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return '$group 그룹을 삭제했어요';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '기기 $count대',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => '네트워크 이름 복사';
+
+  @override
+  String get nameCopied => '이름을 복사했어요';
+
+  @override
+  String get addressCopied => '주소를 복사했어요';
+
+  @override
+  String get deviceSelect => '선택';
+
+  @override
+  String get deviceUnselect => '선택 해제';
+
+  @override
+  String selectedCount(int count) {
+    return '$count대 선택됨';
+  }
+
+  @override
+  String get selectAll => '모두 선택';
+
+  @override
+  String get selectionClear => '선택 해제';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '기기 $count대를 $folder 폴더로 옮겼어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '기기 $count대를 폴더에서 뺐어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => '이 필터에 맞는 기기가 없습니다';
+
+  @override
+  String get filtersReset => '필터 초기화';
+
+  @override
+  String get folderEmptyHint => '기기를 여기로 끌어오거나 기기 메뉴에서 \'폴더로 이동\'을 고르세요';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '기기 $count대 이동',
+    );
+    return '$_temp0';
+  }
 }

@@ -90,6 +90,19 @@ class LocaleController extends ChangeNotifier {
   /// introduction" in Settings works either way.
   bool tours = true;
 
+  /// The Devices page (`devices.sort`): the list by name, online first, or
+  /// by system.
+  static const deviceSorts = ['name', 'online', 'os'];
+  String devicesSort = 'name';
+
+  /// `devices.online_only`: the list shows only the devices online.
+  bool devicesOnlineOnly = false;
+
+  /// `devices.collapsed`: the folded sections of the device list for each
+  /// folder mode ("relay", "local"): "favorites", "none" (no folder) or
+  /// `folder:<name>`.
+  Map<String, Set<String>> devicesCollapsed = {};
+
   /// `setup.handoff` (ProAnima Brand `standard.handoff`): the `written_at`
   /// of the installer's choice already taken, so it is taken once.
   int? setupHandoff;
@@ -144,6 +157,16 @@ class LocaleController extends ChangeNotifier {
       if (crash is String && crashModes.contains(crash)) crashReports = crash;
       final handoff = j['setup.handoff'];
       if (handoff is int) setupHandoff = handoff;
+      final sort = j['devices.sort'];
+      if (sort is String && deviceSorts.contains(sort)) devicesSort = sort;
+      devicesOnlineOnly = j['devices.online_only'] == true;
+      final collapsed = j['devices.collapsed'];
+      if (collapsed is Map) {
+        devicesCollapsed = {
+          for (final e in collapsed.entries)
+            if (e.key is String && e.value is List) e.key as String: (e.value as List).whereType<String>().toSet(),
+        };
+      }
     } catch (_) {
       // First start or unreadable file: follow the system language.
     }
@@ -184,6 +207,27 @@ class LocaleController extends ChangeNotifier {
     await _save();
   }
 
+  /// The order of the device list. The list redraws itself: nobody else
+  /// listens for this.
+  Future<void> setDevicesSort(String sort) async {
+    if (!deviceSorts.contains(sort) || sort == devicesSort) return;
+    devicesSort = sort;
+    await _save();
+  }
+
+  Future<void> setDevicesOnlineOnly(bool on) async {
+    if (on == devicesOnlineOnly) return;
+    devicesOnlineOnly = on;
+    await _save();
+  }
+
+  /// Folds or unfolds a section of the device list in a folder [mode].
+  Future<void> setDeviceSectionCollapsed(String mode, String section, bool collapsed) async {
+    final set = devicesCollapsed.putIfAbsent(mode, () => <String>{});
+    if (!(collapsed ? set.add(section) : set.remove(section))) return;
+    await _save();
+  }
+
   /// The tour is on screen. Nobody listens for this: the shell that shows
   /// the tour is who says it.
   Future<void> tourStarted() async {
@@ -208,6 +252,13 @@ class LocaleController extends ChangeNotifier {
     'theme.palette': palette,
     'crash_reports': crashReports,
     'setup.handoff': ?setupHandoff,
+    if (devicesSort != 'name') 'devices.sort': devicesSort,
+    if (devicesOnlineOnly) 'devices.online_only': true,
+    if (devicesCollapsed.values.any((s) => s.isNotEmpty))
+      'devices.collapsed': {
+        for (final e in devicesCollapsed.entries)
+          if (e.value.isNotEmpty) e.key: e.value.toList(),
+      },
     if (tourPending) 'tour': 'pending' else if (tourDone) 'tour': 'done',
   };
 
@@ -223,6 +274,9 @@ class LocaleController extends ChangeNotifier {
     crashReports = 'ask';
     tours = true;
     setupHandoff = null;
+    devicesSort = 'name';
+    devicesOnlineOnly = false;
+    devicesCollapsed = {};
     try {
       await _file.delete();
     } on Object {

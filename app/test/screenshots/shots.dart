@@ -334,3 +334,154 @@ void themesShots() {
     }
   }
 }
+
+/// The device manager with invented devices: own folders, Favourites, own
+/// names, notes and groups, and two devices selected with the bar at the
+/// bottom; Russian and English, dark and light, on a computer and a phone.
+/// Output: `build/screenshots/devices/<state>_<lang>-<mode>_<width>.png`.
+void devicesShots() {
+  AppState demo(String lang) {
+    final ru = lang == 'ru';
+    final s = fakeState();
+    final devices = [
+      {
+        'name': 'work-pc',
+        'dns_name': 'work-pc.pa.internal',
+        'os': 'windows',
+        'ips': ['100.64.0.3'],
+        'online': true,
+        'self': true,
+      },
+      for (final (name, os, ip, online) in [
+        ('home-pc', 'windows', '100.64.0.4', true),
+        ('office-pc', 'windows', '100.64.0.9', true),
+        ('reception', 'windows', '100.64.0.10', false),
+        ('nas', 'linux', '100.64.0.7', true),
+        ('backup-01', 'linux', '100.64.0.12', false),
+        ('phone', 'android', '100.64.0.1', true),
+      ])
+        {'name': name, 'dns_name': '$name.pa.internal', 'os': os, 'ips': [ip], 'online': online, 'self': false},
+    ];
+    final office = ru ? 'Офис' : 'Office';
+    final home = ru ? 'Дом' : 'Home';
+    final servers = ru ? 'Серверы' : 'Servers';
+    final family = ru ? 'Семья' : 'Family';
+    final folders = [
+      {
+        'name': office,
+        'devices': ['office-pc', 'reception', 'nas', 'backup-01'],
+      },
+      {
+        'name': home,
+        'devices': ['home-pc'],
+      },
+    ];
+    s.settings = LocalSettings.fromJson({
+      ...settingsJson(),
+      'folder_source': 'local',
+      'folders': folders,
+      'device_groups': [servers, family],
+      'device_marks': {
+        'office-pc': {
+          'label': ru ? 'Бухгалтерия' : 'Accounting',
+          'note': ru ? 'У окна, второй этаж' : 'By the window, first floor',
+          'favorite': true,
+        },
+        'nas': {
+          'favorite': true,
+          'groups': [servers],
+        },
+        'backup-01': {
+          'groups': [servers],
+        },
+        'home-pc': {
+          'groups': [family],
+        },
+        'phone': {
+          'label': ru ? 'Телефон Анны' : "Anna's phone",
+          'groups': [family],
+        },
+      },
+    });
+    s.settingsLoaded = true;
+    s.mesh = MeshInfo.fromJson({
+      ...meshJson(),
+      'devices': devices,
+      'folders': folders,
+      'folder_source': 'local',
+      'relay_folders': true,
+    });
+    s.paths
+      ..clear()
+      ..['100.64.0.9'] = PathInfo.fromJson({'latency_ms': 8, 'direct': true})
+      ..['100.64.0.7'] = PathInfo.fromJson({'latency_ms': 41, 'direct': false, 'relay': 'derp:fra'});
+    return s;
+  }
+
+  for (final lang in ['ru', 'en']) {
+    for (final mode in ['dark', 'light']) {
+      for (final size in [const Size(1280, 1080), const Size(390, 844)]) {
+        final w = size.width.toInt();
+        final desktop = size.width >= 900;
+        testWidgets('devices $lang $mode $w', (tester) async {
+          // The selection bar floats on a shadow: drawn as it is, not as
+          // the outline tests draw instead.
+          debugDisableShadows = false;
+          addTearDown(() => debugDisableShadows = true);
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final locale = LocaleController(File('${Directory.systemTemp.path}/pa-shot-devices.json'))
+            ..locale = Locale(lang)
+            ..themeMode = mode;
+          final state = demo(lang);
+          await tester.pumpWidget(NearspanApp(state: state, locale: locale));
+          await tester.runAsync(
+            () => precacheImage(const AssetImage('assets/brand/mark.png'), tester.element(find.byType(MaterialApp))),
+          );
+          await tester.pump(const Duration(milliseconds: 500));
+          final icons = find.byIcon(Icons.desktop_windows_outlined);
+          await tester.tap(desktop ? icons.first : icons.last);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump();
+          // The list from its toolbar: this PC's card is above it.
+          final search = find.byKey(const Key('devices-search'));
+          await tester.scrollUntilVisible(search, 200, scrollable: find.byType(Scrollable).last);
+          if (desktop) {
+            await tester.drag(find.byType(Scrollable).last, const Offset(0, 180));
+          } else {
+            Scrollable.ensureVisible(tester.element(search), alignment: 0.02);
+          }
+          await tester.pumpAndSettle();
+          Future<void> shot(String name) => expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('../../build/screenshots/devices/${name}_$lang-${mode}_$w.png'),
+          );
+          await shot('devices');
+
+          // Two devices selected: the bar at the bottom acts on both.
+          Future<void> pick(String name) async {
+            final row = find.byKey(ValueKey('device-$name'));
+            await tester.ensureVisible(row);
+            await tester.pumpAndSettle();
+            if (desktop) {
+              await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+              await tester.tap(row, warnIfMissed: false);
+              await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+            } else if (find.byKey(const Key('bulk-bar')).evaluate().isEmpty) {
+              await tester.longPress(row, warnIfMissed: false);
+            } else {
+              await tester.tap(row, warnIfMissed: false);
+            }
+            await tester.pumpAndSettle();
+          }
+
+          await pick('reception');
+          await pick('backup-01');
+          await shot('devices_selected');
+        });
+      }
+    }
+  }
+}

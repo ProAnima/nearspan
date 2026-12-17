@@ -2713,4 +2713,171 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dataErased => '您的数据已删除';
+
+  @override
+  String get devicesSort => '排序';
+
+  @override
+  String get devicesSortName => '按名称';
+
+  @override
+  String get devicesSortOnline => '在线优先';
+
+  @override
+  String get devicesSortOs => '按系统';
+
+  @override
+  String get filterOnline => '在线';
+
+  @override
+  String get devicesFavorites => '收藏';
+
+  @override
+  String get devicesAll => '所有设备';
+
+  @override
+  String get favoriteAdd => '加入收藏';
+
+  @override
+  String get favoriteRemove => '取消收藏';
+
+  @override
+  String get deviceActions => '设备操作';
+
+  @override
+  String get deviceEdit => '名称和备注';
+
+  @override
+  String deviceEditBody(String device) {
+    return '自定义名称和备注只显示在这台设备上。网络中的名称：$device。';
+  }
+
+  @override
+  String get deviceLabel => '自定义名称';
+
+  @override
+  String get deviceNote => '备注';
+
+  @override
+  String get deviceGroups => '分组';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台设备的分组',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => '新建分组';
+
+  @override
+  String get deviceGroupExists => '已有同名分组';
+
+  @override
+  String get deviceGroupsManage => '编辑分组';
+
+  @override
+  String get deviceGroupsCreate => '创建分组';
+
+  @override
+  String get deviceGroupsTitle => '设备分组';
+
+  @override
+  String get deviceGroupsBody => '分组就是标签：一台设备可以属于多个分组。在列表上方选择一个分组，只显示其中的设备。';
+
+  @override
+  String get deviceGroupsEmpty => '还没有分组。分组就是标签：一台设备可以同时属于多个分组，例如“办公室”和“服务器”。';
+
+  @override
+  String get deviceGroupName => '分组名称';
+
+  @override
+  String get deviceGroupRename => '重命名分组';
+
+  @override
+  String get deviceGroupDelete => '删除分组';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return '分组 $group 已删除';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台设备',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => '复制网络名称';
+
+  @override
+  String get nameCopied => '名称已复制';
+
+  @override
+  String get addressCopied => '地址已复制';
+
+  @override
+  String get deviceSelect => '选择';
+
+  @override
+  String get deviceUnselect => '取消选择';
+
+  @override
+  String selectedCount(int count) {
+    return '已选 $count 台';
+  }
+
+  @override
+  String get selectAll => '全选';
+
+  @override
+  String get selectionClear => '清除选择';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已将 $count 台设备移动到文件夹 $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台设备已不在任何文件夹中',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => '没有符合这些筛选条件的设备';
+
+  @override
+  String get filtersReset => '重置筛选';
+
+  @override
+  String get folderEmptyHint => '把设备拖到这里，或在设备菜单中选择“移动到文件夹”';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '移动 $count 台设备',
+    );
+    return '$_temp0';
+  }
 }

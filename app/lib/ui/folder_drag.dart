@@ -89,12 +89,30 @@ class FolderDrag extends ChangeNotifier {
 
 /// Devices move between the device's own folders by drag and drop. A mouse
 /// drags a row at once; a finger holds it first, so the list still scrolls.
-/// The folder menu of each row stays the keyboard and screen reader way.
-/// Near the top or the bottom of the page the page scrolls, so a folder out
-/// of sight can still be reached. Escape puts the device back.
+/// "Move to folder" in each row's menu stays the keyboard and screen reader
+/// way. Near the top or the bottom of the page the page scrolls, so a folder
+/// out of sight can still be reached. Escape puts the device back.
 class DraggableDevice extends StatefulWidget {
-  const DraggableDevice({super.key, required this.device, required this.drag, required this.child});
+  const DraggableDevice({
+    super.key,
+    required this.device,
+    required this.drag,
+    required this.child,
+    this.title,
+    this.others = 0,
+    this.onHold,
+  });
   final MeshDevice device;
+
+  /// The name the card shows (the user's own); the device's by default.
+  final String? title;
+
+  /// How many other selected devices go along: the card says "+N".
+  final int others;
+
+  /// A finger held the row and the drag began: the list selects the row,
+  /// so a hold that is let go where it was leaves the device selected.
+  final VoidCallback? onHold;
 
   /// The list's drag, or null when it offers no own folders to drop on:
   /// then just [child].
@@ -122,6 +140,7 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
     _dragging = true;
     HardwareKeyboard.instance.addHandler(_key);
     widget.drag?._start(widget.device, touch: touch);
+    if (touch) widget.onHold?.call();
   }
 
   void _moved(DragUpdateDetails details) {
@@ -217,7 +236,12 @@ class _DraggableDeviceState extends State<DraggableDevice> with SingleTickerProv
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final feedback = FractionalTranslation(
       translation: Offset(rtl ? -1 : 0, 0),
-      child: _DragFeedback(device: widget.device, drag: drag),
+      child: _DragFeedback(
+        device: widget.device,
+        drag: drag,
+        title: widget.title ?? widget.device.name,
+        others: widget.others,
+      ),
     );
     Offset anchor(Draggable<Object> _, BuildContext _, Offset _) => Offset(rtl ? -14 : 14, 14);
     // One device at a time: a second finger on another row drags nothing.
@@ -336,9 +360,11 @@ class _TouchDraggable<T extends Object> extends LongPressDraggable<T> {
 
 /// What follows the pointer: the device's name on a card.
 class _DragFeedback extends StatelessWidget {
-  const _DragFeedback({required this.device, required this.drag});
+  const _DragFeedback({required this.device, required this.drag, required this.title, required this.others});
   final MeshDevice device;
   final FolderDrag drag;
+  final String title;
+  final int others;
 
   @override
   Widget build(BuildContext context) {
@@ -374,12 +400,24 @@ class _DragFeedback extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  device.name,
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: Pa.text, fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
+              if (others > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  key: const Key('drag-others'),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: Pa.accentSurface, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    '+$others',
+                    style: TextStyle(color: Pa.accent, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

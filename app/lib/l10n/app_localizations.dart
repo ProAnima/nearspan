@@ -4693,6 +4693,258 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Ваши данные удалены'**
   String get dataErased;
+
+  /// Tooltip of the button that picks the order of the device list
+  ///
+  /// In ru, this message translates to:
+  /// **'Порядок'**
+  String get devicesSort;
+
+  /// Device list order: by name
+  ///
+  /// In ru, this message translates to:
+  /// **'По имени'**
+  String get devicesSortName;
+
+  /// Device list order: devices online first
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала в сети'**
+  String get devicesSortOnline;
+
+  /// Device list order: by operating system
+  ///
+  /// In ru, this message translates to:
+  /// **'По системе'**
+  String get devicesSortOs;
+
+  /// Filter chip: show only the devices online
+  ///
+  /// In ru, this message translates to:
+  /// **'В сети'**
+  String get filterOnline;
+
+  /// Section of starred devices at the top of the device list
+  ///
+  /// In ru, this message translates to:
+  /// **'Избранное'**
+  String get devicesFavorites;
+
+  /// Section of every device, under Favourites, when there are no folders
+  ///
+  /// In ru, this message translates to:
+  /// **'Все устройства'**
+  String get devicesAll;
+
+  /// Star a device: it goes to Favourites
+  ///
+  /// In ru, this message translates to:
+  /// **'В избранное'**
+  String get favoriteAdd;
+
+  /// Take the star off a device
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из избранного'**
+  String get favoriteRemove;
+
+  /// Tooltip of the menu button of a device row
+  ///
+  /// In ru, this message translates to:
+  /// **'Действия с устройством'**
+  String get deviceActions;
+
+  /// Menu item and window title: the person's own name for a device and a note
+  ///
+  /// In ru, this message translates to:
+  /// **'Имя и заметка'**
+  String get deviceEdit;
+
+  /// Text of the name and note window; device is the name in the private network
+  ///
+  /// In ru, this message translates to:
+  /// **'Своё имя и заметка видны только на этом устройстве. Имя в сети: {device}.'**
+  String deviceEditBody(String device);
+
+  /// Field: the person's own name for a device
+  ///
+  /// In ru, this message translates to:
+  /// **'Ваше имя для устройства'**
+  String get deviceLabel;
+
+  /// Field: a note about a device
+  ///
+  /// In ru, this message translates to:
+  /// **'Заметка'**
+  String get deviceNote;
+
+  /// Menu item, button and window title: the groups a device is in
+  ///
+  /// In ru, this message translates to:
+  /// **'Группы'**
+  String get deviceGroups;
+
+  /// Title of the groups window for several selected devices
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Группы {count} устройства} few{Группы {count} устройств} many{Группы {count} устройств} other{Группы {count} устройства}}'**
+  String deviceGroupsFor(int count);
+
+  /// Field, button and window title: a new device group
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая группа'**
+  String get deviceGroupNew;
+
+  /// A device group of this name is already there
+  ///
+  /// In ru, this message translates to:
+  /// **'Группа с таким именем уже есть'**
+  String get deviceGroupExists;
+
+  /// Button after the group chips: rename, delete or add device groups
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить группы'**
+  String get deviceGroupsManage;
+
+  /// Button after the filter chips while there are no device groups
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать группу'**
+  String get deviceGroupsCreate;
+
+  /// Title of the window that lists the device groups
+  ///
+  /// In ru, this message translates to:
+  /// **'Группы устройств'**
+  String get deviceGroupsTitle;
+
+  /// What a device group is, in the window that lists them
+  ///
+  /// In ru, this message translates to:
+  /// **'Группа — это метка: одно устройство может быть в нескольких группах. Выберите группу над списком, чтобы показать только её устройства.'**
+  String get deviceGroupsBody;
+
+  /// There are no device groups yet; what one is
+  ///
+  /// In ru, this message translates to:
+  /// **'Групп пока нет. Группа — это метка: одно устройство может быть сразу в нескольких, например «Офис» и «Серверы».'**
+  String get deviceGroupsEmpty;
+
+  /// Field: the name of a device group
+  ///
+  /// In ru, this message translates to:
+  /// **'Название группы'**
+  String get deviceGroupName;
+
+  /// Rename a device group
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать группу'**
+  String get deviceGroupRename;
+
+  /// Delete a device group (the devices stay)
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить группу'**
+  String get deviceGroupDelete;
+
+  /// A device group was deleted; the snackbar can bring it back
+  ///
+  /// In ru, this message translates to:
+  /// **'Группа {group} удалена'**
+  String deviceGroupDeleted(String group);
+
+  /// How many devices are in a group
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} устройство} few{{count} устройства} many{{count} устройств} other{{count} устройства}}'**
+  String deviceGroupSize(int count);
+
+  /// Copy the device's name in the private network (its DNS name)
+  ///
+  /// In ru, this message translates to:
+  /// **'Скопировать имя в сети'**
+  String get copyName;
+
+  /// The network name was copied
+  ///
+  /// In ru, this message translates to:
+  /// **'Имя скопировано'**
+  String get nameCopied;
+
+  /// The address was copied
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес скопирован'**
+  String get addressCopied;
+
+  /// Menu item: select this device
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать'**
+  String get deviceSelect;
+
+  /// Menu item: take this device out of the selection
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать из выбранных'**
+  String get deviceUnselect;
+
+  /// How many devices are selected, in the bar at the bottom
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрано: {count}'**
+  String selectedCount(int count);
+
+  /// Select every device the list shows
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать все'**
+  String get selectAll;
+
+  /// Close the selection bar: nothing stays selected
+  ///
+  /// In ru, this message translates to:
+  /// **'Снять выбор'**
+  String get selectionClear;
+
+  /// Several devices were moved to a folder
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} устройство перенесено в папку {folder}} few{{count} устройства перенесены в папку {folder}} many{{count} устройств перенесено в папку {folder}} other{{count} устройства перенесены в папку {folder}}}'**
+  String devicesMovedTo(int count, String folder);
+
+  /// Several devices were taken out of their folders
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} устройство больше не в папке} few{{count} устройства больше не в папках} many{{count} устройств больше не в папках} other{{count} устройства больше не в папках}}'**
+  String devicesMovedOut(int count);
+
+  /// The filter chips leave no device in the list
+  ///
+  /// In ru, this message translates to:
+  /// **'Под эти фильтры ничего не подходит'**
+  String get devicesNoFilterMatch;
+
+  /// Turn every filter chip off and clear the search
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить фильтры'**
+  String get filtersReset;
+
+  /// Under an empty own folder: how to put a device in it
+  ///
+  /// In ru, this message translates to:
+  /// **'Перетащите сюда устройство или выберите «Переместить в папку» в его меню'**
+  String get folderEmptyHint;
+
+  /// Title of the folder picker for several selected devices
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Переместить {count} устройство} few{Переместить {count} устройства} many{Переместить {count} устройств} other{Переместить {count} устройства}}'**
+  String moveDevicesTitle(int count);
 }
 
 class _AppLocalizationsDelegate

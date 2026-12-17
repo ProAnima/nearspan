@@ -2843,4 +2843,179 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get dataErased => 'आपका डेटा हटा दिया गया';
+
+  @override
+  String get devicesSort => 'क्रम';
+
+  @override
+  String get devicesSortName => 'नाम के अनुसार';
+
+  @override
+  String get devicesSortOnline => 'पहले ऑनलाइन';
+
+  @override
+  String get devicesSortOs => 'सिस्टम के अनुसार';
+
+  @override
+  String get filterOnline => 'ऑनलाइन';
+
+  @override
+  String get devicesFavorites => 'पसंदीदा';
+
+  @override
+  String get devicesAll => 'सभी डिवाइस';
+
+  @override
+  String get favoriteAdd => 'पसंदीदा में जोड़ें';
+
+  @override
+  String get favoriteRemove => 'पसंदीदा से हटाएँ';
+
+  @override
+  String get deviceActions => 'डिवाइस की क्रियाएँ';
+
+  @override
+  String get deviceEdit => 'नाम और नोट';
+
+  @override
+  String deviceEditBody(String device) {
+    return 'आपका नाम और नोट सिर्फ़ इसी डिवाइस पर दिखते हैं। नेटवर्क में नाम: $device';
+  }
+
+  @override
+  String get deviceLabel => 'आपका दिया नाम';
+
+  @override
+  String get deviceNote => 'नोट';
+
+  @override
+  String get deviceGroups => 'समूह';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count डिवाइसों के समूह',
+      one: '$count डिवाइस के समूह',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => 'नया समूह';
+
+  @override
+  String get deviceGroupExists => 'इस नाम का समूह पहले से है';
+
+  @override
+  String get deviceGroupsManage => 'समूह बदलें';
+
+  @override
+  String get deviceGroupsCreate => 'समूह बनाएँ';
+
+  @override
+  String get deviceGroupsTitle => 'डिवाइस समूह';
+
+  @override
+  String get deviceGroupsBody =>
+      'समूह एक लेबल है: एक डिवाइस कई समूहों में हो सकता है। सूची के ऊपर कोई समूह चुनें, तो सिर्फ़ उसके डिवाइस दिखेंगे।';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'अभी कोई समूह नहीं है। समूह एक लेबल है: एक डिवाइस कई समूहों में हो सकता है, जैसे दफ़्तर और सर्वर।';
+
+  @override
+  String get deviceGroupName => 'समूह का नाम';
+
+  @override
+  String get deviceGroupRename => 'समूह का नाम बदलें';
+
+  @override
+  String get deviceGroupDelete => 'समूह हटाएँ';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'समूह $group हटाया गया';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count डिवाइस',
+      one: '$count डिवाइस',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'नेटवर्क नाम कॉपी करें';
+
+  @override
+  String get nameCopied => 'नाम कॉपी हुआ';
+
+  @override
+  String get addressCopied => 'पता कॉपी हुआ';
+
+  @override
+  String get deviceSelect => 'चुनें';
+
+  @override
+  String get deviceUnselect => 'चुनाव हटाएँ';
+
+  @override
+  String selectedCount(int count) {
+    return '$count चुने गए';
+  }
+
+  @override
+  String get selectAll => 'सब चुनें';
+
+  @override
+  String get selectionClear => 'चुनाव हटाएँ';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count डिवाइस फ़ोल्डर $folder में ले जाए गए',
+      one: '$count डिवाइस फ़ोल्डर $folder में ले जाया गया',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count डिवाइस अब किसी फ़ोल्डर में नहीं हैं',
+      one: '$count डिवाइस अब किसी फ़ोल्डर में नहीं है',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => 'इन फ़िल्टरों से कोई डिवाइस मेल नहीं खाता';
+
+  @override
+  String get filtersReset => 'फ़िल्टर हटाएँ';
+
+  @override
+  String get folderEmptyHint =>
+      'कोई डिवाइस यहाँ खींचें, या उसके मेनू में “फ़ोल्डर में ले जाएँ” चुनें';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count डिवाइस ले जाएँ',
+      one: '$count डिवाइस ले जाएँ',
+    );
+    return '$_temp0';
+  }
 }
