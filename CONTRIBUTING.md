@@ -3,7 +3,9 @@
 Thank you for helping. Nearspan is the client of a private network between your
 own devices and your own relay: an app for Windows, Linux, Android and iOS (a
 Flutter UI in `app/`) on top of a network core in Go (`core/`). It is free
-software under the GNU GPL, version 3 or later.
+software under the GNU GPL, version 3 or later, with the additional terms of
+[ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md); a contribution is accepted under
+the same licence and terms.
 
 ## Before you start
 

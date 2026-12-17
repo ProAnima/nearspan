@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>encode</title>
+<script>
+// Encodes frames/<00000>.jpg with WebCodecs (H.264 High) and writes an MP4 with the moov box first.
+function u32(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]; }
+function u16(n) { return [(n >>> 8) & 255, n & 255]; }
+function str(s) { return [...s].map((c) => c.charCodeAt(0)); }
+function box(type, ...parts) {
+  const body = [];
+  for (const p of parts) for (const b of p) body.push(b);
+  return [...u32(8 + body.length), ...str(type), ...body];
+}
+function full(type, version, flags, ...parts) { return box(type, [version, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255], ...parts); }
+const MATRIX = [...u32(0x10000), ...u32(0), ...u32(0), ...u32(0), ...u32(0x10000), ...u32(0), ...u32(0), ...u32(0), ...u32(0x40000000)];
+
+function mp4({ width, height, fps, avcC, samples }) {
+  const timescale = fps * 1000, delta = 1000, n = samples.length, dur = n * delta;
+  const ms = Math.round(n * 1000 / fps);
+  const sizes = samples.map((s) => s.data.length);
+  const sync = samples.map((s, i) => s.key ? i + 1 : 0).filter(Boolean);
+  const build = (offset) => {
+    const avc1 = box('avc1', [0, 0, 0, 0, 0, 0], u16(1), new Array(16).fill(0), u16(width), u16(height),
+      u32(0x00480000), u32(0x00480000), u32(0), u16(1), [8, ...str('Nearspan'), ...new Array(23).fill(0)], u16(0x18), u16(0xffff),
+      box('avcC', avcC), box('pasp', u32(1), u32(1)));
+    const stbl = box('stbl',
+      full('stsd', 0, 0, u32(1), avc1),
+      full('stts', 0, 0, u32(1), u32(n), u32(delta)),
+      full('stss', 0, 0, u32(sync.length), ...sync.map(u32)),
+      full('stsc', 0, 0, u32(1), u32(1), u32(n), u32(1)),
+      full('stsz', 0, 0, u32(0), u32(n), ...sizes.map(u32)),
+      full('stco', 0, 0, u32(1), u32(offset)));
+    const minf = box('minf', full('vmhd', 0, 1, [0, 0, 0, 0, 0, 0, 0, 0]),
+      box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+    const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(timescale), u32(dur), u16(0x55c4), u16(0)),
+      full('hdlr', 0, 0, u32(0), str('vide'), u32(0), u32(0), u32(0), [...str('VideoHandler'), 0]), minf);
+    const tkhd = full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(ms), u32(0), u32(0), u16(0), u16(0), u16(0), u16(0), MATRIX,
+      u32(width << 16), u32(height << 16));
+    const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(ms), u32(0x10000), u16(0x100), new Array(10).fill(0), MATRIX,
+      new Array(24).fill(0), u32(2));
+    return box('moov', mvhd, box('trak', tkhd, mdia));
+  };
+  const ftyp = box('ftyp', str('isom'), u32(0x200), str('isom'), str('iso2'), str('avc1'), str('mp41'));
+  const total = sizes.reduce((a, b) => a + b, 0);
+  let moov = build(0);
+  const offset = ftyp.length + moov.length + 8;
+  moov = build(offset);
+  const out = new Uint8Array(offset + total);
+  out.set(ftyp, 0); out.set(moov, ftyp.length);
+  out.set(u32(8 + total), ftyp.length + moov.length); out.set(str('mdat'), ftyp.length + moov.length + 4);
+  let at = offset;
+  for (const s of samples) { out.set(s.data, at); at += s.data.length; }
+  return out;
+}
+
+async function encode({ count, fps = 30, width = 1920, height = 1080, bitrate = 9e6, dir = 'frames' }) {
+  const samples = [];
+  let avcC = null, error = null;
+  const enc = new VideoEncoder({
+    output(chunk, meta) {
+      if (meta && meta.decoderConfig && meta.decoderConfig.description && !avcC) avcC = [...new Uint8Array(meta.decoderConfig.description)];
+      const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+      samples.push({ data, key: chunk.type === 'key', ts: chunk.timestamp });
+    },
+    error(e) { error = e; },
+  });
+  enc.configure({ codec: width > 1280 ? 'avc1.640028' : 'avc1.64001f', width, height, bitrate, framerate: fps, latencyMode: 'quality', avc: { format: 'avc' } });
+  for (let i = 0; i < count; i++) {
+    const blob = await (await fetch(`${dir}/${String(i).padStart(5, '0')}.jpg`)).blob();
+    const bmp = width === 1920 ? await createImageBitmap(blob) : await createImageBitmap(blob, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' });
+    const frame = new VideoFrame(bmp, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+    enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+    frame.close(); bmp.close();
+    while (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5));
+    if (error) throw error;
+  }
+  await enc.flush();
+  if (error) throw error;
+  samples.sort((a, b) => a.ts - b.ts);
+  window.result = mp4({ width, height, fps, avcC, samples });
+  return { bytes: window.result.length, samples: samples.length, keys: samples.filter((s) => s.key).length };
+}
+function part(from, len) {
+  const a = window.result.subarray(from, from + len);
+  let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+</script>

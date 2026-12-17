@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nearspan promo</title>
+<style>
+@font-face { font-family: Inter; src: url(fonts/Inter-opsz-wght.ttf); font-weight: 100 900; }
+@font-face { font-family: Sora; src: url(fonts/Sora-wght.ttf); font-weight: 100 900; }
+@font-face { font-family: Mono; src: url(fonts/JetBrainsMono-wght.ttf); font-weight: 100 900; }
+:root { --accent: #43D9FF; --text: #F2F3F5; --muted: #A4A9B4; --dim: #6E7380; --ok: #5BE49B; --warn: #FFB547; --bad: #FF6B6B; --mesh: #B49CFF; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0D0E10; }
+body { font-family: Inter, sans-serif; color: var(--text); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; overflow: hidden; }
+canvas#bg { position: absolute; inset: 0; }
+.abs { position: absolute; }
+.layer { position: absolute; inset: 0; will-change: opacity, transform; }
+
+/* Intro and outro */
+.mark { width: 220px; height: 220px; filter: drop-shadow(0 0 60px rgba(67,217,255,.25)); }
+.name { font-family: Sora; font-weight: 700; font-size: 132px; letter-spacing: -2px; line-height: 1; }
+.by { font-size: 30px; color: var(--muted); font-weight: 500; }
+.by b { font-family: Sora; font-weight: 600; color: #D0D3DA; }
+.tag { font-size: 44px; font-weight: 500; letter-spacing: -.3px; line-height: 1.25; text-align: center; }
+.tag span { display: block; }
+
+/* Captions */
+.cap { position: absolute; left: 120px; top: 0; width: 560px; height: 1080px; display: flex; flex-direction: column; justify-content: center; }
+.kicker { font-family: Mono; font-weight: 600; font-size: 20px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 26px; }
+.head { font-weight: 700; font-size: 66px; line-height: 1.06; letter-spacing: -1.6px; margin-bottom: 30px; }
+.sub { font-size: 27px; line-height: 1.45; color: var(--muted); font-weight: 420; }
+
+/* The app window and the camera inside it */
+.win { position: absolute; left: 720px; top: 180px; width: 1100px; height: 720px; border-radius: 22px; overflow: hidden;
+  background: #111214; box-shadow: 0 50px 120px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.09), 0 0 120px rgba(67,217,255,.07); }
+.cam { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0; }
+.cam img { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; }
+.hl { position: absolute; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 6px rgba(67,217,255,.14), 0 0 40px rgba(67,217,255,.35); opacity: 0; }
+.hl.bad { border-color: var(--bad); box-shadow: 0 0 0 6px rgba(255,107,107,.14), 0 0 40px rgba(255,107,107,.35); }
+.typed { position: absolute; font-size: 15px; color: var(--text); background: #111214; padding: 0 14px; display: flex; align-items: center; }
+.caret { display: inline-block; width: 2px; height: 19px; background: var(--accent); margin-left: 2px; }
+
+/* Phones */
+.phone { position: absolute; width: 390px; height: 844px; border-radius: 52px; overflow: hidden; background: #000;
+  box-shadow: 0 0 0 10px #1C1D21, 0 0 0 11px rgba(255,255,255,.12), 0 60px 120px rgba(0,0,0,.6); }
+.phone img { width: 100%; height: 100%; display: block; }
+
+/* Cards */
+.cards { position: absolute; left: 160px; right: 160px; top: 430px; display: flex; gap: 36px; }
+.card { flex: 1; padding: 44px 40px; border-radius: 26px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.09); }
+.card .ic { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; margin-bottom: 30px; }
+.card h3 { font-size: 34px; font-weight: 650; letter-spacing: -.5px; margin-bottom: 16px; }
+.card p { font-size: 23px; line-height: 1.45; color: var(--muted); }
+.center-head { position: absolute; left: 0; right: 0; text-align: center; }
+.chips { display: flex; gap: 14px; justify-content: center; }
+.chip { font-size: 24px; font-weight: 550; padding: 12px 24px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); display: flex; align-items: center; gap: 12px; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.url { font-family: Mono; font-size: 26px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1920" height="1080"></canvas>
+
+  <!-- 0 · intro -->
+  <div class="layer" id="intro">
+    <img class="abs mark" id="i-mark" src="nearspan.svg" style="left:850px;top:300px">
+    <div class="abs" id="i-name" style="left:0;right:0;top:560px;text-align:center"><span class="name">Nearspan</span></div>
+    <div class="abs by" id="i-by" style="left:0;right:0;top:712px;text-align:center">by <b>ProAnima</b></div>
+    <div class="abs tag" id="i-tag" style="left:0;right:0;top:420px">
+      <span id="i-t1">Your devices in one private network.</span>
+      <span id="i-t2" style="color:var(--muted)">Your traffic through your own relay.</span>
+    </div>
+  </div>
+
+  <!-- 1..4 · the desktop app -->
+  <div class="layer" id="desk">
+    <div class="win" id="win">
+      <div class="cam" id="cam">
+        <img id="s-home" src="shots/desk_home.png">
+        <img id="s-reserve" src="shots/desk-reserve_home.png">
+        <img id="s-devices" src="shots/desk_devices.png">
+        <img id="s-exceptions" src="shots/desk_exceptions.png">
+        <div class="hl" id="h1"></div>
+        <div class="hl bad" id="h2"></div>
+        <div class="hl" id="h3"></div>
+        <div class="typed" id="typed"><span id="typed-text"></span><span class="caret" id="caret"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="layer" id="caps"></div>
+
+  <!-- 5 · everywhere -->
+  <div class="layer" id="every">
+    <div class="center-head" id="e-head" style="top:96px">
+      <div class="head" style="margin-bottom:18px">Windows, Linux and Android.</div>
+      <div class="sub">One app, in dark and light. macOS and iOS are on the way.</div>
+    </div>
+    <div class="win" id="e-win" style="left:140px;top:340px;width:1000px;height:625px">
+      <div class="cam" style="transform:scale(.78125)"><img src="shots/desk-light_home.png"></div>
+    </div>
+    <div class="phone" id="e-p1" style="left:1190px;top:300px"><img src="shots/phone_home.png"></div>
+    <div class="phone" id="e-p2" style="left:1515px;top:360px"><img src="shots/phone_devices.png"></div>
+  </div>
+
+  <!-- 6 · your servers, your data -->
+  <div class="layer" id="trust">
+    <div class="center-head" style="top:200px">
+      <div class="kicker" style="margin-bottom:22px">Your servers · your data</div>
+      <div class="head">Nothing in between.</div>
+    </div>
+    <div class="cards">
+      <div class="card" id="c1"><div class="ic" style="background:rgba(67,217,255,.12)">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#43D9FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></div>
+        <h3>Your relay, your servers</h3><p>No built-in server. Traffic goes through Nearspan Relay on your own server, or through VPN servers you already have.</p></div>
+      <div class="card" id="c2"><div class="ic" style="background:rgba(91,228,155,.12)">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5BE49B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Your data stays yours</h3><p>The activity log stays on the device for a day. Statistics only if you say yes. A kill switch holds when every route is down.</p></div>
+      <div class="card" id="c3"><div class="ic" style="background:rgba(180,156,255,.14)">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#B49CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg></div>
+        <h3>Free and open source</h3><p>The client is free under the GNU GPL. Every update is signed and checked before it installs.</p></div>
+    </div>
+  </div>
+
+  <!-- 7 · outro -->
+  <div class="layer" id="outro">
+    <img class="abs mark" id="o-mark" src="nearspan.svg" style="left:850px;top:190px">
+    <div class="abs" id="o-name" style="left:0;right:0;top:450px;text-align:center"><span class="name">Nearspan</span></div>
+    <div class="abs by" id="o-by" style="left:0;right:0;top:600px;text-align:center">by <b>ProAnima</b></div>
+    <div class="abs" id="o-chips" style="left:0;right:0;top:690px">
+      <div class="chips">
+        <div class="chip"><i style="background:var(--ok)"></i>Free client</div>
+        <div class="chip"><i style="background:var(--accent)"></i>Works with Nearspan Relay</div>
+        <div class="chip"><i style="background:var(--mesh)"></i>Open source</div>
+      </div>
+    </div>
+    <div class="abs url" id="o-url" style="left:0;right:0;top:830px;text-align:center">proanima.net&nbsp;&nbsp;·&nbsp;&nbsp;github.com/ProAnima/nearspan</div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const out3 = (x) => 1 - Math.pow(1 - x, 3);
+const io = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp = (a, b, x) => a + (b - a) * x;
+const DURATION = 46;
+
+// Captions of the desktop scenes: [start, end, kicker, headline, sub].
+const CAPS = [
+  [5.2, 11.2, '01 · One press', 'Protected in one press.', 'Nearspan connects at start-up and keeps the VPN, the private network and the kill switch running as a system service.'],
+  [11.2, 18.2, '02 · Failover', 'A route fails. You keep going.', 'Routes stand in order of priority. When one stops answering, Nearspan moves to the next in seconds and comes back once the primary is stable.'],
+  [18.2, 25.2, '03 · Private network', 'Your computers, from anywhere.', 'Every device gets a permanent address. Remote desktop to your home PC with no port forwarding and nothing opened to the internet.'],
+  [25.2, 31.4, '04 · Exceptions', 'Exceptions in one field.', 'Paste a site, a link, an address or an app, and send it direct, through the VPN or nowhere.'],
+];
+const capEls = CAPS.map(([, , k, h, s]) => {
+  const el = document.createElement('div');
+  el.className = 'cap';
+  el.innerHTML = `<div class="kicker">${k}</div><div class="head">${h}</div><div class="sub">${s}</div>`;
+  $('caps').appendChild(el);
+  return el;
+});
+
+// A quiet field of network points, the same at the same t.
+const pts = [];
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 64; i++) pts.push({ x: rnd() * 1920, y: rnd() * 1080, a: rnd() * 6.28, s: 6 + rnd() * 14, r: 1 + rnd() * 1.8 });
+const bg = $('bg').getContext('2d');
+function background(t) {
+  bg.clearRect(0, 0, 1920, 1080);
+  const g = bg.createRadialGradient(960, 420, 0, 960, 420, 1100);
+  g.addColorStop(0, '#16181B'); g.addColorStop(1, '#0B0C0E');
+  bg.fillStyle = g; bg.fillRect(0, 0, 1920, 1080);
+  // Grid.
+  bg.strokeStyle = 'rgba(255,255,255,.028)'; bg.lineWidth = 1;
+  for (let x = 0; x <= 1920; x += 48) { bg.beginPath(); bg.moveTo(x + .5, 0); bg.lineTo(x + .5, 1080); bg.stroke(); }
+  for (let y = 0; y <= 1080; y += 48) { bg.beginPath(); bg.moveTo(0, y + .5); bg.lineTo(1920, y + .5); bg.stroke(); }
+  // An aura that drifts.
+  const ax = 960 + Math.sin(t * .25) * 380, ay = 520 + Math.cos(t * .19) * 160;
+  const a = bg.createRadialGradient(ax, ay, 0, ax, ay, 720);
+  a.addColorStop(0, 'rgba(67,217,255,.075)'); a.addColorStop(1, 'rgba(67,217,255,0)');
+  bg.fillStyle = a; bg.fillRect(0, 0, 1920, 1080);
+  const p = pts.map((q) => ({ x: q.x + Math.cos(q.a + t * .15) * q.s * t * .25 % 1920, y: q.y + Math.sin(q.a + t * .12) * q.s, r: q.r }));
+  for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+    const d = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
+    if (d < 230) { bg.strokeStyle = `rgba(67,217,255,${(1 - d / 230) * .09})`; bg.beginPath(); bg.moveTo(p[i].x, p[i].y); bg.lineTo(p[j].x, p[j].y); bg.stroke(); }
+  }
+  for (const q of p) { bg.fillStyle = 'rgba(160,230,255,.35)'; bg.beginPath(); bg.arc(q.x, q.y, q.r, 0, 6.29); bg.fill(); }
+}
+
+function show(el, o, dy = 0, sc = 1) {
+  el.style.opacity = o;
+  el.style.transform = `translateY(${dy}px) scale(${sc})`;
+  el.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+}
+function rise(t, a, d = .7, dist = 26) { const x = out3(seg(t, a, a + d)); return [x, (1 - x) * dist]; }
+
+// Camera inside the app window: logical point (px, py) at the window centre, at zoom z.
+const BASE = 1100 / 1280;
+function cam(px, py, z) {
+  const s = BASE * z;
+  const tx = 550 - px * s, ty = 360 - py * s;
+  // Keep the picture filling the window.
+  const minX = 1100 - 1280 * s, minY = 720 - 800 * s;
+  $('cam').style.transform = `translate(${clamp(tx, minX, 0)}px, ${clamp(ty, minY, 0)}px) scale(${s})`;
+}
+const camKeys = [ // t, px, py, zoom
+  [5.0, 640, 400, 1], [6.6, 640, 400, 1], [7.6, 500, 230, 1.75], [9.4, 500, 230, 1.75], [10.6, 640, 400, 1],
+  [11.6, 640, 400, 1], [12.4, 1010, 230, 1.7], [17.2, 1010, 230, 1.7], [18.2, 640, 400, 1],
+  [19.2, 640, 400, 1], [20.2, 760, 520, 1.55], [24.2, 760, 520, 1.55], [25.2, 640, 400, 1],
+  [26.0, 640, 400, 1], [26.8, 700, 260, 1.6], [28.8, 700, 260, 1.6], [29.6, 700, 400, 1.35], [31.4, 700, 400, 1.35],
+];
+function camAt(t) {
+  let k = camKeys[0];
+  for (let i = 0; i < camKeys.length - 1; i++) {
+    const a = camKeys[i], b = camKeys[i + 1];
+    if (t >= a[0] && t <= b[0]) { const x = io(seg(t, a[0], b[0])); return cam(lerp(a[1], b[1], x), lerp(a[2], b[2], x), lerp(a[3], b[3], x)); }
+  }
+  k = t < camKeys[0][0] ? camKeys[0] : camKeys[camKeys.length - 1];
+  cam(k[1], k[2], k[3]);
+}
+function box(el, x, y, w, h, o) { Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', opacity: o }); }
+const pulse = (t, a, b) => seg(t, a, a + .3) * (1 - seg(t, b - .3, b));
+
+function seek(t) {
+  background(t);
+
+  // Intro: the mark, the name, then the two lines.
+  {
+    const on = t < 5.4;
+    $('intro').style.visibility = on ? 'visible' : 'hidden';
+    const [m, mdy] = rise(t, .2, .9, 40);
+    const leave = out3(seg(t, 2.6, 3.3));
+    show($('i-mark'), m * (1 - leave), mdy - leave * 40, .86 + .14 * m);
+    const [n, ndy] = rise(t, .8, .8);
+    show($('i-name'), n * (1 - leave), ndy - leave * 40);
+    const [b, bdy] = rise(t, 1.1, .8);
+    show($('i-by'), b * (1 - leave), bdy - leave * 40);
+    const [l1, d1] = rise(t, 3.2, .8); const [l2, d2] = rise(t, 3.7, .8);
+    const gone = seg(t, 4.8, 5.3);
+    show($('i-t1'), l1 * (1 - gone), d1 - gone * 30); show($('i-t2'), l2 * (1 - gone), d2 - gone * 30);
+  }
+
+  // Desktop scenes.
+  {
+    const enter = out3(seg(t, 5.0, 5.9)), leave = io(seg(t, 31.4, 32.2));
+    $('desk').style.visibility = t > 4.9 && t < 32.3 ? 'visible' : 'hidden';
+    $('win').style.opacity = enter * (1 - leave);
+    $('win').style.transform = `translateX(${(1 - enter) * 160 - leave * 120}px) scale(${.96 + .04 * enter})`;
+    camAt(t);
+    const vis = (id, a, b) => { $(id).style.opacity = seg(t, a, a + .5) * (1 - seg(t, b, b + .5)); };
+    vis('s-home', -1, 13.3);
+    vis('s-reserve', 13.3, 18.6);
+    vis('s-devices', 18.6, 25.6);
+    vis('s-exceptions', 25.6, 99);
+    // Scene 1: the connect button.
+    box($('h1'), 412, 86, 208, 208, pulse(t, 7.7, 9.6));
+    // Scene 2: the primary stops answering, the backup takes over.
+    box($('h2'), 790, 128, 443, 46, pulse(t, 12.5, 13.5));
+    box($('h3'), 790, 128, 443, 46, pulse(t, 14.0, 17.0));
+    // Scene 3: home-pc and its Connect button (scene 3 reuses h1).
+    if (t > 18.2 && t < 25.6) box($('h1'), 296, 442, 938, 40, pulse(t, 20.4, 24.0));
+    // Scene 4: the field takes an address, then the rules.
+    const typedOn = seg(t, 26.6, 26.8) * (1 - seg(t, 29.4, 29.6));
+    box($('typed'), 302, 156, 620, 36, typedOn);
+    const text = 'bank.example.com, ads.example.net';
+    $('typed-text').textContent = text.slice(0, Math.floor(seg(t, 26.9, 28.3) * text.length));
+    $('caret').style.opacity = Math.floor(t * 2.4) % 2 ? 0 : 1;
+    if (t > 25.6) {
+      box($('h1'), 294, 150, 940, 48, pulse(t, 26.9, 28.6));
+      box($('h3'), 294, 360, 940, 162, pulse(t, 29.6, 31.4));
+    }
+    // Captions.
+    CAPS.forEach(([a, b], i) => {
+      const x = out3(seg(t, a + .2, a + .9)), y = seg(t, b - .5, b);
+      show(capEls[i], x * (1 - y), (1 - x) * 30 - y * 20);
+    });
+  }
+
+  // Everywhere.
+  {
+    const a = 31.8, b = 36.8;
+    $('every').style.visibility = t > a && t < b + .6 ? 'visible' : 'hidden';
+    const gone = seg(t, b, b + .5);
+    const [h, hdy] = rise(t, a + .2, .8);
+    show($('e-head'), h * (1 - gone), hdy);
+    const [w, wdy] = rise(t, a + .4, 1, 60);
+    show($('e-win'), w * (1 - gone), wdy + Math.sin(t * .6) * 4);
+    const [p1, p1y] = rise(t, a + .8, 1, 90);
+    show($('e-p1'), p1 * (1 - gone), p1y - (t - a) * 6);
+    const [p2, p2y] = rise(t, a + 1.1, 1, 90);
+    show($('e-p2'), p2 * (1 - gone), p2y + (t - a) * 4);
+  }
+
+  // Your servers, your data.
+  {
+    const a = 37.0, b = 41.6;
+    $('trust').style.visibility = t > a && t < b + .6 ? 'visible' : 'hidden';
+    const gone = seg(t, b, b + .5);
+    const [h, hdy] = rise(t, a + .1, .8);
+    show($('trust').firstElementChild, h * (1 - gone), hdy);
+    ['c1', 'c2', 'c3'].forEach((id, i) => { const [c, cdy] = rise(t, a + .5 + i * .25, .9, 50); show($(id), c * (1 - gone), cdy); });
+  }
+
+  // Outro.
+  {
+    const a = 41.9;
+    $('outro').style.visibility = t > a ? 'visible' : 'hidden';
+    const [m, mdy] = rise(t, a + .1, .9, 40); show($('o-mark'), m, mdy, .86 + .14 * m);
+    const [n, ndy] = rise(t, a + .5, .8); show($('o-name'), n, ndy);
+    const [b, bdy] = rise(t, a + .7, .8); show($('o-by'), b, bdy);
+    const [c, cdy] = rise(t, a + 1.1, .8); show($('o-chips'), c, cdy);
+    const [u, udy] = rise(t, a + 1.5, .8); show($('o-url'), u, udy);
+  }
+}
+window.DURATION = DURATION;
+window.seek = seek;
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]).then(() => { seek(0); return true; });
+</script>
+</body>
+</html>

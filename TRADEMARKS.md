@@ -1,6 +1,8 @@
 # Names and marks
 
-Nearspan's code is free software under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)). The licence covers copyright in the code. It gives no rights to the names and marks of ProAnima Studio: GPL v3 section 7(e) lets a licensor decline to grant rights under trademark law, and ProAnima Studio does so here. This file says what that means in practice.
+Nearspan's code is free software under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)). The licence covers copyright in the code. It gives no rights to the names and marks of ProAnima Studio: GPL v3 section 7(e) lets a licensor decline to grant rights under trademark law, and ProAnima Studio does so in [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md), together with the attribution notice every copy keeps and the marking of modified versions. This file says what that means in practice.
+
+The studio asks you not to publish forks: send fixes and features here instead, so they reach everyone with signed updates.
 
 ## The names and marks
 
@@ -25,7 +27,7 @@ The fonts Inter and JetBrains Mono in the app are not among them: they are under
 
 Before you pass your build on to anyone:
 
-1. Give it a name of your own and replace every mark listed above.
+1. Give it a name of your own and replace every mark listed above. Keep the attribution notice of [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md) in its About screen and its documentation, and say it is a modified version of Nearspan.
 2. Change the identifiers the systems use: the application id and bundle id `net.proanima.nearspan` (with `.tunnel`), the App Group, the Windows service and the Linux service `nearspan`, the `nearspan:` link scheme and the install folders, so your build does not take the place of an installed Nearspan.
 3. Point updates, statistics, feedback and crash reports away from ProAnima Hub (`HubURL` in `core/update/defaults.go`, `hub` in `app/lib/theme/proanima_tokens.dart`, the links in `app/lib/core/app_info.dart`), and build in your own update signing key. The official key signs only ProAnima Studio's releases, and the Hub takes reports only about them.
 
@@ -34,3 +36,5 @@ GPL v3 still applies to your fork in full: pass on its source with it, under the
 ## Asking
 
 Write to **info@proanima.net** with "Nearspan name" in the subject.
+
+<sub>© 2026 ProAnima Studio. ProAnima Studio is a trade name of Ian Panaev, Individual Entrepreneur (Republic of Armenia).</sub>

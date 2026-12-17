@@ -8,16 +8,22 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/client-free-43D9FF?style=flat-square&labelColor=1B1B1E" alt="Client: free">
-  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-43D9FF?style=flat-square&labelColor=1B1B1E" alt="Platforms: Windows and Android">
+  <img src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android%20%C2%B7%20Linux-43D9FF?style=flat-square&labelColor=1B1B1E" alt="Platforms: Windows, Android and Linux">
   <img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-43D9FF?style=flat-square&labelColor=1B1B1E" alt="Licence: GPL-3.0-or-later">
 </p>
 
-Nearspan joins your devices into one private network and sends your internet traffic through your own relay. Reach your home computer over remote desktop from anywhere, without port forwarding. Keep the VPN up on its own when a route fails, and decide in one field which sites and apps go direct.
+**Nearspan is a VPN client and a private network in one app.** It joins your computers, phones and tablets into one network you can reach from anywhere, and sends your internet traffic through servers you control. When a route stops answering, Nearspan moves to the next one in seconds, and it comes back to the primary once that is stable again.
 
-Nearspan is the free client for Windows and Android. It connects to **Nearspan Relay**, the server product you run on your own server, and it also works with your own VPN servers, your own Headscale or Tailscale.
+- **Remote desktop to your home PC from anywhere**, with no port forwarding and nothing opened to the internet.
+- **A connection that holds:** routes in order of priority, failover in seconds, a kill switch when every route is down.
+- **Exceptions in one field:** paste a site, a link, an address or an app, and send it direct, through the VPN or nowhere.
+- **No server of ours in the middle:** your traffic goes through your relay or your own VPN servers, and your logs stay on your device.
+
+Nearspan is the free client for Windows and Android, with Linux in the next release and macOS and iOS on the way. It works with **Nearspan Relay**, the server you run on your own VPS, and with your own VPN servers, Headscale or Tailscale.
 
 <p align="center">
-  <img src="docs/images/home.png" alt="The Nearspan home screen in the dark theme: the connect button, the state of the connection and the list of routes" width="880">
+  <img src="docs/images/tour.webp" alt="A short tour of Nearspan: the connect button, a route that fails over to the next one, the devices of the private network, exceptions, the app on a phone and in the light theme" width="880">
+  <br><sub>A short tour of the app. The names, addresses and servers are demo data.</sub>
 </p>
 
 ## Why Nearspan
@@ -209,7 +215,9 @@ Nearspan is free software: you can redistribute it and modify it under the terms
 
 The network core is built on [sing-box](https://github.com/SagerNet/sing-box) (GPL-3.0-or-later) and on modified copies of two modules, kept in `core/third_party` with their own licences: `tailscale` (the sing-box fork) and `amneziawg-go`. Nearspan is not sing-box and is not endorsed by its authors. The licences of everything the program is built from are in the app: Settings → About → Third-party licences.
 
-The names Nearspan and ProAnima and their marks are not covered by the licence: a changed build you pass on needs a name and marks of its own. What is allowed and what a fork changes is in [TRADEMARKS.md](TRADEMARKS.md).
+The licence comes with additional terms under its section 7, in [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md): every copy keeps the notice "Based on Nearspan by ProAnima Studio" and the trademark notice, a modified version carries a name of its own and says it is modified, and the names **Nearspan™** and **ProAnima™** and their marks are not licensed. What is allowed without asking is in [TRADEMARKS.md](TRADEMARKS.md). Please do not publish forks: open an issue or a pull request here instead.
+
+Nearspan and ProAnima are trademarks of ProAnima Studio.
 
 ---
 
