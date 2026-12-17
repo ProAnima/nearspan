@@ -476,9 +476,42 @@ func TestThePersonsBlockAndProxyRulesStay(t *testing.T) {
 		t.Errorf("the person's direct rule: %q", msg)
 	}
 
-	// What the session added is its own: news.example is its block rule now.
-	if _, msg := call(t, s, "remove_exception_rule", map[string]any{"kind": "domain", "value": "news.example"}); msg != "" {
-		t.Errorf("its own rule: %q", msg)
+	// A tighter rule in the person's place does not make the place the
+	// agent's: it may not then remove it or loosen it past what the
+	// person's held, only go back to that.
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"remove_exception_rule", map[string]any{"kind": "domain", "value": "news.example"}, "may not remove it"},
+		{"add_exception_rule", map[string]any{"kind": "domain", "value": "news.example", "action": "direct"},
+			"may not change it to direct"},
+		{"add_exception_rule", map[string]any{"kind": "ip", "value": "198.51.100.0/24", "action": "direct"},
+			"may not change it to direct"},
+		{"add_exception_rule", map[string]any{"kind": "domain", "value": "news.example", "action": "proxy"}, ""},
+	} {
+		if _, msg := call(t, s, c.tool, c.args); (c.want == "" && msg != "") || !strings.Contains(msg, c.want) {
+			t.Errorf("%s %v: %q, want %q", c.tool, c.args, msg, c.want)
+		}
+	}
+
+	// Nor may a rule of its own take part of the person's traffic: the
+	// agent's rules go first.
+	for _, args := range []map[string]any{
+		{"kind": "domain", "value": "a.tracker.example", "action": "direct"},
+		{"kind": "domain", "value": "a.tracker.example", "action": "proxy"},
+		{"kind": "domain", "value": "www.news.example", "action": "direct"},
+		{"kind": "ip", "value": "198.51.100.0/25", "action": "direct"},
+		{"kind": "ip", "value": "198.51.0.0/16", "action": "direct"},
+	} {
+		if _, msg := call(t, s, "add_exception_rule", args); !strings.Contains(msg, "which would take part of it") {
+			t.Errorf("%v: %q", args, msg)
+		}
+	}
+	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "domain", "value": "a.tracker.example",
+		"action": "block"}); msg != "" {
+		t.Errorf("blocking more of it is fine: %q", msg)
 	}
 	if _, msg := call(t, s, "add_exception_rule", map[string]any{"kind": "domain", "value": "own.example",
 		"action": "block"}); msg != "" {

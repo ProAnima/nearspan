@@ -139,17 +139,18 @@ func Run(ctx context.Context, o Options) error {
 		trafficLog = smallTrafficLog
 	}
 	svc, err = service.New(service.Options{
-		StateDir:      o.StateDir,
-		Platform:      o.Platform,
-		LogPath:       filepath.Join(o.StateDir, "sing-box.log"),
-		BaseContext:   o.BaseContext,
-		DeviceName:    o.DeviceName,
-		KillSwitch:    killswitch.ForPlatform(o.Platform),
-		WiFi:          wifi.ForPlatform(o.Platform),
-		Updater:       updater,
-		InstallUpdate: installerFor(o.Platform, o.StateDir),
-		OnHold:        o.OnHold,
-		TrafficLog:    trafficLog,
+		StateDir:       o.StateDir,
+		Platform:       o.Platform,
+		LogPath:        filepath.Join(o.StateDir, "sing-box.log"),
+		BaseContext:    o.BaseContext,
+		DeviceName:     o.DeviceName,
+		KillSwitch:     killswitch.ForPlatform(o.Platform),
+		KillSwitchHeld: killswitch.HeldFor(o.Platform),
+		WiFi:           wifi.ForPlatform(o.Platform),
+		Updater:        updater,
+		InstallUpdate:  installerFor(o.Platform, o.StateDir),
+		OnHold:         o.OnHold,
+		TrafficLog:     trafficLog,
 		OnStatsOff: func() {
 			if stats != nil {
 				stats.Erase()

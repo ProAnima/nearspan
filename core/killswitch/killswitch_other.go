@@ -3,3 +3,5 @@
 package killswitch
 
 func platformFunc() Func { return nil }
+
+func platformHeld() func() bool { return nil }

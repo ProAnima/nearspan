@@ -53,8 +53,6 @@ class AndroidBridge {
   /// macOS: the system's kill switch for the tunnel (includeAllNetworks),
   /// on while the VPN is wanted with the kill switch on (AppState). True once
   /// the VPN configuration says so; a running tunnel restarts to take it.
-  static Future<bool> vpnOptions({required bool killSwitch}) async =>
-      await _channel.invokeMethod<bool>('vpnOptions', {'killSwitch': killSwitch}) ?? false;
 
   static Future<void> openUrl(String url) => _channel.invokeMethod<void>('openUrl', {'url': url});
 

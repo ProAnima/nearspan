@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart' show appName;
 import '../core/app_state.dart';
+import '../core/core_client.dart' show CoreException;
 import '../core/feedback.dart';
 import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
@@ -32,21 +33,32 @@ class CrashReportFlow {
   /// Reports already asked about, sent or tried in this run of the app.
   final _handled = <String>{};
 
-  /// The number of reports last looked at: the list is read only when the
-  /// core's count changes, not on every refresh of the state.
-  int _lastCount = 0;
+  /// The reports last looked at (their count and the newest id): the list
+  /// is read only when that changes, not on every refresh of the state. The
+  /// id tells a new crash apart once the core keeps its most, five.
+  String _lastKey = '';
   bool _busy = false;
 
-  /// Looks at the reports if the core counts [count] and that is new.
-  /// [context] is under the app's navigator (the shell).
-  Future<void> look(BuildContext context, int count) async {
+  /// The core said the reports are an administrator's: this user's app
+  /// leaves them to one.
+  bool _notOurs = false;
+
+  /// Reads of a report that failed, by id: after [_maxFailures] it is left
+  /// alone in this run, not read again on every refresh.
+  final _failures = <String, int>{};
+  static const _maxFailures = 3;
+
+  /// Looks at the reports if the core counts [count], the newest [newest],
+  /// and that is new. [context] is under the app's navigator (the shell).
+  Future<void> look(BuildContext context, int count, [String newest = '']) async {
     if (count == 0) {
-      _lastCount = 0;
+      _lastKey = '';
       return;
     }
-    if (_busy || count == _lastCount) return;
+    final key = '$count/$newest';
+    if (_busy || _notOurs || key == _lastKey) return;
     _busy = true;
-    _lastCount = count;
+    _lastKey = key;
     try {
       for (final report in await state.core.crashReports()) {
         if (_handled.contains(report.id)) continue;
@@ -55,8 +67,18 @@ class CrashReportFlow {
           await _remove(report.id);
           continue;
         }
-        // Marked once read: a report the core could not give is tried again.
-        final read = await _read(report.id);
+        // Marked once read: a report the core could not give is tried again,
+        // a few times.
+        final ({String id, String text}) read;
+        try {
+          read = await _read(report.id);
+        } on Object {
+          final n = (_failures[report.id] ?? 0) + 1;
+          _failures[report.id] = n;
+          if (n >= _maxFailures) _handled.add(report.id);
+          _lastKey = '';
+          continue;
+        }
         _handled.add(report.id);
         if (!context.mounted) return;
         if (locale.crashReports == 'always') {
@@ -65,9 +87,15 @@ class CrashReportFlow {
           await _ask(context, read);
         }
       }
+    } on CoreException catch (e) {
+      if (e.code == 'admin_required') {
+        _notOurs = true;
+      } else {
+        _lastKey = '';
+      }
     } on Object {
       // The core did not answer: the next change of the state tries again.
-      _lastCount = 0;
+      _lastKey = '';
     } finally {
       _busy = false;
     }

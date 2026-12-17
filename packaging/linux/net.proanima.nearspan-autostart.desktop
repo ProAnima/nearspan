@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nearspan
+Exec=/usr/bin/nearspan --tray
+TryExec=/usr/bin/nearspan
+Icon=net.proanima.nearspan
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

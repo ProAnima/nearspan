@@ -108,16 +108,18 @@ class SettingsScreen extends StatelessWidget {
                 value: state.settings.autoConnect,
                 onChanged: state.busy ? null : state.setAutoConnect,
                 report: state,
+                last: !_killSwitchHere,
               ),
-              _SwitchRow(
-                title: l.killSwitch,
-                body: _mobile ? l.killSwitchBodyMobile : l.killSwitchBody,
-                value: state.settings.killSwitch,
-                onChanged: state.busy ? null : state.setKillSwitch,
-                report: state,
-                // The last row where nothing follows it.
-                last: !_desktop && !Platform.isAndroid,
-              ),
+              if (_killSwitchHere)
+                _SwitchRow(
+                  title: l.killSwitch,
+                  body: _mobile ? l.killSwitchBodyMobile : l.killSwitchBody,
+                  value: state.settings.killSwitch,
+                  onChanged: state.busy ? null : state.setKillSwitch,
+                  report: state,
+                  // The last row where nothing follows it.
+                  last: !_desktop && !Platform.isAndroid,
+                ),
               if (_desktop)
                 _SwitchRow(
                   title: l.launchAtLogin,
@@ -223,6 +225,11 @@ bool get _mobile => Platform.isAndroid || Platform.isIOS;
 
 /// The computers whose core is a system service: Windows and Linux.
 bool get _desktop => Platform.isWindows || Platform.isLinux;
+
+/// Where the kill switch works: the services of Windows and Linux block
+/// traffic themselves, Android has the system's "Block connections without
+/// VPN". iOS and macOS have none yet (docs/apple.md).
+bool get _killSwitchHere => !Platform.isIOS && !Platform.isMacOS;
 
 /// "Language · Русский ›" on a phone: the list opens in a window.
 class _LanguageRow extends StatelessWidget {

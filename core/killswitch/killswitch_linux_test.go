@@ -4,6 +4,8 @@ package killswitch
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -123,6 +125,39 @@ func TestDestPrefixMasksTheAddress(t *testing.T) {
 	}
 	if m := e6[3].(*expr.Bitwise).Mask; m[0] != 255 || m[1] != 0xc0 || m[2] != 0 {
 		t.Fatalf("ipv6 mask %v", m)
+	}
+}
+
+// The forward chain (containers, virtual machines, a shared hotspot) lets
+// through the same as the output chain but nothing by the core's match.
+func TestForwardRulesHaveNoCoreRule(t *testing.T) {
+	out := rules([]string{"nearspan-tun"}, userMatch(0))
+	fwd := rules([]string{"nearspan-tun"}, nil)
+	if len(fwd) != len(out)-1 {
+		t.Fatalf("forward %d rules, output %d", len(fwd), len(out))
+	}
+	for _, r := range fwd {
+		for _, e := range r {
+			if m, ok := e.(*expr.Meta); ok && m.Key == expr.MetaKeySKUID {
+				t.Fatal("the forward chain matches the core's user")
+			}
+			if _, ok := e.(*expr.Socket); ok {
+				t.Fatal("the forward chain matches the core's cgroup")
+			}
+		}
+	}
+}
+
+func TestOnlyAMissingFeatureLatchesTheUserMatch(t *testing.T) {
+	for _, err := range []error{unix.ENOENT, unix.EOPNOTSUPP, fmt.Errorf("receive: %w", unix.EINVAL)} {
+		if !unsupported(err) {
+			t.Fatalf("%v: the kernel cannot match a cgroup", err)
+		}
+	}
+	for _, err := range []error{unix.ENOBUFS, unix.EBUSY, errors.New("timeout")} {
+		if unsupported(err) {
+			t.Fatalf("%v is a passing failure", err)
+		}
 	}
 }
 

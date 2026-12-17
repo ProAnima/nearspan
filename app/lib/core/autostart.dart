@@ -56,14 +56,20 @@ class WindowsAutostart implements Autostart {
 
 /// An XDG autostart entry, ~/.config/autostart/net.proanima.nearspan.desktop:
 /// per user, read by every desktop that follows the freedesktop spec (GNOME,
-/// KDE, Xfce, Cinnamon, MATE).
+/// KDE, Xfce, Cinnamon, MATE). The packages install the same entry for
+/// everyone ([systemEntry], /etc/xdg/autostart), so the tray icon is there
+/// after the first sign-in, as the Windows installer does it; the user's
+/// own entry of the same name overrides it, and turning the setting off
+/// writes one that says Hidden=true.
 class LinuxAutostart implements Autostart {
-  LinuxAutostart({String? exe, Map<String, String>? environment})
+  LinuxAutostart({String? exe, Map<String, String>? environment, File? systemEntry})
     : exe = exe ?? Platform.resolvedExecutable,
-      _env = environment ?? Platform.environment;
+      _env = environment ?? Platform.environment,
+      systemEntry = systemEntry ?? File('/etc/xdg/autostart/net.proanima.nearspan.desktop');
 
   final String exe;
   final Map<String, String> _env;
+  final File systemEntry;
 
   File get file {
     final xdg = _env['XDG_CONFIG_HOME'] ?? '';
@@ -73,10 +79,11 @@ class LinuxAutostart implements Autostart {
 
   /// [arg] quoted for an Exec line: the quoting rule escapes `"`, `` ` ``,
   /// `$` and `\` inside the quotes, then the string rule doubles every `\`
-  /// (Desktop Entry Specification, "The Exec key").
+  /// and a literal `%` is written `%%` (Desktop Entry Specification, "The
+  /// Exec key").
   static String execArgument(String arg) {
     final quoted = arg.replaceAllMapped(RegExp(r'["`$\\]'), (m) => '\\${m[0]}');
-    return '"${quoted.replaceAll(r'\', r'\\')}"';
+    return '"${quoted.replaceAll(r'\', r'\\').replaceAll('%', '%%')}"';
   }
 
   /// The entry: the app, started hidden in the tray.
@@ -85,21 +92,36 @@ class LinuxAutostart implements Autostart {
       'Type=Application\n'
       'Name=Nearspan\n'
       'Exec=${execArgument(exe)} --tray\n'
+      // Removed with the package: the desktop skips the entry.
+      'TryExec=$exe\n'
       'Icon=net.proanima.nearspan\n'
       'Terminal=false\n'
       'NoDisplay=true\n'
       'X-GNOME-Autostart-enabled=true\n';
 
+  /// The user's entry that turns the packages' one off.
+  String get hiddenEntry =>
+      '[Desktop Entry]\n'
+      'Type=Application\n'
+      'Name=Nearspan\n'
+      'Hidden=true\n';
+
+  static bool _off(String text) => text.contains('Hidden=true') || text.contains('X-GNOME-Autostart-enabled=false');
+
   @override
   Future<bool> enabled() async {
+    String text;
     try {
-      final text = await file.readAsString();
-      return text.contains(execArgument(exe)) &&
-          !text.contains('Hidden=true') &&
-          !text.contains('X-GNOME-Autostart-enabled=false');
+      text = await file.readAsString();
     } on FileSystemException {
-      return false;
+      // No entry of the user's: the packages' one decides.
+      try {
+        return !_off(await systemEntry.readAsString());
+      } on FileSystemException {
+        return false;
+      }
     }
+    return text.contains(execArgument(exe)) && !_off(text);
   }
 
   @override
@@ -107,6 +129,9 @@ class LinuxAutostart implements Autostart {
     if (on) {
       await file.parent.create(recursive: true);
       await file.writeAsString(entry, flush: true);
+    } else if (await systemEntry.exists()) {
+      await file.parent.create(recursive: true);
+      await file.writeAsString(hiddenEntry, flush: true);
     } else if (await file.exists()) {
       await file.delete();
     }

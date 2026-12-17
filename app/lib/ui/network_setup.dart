@@ -17,7 +17,11 @@ Future<void> openInBrowser(String url) async {
   if (Platform.isWindows) {
     await Process.start('rundll32', ['url.dll,FileProtocolHandler', url], mode: ProcessStartMode.detached);
   } else if (Platform.isLinux) {
-    await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
+    try {
+      await Process.start('xdg-open', [url], mode: ProcessStartMode.detached);
+    } on ProcessException {
+      // No xdg-open (a minimal system): nothing opens the browser.
+    }
   } else if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
     await AndroidBridge.openUrl(url);
   }

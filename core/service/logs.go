@@ -42,8 +42,19 @@ func (s *Service) CrashReport(id string) (crashreport.Report, error) {
 // RemoveCrashReport deletes a report once it was sent or declined.
 func (s *Service) RemoveCrashReport(id string) error {
 	err := crashreport.Remove(s.opts.StateDir, id)
-	s.crashReports.Store(int32(crashreport.Count(s.opts.StateDir)))
+	s.noteCrashReports()
 	return err
+}
+
+// noteCrashReports reads the reports' folder for Status.
+func (s *Service) noteCrashReports() {
+	list := crashreport.List(s.opts.StateDir)
+	newest := ""
+	if len(list) > 0 {
+		newest = list[len(list)-1].ID
+	}
+	s.crashReports.Store(int32(len(list)))
+	s.crashNewest.Store(newest)
 }
 
 // tail reads at most the last 256 KB of path and keeps the last n lines.

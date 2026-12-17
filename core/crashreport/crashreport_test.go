@@ -135,3 +135,47 @@ func TestRemoveAndReadRefuseWhatIsNotAReport(t *testing.T) {
 		t.Errorf("api.json: %v", err)
 	}
 }
+
+// Other users' names in the API's log lines stay out of a report; the log
+// it started over from fills in what the current one lacks.
+func TestAReportNamesNoUserAndReadsTheOlderLog(t *testing.T) {
+	dir := t.TempDir()
+	crashLog := filepath.Join(dir, "crash.log")
+	coreLog := filepath.Join(dir, "core.log")
+	write(t, crashLog, StartMark(t0.Add(-time.Hour), "0.7.2")+"panic: boom\n")
+	write(t, coreLog+".1", "older line\n")
+	write(t, coreLog, "2026/12/16 10:00:00 api: POST /v1/import by PC\\Boris Petrov\n"+
+		"2026/12/16 10:00:01 api: PUT /v1/rdp refused to PC\\anna (not an administrator)\n")
+	id, err := Collect(dir, crashLog, coreLog, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := Read(dir, id)
+	for _, gone := range []string{"Boris", "anna"} {
+		if strings.Contains(got.Text, gone) {
+			t.Errorf("the report names %s:\n%s", gone, got.Text)
+		}
+	}
+	for _, want := range []string{"older line", "by <user>", "refused to <user> (not an administrator)"} {
+		if !strings.Contains(got.Text, want) {
+			t.Errorf("report misses %q:\n%s", want, got.Text)
+		}
+	}
+}
+
+func TestStartOverKeepsOnlyThisRunsMark(t *testing.T) {
+	dir := t.TempDir()
+	crashLog := filepath.Join(dir, "crash.log")
+	write(t, crashLog, StartMark(t0, "0.7.1")+"panic: old secret\n")
+	if err := StartOver(crashLog, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(crashLog)
+	if strings.Contains(string(data), "old secret") || !strings.Contains(string(data), startMark) ||
+		!strings.Contains(string(data), "1.0.0") {
+		t.Fatalf("crash.log after StartOver: %q", data)
+	}
+	if err := StartOver(filepath.Join(dir, "none.log"), "1.0.0"); err != nil {
+		t.Fatalf("no log: %v", err)
+	}
+}

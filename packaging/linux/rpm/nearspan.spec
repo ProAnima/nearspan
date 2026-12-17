@@ -50,8 +50,10 @@ fi
 
 %preun
 if [ "$1" -eq 0 ]; then
+    # Disabled also where systemd is not running (a chroot): no link left.
+    systemctl disable nearspan.service >/dev/null 2>&1 || :
     if [ -d /run/systemd/system ]; then
-        systemctl disable --now nearspan.service >/dev/null 2>&1 || :
+        systemctl stop nearspan.service >/dev/null 2>&1 || :
     fi
     # The kill switch's firewall table, should the core have left it.
     /opt/nearspan/nearspan-core service release >/dev/null 2>&1 || :
@@ -77,6 +79,7 @@ fi
 /usr/bin/nearspan-core
 /usr/lib/systemd/system/nearspan.service
 /usr/share/applications/net.proanima.nearspan.desktop
+%config(noreplace) /etc/xdg/autostart/net.proanima.nearspan.desktop
 /usr/share/metainfo/net.proanima.nearspan.metainfo.xml
 /usr/share/icons/hicolor/*/apps/net.proanima.nearspan.png
 %license /usr/share/licenses/nearspan/LICENSE

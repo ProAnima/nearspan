@@ -17,6 +17,10 @@ constexpr size_t kMaxLinkBytes = 8192;
 // Started hidden but no panel shows the tray icon after this long: the
 // window comes up, so the app is never invisible.
 constexpr guint kRevealAfterMs = 15000;
+// The panel that showed the icon went away (it crashed, the AppIndicator
+// extension was turned off) while the window was in the tray: the window
+// comes up unless the panel is back within this.
+constexpr guint kRevealWithoutPanelMs = 5000;
 // The smallest window, in logical pixels (the Windows runner's).
 constexpr int kMinWindowWidth = 400;
 constexpr int kMinWindowHeight = 560;
@@ -69,6 +73,9 @@ struct _MyApplication {
   bool start_hidden;
   bool reported_visible;
   bool iconified;
+  // The window is gone (closed without a tray: the app is ending); later
+  // starts handed over meanwhile are ignored.
+  bool closing;
   guint reveal_timer;
 };
 
@@ -137,10 +144,19 @@ static void update_tray(MyApplication* self, FlValue* args) {
           }
         },
         [self](bool connected) {
-          // Started hidden and a panel shows the icon: no need to reveal.
-          if (connected && self->reveal_timer != 0) {
-            g_source_remove(self->reveal_timer);
-            self->reveal_timer = 0;
+          if (connected) {
+            // Started hidden and a panel shows the icon: no need to reveal.
+            if (self->reveal_timer != 0) {
+              g_source_remove(self->reveal_timer);
+              self->reveal_timer = 0;
+            }
+            return;
+          }
+          // The panel went away with the window in the tray: nothing would
+          // show the app, so the window comes up unless the panel returns.
+          if (self->window != nullptr && !gtk_widget_get_visible(GTK_WIDGET(self->window)) &&
+              self->reveal_timer == 0) {
+            self->reveal_timer = g_timeout_add(kRevealWithoutPanelMs, reveal_cb, self);
           }
         });
   }
@@ -223,6 +239,19 @@ static void first_frame_cb(MyApplication* self, FlView*) {
   if (!self->start_hidden) restore_window(self);
 }
 
+// The window was destroyed (closed without a tray): nothing may use it or
+// its view any more.
+static void window_destroyed_cb(GtkWidget*, gpointer user_data) {
+  auto* self = MY_APPLICATION(user_data);
+  self->closing = true;
+  self->window = nullptr;
+  self->view = nullptr;
+  if (self->reveal_timer != 0) {
+    g_source_remove(self->reveal_timer);
+    self->reveal_timer = 0;
+  }
+}
+
 static void create_window(MyApplication* self) {
   EnableGnomeAppIndicator();
   GtkWindow* window = GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(self)));
@@ -261,6 +290,7 @@ static void create_window(MyApplication* self) {
   g_signal_connect(window, "window-state-event", G_CALLBACK(window_state_cb), self);
   g_signal_connect(window, "show", G_CALLBACK(visibility_cb), self);
   g_signal_connect(window, "hide", G_CALLBACK(visibility_cb), self);
+  g_signal_connect(window, "destroy", G_CALLBACK(window_destroyed_cb), self);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
@@ -288,12 +318,20 @@ static int my_application_command_line(GApplication* application, GApplicationCo
     if (g_strcmp0(argv[i], "--tray") == 0) tray = true;
     if (link.empty() && IsNearspanLink(argv[i])) link = argv[i];
   }
+  if (self->closing) return 0;
   if (self->window == nullptr) {
     // Started in the tray at sign-in: the app itself begins as not visible
-    // (main.dart).
+    // (main.dart). With a link the window opens, so the app is not told
+    // --tray either.
     self->start_hidden = tray && link.empty();
     self->reported_visible = !self->start_hidden;
-    self->dart_entrypoint_arguments = g_strdupv(argc > 0 ? argv + 1 : argv);
+    GPtrArray* dart_args = g_ptr_array_new();
+    for (gint i = 1; i < argc; i++) {
+      if (!link.empty() && g_strcmp0(argv[i], "--tray") == 0) continue;
+      g_ptr_array_add(dart_args, g_strdup(argv[i]));
+    }
+    g_ptr_array_add(dart_args, nullptr);
+    self->dart_entrypoint_arguments = reinterpret_cast<char**>(g_ptr_array_free(dart_args, FALSE));
     if (!link.empty()) *self->pending_link = link;
     create_window(self);
     return 0;
@@ -310,6 +348,7 @@ static int my_application_command_line(GApplication* application, GApplicationCo
 // desktop launching the app over D-Bus).
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  if (self->closing) return;
   if (self->window == nullptr) {
     self->dart_entrypoint_arguments = g_new0(char*, 1);
     create_window(self);

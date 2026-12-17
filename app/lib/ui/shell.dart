@@ -75,9 +75,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   late final _crashes = CrashReportFlow(widget.state, widget.locale);
 
   void _lookAtCrashes() {
-    final count = widget.state.status?.crashReports ?? 0;
+    final st = widget.state.status;
     if (!mounted || !widget.state.settingsLoaded) return;
-    _crashes.look(context, count);
+    _crashes.look(context, st?.crashReports ?? 0, st?.crashReportNewest ?? '');
   }
 
   bool _looked = false;

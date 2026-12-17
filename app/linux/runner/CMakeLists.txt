@@ -24,7 +24,7 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 # The tray icon (StatusNotifierItem): libayatana-appindicator3, which the
-# packages depend on (packaging/linux/nfpm.yaml).
+# packages depend on (packaging/linux/build.sh, rpm/nearspan.spec).
 pkg_check_modules(APPINDICATOR REQUIRED IMPORTED_TARGET ayatana-appindicator3-0.1)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::APPINDICATOR)
 

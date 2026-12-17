@@ -90,6 +90,9 @@ func TestThePersonsDataIsCopiedThenDeleted(t *testing.T) {
 	if _, st := c.do("GET", "/v1/status", "", true); st["crash_reports"] != nil {
 		t.Fatalf("status after the erase: crash_reports = %v", st["crash_reports"])
 	}
+	if data, err := os.ReadFile(crashLog); err != nil || strings.Contains(string(data), "panic: boom") {
+		t.Errorf("crash.log after the erase: %q, %v", data, err)
+	}
 	for _, name := range []string{"core.log", "sing-box.log"} {
 		if info, err := os.Stat(filepath.Join(stateDir, name)); err != nil || info.Size() != 0 {
 			t.Errorf("%s is not cut: %v %v", name, info, err)

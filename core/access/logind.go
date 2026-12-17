@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -13,8 +14,11 @@ import (
 // (/run/systemd/users/<uid>, lines KEY=VALUE). A user counts while their
 // STATE is "active" (a session in front) or "online" (signed in, another
 // session in front, or switched away from); "lingering" (only their
-// services run) and "closing" (signing out) do not. admin tells whether a
-// user may do everything (see Caller.Admin).
+// services run) and "closing" (signing out) do not. Nor does a user whose
+// sessions are none of a person's (logind's CLASS "user"): the login
+// screen's own user (gdm, sddm, lightdm) has a "greeter" session while
+// nobody is signed in. The session files are in the folder "sessions" next
+// to dir. admin tells whether a user may do everything (see Caller.Admin).
 //
 // The file names are the user ids; one that is not a plain number is
 // skipped, so nothing from the folder becomes a path of its own.
@@ -43,6 +47,9 @@ func LogindUsers(dir string, admin func(uid string) bool) ([]Caller, error) {
 		default:
 			continue
 		}
+		if !hasPersonSession(filepath.Join(filepath.Dir(dir), "sessions"), fields) {
+			continue
+		}
 		name := fields["NAME"]
 		if name == "" {
 			name = uid
@@ -50,6 +57,32 @@ func LogindUsers(dir string, admin func(uid string) bool) ([]Caller, error) {
 		out = append(out, Caller{SID: uid, Name: name, Admin: admin(uid)})
 	}
 	return out, nil
+}
+
+// sessionPattern is a logind session id ("2", "c1"): a plain file name.
+var sessionPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// hasPersonSession: one of the user's sessions (SESSIONS, ids separated by
+// spaces) is a person's (CLASS "user", "user-early", "user-incomplete").
+// A file that lists no sessions (an older logind) counts as a person's.
+func hasPersonSession(sessions string, user map[string]string) bool {
+	ids, ok := user["SESSIONS"]
+	if !ok {
+		return true
+	}
+	for _, id := range strings.Fields(ids) {
+		if !sessionPattern.MatchString(id) {
+			continue
+		}
+		f, err := readLogindFile(filepath.Join(sessions, id))
+		if err != nil {
+			continue
+		}
+		if class := f["CLASS"]; class == "user" || strings.HasPrefix(class, "user-") {
+			return true
+		}
+	}
+	return false
 }
 
 // readLogindFile reads the KEY=VALUE lines of a logind state file (at most

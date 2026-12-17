@@ -377,6 +377,7 @@ class CoreStatus {
       wifiLockdown = j['wifi_lockdown'] == true,
       trustedNetwork = _str(j['trusted_network']),
       crashReports = (j['crash_reports'] as num?)?.toInt() ?? 0,
+      crashReportNewest = _str(j['crash_report_newest']),
       selectedGroup = _str(j['selected_group']),
       groups = _list(j['groups']).map(GroupState.fromJson).toList();
 
@@ -405,6 +406,9 @@ class CoreStatus {
 
   /// Crashes of the core the app has not asked about yet (ui/crash_report.dart).
   final int crashReports;
+
+  /// The id of the newest crash report waiting (see [crashReports]).
+  final String crashReportNewest;
 
   /// The VPN is paused because the device is on this trusted Wi-Fi network.
   /// It stays wanted and comes back on another network.

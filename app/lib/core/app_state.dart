@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'app_info.dart' show appVersion;
 import 'autostart.dart';
 import 'android_bridge.dart';
 import 'core_client.dart';
@@ -219,33 +218,12 @@ class AppState extends ChangeNotifier {
       // answers that did not come does not make it "not running" (the home
       // screen would call its state unknown); the next refresh tells.
       error = failed == 'core-not-running' ? null : failed;
-      _syncVpnOptions();
     } on CoreException catch (e) {
       error = e.message;
     } on Object catch (e) {
       error = '$e';
     }
     _notify();
-  }
-
-  /// The kill switch value last sent to the macOS tunnel configuration.
-  bool? _sentKillSwitch;
-
-  /// macOS: the core in the system extension cannot block traffic itself;
-  /// the system's includeAllNetworks does, set by the app. It follows the
-  /// core's own rule (service.applyKillSwitch): on while the VPN is wanted
-  /// with the kill switch on and something to connect through.
-  void _syncVpnOptions() {
-    if (!Platform.isMacOS || !settingsLoaded) return;
-    final st = status;
-    if (st == null) return;
-    final on = st.wanted && st.canConnect && settings.killSwitch;
-    if (on == _sentKillSwitch) return;
-    _sentKillSwitch = on;
-    AndroidBridge.vpnOptions(killSwitch: on).then((ok) {
-      // Not saved: try again on the next refresh.
-      if (!ok) _sentKillSwitch = null;
-    }, onError: (Object _) => _sentKillSwitch = null);
   }
 
   Future<void> _run(Future<void> Function() action, {bool toggle = false, bool home = false}) async {
@@ -496,7 +474,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> setKillSwitch(bool on) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(killSwitch: on));
-    _syncVpnOptions();
   });
 
   Future<void> setMeshAlways(bool on) => _run(() async {
@@ -583,12 +560,27 @@ class AppState extends ChangeNotifier {
       if (r == 'permission') throw CoreException('install-permission', code: 'install_permission');
       return;
     }
+    final target = update.latest;
     await core.installUpdate(pid: pid, show: show);
     // Linux: the package tool replaces the app under it; the new one starts
-    // once the new core answers (on Windows the service starts it).
-    if (Platform.isLinux) await relaunchAfterUpdate(from: appVersion, show: show);
+    // once the new core answers (on Windows the service starts it). Until
+    // then this app stays, to show a failed install.
+    if (Platform.isLinux && target.isNotEmpty) {
+      unawaited(_relaunchWhenInstalled(target, show));
+      return;
+    }
     await quitApp?.call();
   });
+
+  Future<void> _relaunchWhenInstalled(String target, bool show) async {
+    if (await waitForInstalled(core.update, target: target)) {
+      await relaunchAfterUpdate(to: target, show: show);
+      await quitApp?.call();
+      return;
+    }
+    // The core's update state says why; the person can try again.
+    await refresh();
+  }
 
   Future<void> setAutoConnect(bool on) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(autoConnect: on));

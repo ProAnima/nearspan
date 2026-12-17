@@ -1062,8 +1062,14 @@ type sessionLimits struct {
 	// turn those on again, and no other.
 	turnedOff map[string]bool
 	// ours are all the rules this session stored and has not removed
-	// (sessionKey): it may change or remove them as it likes.
+	// (sessionKey): it may change or remove them as it likes, within what
+	// persons says.
 	ours map[string]bool
+	// persons are the person's own rules this session replaced, by what
+	// they did (sessionKey -> action): the session's rule in their place
+	// may not let through what the person's held, so a tighter rule first
+	// does not open the way to removing the person's.
+	persons map[string]string
 }
 
 // loosens: a rule doing old, changed to do next ("" when it is removed),
@@ -1083,13 +1089,19 @@ func loosens(old, next string) bool {
 // block or proxy rule they made is theirs to remove or relax in the app;
 // one this session added is the agent's own.
 func (s *sessionLimits) checkLoosen(kind, value string, old apiRule, next string) error {
-	if !loosens(old.Action, next) {
+	s.mu.Lock()
+	key := sessionKey(kind, value)
+	ours := s.ours[key]
+	person, replaced := s.persons[key]
+	s.mu.Unlock()
+	if ours && !replaced {
 		return nil
 	}
-	s.mu.Lock()
-	ours := s.ours[sessionKey(kind, value)]
-	s.mu.Unlock()
-	if ours {
+	if replaced {
+		// Measured against the person's rule this one took the place of.
+		old.Action = person
+	}
+	if !loosens(old.Action, next) {
 		return nil
 	}
 	held := "blocked"
@@ -1131,15 +1143,23 @@ func (s *sessionLimits) checkExceptions(added apiRule) error {
 		"remove one of them first, or the person can add more in the app", maxSessionExceptions)
 }
 
-// stored notes a rule the session stored (nil: removed).
-func (s *sessionLimits) stored(kind, value string, r *apiRule) {
+// stored notes a rule the session stored (nil: removed), and the rule it
+// replaced, if any.
+func (s *sessionLimits) stored(kind, value string, r, replaced *apiRule) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := sessionKey(kind, value)
 	if r == nil {
 		delete(s.ours, key)
 		delete(s.exceptions, key)
+		delete(s.persons, key)
 		return
+	}
+	if replaced != nil && !s.ours[key] {
+		if s.persons == nil {
+			s.persons = map[string]string{}
+		}
+		s.persons[key] = replaced.Action
 	}
 	if s.ours == nil {
 		s.ours = map[string]bool{}
@@ -1246,6 +1266,59 @@ func checkBudget(rules []apiRule, added apiRule) error {
 	return nil
 }
 
+// checkShadow refuses a rule that would let through traffic a rule of the
+// person's holds without being that rule: the session's rules go first and
+// the first that matches wins, so `direct www.news.example` over the
+// person's `proxy news.example`, or a direct range inside or around the
+// person's proxy range, would undo it as surely as removing it.
+func (s *sessionLimits) checkShadow(rules []apiRule, added apiRule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range rules {
+		if sameRule(r, added.Kind, added.Value) {
+			continue
+		}
+		// The session's own rule counts as what the person's it replaced did.
+		key := sessionKey(r.Kind, r.Value)
+		if s.ours[key] {
+			person, replaced := s.persons[key]
+			if !replaced {
+				continue
+			}
+			r.Action = person
+		}
+		if !overlaps(r, added) || !loosens(r.Action, added.Action) {
+			continue
+		}
+		held := "blocked"
+		if r.Action == "proxy" {
+			held = "in the VPN"
+		}
+		return fmt.Errorf("the %s rule for %q is the person's own and keeps this traffic %s: an agent may not "+
+			"add a %s rule for %q, which would take part of it; the person can do it in the app",
+			r.Action, clip(r.Value, 64), held, added.Action, clip(added.Value, 64))
+	}
+	return nil
+}
+
+// overlaps: some traffic matches both rules. Domain rules match the name and
+// every name under it; IP rules their range.
+func overlaps(a, b apiRule) bool {
+	if a.Kind != b.Kind {
+		return false
+	}
+	switch a.Kind {
+	case "domain":
+		x, y := strings.ToLower(a.Value), strings.ToLower(b.Value)
+		return x == y || strings.HasSuffix(x, "."+y) || strings.HasSuffix(y, "."+x)
+	case "ip":
+		pa, errA := netip.ParsePrefix(a.Value)
+		pb, errB := netip.ParsePrefix(b.Value)
+		return errA == nil && errB == nil && pa.Overlaps(pb)
+	}
+	return sameRule(a, b.Kind, b.Value)
+}
+
 func sameRule(r apiRule, kind, value string) bool {
 	if r.Kind != kind {
 		return false
@@ -1314,7 +1387,11 @@ func addRule(ctx context.Context, api *Client, ses *sessionLimits, args json.Raw
 	if err := ses.checkExceptions(added); err != nil {
 		return nil, err
 	}
+	if err := ses.checkShadow(s.Rules, added); err != nil {
+		return nil, err
+	}
 	verb := "added"
+	var replaced *apiRule
 	// As the app does: the new rule goes first, one for the same thing is
 	// replaced.
 	rules := []apiRule{added}
@@ -1328,6 +1405,7 @@ func addRule(ctx context.Context, api *Client, ses *sessionLimits, args json.Raw
 				return nil, err
 			}
 			verb = "replaced"
+			replaced = &r
 			continue
 		}
 		rules = append(rules, r)
@@ -1335,7 +1413,7 @@ func addRule(ctx context.Context, api *Client, ses *sessionLimits, args json.Raw
 	if err := putRules(ctx, api, rules); err != nil {
 		return nil, err
 	}
-	ses.stored(a.Kind, a.Value, &added)
+	ses.stored(a.Kind, a.Value, &added, replaced)
 	after, err := settings(ctx, api)
 	if err != nil {
 		return nil, err
@@ -1380,7 +1458,7 @@ func removeRule(ctx context.Context, api *Client, ses *sessionLimits, args json.
 	if err := putRules(ctx, api, rules); err != nil {
 		return nil, err
 	}
-	ses.stored(a.Kind, a.Value, nil)
+	ses.stored(a.Kind, a.Value, nil, nil)
 	after, err := settings(ctx, api)
 	if err != nil {
 		return nil, err

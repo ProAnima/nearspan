@@ -15,6 +15,8 @@ name: Apple release
 #   MACOS_DEVELOPER_ID_P12_PASSWORD
 #   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Admin) for
 #   ASC_KEY_P8                     signing profiles and notarytool; .p8, base64
+# Set the environment to deployments from main only, with a required
+# reviewer (Settings -> Environments -> apple-release).
 # Security: sec-dep-ci (secrets only in this environment, nothing printed,
 # the keychain and key files deleted at the end), sec-upd-key, sec-dep-actions
 # (only the actions apple.yml pins). Not run yet: the first run is the check.
@@ -62,7 +64,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          # The whole history: the commit must be one of main's.
+          fetch-depth: 0
           persist-credentials: false
+      # Only a commit of main is built and signed: any other one (a pull
+      # request's from a fork, a branch nobody reviewed) would run its own
+      # build scripts next to the signing keys.
+      - name: A commit of main
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          git merge-base --is-ancestor "$REF" origin/main \
+            || { echo "$REF is not on main: only main's commits are released"; exit 1; }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: core/go.mod
@@ -81,6 +94,17 @@ jobs:
           [ "v$version" = "$TAG" ] || { echo "pubspec.yaml says $version, the tag is $TAG"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
+      # Everything that runs the commit's own scripts, before any secret is
+      # on this machine.
+      - name: Core for macOS
+        run: bash packaging/apple/build-core.sh
+      - name: Flutter
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build macos --release --config-only
+
       # A keychain of this run only, with the Developer ID certificate, and
       # the App Store Connect key for signing profiles and notarization.
       - name: Signing material
@@ -94,6 +118,8 @@ jobs:
           keychain="$RUNNER_TEMP/release.keychain-db"
           pass=$(uuidgen)
           security create-keychain -p "$pass" "$keychain"
+          # Known at once: the clean-up deletes it even if a step below fails.
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           security set-keychain-settings -lut 7200 "$keychain"
           security unlock-keychain -p "$pass" "$keychain"
           umask 077
@@ -104,10 +130,6 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s' "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
-          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-
-      - name: Core for macOS
-        run: bash packaging/apple/build-core.sh
 
       # Xcode signs with the team's Developer ID and makes the Developer ID
       # profiles both targets need (Network Extension, System Extension)
@@ -120,8 +142,6 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -euo pipefail
-          flutter pub get
-          flutter build macos --release --config-only
           xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=macOS' -archivePath "$RUNNER_TEMP/Nearspan.xcarchive" \
             -allowProvisioningUpdates \
@@ -160,9 +180,22 @@ jobs:
           set -euo pipefail
           key="$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           app="$RUNNER_TEMP/export/Nearspan.app"
+          # Apple's verdict, not notarytool's exit code; its log when the
+          # verdict is not "Accepted".
+          notarize() {
+            local out id status
+            out=$(xcrun notarytool submit "$1" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
+              --wait --timeout 60m --output-format json)
+            id=$(printf '%s' "$out" | plutil -extract id raw -o - -)
+            status=$(printf '%s' "$out" | plutil -extract status raw -o - -)
+            if [ "$status" != "Accepted" ]; then
+              echo "notarization of $1: $status"
+              xcrun notarytool log "$id" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" || true
+              return 1
+            fi
+          }
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Nearspan.zip"
-          xcrun notarytool submit "$RUNNER_TEMP/Nearspan.zip" --key "$key" --key-id "$ASC_KEY_ID" \
-            --issuer "$ASC_ISSUER_ID" --wait --timeout 60m
+          notarize "$RUNNER_TEMP/Nearspan.zip"
           xcrun stapler staple "$app"
           stage="$RUNNER_TEMP/dmg"
           mkdir -p "$stage"
@@ -173,8 +206,7 @@ jobs:
           identity=$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n 's/.*"\(Developer ID Application: .*(\('"$TEAM"'\))\)".*/\1/p' | head -1)
           [ -n "$identity" ] || { echo "no Developer ID Application identity of team $TEAM"; exit 1; }
           codesign --sign "$identity" --keychain "$KEYCHAIN" --timestamp "$dmg"
-          xcrun notarytool submit "$dmg" --key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
-            --wait --timeout 60m
+          notarize "$dmg"
           xcrun stapler staple "$dmg"
           spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
           spctl --assess --type execute --verbose=2 "$app"

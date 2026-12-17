@@ -63,6 +63,29 @@ func StartMark(now time.Time, version string) string {
 	return fmt.Sprintf("\n%s%s %s ==\n", startMark, now.Format(time.RFC3339), version)
 }
 
+// StartOver empties the crash log, which the runtime keeps open to write a
+// crash to (it is cut, not removed), and marks this run's part again. No
+// log: nothing to do.
+func StartOver(crashLog, version string) error {
+	if err := os.Truncate(crashLog, 0); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(crashLog, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = io.WriteString(f, StartMark(time.Now(), version))
+	return err
+}
+
+// accountName is a user's name in the core's own log lines (the API's
+// "by PC\name", "refused to PC\name"): another user's name, on a computer
+// several people use, is not the reporter's to send.
+var accountName = regexp.MustCompile(`(?m)( api: [^\n]*? (?:by|refused to) )[^\n]+?( \(not an administrator\))?$`)
+
 // Collect looks for a crash of the last run in crashLog: text after the last
 // start mark. If there is one, it becomes a report in stateDir/Dir with the
 // last lines of coreLog, and its id is returned; otherwise "". The crash log
@@ -106,7 +129,7 @@ func Collect(stateDir, crashLog, coreLog string, now time.Time) (string, error) 
 	b.WriteString("== crash ==\n")
 	b.Write(crash)
 	b.WriteString("\n\n== core.log, the last lines ==\n")
-	b.Write(tail(coreLog, logLines))
+	b.Write(accountName.ReplaceAll(lastLines(coreLog, logLines), []byte("${1}<user>${2}")))
 	if err := os.WriteFile(filepath.Join(dir, id+".txt"), b.Bytes(), 0o600); err != nil {
 		return "", err
 	}
@@ -193,6 +216,25 @@ func exists(path string) bool {
 }
 
 // tail reads at most the last 256 KB of path and keeps the last n lines.
+// lastLines is the last n lines of a log, from the one it started over from
+// (path.1) as well when the log itself is shorter: a run whose log passed
+// its size limit has it in path.1.
+func lastLines(path string, n int) []byte {
+	cur := tail(path, n)
+	got := bytes.Count(cur, []byte("\n"))
+	if _, err := os.Stat(path); err != nil || got >= n {
+		return cur
+	}
+	prev, err := os.ReadFile(path + ".1")
+	if err != nil || len(prev) == 0 {
+		return cur
+	}
+	if len(bytes.TrimSpace(cur)) == 0 {
+		return tail(path+".1", n)
+	}
+	return append(tail(path+".1", n-got), cur...)
+}
+
 func tail(path string, n int) []byte {
 	f, err := os.Open(path)
 	if err != nil {
