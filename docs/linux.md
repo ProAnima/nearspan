@@ -43,7 +43,8 @@ network and the kill switch up for every user of the computer.
 | `/var/lib/nearspan/state/` | the core's state and `core.log`, root only (0700) |
 | `/run/nearspan/access/<uid>.json` | each signed-in user's access file |
 | `~/.config/nearspan/ui.json` | the app's own choices (language, theme) |
-| `~/.config/autostart/net.proanima.nearspan.desktop` | "Start with the system" |
+| `/etc/xdg/autostart/net.proanima.nearspan.desktop` | the tray icon at sign-in, for every user |
+| `~/.config/autostart/net.proanima.nearspan.desktop` | the user's own "Start with the system" (off: `Hidden=true`) |
 
 Removing the package stops the service and removes the kill switch's
 firewall table; purging the .deb (or removing the .rpm) removes
@@ -53,31 +54,43 @@ firewall table; purging the .deb (or removing the .rpm) removes
 
 **Access.** The service reads the signed-in users from logind
 (`/run/systemd/users/<uid>`, sessions that are active or online, every three
-seconds) and writes each one an access file with a key of their own:
+seconds; the login screen's own user, whose session is a "greeter" one, is
+left out) and writes each one an access file with a key of their own:
 `/run/nearspan/access` is `0711 root`, each file `0400` and owned by its user,
 so a user can read only their own. Root and members of `sudo`, `wheel` or
 `admin` (from `/etc/group`; groups from LDAP or SSSD are not seen) are
 administrators, as on Windows.
 
 **Kill switch.** An nftables table `inet nearspan` with an output chain whose
-policy is drop. It lets out: loopback, Nearspan's own interfaces
-(`nearspan-tun`, `nearspan-mesh`), the core itself (its cgroup v2), DNS to the
-servers Nearspan allows, then the ranges it allows (the relay, the local
-network). Where the kernel cannot match a cgroup (no `nft_socket`, as in
-WSL2's kernel, or cgroup v1) the core is matched by its user instead: every
-process of root then gets out, which root could arrange anyway; the core log
-says when this happens. The table is replaced in one transaction and removed whenever the
-core stops (`ExecStopPost=nearspan-core service release`), after a crash too:
-as on Windows, where the filters live in a dynamic WFP session, a core that
-crashed never leaves the computer cut off. The service starts it again within
-a second, and it sets the kill switch up again.
+policy is drop. It lets out: loopback, the VPN interface (`nearspan-tun`), the
+core itself (its cgroup v2), DNS to the private network's resolver, then the
+ranges it allows (the local network, the private network's addresses, so
+the mesh keeps working). Where the kernel cannot match a cgroup (no
+`nft_socket`, as in WSL2's kernel, or cgroup v1) the core is matched by its
+user instead: every process of root then gets out, which root could arrange
+anyway; the core log says when this happens. A forward chain holds what the
+computer passes on for others the same way (containers, virtual machines
+behind NAT, a shared hotspot), without the core's rule. Should another
+program remove the table (`nft flush ruleset`, a restart of
+`nftables.service`, a firewall manager), the core sees it within seconds and
+puts it back. The table is replaced in one transaction and removed whenever
+the core stops (`ExecStopPost=nearspan-core service release`), after a crash
+too: as on Windows, where the filters live in a dynamic WFP session, a core
+that crashed never leaves the computer cut off. The service starts it again
+after three seconds, as often as it takes, and it sets the kill switch up
+again.
 
 **Updates.** The core downloads the package named in `latest.json`
 (`linux-x86_64-deb` or `linux-x86_64-rpm`), checks its signature like on
-every platform, and installs it with `dpkg -i` or `rpm -U` in a unit of its
-own (`systemd-run`), so the install outlives the service's restart. The
-package's scripts restart the service; the app quits and a small script
-starts it again once the new core answers.
+every platform, and installs it in a unit of its own (`systemd-run`), so the
+install outlives the service's restart: with `apt-get` (which waits up to
+five minutes for another package tool's lock and installs new dependencies)
+or `dnf`, else `dpkg -i` or `rpm -U`. The package's scripts restart the
+service; the app waits for the new core to answer, then quits and a small
+script starts the new app. A failed install leaves the old version running,
+the app open with the error, and what the package tool said in `core.log`.
+An upgrade restarts the service only if it runs: one an administrator
+disabled or stopped stays so.
 
 ## Not on Linux yet
 

@@ -47,6 +47,31 @@ func TestLogindUsersAreThoseWithASession(t *testing.T) {
 	}
 }
 
+// At the login screen the display manager's user has a session of its own,
+// a "greeter" one: not a person, no access file.
+func TestTheLoginScreensUserIsNobody(t *testing.T) {
+	root := t.TempDir()
+	users, sessions := filepath.Join(root, "users"), filepath.Join(root, "sessions")
+	for _, d := range []string{users, sessions} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeLogind(t, users, "120", "NAME=gdm\nSTATE=active\nSESSIONS=c1\n")
+	writeLogind(t, sessions, "c1", "UID=120\nCLASS=greeter\nACTIVE=1\n")
+	writeLogind(t, users, "1000", "NAME=anna\nSTATE=active\nSESSIONS=c1 3\n")
+	writeLogind(t, sessions, "3", "UID=1000\nCLASS=user\nACTIVE=1\n")
+	// A session id that is not a plain name is not read.
+	writeLogind(t, users, "1001", "NAME=boris\nSTATE=online\nSESSIONS=../users/1000\n")
+	got, err := LogindUsers(users, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Name != "anna" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestNoLogindMeansNobody(t *testing.T) {
 	got, err := LogindUsers(filepath.Join(t.TempDir(), "missing"), func(string) bool { return false })
 	if err != nil || len(got) != 0 {

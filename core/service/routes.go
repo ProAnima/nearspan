@@ -31,7 +31,7 @@ var subscriptionClient = &http.Client{Transport: fallbackdns.Transport(), CheckR
 // and on the way down anyone on the path could read them or put their own
 // server in their place (sec-net-tls).
 func keepTLS(req *http.Request, via []*http.Request) error {
-	if len(via) >= 5 {
+	if len(via) > 5 {
 		return errors.New("subscription: too many redirects")
 	}
 	if strings.EqualFold(via[0].URL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {

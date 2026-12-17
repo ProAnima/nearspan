@@ -99,10 +99,47 @@ void main() {
       expect(clean, contains('api on 127.0.0.1:47321 and [::1]:47321'));
       expect(clean, contains('this device <computer> (<computer>) as <user>, <ip> <ip>'));
       expect(clean, contains('vless://<secret>@<ip>:443 up'));
-      expect(clean, contains('https://sub.example.net/s/abc?<query> then <ip>'));
+      expect(clean, contains('https://<host>/<path>?<query> then <ip>'));
       expect(clean, contains('peer key <key> iface <ip> mac <mac>'));
       expect(clean, contains('owner <email>'));
       expect(clean, contains('/home/<user>/.config/nearspan and PCI bus ok; listen [::]:443 0.0.0.0:53'));
+    });
+
+    test('loses what the scrubber missed before 1.0', () {
+      const none = LogPrivacy();
+      final out = scrubLog(
+        'dst:2001:db8:1::5 port 443\n'
+        'GET https://sub.example.com/api/v1/client/subscribe/a1b2c3d4e5f6a7b8 200\n'
+        'dial tcp my-private-vpn.example.org:443: refused\n'
+        r'open C:\Users\Ivan Petrov\AppData\x' '\n'
+        'Authorization: Basic YW5uYTpzZWNyZXQ= and tskey-auth-k123\n'
+        'hub https://hub.proanima.net/v1/nearspan at 127.0.0.1:8080\n'
+        'panic at service/service.go:1234 and core.log:12\n',
+        none,
+      );
+      for (final gone in [
+        '2001:db8',
+        'a1b2c3d4e5f6a7b8',
+        'sub.example.com',
+        'my-private-vpn',
+        'Ivan',
+        'Petrov',
+        'YW5uYTpzZWNyZXQ',
+        'tskey-auth',
+      ]) {
+        expect(out, isNot(contains(gone)), reason: gone);
+      }
+      for (final kept in [
+        'dst:<ip> port 443',
+        'https://<host>/<path> 200',
+        'dial tcp <host>:443',
+        r'C:\Users\<user>\AppData',
+        'Basic <secret>',
+        'https://hub.proanima.net/v1/nearspan at 127.0.0.1:8080',
+        'service/service.go:1234 and core.log:12',
+      ]) {
+        expect(out, contains(kept), reason: kept);
+      }
     });
 
     test("takes out the user's folder as the system names it, in either slash", () {

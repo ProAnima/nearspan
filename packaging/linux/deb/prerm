@@ -4,8 +4,14 @@
 set -e
 case "$1" in
     remove|deconfigure)
+        # Disabled also where systemd is not running (a chroot): no link
+        # is left behind. A later install enables it again (postinst).
+        systemctl disable nearspan.service >/dev/null 2>&1 || true
         if [ -d /run/systemd/system ]; then
-            systemctl disable --now nearspan.service >/dev/null 2>&1 || true
+            systemctl stop nearspan.service >/dev/null 2>&1 || true
+        fi
+        if [ -d /var/lib/nearspan ]; then
+            : >/var/lib/nearspan/.removed || true
         fi
         /opt/nearspan/nearspan-core service release >/dev/null 2>&1 || true
         ;;

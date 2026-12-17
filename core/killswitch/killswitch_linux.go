@@ -19,12 +19,19 @@ import (
 )
 
 // On Linux the blocker is an nftables table of its own, inet "nearspan",
-// with one chain on the output hook whose policy is drop. It lets through
+// with a chain on the output hook whose policy is drop. It lets through
 // what the Windows blocker lets through (internal/wfp): loopback, the VPN
 // interfaces, the core's own process (by its cgroup: the service's
 // nearspan.service; by its user, root, where the kernel cannot match a
 // cgroup), DNS only to PermittedDNS, and the Permitted ranges (the local
-// network, DHCP, neighbour discovery, the private network).
+// network, DHCP, neighbour discovery, the private network). A second
+// chain, on the forward hook, holds what the computer passes on for others
+// the same way, the core aside: containers (Docker, Podman), virtual
+// machines behind NAT (libvirt, LXD), a hotspot shared from this computer.
+//
+// Other programs may remove the table (`nft flush ruleset`, a restart of
+// nftables.service, a firewall manager): Held tells, and the service puts
+// it back on its next tick.
 //
 // Unlike Windows' filters the table does not go with the process by
 // itself: the core removes it when it stops, and the unit's ExecStopPost
@@ -37,7 +44,12 @@ const tableName = "nearspan"
 // nft_socket (WSL2's, some custom ones), cgroup v1, or a core in the root
 // cgroup. The core's own traffic is then matched by its user, root: wider
 // (every process of root gets out), but root can drop any firewall anyway.
+// Any other failure of the cgroup match (a passing netlink error) uses the
+// user for this time only and tries the cgroup again the next time.
 var byUser atomic.Bool
+
+// rulesApplied is how many rules the last apply put in each chain, for Held.
+var rulesApplied atomic.Value // map[string]int
 
 func platformFunc() Func {
 	return func(on bool, vpnInterfaces []string) error {
@@ -45,10 +57,13 @@ func platformFunc() Func {
 			return Release()
 		}
 		var cgErr error
+		lasting := false
 		if !byUser.Load() {
 			cg, err := ownCgroup("/proc/self/cgroup", "/sys/fs/cgroup")
-			if err == nil {
-				err = apply(vpnInterfaces, cgroupMatch(cg))
+			if err != nil {
+				lasting = true
+			} else if err = apply(vpnInterfaces, cgroupMatch(cg)); err != nil {
+				lasting = unsupported(err)
 			}
 			if err == nil {
 				return nil
@@ -62,11 +77,59 @@ func platformFunc() Func {
 			return fmt.Errorf("kill switch: %w", err)
 		}
 		// Only now: nftables works, the cgroup was the problem.
-		if cgErr != nil && !byUser.Swap(true) {
-			log.Printf("kill switch: the core's cgroup cannot be matched (%v); its user is matched instead", cgErr)
+		if cgErr != nil {
+			if !lasting {
+				log.Printf("kill switch: matching the core's cgroup failed (%v); its user is matched this time", cgErr)
+			} else if !byUser.Swap(true) {
+				log.Printf("kill switch: the core's cgroup cannot be matched (%v); its user is matched instead", cgErr)
+			}
 		}
 		return nil
 	}
+}
+
+// unsupported: the kernel cannot match a socket's cgroup at all (no
+// nft_socket, or no cgroup v2 level in it), not a passing failure.
+func unsupported(err error) bool {
+	return errors.Is(err, unix.ENOENT) || errors.Is(err, unix.EOPNOTSUPP) || errors.Is(err, unix.EINVAL) ||
+		errors.Is(err, unix.EAFNOSUPPORT)
+}
+
+func platformHeld() func() bool { return Held }
+
+// Held: the table the last apply made is in place, its chains and their
+// rules all there. An error while reading counts as in place: only a table
+// seen missing is put back.
+func Held() bool {
+	want, _ := rulesApplied.Load().(map[string]int)
+	if want == nil {
+		return true
+	}
+	c, err := nftables.New()
+	if err != nil {
+		return true
+	}
+	chains, err := c.ListChainsOfTableFamily(nftables.TableFamilyINet)
+	if err != nil {
+		return true
+	}
+	found := map[string]*nftables.Chain{}
+	for _, ch := range chains {
+		if ch.Table != nil && ch.Table.Name == tableName {
+			found[ch.Name] = ch
+		}
+	}
+	for name, n := range want {
+		ch, ok := found[name]
+		if !ok {
+			return false
+		}
+		got, err := c.GetRules(ch.Table, ch)
+		if err == nil && len(got) != n {
+			return false
+		}
+	}
+	return true
 }
 
 // Release removes the blocker; nothing happens when there is none.
@@ -82,6 +145,7 @@ func Release() error {
 	if err := c.Flush(); err != nil {
 		return fmt.Errorf("kill switch: remove the nftables table: %w", err)
 	}
+	rulesApplied.Store(map[string]int(nil))
 	return nil
 }
 
@@ -97,18 +161,35 @@ func apply(vpnInterfaces []string, self []expr.Any) error {
 	c.DelTable(t)
 	c.AddTable(t)
 	drop := nftables.ChainPolicyDrop
-	ch := c.AddChain(&nftables.Chain{
-		Name:     "output",
-		Table:    t,
-		Type:     nftables.ChainTypeFilter,
-		Hooknum:  nftables.ChainHookOutput,
-		Priority: nftables.ChainPriorityFilter,
-		Policy:   &drop,
-	})
-	for _, r := range rules(vpnInterfaces, self) {
-		c.AddRule(&nftables.Rule{Table: t, Chain: ch, Exprs: r})
+	counts := map[string]int{}
+	for _, chain := range []struct {
+		name string
+		hook *nftables.ChainHook
+		self []expr.Any
+	}{
+		{"output", nftables.ChainHookOutput, self},
+		// Passed on for others: the core's own match means nothing here.
+		{"forward", nftables.ChainHookForward, nil},
+	} {
+		ch := c.AddChain(&nftables.Chain{
+			Name:     chain.name,
+			Table:    t,
+			Type:     nftables.ChainTypeFilter,
+			Hooknum:  chain.hook,
+			Priority: nftables.ChainPriorityFilter,
+			Policy:   &drop,
+		})
+		rs := rules(vpnInterfaces, chain.self)
+		for _, r := range rs {
+			c.AddRule(&nftables.Rule{Table: t, Chain: ch, Exprs: r})
+		}
+		counts[chain.name] = len(rs)
 	}
-	return c.Flush()
+	if err := c.Flush(); err != nil {
+		return err
+	}
+	rulesApplied.Store(counts)
+	return nil
 }
 
 // cgroupMatch matches the sockets of the core's own cgroup (nft_socket).
@@ -128,7 +209,8 @@ func userMatch(uid uint32) []expr.Any {
 }
 
 // rules are the chain's rules in order; whatever none of them accepts is
-// dropped by the chain's policy. self matches the core's own traffic.
+// dropped by the chain's policy. self matches the core's own traffic (none
+// in the forward chain).
 func rules(vpnInterfaces []string, self []expr.Any) [][]expr.Any {
 	accept := &expr.Verdict{Kind: expr.VerdictAccept}
 	reject := &expr.Verdict{Kind: expr.VerdictDrop}
@@ -141,7 +223,9 @@ func rules(vpnInterfaces []string, self []expr.Any) [][]expr.Any {
 	}
 	// The core itself: it must reach its relay, the hub and the routes
 	// while the internet is held for everything else.
-	add(append(append([]expr.Any{}, self...), accept)...)
+	if len(self) > 0 {
+		add(append(append([]expr.Any{}, self...), accept)...)
+	}
 	// DNS outside the VPN only to the private network's resolver; any other
 	// server, the router's included, would see every name looked up.
 	for _, proto := range []byte{unix.IPPROTO_UDP, unix.IPPROTO_TCP} {

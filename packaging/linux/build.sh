@@ -12,6 +12,8 @@
 #   /usr/bin/nearspan, /usr/bin/nearspan-core
 #   /usr/lib/systemd/system/nearspan.service
 #   /usr/share/applications/net.proanima.nearspan.desktop (nearspan: links)
+#   /etc/xdg/autostart/net.proanima.nearspan.desktop (the tray icon at
+#     sign-in, for every user; a user turns it off in the app's settings)
 #   /usr/share/icons/hicolor/<n>x<n>/apps/net.proanima.nearspan.png
 #   /usr/share/metainfo/net.proanima.nearspan.metainfo.xml
 # The cores differ only in the package format they update with
@@ -62,6 +64,8 @@ stage() {
   install -D -m 0644 "$pkg/nearspan.service" "$root/usr/lib/systemd/system/nearspan.service"
   install -D -m 0644 "$pkg/net.proanima.nearspan.desktop" "$root/usr/share/applications/net.proanima.nearspan.desktop"
   install -D -m 0644 "$pkg/net.proanima.nearspan.metainfo.xml" "$root/usr/share/metainfo/net.proanima.nearspan.metainfo.xml"
+  install -D -m 0644 "$pkg/net.proanima.nearspan-autostart.desktop" \
+    "$root/etc/xdg/autostart/net.proanima.nearspan.desktop"
   for icon in "$pkg"/icons/*.png; do
     n=$(basename "$icon" .png)
     install -D -m 0644 "$icon" "$root/usr/share/icons/hicolor/${n}x${n}/apps/net.proanima.nearspan.png"
@@ -85,6 +89,9 @@ libs=$(cd "$work/shlibs" && dpkg-shlibdeps -O -l"$deb/opt/nearspan/lib" \
 [ -n "$libs" ] || { echo "dpkg-shlibdeps found no libraries" >&2; exit 1; }
 install -d "$deb/DEBIAN"
 for s in postinst prerm postrm; do install -m 0755 "$pkg/deb/$s" "$deb/DEBIAN/$s"; done
+# A file in /etc the admin may change or remove: dpkg keeps their choice.
+echo /etc/xdg/autostart/net.proanima.nearspan.desktop > "$deb/DEBIAN/conffiles"
+chmod 0644 "$deb/DEBIAN/conffiles"
 cat > "$deb/DEBIAN/control" <<EOF
 Package: nearspan
 Version: $VERSION
@@ -93,6 +100,7 @@ Maintainer: $maintainer
 Installed-Size: $(du -sk --exclude=DEBIAN "$deb" | cut -f1)
 Depends: $libs, libegl1, libgles2, systemd
 Recommends: network-manager
+Suggests: gnome-shell-extension-appindicator
 Section: net
 Priority: optional
 Homepage: https://github.com/ProAnima/nearspan

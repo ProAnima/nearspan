@@ -852,11 +852,13 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 	})
 	// Crash reports (ProAnima Brand stat-crash): the app asks the person and
 	// sends a report through ProAnima Hub itself; the core only keeps them.
-	// Like the log, a report is for whoever may read the log.
-	mux.HandleFunc("GET /v1/crash-reports", func(w http.ResponseWriter, r *http.Request) {
+	// An administrator's: a core that serves every user of the computer
+	// crashed for all of them, and whether its reports go out, or are
+	// declined and deleted, is the computer's choice, not one user's.
+	mux.HandleFunc("GET /v1/crash-reports", admin(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"reports": core.CrashReports()})
-	})
-	mux.HandleFunc("GET /v1/crash-reports/{id}", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("GET /v1/crash-reports/{id}", admin(func(w http.ResponseWriter, r *http.Request) {
 		report, err := core.CrashReport(r.PathValue("id"))
 		if errors.Is(err, crashreport.ErrNotFound) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "code": "not_found"})
@@ -867,8 +869,8 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, report)
-	})
-	mux.HandleFunc("DELETE /v1/crash-reports/{id}", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("DELETE /v1/crash-reports/{id}", admin(func(w http.ResponseWriter, r *http.Request) {
 		err := core.RemoveCrashReport(r.PathValue("id"))
 		if errors.Is(err, crashreport.ErrNotFound) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "code": "not_found"})
@@ -879,7 +881,7 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
-	})
+	}))
 	// The person's data (ProAnima Brand set-data, sec-data-delete): a copy
 	// and its deletion. Both are an administrator's: the copy holds the
 	// links and passwords of the own routes, and the data of a core that

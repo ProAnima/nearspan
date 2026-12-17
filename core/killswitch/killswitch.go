@@ -50,3 +50,13 @@ func ForPlatform(p configgen.Platform) Func {
 	}
 	return platformFunc()
 }
+
+// HeldFor returns how to tell that the blocker is still in place, where
+// other programs can remove it (Linux: anyone with root can flush the
+// ruleset); nil where they cannot.
+func HeldFor(p configgen.Platform) func() bool {
+	if !configgen.IsDesktop(p) {
+		return nil
+	}
+	return platformHeld()
+}

@@ -3,6 +3,9 @@
 package update
 
 import (
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -28,5 +31,56 @@ func TestOnlyPackagesAreInstalled(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "not a package") {
 			t.Errorf("%s: got %v", file, err)
 		}
+	}
+}
+
+func TestThePackageToolResolvesDependenciesWhereItCan(t *testing.T) {
+	all := func(string) bool { return true }
+	none := func(string) bool { return false }
+	for _, c := range []struct {
+		file string
+		has  func(string) bool
+		want string
+	}{
+		{"/var/lib/nearspan/updates/nearspan_1.0.0_amd64.deb", all, "/usr/bin/apt-get"},
+		{"/var/lib/nearspan/updates/nearspan_1.0.0_amd64.deb", none, "/usr/bin/dpkg"},
+		{"/var/lib/nearspan/updates/nearspan-1.0.0-1.x86_64.rpm", all, "/usr/bin/dnf"},
+		{"/var/lib/nearspan/updates/nearspan-1.0.0-1.x86_64.rpm", none, "/usr/bin/rpm"},
+	} {
+		argv, err := installCommand(c.file, c.has)
+		if err != nil || argv[0] != c.want || argv[len(argv)-1] != c.file {
+			t.Fatalf("%s: %v %v", c.want, argv, err)
+		}
+		if c.want == "/usr/bin/apt-get" && !slices.Contains(argv, "DPkg::Lock::Timeout=300") {
+			t.Fatalf("apt-get waits for the lock: %v", argv)
+		}
+	}
+}
+
+func TestSystemctlShowIsRead(t *testing.T) {
+	p := properties("ActiveState=failed\nResult=exit-code\nExecMainStatus=100\n")
+	if p["ActiveState"] != "failed" || p["Result"] != "exit-code" || p["ExecMainStatus"] != "100" {
+		t.Fatalf("%v", p)
+	}
+}
+
+// A package the tool refuses ends in an error, with the tool's words in the
+// log, not in "installing" for good. It installs (or tries to): only in a
+// throwaway Linux system with systemd, NEARSPAN_INSTALL_E2E=1.
+func TestAFailedInstallIsReported(t *testing.T) {
+	if os.Getenv("NEARSPAN_INSTALL_E2E") == "" {
+		t.Skip("installs packages: set NEARSPAN_INSTALL_E2E=1 in a throwaway system with systemd")
+	}
+	name := "nearspan_0.0.1_amd64.deb"
+	if !executable("/usr/bin/dpkg") {
+		name = "nearspan-0.0.1-1.x86_64.rpm"
+	}
+	file := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(file, []byte("not a package"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := StartInstaller(file)
+	if err == nil || !strings.Contains(err.Error(), "package tool failed") {
+		t.Fatalf("StartInstaller = %v, want the package tool's failure", err)
 	}
 }

@@ -110,7 +110,7 @@ func (s *Service) EraseData(ctx context.Context) error {
 		errs = append(errs, os.RemoveAll(dir))
 	}
 	errs = append(errs, crashreport.RemoveAll(s.opts.StateDir))
-	s.crashReports.Store(0)
+	s.noteCrashReports()
 	s.traffic.Clear()
 	s.mu.Lock()
 	s.events = nil
@@ -125,6 +125,11 @@ func (s *Service) EraseData(ctx context.Context) error {
 		}
 	}
 	if err := os.Remove(s.path("core.log.1")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	// The crash log keeps the raw output of earlier crashes; it starts over
+	// with this run's mark, so a crash of this run is still found.
+	if err := crashreport.StartOver(s.path("crash.log"), version.Version); err != nil {
 		errs = append(errs, err)
 	}
 	if s.opts.OnErase != nil {

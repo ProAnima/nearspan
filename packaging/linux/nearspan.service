@@ -3,6 +3,10 @@ Description=Nearspan VPN and private network
 Documentation=https://github.com/ProAnima/nearspan
 Wants=network-online.target
 After=network-online.target
+# A core that keeps failing is started again without end, never left
+# stopped (systemd's default gives up after five starts in ten seconds), as
+# the Windows service's recovery does.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -10,7 +14,7 @@ ExecStart=/opt/nearspan/nearspan-core service run
 # The kill switch's firewall table goes with the core, however it ended.
 ExecStopPost=/opt/nearspan/nearspan-core service release
 Restart=on-failure
-RestartSec=1
+RestartSec=3
 TimeoutStopSec=15
 # /var/lib/nearspan: the core's state (routes, keys, log), root only.
 StateDirectory=nearspan

@@ -26,7 +26,6 @@ import (
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
-	"github.com/ProAnima/nearspan/core/crashreport"
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
 	"github.com/ProAnima/nearspan/core/killswitch"
@@ -91,6 +90,9 @@ type Options struct {
 	// KillSwitch blocks traffic outside the VPN while the user wants it on
 	// and the "kill switch" setting is on; nil where the platform has none.
 	KillSwitch killswitch.Func
+	// KillSwitchHeld tells whether the blocker is still in place, where
+	// other programs can remove it (killswitch.HeldFor); nil: it stays.
+	KillSwitchHeld func() bool
 	// TunRetryDelay spaces the retries of a VPN adapter that Windows has
 	// not finished removing; zero uses a second per attempt.
 	TunRetryDelay time.Duration
@@ -190,6 +192,9 @@ type Status struct {
 	// CrashReports: how many crashes of the core wait for the app to ask
 	// about them (GET /v1/crash-reports).
 	CrashReports int `json:"crash_reports,omitempty"`
+	// CrashReportNewest is the id of the newest of them: with five waiting
+	// a new crash replaces the oldest and the count stays, the id does not.
+	CrashReportNewest string `json:"crash_report_newest,omitempty"`
 	// Starting: a start of the VPN is under way right now (the adapter is
 	// coming up), as opposed to waiting for the next retry.
 	Starting bool `json:"starting,omitempty"`
@@ -360,6 +365,8 @@ type Service struct {
 	// (before New) and go only through RemoveCrashReport, so the folder is
 	// read then and not on every Status.
 	crashReports atomic.Int32
+	// crashNewest is Status.CrashReportNewest, kept with crashReports.
+	crashNewest atomic.Value
 	// stopping counts Stop calls that have set the intent and are waiting
 	// for their turn: a restart under way does not bring the VPN back up
 	// only for them to take it down again.
@@ -433,7 +440,7 @@ func New(opts Options) (*Service, error) {
 		opts.TrafficLog = defaultTrafficLog
 	}
 	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
-	s.crashReports.Store(int32(crashreport.Count(opts.StateDir)))
+	s.noteCrashReports()
 	s.enroll.kick = make(chan struct{}, 1)
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)
@@ -999,6 +1006,10 @@ func (s *Service) applyKillSwitch() {
 		s.ksError = ""
 	}
 	s.mu.Unlock()
+	if same && on && s.opts.KillSwitchHeld != nil && !s.opts.KillSwitchHeld() {
+		log.Printf("kill switch: another program removed its firewall rules; they are put back")
+		same = false
+	}
 	if same {
 		return
 	}
@@ -1254,10 +1265,10 @@ func (s *Service) VPNRevoked() error {
 // which is the core's home there as the service is on Windows.
 func keepsIntent(p configgen.Platform) bool { return configgen.IsDesktop(p) || p == configgen.MacOS }
 
-// syncWant keeps the user's intent on disk (see wantFile). Windows and
-// Linux only (the service outlives the app): on Android the system owns the
-// VPN's life (its always-on setting), and a process it killed must not
-// bring the VPN back the next time the app opens.
+// syncWant keeps the user's intent on disk (see wantFile). Windows, Linux
+// and macOS only (the service or the system extension outlives the app): on
+// Android the system owns the VPN's life (its always-on setting), and a
+// process it killed must not bring the VPN back the next time the app opens.
 // It writes what want says when it runs, under wantMu, not what the caller
 // stored: an Off pressed while an On was still writing the file (Start and
 // Stop do not wait for each other here) leaves no file behind.
@@ -1270,7 +1281,7 @@ func (s *Service) syncWant() {
 	on := s.want.Load()
 	var err error
 	if on {
-		err = writeFile(s.path(wantFile), []byte("on\n"))
+		err = writeFile(s.path(wantFile), wantContent(s.opts.Platform))
 	} else if err = os.Remove(s.path(wantFile)); errors.Is(err, os.ErrNotExist) {
 		err = nil
 	}
@@ -1284,7 +1295,8 @@ func (s *Service) wantedBefore() bool {
 	if !keepsIntent(s.opts.Platform) {
 		return false
 	}
-	fi, err := os.Stat(s.path(wantFile))
+	path := s.path(wantFile)
+	fi, err := os.Stat(path)
 	if err != nil {
 		return false
 	}
@@ -1292,11 +1304,39 @@ func (s *Service) wantedBefore() bool {
 	// ForgetIntentUnlessAutoConnect): an intent written before the Mac
 	// started is one its restart ended, and auto-connect alone decides.
 	if s.opts.Platform == configgen.MacOS {
+		// The run of the system it was written in, where it says so: a
+		// clock set after the start moves no boot id.
+		data, _ := os.ReadFile(path)
+		if written, ok := bootLine(data); ok {
+			now, known := bootID()
+			return !known || written == now
+		}
 		if boot, ok := bootTime(); ok && fi.ModTime().Before(boot) {
 			return false
 		}
 	}
 	return true
+}
+
+// wantContent is what wantFile holds: "on", and on macOS the run of the
+// system it was written in (bootID).
+func wantContent(p configgen.Platform) []byte {
+	if p == configgen.MacOS {
+		if id, ok := bootID(); ok {
+			return []byte("on\nboot " + id + "\n")
+		}
+	}
+	return []byte("on\n")
+}
+
+// bootLine is the boot id wantFile was written with, if any.
+func bootLine(data []byte) (string, bool) {
+	for _, line := range strings.Split(string(data), "\n") {
+		if id, ok := strings.CutPrefix(strings.TrimSpace(line), "boot "); ok && id != "" {
+			return id, true
+		}
+	}
+	return "", false
 }
 
 // ForgetIntentUnlessAutoConnect drops wantFile when the computer shuts down
@@ -1935,6 +1975,7 @@ func (s *Service) Status() Status {
 	st.Groups = s.groupStatesLocked()
 	st.SelectedGroup = s.local.SelectedGroup
 	st.CrashReports = int(s.crashReports.Load())
+	st.CrashReportNewest, _ = s.crashNewest.Load().(string)
 	return st
 }
 

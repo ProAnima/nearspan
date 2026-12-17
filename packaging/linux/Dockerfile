@@ -3,7 +3,9 @@
 # Fedora 36+, Mint 21+), Flutter as in ci.yml, the GTK and AppIndicator
 # headers the runner needs, and the package tools (dpkg-deb, rpmbuild).
 # packaging/linux/build.ps1 builds it and runs build.sh in it.
-FROM ubuntu:22.04
+# Pinned by digest, so a rebuild starts from the same system (sec-dep-build);
+# to update: docker pull ubuntu:22.04, then its RepoDigests.
+FROM ubuntu:22.04@sha256:5ec03bb3441e8b0bf3b4f9cd4629a1ae763010dc3035bb8da3ae6cf026486401
 
 ARG FLUTTER_VERSION=3.50.1
 # From https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json

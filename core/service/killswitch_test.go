@@ -158,6 +158,45 @@ func TestKillSwitchErrorIsReportedAndRetried(t *testing.T) {
 	waitStatus(t, r.svc, "error cleared", func(st Status) bool { return st.KillSwitchError == "" })
 }
 
+// Another program removed the blocker (Linux: `nft flush ruleset`): the next
+// tick puts it back, although nothing the service knows changed.
+func TestKillSwitchRemovedByAnotherProgramComesBack(t *testing.T) {
+	t.Parallel()
+	spy := &blockerSpy{}
+	var held atomic.Bool
+	held.Store(true)
+	r := newLiveRigWith(t, nil, func(o *Options) {
+		o.KillSwitch = func(on bool, ifaces []string) error {
+			held.Store(on)
+			return spy.apply(on, ifaces)
+		}
+		o.KillSwitchHeld = held.Load
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go r.svc.RunSupervisor(ctx)
+	waitStatus(t, r.svc, "connected", func(st Status) bool { return st.Connected })
+	want := "true " + configgen.TunName(0)
+	spy.waitLast(t, want)
+	spy.mu.Lock()
+	before := len(spy.calls)
+	spy.mu.Unlock()
+	held.Store(false)
+	deadline := time.Now().Add(10 * time.Second)
+	for !held.Load() {
+		if time.Now().After(deadline) {
+			t.Fatal("the removed blocker was not put back")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	spy.mu.Lock()
+	after := len(spy.calls)
+	spy.mu.Unlock()
+	if after != before+1 || spy.last() != want {
+		t.Fatalf("want one more %q, calls %v", want, spy.calls)
+	}
+}
+
 // A core that stops with the VPN on (a crash, the installer stopping the
 // service for an update) comes back connected, with the internet closed
 // again at once, also with auto-connect off; one stopped with the VPN off
@@ -395,5 +434,31 @@ func TestIntentAcrossMacRestart(t *testing.T) {
 	ios := &Service{opts: Options{Platform: configgen.IOS, StateDir: dir}}
 	if ios.wantedBefore() {
 		t.Fatal("iOS keeps no intent")
+	}
+}
+
+func TestIntentFollowsTheMacsBootID(t *testing.T) {
+	savedID, savedTime := bootID, bootTime
+	t.Cleanup(func() { bootID, bootTime = savedID, savedTime })
+	dir := t.TempDir()
+	mac := &Service{opts: Options{Platform: configgen.MacOS, StateDir: dir}}
+	file := filepath.Join(dir, wantFile)
+	bootID = func() (string, bool) { return "A", true }
+	if err := os.WriteFile(file, wantContent(configgen.MacOS), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The clock set forward after the start: the time says "before", the id
+	// says this run.
+	bootTime = func() (time.Time, bool) { return time.Now().Add(time.Hour), true }
+	if !mac.wantedBefore() {
+		t.Fatal("written in this run of the Mac: the VPN comes back, whatever the clock says")
+	}
+	bootID = func() (string, bool) { return "B", true }
+	bootTime = func() (time.Time, bool) { return time.Now().Add(-time.Hour), true }
+	if mac.wantedBefore() {
+		t.Fatal("written in an earlier run: the restart ended the intent")
+	}
+	if string(wantContent(configgen.Windows)) != "on\n" {
+		t.Fatal("only macOS writes the boot id")
 	}
 }

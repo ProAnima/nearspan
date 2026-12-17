@@ -143,14 +143,18 @@ class YourDataBlock extends StatelessWidget {
     );
     if (ok != true) return;
     await state.eraseData();
-    if (state.actionError != null) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(l, state.errorCode, state.actionError))));
+    final error = state.actionError;
+    if (error != null && state.errorCode == 'admin_required') {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l, state.errorCode, error))));
       return;
     }
     // The app's own choices go too: language, theme, the tour, the links
-    // already offered from the clipboard.
+    // already offered from the clipboard. Also when the core could not
+    // erase everything: it erased what it could, and the error says what
+    // is left; pressing again erases the rest.
     await locale.erase();
     await state.offers.forget();
-    messenger.showSnackBar(SnackBar(content: Text(l.dataErased)));
+    final said = error != null ? errorText(l, state.errorCode, error) : l.dataErased;
+    messenger.showSnackBar(SnackBar(content: Text(said)));
   }
 }

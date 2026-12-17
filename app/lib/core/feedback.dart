@@ -284,11 +284,25 @@ class LogPrivacy {
   final List<String> folders;
 }
 
+// A user's folder name may hold spaces ("Ivan Petrov"): up to the next
+// separator.
 final _usersFolder = RegExp(
-  r'([A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+)[^\\/\s"<>|:;,]+',
+  r'([A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+)[^\\/"<>|:;,\r\n]+',
   caseSensitive: false,
 );
-final _homeFolder = RegExp(r'(/(?:home|Users)/)[^/\s"<>|:;,]+');
+final _homeFolder = RegExp(r'(/(?:home|Users)/)[^/"<>|:;,\r\n]+');
+// A link's host and path: a server of the person's own names them, a
+// subscription's path holds its token. Loopback and the studio's own hosts
+// stay.
+final _urlHostPath = RegExp(r'([A-Za-z][A-Za-z0-9+.-]*://(?:<secret>@)?)([^/\s"<>?#]+)(/[^\s"<>?#]*)?');
+// host:port outside a link (a dial, a handshake); not a source file and
+// its line in a crash's stack (service.go:120).
+final _hostPort = RegExp(
+  r'(?<![\w.-])((?:[A-Za-z0-9-]+\.)+(?!(?:go|dart|cc|cpp|c|h|swift|kt|java|log|txt|json|yaml|yml|rs|s|js|ts|py)\b)'
+  r'[A-Za-z]{2,63})(:\d{1,5})\b',
+);
+final _authHeader = RegExp(r'\b(Basic|Bearer)\s+[A-Za-z0-9+/=._~-]{6,}');
+final _tailscaleKey = RegExp(r'\btskey-[A-Za-z0-9-]+');
 final _urlSecret = RegExp(r'([A-Za-z][A-Za-z0-9+.-]*://)[^/@\s"<>]+@');
 final _urlQuery = RegExp(r'(https?://[^\s?#"<>]+)\?[^\s#"<>]*');
 final _email = RegExp(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+');
@@ -297,7 +311,22 @@ final _uuid = RegExp(
   r'(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])',
 );
 final _ipv4 = RegExp(r'(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.]*\d)');
-final _ipv6 = RegExp(r'(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[\w.-]+)?(?![\w:])');
+// Also right after a colon ("dst:2001:db8::5"): what is not an address
+// stays (the parse below).
+final _ipv6 = RegExp(r'(?<![\w.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[\w.-]+)?(?![\w:])');
+
+/// Hosts a log may name: this computer and the studio's own services.
+bool _keptHost(String host) {
+  final h = host.toLowerCase().replaceAll(RegExp(r':\d+$'), '');
+  return h == 'localhost' ||
+      h.startsWith('127.') ||
+      h.startsWith('[::1]') ||
+      h == 'proanima.net' ||
+      h.endsWith('.proanima.net') ||
+      // An address: the address rules below decide.
+      RegExp(r'^[\d.]+$').hasMatch(h) ||
+      h.startsWith('[');
+}
 final _wgKey = RegExp(r'(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{42,43}=(?![A-Za-z0-9+/=])');
 final _token = RegExp(r'(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])');
 
@@ -324,6 +353,14 @@ String scrubLog(String log, LogPrivacy privacy) {
       .replaceAllMapped(_homeFolder, (m) => '${m[1]}<user>')
       .replaceAllMapped(_urlSecret, (m) => '${m[1]}<secret>@')
       .replaceAllMapped(_urlQuery, (m) => '${m[1]}?<query>')
+      .replaceAllMapped(_urlHostPath, (m) {
+        if (_keptHost(m[2]!)) return m[0]!;
+        final path = m[3] ?? '';
+        return '${m[1]}<host>${path.isEmpty || path == '/' ? path : '/<path>'}';
+      })
+      .replaceAllMapped(_hostPort, (m) => _keptHost(m[1]!) ? m[0]! : '<host>${m[2]}')
+      .replaceAllMapped(_authHeader, (m) => '${m[1]} <secret>')
+      .replaceAll(_tailscaleKey, '<secret>')
       .replaceAll(_email, '<email>')
       .replaceAll(_mac, '<mac>')
       .replaceAll(_uuid, '<id>')

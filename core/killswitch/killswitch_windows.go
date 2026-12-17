@@ -8,6 +8,10 @@ import (
 	"golang.zx2c4.com/wireguard/windows/tunnel/winipcfg"
 )
 
+// The filters live in the core's own WFP session: no other program removes
+// them while it runs.
+func platformHeld() func() bool { return nil }
+
 func platformFunc() Func {
 	return func(on bool, vpnInterfaces []string) error {
 		if !on {
