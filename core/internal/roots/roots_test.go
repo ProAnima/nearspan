@@ -47,8 +47,8 @@ func mozillaOnly(t *testing.T) *x509.CertPool {
 func TestMozillaListCoversTheDNSServers(t *testing.T) {
 	at := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	for _, c := range []struct{ file, name string }{
-		{"testdata/one-one-one-one.pem", "1.1.1.1"},
-		{"testdata/yandex-dns.pem", "77.88.8.8"},
+		{"testdata/one-one-one-one.crt", "1.1.1.1"},
+		{"testdata/yandex-dns.crt", "77.88.8.8"},
 	} {
 		chain := readChain(t, c.file)
 		inter := x509.NewCertPool()
