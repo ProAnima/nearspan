@@ -22,6 +22,7 @@ import (
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/crashreport"
+	"github.com/ProAnima/nearspan/core/internal/netroute"
 	"github.com/ProAnima/nearspan/core/killswitch"
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
@@ -146,6 +147,7 @@ func Run(ctx context.Context, o Options) error {
 		DeviceName:     o.DeviceName,
 		KillSwitch:     killswitch.ForPlatform(o.Platform),
 		KillSwitchHeld: killswitch.HeldFor(o.Platform),
+		RouteOwner:     netroute.ForSystem(),
 		WiFi:           wifi.ForPlatform(o.Platform),
 		Updater:        updater,
 		InstallUpdate:  installerFor(o.Platform, o.StateDir),

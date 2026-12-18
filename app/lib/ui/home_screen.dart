@@ -47,7 +47,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final st = state.status;
-    final coreDown = state.error == 'core-not-running';
+    final coreDown = state.coreDown;
     final killSwitchError = coreDown ? '' : (st?.killSwitchError ?? '');
     return ListView(
       padding: pagePadding(context),
@@ -77,7 +77,30 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: Pa.headerGap),
         if (coreDown) ...[
-          CoreUnavailable(onReport: () => openFeedback(context, state, screen: 'home')),
+          CoreUnavailable(
+            notAnswering: state.coreNotAnswering,
+            onReport: () => openFeedback(context, state, screen: 'home'),
+          ),
+          const SizedBox(height: 20),
+        ],
+        // The core found a saved file it could not read and started
+        // without it: the person may have to set something up again.
+        if (!coreDown && (st?.stateReset.isNotEmpty ?? false)) ...[
+          PaCard(
+            key: const Key('state-reset'),
+            color: Pa.warningSurface,
+            borderColor: Pa.warning.withValues(alpha: 0.4),
+            child: NoticeRow(
+              icon: Icons.restore_page_outlined,
+              color: Pa.warning,
+              text: l.stateResetNotice,
+              action: OutlinedButton.icon(
+                onPressed: () => openFeedback(context, state, screen: 'home'),
+                icon: const Icon(Icons.feedback_outlined, size: 18),
+                label: Text(l.reportProblem),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
         ],
         // The kill switch could not be set: the VPN works, but a drop would
@@ -232,7 +255,7 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final coreDown = state.error == 'core-not-running';
+    final coreDown = state.coreDown;
     final look = describeState(
       l,
       state.status,
@@ -709,7 +732,7 @@ class _RoutesCardState extends State<_RoutesCard> {
   }
 
   /// The service does not answer: the routes' states are old news.
-  bool get _stale => state.error == 'core-not-running';
+  bool get _stale => state.coreDown;
 
   /// Pins a route (a press on it, its menu, "pin the quickest") and says
   /// that automatic switching is now off, with the way back.
@@ -1495,7 +1518,7 @@ class _Stats extends StatelessWidget {
     }
     // The service gone: the counters stand still, as of its last answer.
     final at = state.statusAt;
-    final asOf = state.error == 'core-not-running' && at != null ? l.statAsOf(formatTime(context, at)) : null;
+    final asOf = state.coreDown && at != null ? l.statAsOf(formatTime(context, at)) : null;
     final items = [(l.statVpn, vpn, Pa.info), (l.statDirect, direct, Pa.success), (l.statMesh, mesh, Pa.mesh)];
     Widget number(int bytes, Color color) => RunningNumber(
       value: bytes,
@@ -1788,7 +1811,7 @@ class _UpdateBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final coreDown = state.error == 'core-not-running';
+    final coreDown = state.coreDown;
     final text = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

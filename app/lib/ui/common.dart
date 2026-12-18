@@ -443,6 +443,17 @@ StateLook describeState(
       icon: Icons.pause_circle_outline_rounded,
     );
   }
+  if (st != null && st.connected && st.routeTakenBy.isNotEmpty) {
+    // Another adapter, most likely another VPN, took the route: the tunnel
+    // and its checks work, but the device's traffic does not go into it.
+    return StateLook(
+      l.stateRouteTaken,
+      l.stateRouteTakenSub(st.routeTakenBy),
+      Pa.critical,
+      Pa.critical.withValues(alpha: 0.14),
+      icon: Icons.alt_route_rounded,
+    );
+  }
   if (st != null && st.allDirect) {
     // The VPN runs, but everything goes direct: not protected.
     return StateLook(
@@ -623,10 +634,14 @@ class NoticeRow extends StatelessWidget {
 /// (ProAnima Brand, `fb-entry`): the feedback form talks to the Hub itself,
 /// so it works with the core down.
 class CoreUnavailable extends StatelessWidget {
-  const CoreUnavailable({super.key, this.onReport});
+  const CoreUnavailable({super.key, this.onReport, this.notAnswering = false});
 
   /// Opens the feedback form; null shows no button.
   final VoidCallback? onReport;
+
+  /// The service runs but does not answer (AppState.coreNotAnswering),
+  /// rather than not running at all.
+  final bool notAnswering;
 
   @override
   Widget build(BuildContext context) {
@@ -644,11 +659,11 @@ class CoreUnavailable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l.coreNotRunningTitle,
+                  notAnswering ? l.coreNotAnsweringTitle : l.coreNotRunningTitle,
                   style: TextStyle(fontWeight: FontWeight.w700, color: Pa.critical),
                 ),
                 const SizedBox(height: 4),
-                Text(l.coreNotRunningBody, style: TextStyle(color: Pa.text2)),
+                Text(notAnswering ? l.coreNotAnsweringBody : l.coreNotRunningBody, style: TextStyle(color: Pa.text2)),
                 if (onReport != null) ...[
                   const SizedBox(height: 10),
                   OutlinedButton.icon(

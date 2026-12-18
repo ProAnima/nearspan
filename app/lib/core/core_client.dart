@@ -40,7 +40,13 @@ class CoreClient {
     this.fallbackTokenFile,
     this.tokenSource,
     this.portFromFile = true,
+    this.statusTimeout = const Duration(seconds: 8),
   });
+
+  /// How long the state may take to come: the core answers it at once, so
+  /// one that takes longer is hung, and the screens must not go on showing
+  /// its last answer as the present (AppState.coreNotAnswering).
+  final Duration statusTimeout;
 
   /// The installed Windows service gives every signed-in user an access
   /// file of their own, %ProgramData%\Nearspan\access\<SID>.json, which
@@ -223,7 +229,8 @@ class CoreClient {
     return decoded;
   }
 
-  Future<CoreStatus> status() async => CoreStatus.fromJson(await _call('GET', '/v1/status') as Map<String, dynamic>);
+  Future<CoreStatus> status() async =>
+      CoreStatus.fromJson(await _call('GET', '/v1/status', timeout: statusTimeout) as Map<String, dynamic>);
 
   Future<CoreStatus> connect() async => CoreStatus.fromJson(await _call('POST', '/v1/connect') as Map<String, dynamic>);
 

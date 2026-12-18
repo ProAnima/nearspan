@@ -115,6 +115,8 @@ void main() {
   // A fake core whose answers a test can slow down or count.
   Future<({AppState state, Map<String, int> calls, Map<String, Completer<void>> gates})> fakeCore({
     Map<String, dynamic> Function()? status,
+    Duration statusTimeout = const Duration(seconds: 8),
+    DateTime Function()? now,
   }) async {
     final dir = await Directory.systemTemp.createTemp('pa-fake-core');
     addTearDown(() => dir.delete(recursive: true));
@@ -145,9 +147,10 @@ void main() {
       await req.response.close();
     });
     final state = AppState(
-      CoreClient(base: Uri.parse('http://127.0.0.1:${server.port}'), tokenFile: token),
+      CoreClient(base: Uri.parse('http://127.0.0.1:${server.port}'), tokenFile: token, statusTimeout: statusTimeout),
       autostart: const NoAutostart(),
       windowsAccount: '',
+      now: now,
     );
     addTearDown(state.dispose);
     return (state: state, calls: calls, gates: gates);
@@ -283,5 +286,44 @@ void main() {
     }
     expect(core.calls['/v1/traffic'], 1);
     expect(core.calls['/v1/devices'], 1);
+  });
+
+  // A core that runs but no longer answers (hung, or dropping every
+  // request) used to leave the screens and the tray on its last state,
+  // "Protected" included, for as long as it stayed so: only a core that was
+  // not running at all was shown as down.
+  test('a core that stops answering is shown as down, not as its last state', () async {
+    var clock = DateTime(2026, 12, 18, 10);
+    final core = await fakeCore(
+      status: () => statusJson(connected: true, mode: 'primary'),
+      statusTimeout: const Duration(milliseconds: 200),
+      now: () => clock,
+    );
+    final state = core.state;
+    await state.refresh();
+    expect(state.status?.connected, isTrue);
+    expect(state.coreDown, isFalse);
+
+    // The core hangs. One lost answer is not yet "down": a request lost
+    // while the core restarts must not make the screen blink.
+    final hang = core.gates['/v1/status'] = Completer<void>();
+    addTearDown(() => hang.isCompleted ? null : hang.complete());
+    await state.refresh();
+    expect(state.statusError, 'core-timeout');
+    expect(state.coreDown, isFalse);
+
+    // Still nothing after a while: the last state is old news.
+    clock = clock.add(AppState.coreSilence);
+    await state.refresh();
+    expect(state.coreNotAnswering, isTrue);
+    expect(state.coreDown, isTrue);
+    expect(state.status?.connected, isTrue, reason: 'kept, for the "as of" line, but not shown as the present');
+
+    // It answers again.
+    hang.complete();
+    core.gates.remove('/v1/status');
+    await state.refresh();
+    expect(state.coreDown, isFalse);
+    expect(state.statusError, isNull);
   });
 }

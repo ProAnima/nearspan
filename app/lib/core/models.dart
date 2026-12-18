@@ -369,6 +369,7 @@ class CoreStatus {
       failOpen = j['fail_open'] == true,
       dnsError = _str(j['dns_error']),
       killSwitchError = _str(j['kill_switch_error']),
+      routeTakenBy = _str(j['route_taken_by']),
       canConnect = j['can_connect'] != false,
       network = _str(j['network']).isEmpty ? 'relay' : _str(j['network']),
       quickMode = _str(j['mode']).isEmpty ? 'rules' : _str(j['mode']),
@@ -379,6 +380,7 @@ class CoreStatus {
       trustedNetwork = _str(j['trusted_network']),
       crashReports = (j['crash_reports'] as num?)?.toInt() ?? 0,
       crashReportNewest = _str(j['crash_report_newest']),
+      stateReset = j['state_reset'] is List ? (j['state_reset'] as List).whereType<String>().toList() : const [],
       selectedGroup = _str(j['selected_group']),
       groups = _list(j['groups']).map(GroupState.fromJson).toList();
 
@@ -410,6 +412,10 @@ class CoreStatus {
 
   /// The id of the newest crash report waiting (see [crashReports]).
   final String crashReportNewest;
+
+  /// The saved files the core could not read at its start (settings,
+  /// relay_config, device): it started without them and kept a copy.
+  final List<String> stateReset;
 
   /// The VPN is paused because the device is on this trusted Wi-Fi network.
   /// It stays wanted and comes back on another network.
@@ -460,6 +466,10 @@ class CoreStatus {
 
   /// The kill switch could not be set (the VPN itself still works).
   final String killSwitchError;
+
+  /// The adapter that carries the device's traffic instead of the VPN's
+  /// own while the VPN runs (most likely another VPN); '' while it is ours.
+  final String routeTakenBy;
   final String deviceName;
   final List<RouteInfo> routes;
 

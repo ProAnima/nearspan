@@ -120,7 +120,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // screen is outside the app's rebuilds: the Connect button and the
     // core-not-running notice follow the state from here.
     final busy = widget.state.busy;
-    final down = widget.state.error == 'core-not-running';
+    final down = widget.state.coreDown;
     if ((busy != _wasBusy || down != _wasDown) && mounted) {
       setState(() {
         _wasBusy = busy;
@@ -340,8 +340,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   const SizedBox(height: 28),
-                  if (widget.state.error == 'core-not-running') ...[
-                    CoreUnavailable(onReport: () => openFeedback(context, widget.state, screen: 'onboarding')),
+                  if (widget.state.coreDown) ...[
+                    CoreUnavailable(
+                      notAnswering: widget.state.coreNotAnswering,
+                      onReport: () => openFeedback(context, widget.state, screen: 'onboarding'),
+                    ),
                     const SizedBox(height: 20),
                   ],
                   // A step fades in over the one before it, and the card takes

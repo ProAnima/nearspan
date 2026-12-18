@@ -174,6 +174,17 @@ class AppLocalizationsJa extends AppLocalizations {
       'アプリがクライアントのコアに接続できません。Nearspan サービスを起動して数秒お待ちください。';
 
   @override
+  String get coreNotAnsweringTitle => 'Nearspan サービスが応答しません';
+
+  @override
+  String get coreNotAnsweringBody =>
+      'サービスは動作していますが状態を報告しません。画面の表示は古い可能性があります。Nearspan サービスかコンピューターを再起動してください。';
+
+  @override
+  String get stateResetNotice =>
+      '保存されたデータの一部が破損していて読み込めませんでした。Nearspan はそれを使わずに起動し、サポート用にコピーを残しました。設定とルートを確認してください。';
+
+  @override
   String get exceptionsSubtitle => '直接・VPN 経由・ブロックするもの。それ以外はすべて VPN を通ります';
 
   @override
@@ -1845,6 +1856,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get stateDirectSub => 'VPN は保護していません。プライベートネットワーク以外の通信はすべて直接送られます';
+
+  @override
+  String get stateRouteTaken => '通信が VPN を通っていません';
+
+  @override
+  String stateRouteTakenSub(String adapter) {
+    return '別のアダプター $adapter が通信を運んでいます。別の VPN の可能性があります。オフにすると Nearspan を通るようになります';
+  }
 
   @override
   String trustedOpen(String network) {

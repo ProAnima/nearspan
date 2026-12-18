@@ -174,6 +174,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'Интерфейс не видит ядро клиента. Запустите службу Nearspan и подождите несколько секунд.';
 
   @override
+  String get coreNotAnsweringTitle => 'Служба Nearspan не отвечает';
+
+  @override
+  String get coreNotAnsweringBody =>
+      'Служба запущена, но не сообщает своё состояние. То, что показано на экране, может быть устаревшим. Перезапустите службу Nearspan или компьютер.';
+
+  @override
+  String get stateResetNotice =>
+      'Часть сохранённых данных была повреждена и не прочиталась. Nearspan запустился без неё; копия сохранена для поддержки. Проверьте настройки и маршруты.';
+
+  @override
   String get exceptionsSubtitle =>
       'Что идёт напрямую, через VPN или блокируется. Остальное идёт через VPN';
 
@@ -1903,6 +1914,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get stateDirectSub =>
       'VPN не защищает: весь трафик идёт напрямую, кроме частной сети';
+
+  @override
+  String get stateRouteTaken => 'Трафик идёт мимо VPN';
+
+  @override
+  String stateRouteTakenSub(String adapter) {
+    return 'Трафик забрал другой адаптер, $adapter, скорее всего другой VPN. Выключите его, чтобы трафик шёл через Nearspan';
+  }
 
   @override
   String trustedOpen(String network) {

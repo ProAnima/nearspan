@@ -16,6 +16,14 @@ void main() {
     expect(st.ruleSets.first.enabled, isTrue);
   });
 
+  test('status names the saved files the core had to set aside', () {
+    expect(CoreStatus.fromJson(statusJson()).stateReset, isEmpty);
+    final st = CoreStatus.fromJson({...statusJson(), 'state_reset': ['settings', 7, 'device']});
+    expect(st.stateReset, ['settings', 'device']);
+    expect(st.routeTakenBy, '');
+    expect(CoreStatus.fromJson({...statusJson(), 'route_taken_by': 'throne-tun'}).routeTakenBy, 'throne-tun');
+  });
+
   test('disconnected status shows off regardless of the last failover mode', () {
     expect(CoreStatus.fromJson(statusJson(connected: false)).mode, Mode.off);
   });

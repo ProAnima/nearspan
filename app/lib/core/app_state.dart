@@ -23,10 +23,15 @@ class AppState extends ChangeNotifier {
     this.beforeConnect,
     FeedbackClient? feedback,
     ClipboardOffers? offers,
+    DateTime Function()? now,
   }) : autostart = autostart ?? Autostart.forPlatform(),
        windowsAccount = windowsAccount ?? currentWindowsAccount(),
        feedback = feedback ?? FeedbackClient(),
-       offers = offers ?? ClipboardOffers();
+       offers = offers ?? ClipboardOffers(),
+       now = now ?? DateTime.now;
+
+  /// The clock of [statusAt] and [coreNotAnswering] (tests replace it).
+  final DateTime Function() now;
 
   /// The clipboard texts already offered ([offerFromClipboard]).
   final ClipboardOffers offers;
@@ -82,6 +87,29 @@ class AppState extends ChangeNotifier {
   /// When the core last answered with its state: with the core gone, what
   /// the screens show is as of then.
   DateTime? statusAt;
+
+  /// Why the last request for the state failed; null when it was answered.
+  String? statusError;
+
+  /// How long the state may go unanswered before the screens stop showing
+  /// the last one as the present: a request lost while the core restarts
+  /// does not count, a core that stopped answering does.
+  static const coreSilence = Duration(seconds: 6);
+
+  /// The core runs (its port takes the request) but has not answered with
+  /// its state for [coreSilence]: it is hung, or drops every request. The
+  /// screens used to go on showing its last state, "Protected" too, for as
+  /// long as it stayed so.
+  bool get coreNotAnswering {
+    final e = statusError;
+    if (e == null || !(e == 'core-timeout' || e.startsWith('core-connection'))) return false;
+    final at = statusAt;
+    return at == null || now().difference(at) >= coreSilence;
+  }
+
+  /// The core cannot tell its state: not running, or not answering. What
+  /// [status] says is old news then.
+  bool get coreDown => error == 'core-not-running' || coreNotAnswering;
 
   /// Hides [homeError] (its close button on the home screen).
   void dismissHomeError() {
@@ -169,7 +197,8 @@ class AppState extends ChangeNotifier {
       // must not wait for the slower answers (the Remote Desktop checklist,
       // a long traffic log).
       status = await core.status();
-      statusAt = DateTime.now();
+      statusAt = now();
+      statusError = null;
       error = null;
       _expireSpeeds();
       _notify();
@@ -219,9 +248,10 @@ class AppState extends ChangeNotifier {
       // screen would call its state unknown); the next refresh tells.
       error = failed == 'core-not-running' ? null : failed;
     } on CoreException catch (e) {
-      error = e.message;
+      // Only core.status() gets here: the other answers catch their own.
+      error = statusError = e.message;
     } on Object catch (e) {
-      error = '$e';
+      error = statusError = '$e';
     }
     _notify();
   }
@@ -937,7 +967,7 @@ class AppState extends ChangeNotifier {
   /// Nothing is added here; the person taps Add. The screen reads the
   /// clipboard only then (never in the background) and passes its text.
   Future<void> offerFromClipboard(String? text) async {
-    if (text == null || status == null || !settingsLoaded || error == 'core-not-running') return;
+    if (text == null || status == null || !settingsLoaded || coreDown) return;
     final t = text.trim();
     if (t.isEmpty || t.length > maxOfferLength || await offers.seen(t)) return;
     // Stricter than a scanned code: web pages and local addresses are copied

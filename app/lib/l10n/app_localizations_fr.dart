@@ -174,6 +174,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'L’app ne peut pas joindre le cœur du client. Lancez le service Nearspan et patientez quelques secondes.';
 
   @override
+  String get coreNotAnsweringTitle => 'Le service Nearspan ne répond pas';
+
+  @override
+  String get coreNotAnsweringBody =>
+      'Le service tourne mais ne donne pas son état : ce que l’écran affiche peut être dépassé. Redémarrez le service Nearspan ou l’ordinateur.';
+
+  @override
+  String get stateResetNotice =>
+      'Une partie des données enregistrées était endommagée et n’a pas pu être lue. Nearspan a démarré sans elle et en a gardé une copie pour le support. Vérifiez vos réglages et vos itinéraires.';
+
+  @override
   String get exceptionsSubtitle =>
       'Ce qui passe en direct, via le VPN ou est bloqué. Tout le reste passe par le VPN';
 
@@ -1918,6 +1929,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get stateDirectSub =>
       'Le VPN ne protège pas : tout le trafic passe en direct, sauf le réseau privé';
+
+  @override
+  String get stateRouteTaken => 'Le trafic passe hors du VPN';
+
+  @override
+  String stateRouteTakenSub(String adapter) {
+    return 'Un autre adaptateur, $adapter, porte le trafic : sans doute un autre VPN. Désactivez-le pour que le trafic passe par Nearspan';
+  }
 
   @override
   String trustedOpen(String network) {

@@ -170,7 +170,7 @@ func newLiveRigWith(t *testing.T, fail *atomic.Int32, adjust func(*Options)) *li
 
 func (r *liveRig) waitFor(desc string, mode failover.Mode, active string) {
 	r.t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		f := r.svc.Status().Failover
 		if f.Mode == mode && f.Active == active {
@@ -240,8 +240,11 @@ func TestSupervisorRetriesAFailedStart(t *testing.T) {
 	r := newLiveRig(t, &fail)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go r.svc.RunSupervisor(ctx)
 
+	// The supervisor starts after Start has failed: running beside it, it
+	// auto-connects (on by default) and races Start for the failures the
+	// rig hands out, so on a slow runner it used both up and Start found
+	// the VPN already up (Windows CI, run 50256871291).
 	if err := r.svc.Start(ctx); err == nil {
 		t.Fatal("the first attempt was set up to fail")
 	}
@@ -249,6 +252,7 @@ func TestSupervisorRetriesAFailedStart(t *testing.T) {
 	if !st.Wanted || st.Connected {
 		t.Fatalf("intent must survive a failed attempt: %+v", st)
 	}
+	go r.svc.RunSupervisor(ctx)
 	r.waitFor("connected after retries", failover.ModePrimary, "vless-main")
 
 	if err := r.svc.Stop(); err != nil {

@@ -22,7 +22,9 @@ func stubMeshBuild(configgen.Input) ([]byte, error) {
 
 func waitStatus(t *testing.T, svc *Service, what string, ok func(Status) bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	// Generous: it returns as soon as the state is there, and a loaded CI
+	// machine can take seconds to start an engine.
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		if ok(svc.Status()) {
 			return
@@ -101,14 +103,16 @@ func TestPrivateNetworkCoversAFailedVPNStart(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go r.svc.RunSupervisor(ctx)
 
+	// The supervisor starts after the failed Start, not beside it: its tick
+	// would race Start for the failures the rig hands out.
 	if err := r.svc.Start(ctx); err == nil {
 		t.Fatal("the first attempt was set up to fail")
 	}
 	if st := r.svc.Status(); !st.Wanted || st.Connected || !st.MeshOnly {
 		t.Fatalf("while the VPN retries, RDP must stay reachable: %+v", st)
 	}
+	go r.svc.RunSupervisor(ctx)
 	waitStatus(t, r.svc, "VPN after retries", func(st Status) bool { return st.Connected && !st.MeshOnly })
 }
 

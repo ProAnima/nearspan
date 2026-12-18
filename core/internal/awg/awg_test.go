@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/net/dns/dnsmessage"
+
 	"github.com/amnezia-vpn/amneziawg-go/conn"
 	"github.com/amnezia-vpn/amneziawg-go/device"
 	box "github.com/sagernet/sing-box"
@@ -41,9 +43,27 @@ const obfuscation = "jc=4\njmin=20\njmax=60\ns1=15\ns2=18\nh1=1234567\nh2=234567
 // startServer runs an AmneziaWG peer on loopback UDP with an HTTP server on
 // its tunnel address 10.66.0.1, and returns its UDP port.
 func startServer(t *testing.T, server, client keyPair) uint16 {
-	tunDev, tnet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.66.0.1")}, nil, 1420)
+	return startServerWith(t, server, client, false)
+}
+
+// startServerWith: with resolver, the peer also answers DNS on 1.1.1.1:53
+// inside the tunnel, every name with 10.66.0.1.
+func startServerWith(t *testing.T, server, client keyPair, resolver bool) uint16 {
+	locals := []netip.Addr{netip.MustParseAddr("10.66.0.1")}
+	if resolver {
+		locals = append(locals, netip.MustParseAddr("1.1.1.1"))
+	}
+	tunDev, tnet, err := netstack.CreateNetTUN(locals, nil, 1420)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if resolver {
+		pc, err := tnet.ListenUDPAddrPort(netip.MustParseAddrPort("1.1.1.1:53"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = pc.Close() })
+		go answerEverythingWith(pc, [4]byte{10, 66, 0, 1})
 	}
 	dev := device.NewDevice(tunDev, conn.NewDefaultBind(), device.NewLogger(device.LogLevelError, "server: "))
 	t.Cleanup(dev.Close)
@@ -75,6 +95,38 @@ func startServer(t *testing.T, server, client keyPair) uint16 {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return port
+}
+
+// answerEverythingWith answers every A question with addr, every other
+// with no records.
+func answerEverythingWith(pc net.PacketConn, addr [4]byte) {
+	buf := make([]byte, 1500)
+	for {
+		n, from, err := pc.ReadFrom(buf)
+		if err != nil {
+			return
+		}
+		var p dnsmessage.Parser
+		h, err := p.Start(buf[:n])
+		if err != nil {
+			continue
+		}
+		q, err := p.Question()
+		if err != nil {
+			continue
+		}
+		b := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: h.ID, Response: true, Authoritative: true})
+		_ = b.StartQuestions()
+		_ = b.Question(q)
+		_ = b.StartAnswers()
+		if q.Type == dnsmessage.TypeA {
+			_ = b.AResource(dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60},
+				dnsmessage.AResource{A: addr})
+		}
+		if out, err := b.Finish(); err == nil {
+			_, _ = pc.WriteTo(out, from)
+		}
+	}
 }
 
 func freePort(t *testing.T) int {
@@ -120,9 +172,13 @@ func startClient(t *testing.T, client, server keyPair, serverPort uint16, h1 str
 }
 
 func get(proxy string, timeout time.Duration) (string, error) {
+	return getURL(proxy, "http://10.66.0.1/", timeout)
+}
+
+func getURL(proxy, target string, timeout time.Duration) (string, error) {
 	u, _ := url.Parse(proxy)
 	client := &http.Client{Timeout: timeout, Transport: &http.Transport{Proxy: http.ProxyURL(u)}}
-	resp, err := client.Get("http://10.66.0.1/")
+	resp, err := client.Get(target)
 	if err != nil {
 		return "", err
 	}
@@ -156,5 +212,27 @@ func TestAmneziaWGWrongObfuscationGetsNowhere(t *testing.T) {
 	proxy := startClient(t, client, server, port, "7654321")
 	if body, err := get(proxy, 4*time.Second); err == nil {
 		t.Fatalf("a mismatched H1 must not get through, got %q", body)
+	}
+}
+
+// A destination given by name is resolved through the tunnel itself, as
+// the server of any other route resolves it: the name below exists only for
+// the resolver inside the tunnel, and sing-box's own DNS never hears of it.
+// (Through sing-box's DNS the lookup went out over the route in use, so a
+// check of this route failed whenever that other route did.)
+func TestAmneziaWGResolvesNamesThroughItsTunnel(t *testing.T) {
+	server, client := newKeys(t), newKeys(t)
+	port := startServerWith(t, server, client, true)
+	proxy := startClient(t, client, server, port, "1234567")
+	var body string
+	var err error
+	for range 20 {
+		if body, err = getURL(proxy, "http://only-inside.nearspan.test/", 3*time.Second); err == nil {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if err != nil || body != "hello through amneziawg" {
+		t.Fatalf("a name through the tunnel: %q %v", body, err)
 	}
 }

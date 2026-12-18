@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"time"
 
 	"github.com/amnezia-vpn/amneziawg-go/conn"
 	M "github.com/sagernet/sing/common/metadata"
@@ -13,16 +14,37 @@ import (
 
 // bind carries the tunnel's UDP through a sing-box dialer: on a VPN it is
 // bound to the physical network, so the tunnel never routes into itself.
+//
+// A read that fails is never handed to amneziawg-go: its receive goroutine
+// ends for good on any error that is not temporary (and after ten temporary
+// ones in a row), and the tunnel then sends but never receives again until
+// the next change of network rebinds it. Here the socket that failed is
+// replaced by a new one and the reading goes on; only Close ends it.
 type bind struct {
 	ctx    context.Context
 	dialer N.Dialer
 	peer   netip.AddrPort
+	// pause is how long a reader waits before it replaces a socket that
+	// failed, doubling up to 16 times that while it keeps failing; zero
+	// uses defaultPause.
+	pause time.Duration
 
 	mu sync.Mutex
 	pc net.PacketConn
+	// gen counts the Opens: the reader of an earlier one has ended. done
+	// closes with the current one.
+	gen  uint64
+	done chan struct{}
 }
 
+// defaultPause: see bind.pause.
+const defaultPause = 250 * time.Millisecond
+
 var _ conn.Bind = (*bind)(nil)
+
+func (b *bind) listen() (net.PacketConn, error) {
+	return b.dialer.ListenPacket(b.ctx, M.SocksaddrFromNetIP(b.peer))
+}
 
 func (b *bind) Open(uint16) ([]conn.ReceiveFunc, uint16, error) {
 	b.mu.Lock()
@@ -30,21 +52,79 @@ func (b *bind) Open(uint16) ([]conn.ReceiveFunc, uint16, error) {
 	if b.pc != nil {
 		return nil, 0, conn.ErrBindAlreadyOpen
 	}
-	pc, err := b.dialer.ListenPacket(b.ctx, M.SocksaddrFromNetIP(b.peer))
+	pc, err := b.listen()
 	if err != nil {
 		return nil, 0, err
 	}
 	b.pc = pc
+	b.gen++
+	b.done = make(chan struct{})
+	gen, done := b.gen, b.done
 	receive := func(packets [][]byte, sizes []int, eps []conn.Endpoint) (int, error) {
-		n, from, err := pc.ReadFrom(packets[0])
-		if err != nil {
-			return 0, err
+		for failures := 0; ; failures++ {
+			pc := b.reader(gen)
+			if pc == nil {
+				return 0, net.ErrClosed
+			}
+			n, from, err := pc.ReadFrom(packets[0])
+			if err == nil {
+				sizes[0] = n
+				eps[0] = endpoint(M.SocksaddrFromNet(from).AddrPort())
+				return 1, nil
+			}
+			if !b.replace(gen, done, pc, failures) {
+				return 0, net.ErrClosed
+			}
 		}
-		sizes[0] = n
-		eps[0] = endpoint(M.SocksaddrFromNet(from).AddrPort())
-		return 1, nil
 	}
 	return []conn.ReceiveFunc{receive}, 0, nil
+}
+
+// reader is the socket the reader of Open number gen reads; nil once that
+// Open has been closed.
+func (b *bind) reader(gen uint64) net.PacketConn {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.gen != gen {
+		return nil
+	}
+	return b.pc
+}
+
+// replace puts a new socket in place of failed after a pause, unless the
+// bind was closed meanwhile (false: the reader ends). When no new socket can
+// be opened yet (the network is still coming up) the old one stays, and
+// the next read that fails tries again, a longer pause later.
+func (b *bind) replace(gen uint64, done <-chan struct{}, failed net.PacketConn, failures int) bool {
+	pause := b.pause
+	if pause <= 0 {
+		pause = defaultPause
+	}
+	timer := time.NewTimer(pause << min(failures, 4))
+	select {
+	case <-timer.C:
+	case <-done:
+		timer.Stop()
+		return false
+	case <-b.ctx.Done():
+		timer.Stop()
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.gen != gen || b.pc == nil {
+		return false
+	}
+	if b.pc != failed {
+		return true
+	}
+	pc, err := b.listen()
+	if err != nil {
+		return true
+	}
+	_ = failed.Close()
+	b.pc = pc
+	return true
 }
 
 func (b *bind) Close() error {
@@ -55,6 +135,7 @@ func (b *bind) Close() error {
 	}
 	err := b.pc.Close()
 	b.pc = nil
+	close(b.done)
 	return err
 }
 
