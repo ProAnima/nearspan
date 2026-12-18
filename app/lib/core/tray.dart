@@ -66,6 +66,8 @@ TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
   // Paused on a trusted Wi-Fi, or all direct: not protected, and the ring
   // says so (the tooltip says why).
   if (st.trustedPause || st.allDirect) return TrayState.off;
+  // Another VPN took the route: the tunnel runs, but carries nothing.
+  if (st.connected && st.routeTakenBy.isNotEmpty) return TrayState.blocked;
   if (st.connected) {
     if (st.failover.mode == Mode.reconnecting) return TrayState.connecting;
     return st.dnsFailing ? TrayState.blocked : TrayState.on;
@@ -135,10 +137,12 @@ class TrayController {
   Map<String, Object> describe(DateTime now) {
     final l = _l10n();
     final st = state.status;
-    final coreDown = state.error == 'core-not-running';
+    final coreDown = state.coreDown;
     final tray = trayStateFor(st, coreDown: coreDown);
     final look = describeState(l, st, now);
-    final headline = coreDown ? l.coreNotRunningTitle : '${look.title} · ${look.subtitle}';
+    final headline = coreDown
+        ? (state.coreNotAnswering ? l.coreNotAnsweringTitle : l.coreNotRunningTitle)
+        : '${look.title} · ${look.subtitle}';
     // The tooltip holds at most 127 characters.
     final update = state.update;
     var tooltip = '${l.appTitle}\n$headline';

@@ -22,6 +22,8 @@ void main() {
     expect(trayStateFor(status(connected: false, wanted: true), coreDown: false), TrayState.connecting);
     expect(trayStateFor(status(connected: false, wanted: true, blocking: true), coreDown: false), TrayState.blocked);
     expect(trayStateFor(status(connected: false), coreDown: false), TrayState.off);
+    final taken = CoreStatus.fromJson({...statusJson(), 'route_taken_by': 'throne-tun'});
+    expect(trayStateFor(taken, coreDown: false), TrayState.blocked, reason: 'another VPN carries the traffic');
     expect(trayStateFor(null, coreDown: false), TrayState.off);
     expect(trayStateFor(status(), coreDown: true), TrayState.blocked);
   });
@@ -96,6 +98,31 @@ void main() {
     expect(d['overlayLabel'], endsWith((d['items'] as List).cast<Map<String, Object>>().first['label'] as String));
     final toggle = (d['items'] as List).cast<Map<String, Object>>().firstWhere((i) => i['id'] == 1);
     expect(toggle['enabled'], false, reason: 'nothing to toggle without the core');
+  });
+
+  test('a core that stopped answering is not shown as protected', () {
+    var now = DateTime(2026, 12, 18, 9, 0);
+    final state = AppState(
+      CoreClient(base: Uri.parse('http://127.0.0.1:1'), tokenFile: File('missing')),
+      autostart: const NoAutostart(),
+      windowsAccount: '',
+      now: () => now,
+    )..status = status();
+    state.statusAt = now;
+    final locale = LocaleController(File('${Directory.systemTemp.path}/pa-tray-test.json'))..locale = const Locale('en');
+    final tray = TrayController(state, locale);
+
+    // One late answer is not an outage: the tray keeps the last state.
+    state.statusError = 'core-timeout';
+    now = now.add(const Duration(seconds: 2));
+    expect(tray.describe(now)['state'], 'on');
+
+    now = now.add(AppState.coreSilence);
+    final d = tray.describe(now);
+    expect(d['state'], 'blocked');
+    final items = (d['items'] as List).cast<Map<String, Object>>();
+    expect(items.first['label'], 'The Nearspan service does not answer');
+    expect(items.firstWhere((i) => i['id'] == 1)['enabled'], false);
   });
 
   test('without a relay the tray connects through own routes', () {

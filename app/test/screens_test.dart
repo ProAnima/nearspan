@@ -872,6 +872,40 @@ void main() {
     }
   });
 
+  testWidgets('a core that does not answer is shown as such, not as its last state', (tester) async {
+    final state = fakeState(mode: 'primary')
+      ..statusError = 'core-timeout'
+      ..statusAt = DateTime(2026, 12, 14, 9, 41);
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Служба Nearspan не отвечает'), findsOneWidget);
+    expect(find.text('Служба Nearspan не запущена'), findsNothing);
+    expect(find.text('Защищено'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saved data the core set aside is named on the home screen', (tester) async {
+    final state = fakeState(mode: 'primary');
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.byKey(const Key('state-reset')), findsNothing);
+
+    state.status = CoreStatus.fromJson({...statusJson(mode: 'primary'), 'state_reset': ['settings']});
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.byKey(const Key('state-reset')), findsOneWidget);
+    expect(find.textContaining('Часть сохранённых данных была повреждена'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('another VPN that took the route is named, and no shield shows', (tester) async {
+    final state = fakeState(mode: 'primary');
+    state.status = CoreStatus.fromJson({...statusJson(mode: 'primary'), 'route_taken_by': 'throne-tun'});
+    await pumpApp(tester, state, 'ru', desktop);
+    expect(find.text('Трафик идёт мимо VPN'), findsOneWidget);
+    expect(find.textContaining('throne-tun'), findsOneWidget);
+    expect(find.text('Защищено'), findsNothing);
+    expect(find.byIcon(Icons.verified_user_rounded), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the kill switch holding the internet looks alarming, not protected', (tester) async {
     final state = fakeState();
     state.status = CoreStatus.fromJson({...statusJson(connected: false, wanted: true), 'blocking': true});

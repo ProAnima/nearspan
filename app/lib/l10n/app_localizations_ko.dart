@@ -174,6 +174,17 @@ class AppLocalizationsKo extends AppLocalizations {
       '앱이 클라이언트 코어에 연결할 수 없어요. Nearspan 서비스를 시작하고 몇 초 기다려 주세요.';
 
   @override
+  String get coreNotAnsweringTitle => 'Nearspan 서비스가 응답하지 않아요';
+
+  @override
+  String get coreNotAnsweringBody =>
+      '서비스는 실행 중이지만 상태를 알려 주지 않아요. 화면에 보이는 내용이 오래된 것일 수 있어요. Nearspan 서비스나 컴퓨터를 다시 시작해 주세요.';
+
+  @override
+  String get stateResetNotice =>
+      '저장된 데이터 일부가 손상되어 읽을 수 없었어요. Nearspan은 그 데이터 없이 시작했고, 지원을 위해 사본을 남겨 두었어요. 설정과 경로를 확인해 주세요.';
+
+  @override
   String get exceptionsSubtitle => '직접 연결, VPN 경유, 차단할 항목이에요. 나머지는 모두 VPN을 거쳐요';
 
   @override
@@ -1842,6 +1853,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get stateDirectSub => 'VPN이 보호하지 않아요: 프라이빗 네트워크를 뺀 모든 트래픽이 직접 연결돼요';
+
+  @override
+  String get stateRouteTaken => '트래픽이 VPN을 거치지 않아요';
+
+  @override
+  String stateRouteTakenSub(String adapter) {
+    return '다른 어댑터 $adapter이(가) 트래픽을 전달하고 있어요. 다른 VPN일 가능성이 커요. 끄면 트래픽이 Nearspan을 거쳐요';
+  }
 
   @override
   String trustedOpen(String network) {

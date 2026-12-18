@@ -416,6 +416,24 @@ abstract class AppLocalizations {
   /// **'Интерфейс не видит ядро клиента. Запустите службу Nearspan и подождите несколько секунд.'**
   String get coreNotRunningBody;
 
+  /// The core service runs but its state request timed out or the connection keeps dropping
+  ///
+  /// In ru, this message translates to:
+  /// **'Служба Nearspan не отвечает'**
+  String get coreNotAnsweringTitle;
+
+  /// No description provided for @coreNotAnsweringBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Служба запущена, но не сообщает своё состояние. То, что показано на экране, может быть устаревшим. Перезапустите службу Nearspan или компьютер.'**
+  String get coreNotAnsweringBody;
+
+  /// Home notice: the core found a damaged saved file at start, set it aside and started without it
+  ///
+  /// In ru, this message translates to:
+  /// **'Часть сохранённых данных была повреждена и не прочиталась. Nearspan запустился без неё; копия сохранена для поддержки. Проверьте настройки и маршруты.'**
+  String get stateResetNotice;
+
   /// No description provided for @exceptionsSubtitle.
   ///
   /// In ru, this message translates to:
@@ -3289,6 +3307,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'VPN не защищает: весь трафик идёт напрямую, кроме частной сети'**
   String get stateDirectSub;
+
+  /// Status title: the VPN runs, but another network adapter (most likely another VPN) holds the route, so the device's traffic does not enter the tunnel
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик идёт мимо VPN'**
+  String get stateRouteTaken;
+
+  /// adapter: the Windows name of the network adapter that carries the traffic, e.g. throne-tun
+  ///
+  /// In ru, this message translates to:
+  /// **'Трафик забрал другой адаптер, {adapter}, скорее всего другой VPN. Выключите его, чтобы трафик шёл через Nearspan'**
+  String stateRouteTakenSub(String adapter);
 
   /// No description provided for @trustedOpen.
   ///

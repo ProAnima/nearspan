@@ -126,7 +126,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     ]..sort((a, b) => b.at.compareTo(a.at));
 
     // New entries come only while the VPN runs and the service answers.
-    final down = state.error == 'core-not-running';
+    final down = state.coreDown;
     final live = !down && st != null && st.connected;
     final liveText = live ? l.live : (down ? l.liveNoService : l.livePaused);
 

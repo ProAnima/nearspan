@@ -174,6 +174,17 @@ class AppLocalizationsHi extends AppLocalizations {
       'ऐप क्लाइंट कोर तक नहीं पहुँच पा रहा। Nearspan सेवा शुरू करें और कुछ सेकंड रुकें।';
 
   @override
+  String get coreNotAnsweringTitle => 'Nearspan सेवा जवाब नहीं दे रही';
+
+  @override
+  String get coreNotAnsweringBody =>
+      'सेवा चल रही है पर अपनी स्थिति नहीं बता रही, इसलिए स्क्रीन पर दिखी जानकारी पुरानी हो सकती है। Nearspan सेवा या कंप्यूटर को फिर से शुरू करें।';
+
+  @override
+  String get stateResetNotice =>
+      'सहेजे गए डेटा का कुछ हिस्सा खराब था और पढ़ा नहीं जा सका। Nearspan उसके बिना शुरू हुआ और सहायता के लिए उसकी एक प्रति रख ली। अपनी सेटिंग्स और रूट जाँच लें।';
+
+  @override
   String get exceptionsSubtitle =>
       'क्या सीधे जाता है, VPN से जाता है या ब्लॉक होता है। बाकी सब VPN से जाता है';
 
@@ -1897,6 +1908,14 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get stateDirectSub =>
       'VPN सुरक्षा नहीं दे रहा: निजी नेटवर्क को छोड़कर सारा ट्रैफ़िक सीधे जाता है';
+
+  @override
+  String get stateRouteTaken => 'ट्रैफ़िक VPN से होकर नहीं जा रहा';
+
+  @override
+  String stateRouteTakenSub(String adapter) {
+    return 'दूसरा एडेप्टर, $adapter, ट्रैफ़िक ले जा रहा है: शायद कोई दूसरा VPN। उसे बंद करें ताकि ट्रैफ़िक Nearspan से होकर जाए';
+  }
 
   @override
   String trustedOpen(String network) {

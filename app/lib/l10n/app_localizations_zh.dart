@@ -173,6 +173,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coreNotRunningBody => '应用无法连接到客户端核心。请启动 Nearspan 服务并稍等几秒。';
 
   @override
+  String get coreNotAnsweringTitle => 'Nearspan 服务没有响应';
+
+  @override
+  String get coreNotAnsweringBody =>
+      '服务正在运行，但没有报告其状态，屏幕上显示的内容可能已过时。请重启 Nearspan 服务或电脑。';
+
+  @override
+  String get stateResetNotice =>
+      '部分已保存的数据已损坏，无法读取。Nearspan 在没有这些数据的情况下启动，并保留了一份副本供支持人员查看。请检查你的设置和线路。';
+
+  @override
   String get exceptionsSubtitle => '哪些流量直连、经 VPN 或被拦截。其余流量都走 VPN';
 
   @override
@@ -1809,6 +1820,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get stateDirectSub => 'VPN 不提供保护：除私有网络外，所有流量都直连';
+
+  @override
+  String get stateRouteTaken => '流量未经过 VPN';
+
+  @override
+  String stateRouteTakenSub(String adapter) {
+    return '另一个适配器 $adapter 正在承载流量，可能是另一个 VPN。关闭它，流量才会经过 Nearspan';
+  }
 
   @override
   String trustedOpen(String network) {
