@@ -381,6 +381,10 @@ type Service struct {
 	failures failureWatch
 	// lastTick is the supervisor's previous tick, by the wall clock.
 	lastTick time.Time
+	// afterTick (tests only) runs at the end of every supervisor tick, once
+	// lastTick is written: a test that moves the clock there knows the
+	// next tick is the first to see it.
+	afterTick atomic.Pointer[func()]
 	// vpnRevoked: the platform took the VPN interface away (Android: another
 	// VPN app started, or the user disconnected it in the system settings).
 	// Nothing opens a tunnel again until the user asks for one.
@@ -1605,6 +1609,9 @@ func (s *Service) RunSupervisor(ctx context.Context) {
 		s.mu.Lock()
 		s.lastTick = s.opts.Now().Round(0)
 		s.mu.Unlock()
+		if f := s.afterTick.Load(); f != nil {
+			(*f)()
+		}
 	}
 }
 

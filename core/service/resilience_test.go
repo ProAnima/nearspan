@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -154,13 +155,22 @@ func ticked(t *testing.T, svc *Service, at time.Time) {
 	})
 }
 
-// wake moves the clock d ahead, as a sleep of the computer does, right
-// after a supervisor tick ended: the next tick sees the jump. (A tick under
-// way would count the jump as its own length, which is not a sleep.)
+// wake moves the clock d ahead, as a sleep of the computer does, at the end
+// of a supervisor tick: the next tick sees the jump. (A tick under way would
+// count the jump as its own length, which is not a sleep; moving the clock
+// once a tick was seen to start let a slow runner land the jump inside it.)
 func wake(t *testing.T, svc *Service, c *clock, d time.Duration) {
 	t.Helper()
-	ticked(t, svc, c.now())
-	c.sleep(d)
+	jumped := make(chan struct{})
+	var once sync.Once
+	f := func() { once.Do(func() { c.sleep(d); close(jumped) }) }
+	svc.afterTick.Store(&f)
+	defer svc.afterTick.Store(nil)
+	select {
+	case <-jumped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no supervisor tick ended")
+	}
 }
 
 // clock is a wall clock that can jump ahead, as it does over a sleep.
@@ -252,16 +262,16 @@ func TestWakeFromSleepRetriesAFailedStartAtOnce(t *testing.T) {
 	if err := r.svc.UpdateSettings(ctx, off); err != nil {
 		t.Fatal(err)
 	}
-	go r.svc.RunSupervisor(ctx)
+	// The supervisor starts after the failed Start: none of its attempts can
+	// then be in flight when the failures stop (a sleep used to wait for
+	// one, and a slow runner outlasted it).
 	if err := r.svc.Start(ctx); err == nil {
 		t.Fatal("the first attempt was set up to fail")
 	}
 	waitStatus(t, r.svc, "a retry scheduled far ahead", func(st Status) bool {
 		return st.Wanted && !st.Connected && !st.Starting && st.NextRetryAt.Sub(c.now()) > 30*time.Minute
 	})
-	// An attempt of the supervisor may have been waiting behind that Start:
-	// let it fail as well, so nothing is in flight.
-	time.Sleep(300 * time.Millisecond)
+	go r.svc.RunSupervisor(ctx)
 	fail.Store(0) // the next attempt would work, but it is an hour away
 	time.Sleep(5 * supervisorTick)
 	if st := r.svc.Status(); st.Connected || !st.Wanted {

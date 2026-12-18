@@ -71,10 +71,17 @@ func TestKillSwitchHoldsTheInternetWhileTheVPNIsDown(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go r.svc.RunSupervisor(ctx)
-	spy.waitLast(t, "false ")
+	// Nothing wanted yet: the blocker is off (what the supervisor's first
+	// tick does).
+	r.svc.applyKillSwitch()
+	if spy.last() != "false " {
+		t.Fatalf("nothing wanted, nothing held: %v", spy.calls)
+	}
 
 	// The first start fails: the internet is closed before it, not after.
+	// The supervisor starts only then: running beside Start, its tick could
+	// use up both failures the rig hands out before Start had its turn, and
+	// Start found the VPN up (Windows CI, run 50256871291).
 	if err := r.svc.Start(ctx); err == nil {
 		t.Fatal("the first attempt was set up to fail")
 	}
@@ -84,6 +91,7 @@ func TestKillSwitchHoldsTheInternetWhileTheVPNIsDown(t *testing.T) {
 	if st := r.svc.Status(); !st.Blocking {
 		t.Fatalf("the UI must say the internet is held: %+v", st)
 	}
+	go r.svc.RunSupervisor(ctx)
 
 	// Once the VPN is up, its adapter's traffic goes through.
 	spy.waitLast(t, "true "+configgen.TunName(0))
