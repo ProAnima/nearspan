@@ -967,7 +967,7 @@ class AppState extends ChangeNotifier {
   /// Nothing is added here; the person taps Add. The screen reads the
   /// clipboard only then (never in the background) and passes its text.
   Future<void> offerFromClipboard(String? text) async {
-    if (text == null || status == null || !settingsLoaded || error == 'core-not-running') return;
+    if (text == null || status == null || !settingsLoaded || coreDown) return;
     final t = text.trim();
     if (t.isEmpty || t.length > maxOfferLength || await offers.seen(t)) return;
     // Stricter than a scanned code: web pages and local addresses are copied
