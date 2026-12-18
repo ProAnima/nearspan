@@ -22,10 +22,12 @@ import (
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/internal/awg"
 	"github.com/ProAnima/nearspan/core/internal/publicdns"
+	"github.com/ProAnima/nearspan/core/internal/roots"
 )
 
 // Engine is one running sing-box instance.
 type Engine struct {
+	ctx      context.Context // sing-box's, with its services
 	cancel   context.CancelFunc
 	box      *box.Box
 	selector *group.Selector
@@ -81,6 +83,7 @@ func startBox(parent context.Context, config []byte, tracker adapter.ConnectionT
 		cancel()
 		return nil, fmt.Errorf("engine: parse config: %w", err)
 	}
+	trustMozillaToo(&opts)
 	instance, err := box.New(box.Options{Context: ctx, Options: opts})
 	if err != nil {
 		cancel()
@@ -94,7 +97,17 @@ func startBox(parent context.Context, config []byte, tracker adapter.ConnectionT
 		cancel()
 		return nil, fmt.Errorf("engine: start: %w", err)
 	}
-	return &Engine{cancel: cancel, box: instance}, nil
+	return &Engine{ctx: ctx, cancel: cancel, box: instance}, nil
+}
+
+// trustMozillaToo adds Mozilla's included roots to the system's store of
+// a config that names no store of its own (package roots says why: DNS
+// over HTTPS must not wait for a root Windows has not fetched yet).
+func trustMozillaToo(opts *option.Options) {
+	if opts.Certificate != nil {
+		return
+	}
+	opts.Certificate = &option.CertificateOptions{Certificate: []string{roots.PEM()}}
 }
 
 // Switch makes routeID the outbound for new connections. Existing

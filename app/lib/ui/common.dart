@@ -507,6 +507,17 @@ StateLook describeState(
   final f = st.failover;
   final active = st.labelFor(f.active);
   const shield = Icons.verified_user_rounded;
+  if (st.dnsFailing && f.mode != Mode.reconnecting && f.mode != Mode.starting && f.mode != Mode.off) {
+    // The route answers its checks, yet no site opens: say so instead of
+    // "protected" (the core's DNS check, Status.DNSError).
+    return StateLook(
+      l.stateNoDns,
+      l.stateNoDnsSub(active),
+      Pa.critical,
+      Pa.critical.withValues(alpha: 0.14),
+      icon: Icons.dns_rounded,
+    );
+  }
   switch (f.mode) {
     case Mode.primary:
       return StateLook(

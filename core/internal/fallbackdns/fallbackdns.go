@@ -19,6 +19,7 @@ package fallbackdns
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -26,6 +27,8 @@ import (
 	"net/netip"
 	"sync/atomic"
 	"time"
+
+	"github.com/ProAnima/nearspan/core/internal/roots"
 )
 
 // Servers are asked, in turn, when the system's servers fail. Yandex comes
@@ -61,10 +64,12 @@ type Dialer struct {
 	quiet atomic.Int64
 }
 
-// Transport is http.DefaultTransport dialing through a Dialer.
+// Transport is http.DefaultTransport dialing through a Dialer and trusting
+// Mozilla's roots as well as the system's (package roots).
 func Transport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.DialContext = (&Dialer{}).DialContext
+	t.TLSClientConfig = &tls.Config{RootCAs: roots.Pool()}
 	return t
 }
 

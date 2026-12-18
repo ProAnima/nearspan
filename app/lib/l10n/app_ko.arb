@@ -279,6 +279,8 @@
   "trayOpen": "Nearspan 열기",
   "trayQuit": "앱 종료(VPN은 계속 작동)",
   "stateFailOpenSub": "트래픽 직접 연결 중(킬 스위치 꺼짐) · {seconds}초 후 다시 확인",
+  "stateNoDns": "사이트가 열리지 않습니다",
+  "stateNoDnsSub": "{route}은(는) 응답하지만 사이트 이름을 확인할 수 없습니다",
   "updatesTitle": "업데이트",
   "updateChecking": "업데이트 확인 중…",
   "updateDownloading": "{version} 버전 다운로드 중 · {percent}%",

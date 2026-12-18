@@ -37,7 +37,8 @@ enum TrayState {
   /// Wanted but not up yet: starting, retrying, every route down.
   connecting(TrayMark.working),
 
-  /// The kill switch holds the internet closed, or the core is not running.
+  /// The kill switch holds the internet closed, the core is not running, or
+  /// the VPN runs but names do not resolve through it.
   blocked(TrayMark.error),
 
   /// The VPN is off (the private network may still run). The brand's ring
@@ -66,7 +67,8 @@ TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
   // says so (the tooltip says why).
   if (st.trustedPause || st.allDirect) return TrayState.off;
   if (st.connected) {
-    return st.failover.mode == Mode.reconnecting ? TrayState.connecting : TrayState.on;
+    if (st.failover.mode == Mode.reconnecting) return TrayState.connecting;
+    return st.dnsFailing ? TrayState.blocked : TrayState.on;
   }
   if (st.wanted) return st.blocking ? TrayState.blocked : TrayState.connecting;
   return TrayState.off;

@@ -28,6 +28,17 @@ func TestGetVPNStatus(t *testing.T) {
 	if got["pinned_route"] != nil {
 		t.Errorf("pinned: %v", got["pinned_route"])
 	}
+	if got["dns_error"] != nil {
+		t.Errorf("dns error while names resolve: %v", got["dns_error"])
+	}
+	f.statusFn = func() map[string]any {
+		return map[string]any{"connected": true, "failover": map[string]any{"mode": "primary"},
+			"dns_error": "lookup www.gstatic.com: tls: failed to verify certificate"}
+	}
+	got, _ = call(t, New(Options{API: client}), "get_vpn_status", nil)
+	if got["dns_error"] != "lookup www.gstatic.com: tls: failed to verify certificate" {
+		t.Errorf("dns error: %v", got["dns_error"])
+	}
 	f.statusFn = func() map[string]any {
 		return map[string]any{"connected": false, "wanted": true, "blocking": true, "failover": map[string]any{"mode": "reconnecting"}}
 	}

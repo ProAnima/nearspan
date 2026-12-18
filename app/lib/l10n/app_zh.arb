@@ -279,6 +279,8 @@
   "trayOpen": "打开 Nearspan",
   "trayQuit": "退出应用（VPN 继续运行）",
   "stateFailOpenSub": "流量直连（Kill switch 已关闭）· {seconds} 秒后再检查",
+  "stateNoDns": "网站无法打开",
+  "stateNoDnsSub": "{route} 有响应，但无法解析网站名称",
   "updatesTitle": "更新",
   "updateChecking": "正在检查更新…",
   "updateDownloading": "正在下载 {version} 版本 · {percent}%",

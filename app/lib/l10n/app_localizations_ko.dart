@@ -989,6 +989,14 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => '사이트가 열리지 않습니다';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route은(는) 응답하지만 사이트 이름을 확인할 수 없습니다';
+  }
+
+  @override
   String get updatesTitle => '업데이트';
 
   @override

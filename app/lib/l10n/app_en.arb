@@ -279,6 +279,8 @@
   "trayOpen": "Open Nearspan",
   "trayQuit": "Quit the app (the VPN keeps running)",
   "stateFailOpenSub": "Traffic goes direct (kill switch off) · next check in {seconds} s",
+  "stateNoDns": "Sites do not open",
+  "stateNoDnsSub": "{route} answers, but site names do not resolve",
   "updatesTitle": "Updates",
   "updateChecking": "Checking for updates…",
   "updateDownloading": "Downloading version {version} · {percent}%",
