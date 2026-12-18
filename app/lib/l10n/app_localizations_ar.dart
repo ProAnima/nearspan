@@ -2882,4 +2882,199 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dataErased => 'حُذفت بياناتك';
+
+  @override
+  String get devicesSort => 'الترتيب';
+
+  @override
+  String get devicesSortName => 'حسب الاسم';
+
+  @override
+  String get devicesSortOnline => 'المتصلة أولًا';
+
+  @override
+  String get devicesSortOs => 'حسب النظام';
+
+  @override
+  String get filterOnline => 'المتصلة';
+
+  @override
+  String get devicesFavorites => 'المفضلة';
+
+  @override
+  String get devicesAll => 'كل الأجهزة';
+
+  @override
+  String get favoriteAdd => 'إضافة إلى المفضلة';
+
+  @override
+  String get favoriteRemove => 'إزالة من المفضلة';
+
+  @override
+  String get deviceActions => 'إجراءات الجهاز';
+
+  @override
+  String get deviceEdit => 'الاسم والملاحظة';
+
+  @override
+  String deviceEditBody(String device) {
+    return 'يظهر اسمك وملاحظتك على هذا الجهاز فقط. الاسم في الشبكة: $device';
+  }
+
+  @override
+  String get deviceLabel => 'اسمك له';
+
+  @override
+  String get deviceNote => 'ملاحظة';
+
+  @override
+  String get deviceGroups => 'المجموعات';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'مجموعات $count جهاز',
+      many: 'مجموعات $count جهازًا',
+      few: 'مجموعات $count أجهزة',
+      two: 'مجموعات جهازين',
+      one: 'مجموعات جهاز واحد',
+      zero: 'مجموعات الأجهزة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => 'مجموعة جديدة';
+
+  @override
+  String get deviceGroupExists => 'توجد مجموعة بهذا الاسم';
+
+  @override
+  String get deviceGroupsManage => 'تعديل المجموعات';
+
+  @override
+  String get deviceGroupsCreate => 'إنشاء مجموعة';
+
+  @override
+  String get deviceGroupsTitle => 'مجموعات الأجهزة';
+
+  @override
+  String get deviceGroupsBody =>
+      'المجموعة وسم: يمكن أن يكون الجهاز في عدة مجموعات. اختر مجموعة فوق القائمة لعرض أجهزتها فقط.';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'لا توجد مجموعات بعد. المجموعة وسم: يمكن أن يكون الجهاز في عدة مجموعات، مثل المكتب والخوادم.';
+
+  @override
+  String get deviceGroupName => 'اسم المجموعة';
+
+  @override
+  String get deviceGroupRename => 'إعادة تسمية المجموعة';
+
+  @override
+  String get deviceGroupDelete => 'حذف المجموعة';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'حُذفت المجموعة $group';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count جهاز',
+      many: '$count جهازًا',
+      few: '$count أجهزة',
+      two: 'جهازان',
+      one: 'جهاز واحد',
+      zero: 'لا أجهزة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'نسخ الاسم في الشبكة';
+
+  @override
+  String get nameCopied => 'نُسخ الاسم';
+
+  @override
+  String get addressCopied => 'نُسخ العنوان';
+
+  @override
+  String get deviceSelect => 'تحديد';
+
+  @override
+  String get deviceUnselect => 'إلغاء التحديد';
+
+  @override
+  String selectedCount(int count) {
+    return 'المحدد: $count';
+  }
+
+  @override
+  String get selectAll => 'تحديد الكل';
+
+  @override
+  String get selectionClear => 'إلغاء التحديد';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'نُقل $count جهاز إلى المجلد $folder',
+      many: 'نُقل $count جهازًا إلى المجلد $folder',
+      few: 'نُقلت $count أجهزة إلى المجلد $folder',
+      two: 'نُقل جهازان إلى المجلد $folder',
+      one: 'نُقل جهاز واحد إلى المجلد $folder',
+      zero: 'لم يُنقل أي جهاز إلى المجلد $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لم يعد $count جهاز في أي مجلد',
+      many: 'لم يعد $count جهازًا في أي مجلد',
+      few: 'لم تعد $count أجهزة في أي مجلد',
+      two: 'لم يعد جهازان في أي مجلد',
+      one: 'لم يعد جهاز واحد في أي مجلد',
+      zero: 'لم يُخرج أي جهاز من مجلده',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => 'لا يطابق أي جهاز هذه المرشحات';
+
+  @override
+  String get filtersReset => 'إعادة ضبط المرشحات';
+
+  @override
+  String get folderEmptyHint =>
+      'اسحب جهازًا إلى هنا، أو اختر «نقل إلى مجلد» من قائمته';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'نقل $count جهاز',
+      many: 'نقل $count جهازًا',
+      few: 'نقل $count أجهزة',
+      two: 'نقل جهازين',
+      one: 'نقل جهاز واحد',
+      zero: 'نقل الأجهزة',
+    );
+    return '$_temp0';
+  }
 }

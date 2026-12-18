@@ -2,6 +2,7 @@ package contract
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -72,10 +73,36 @@ func TestLocalSettingsRejectBadNetworkAndFolders(t *testing.T) {
 		{Network: &Network{Kind: "zerotier"}},
 		{FolderSource: "cloud"},
 		{Folders: []Folder{{Name: " "}}},
+		{DeviceGroups: []string{"Office", "Office"}},
+		{DeviceGroups: []string{" "}},
+		{DeviceMarks: map[string]DeviceMark{"pc": {Groups: []string{"Office"}}}},
+		{DeviceMarks: map[string]DeviceMark{"": {Favorite: true}}},
+		{DeviceMarks: map[string]DeviceMark{"pc": {Note: strings.Repeat("n", MaxDeviceNote+1)}}},
+		{DeviceMarks: map[string]DeviceMark{"pc": {Label: strings.Repeat("l", MaxDeviceLabel+1)}}},
 	}
 	for i, l := range bad {
 		if err := l.Validate(eff); err == nil {
 			t.Errorf("case %d must be rejected: %+v", i, l)
 		}
+	}
+}
+
+func TestDeviceMarksAreKeptAndCloned(t *testing.T) {
+	eff := Effective(nil, DefaultLocalSettings(), "x")
+	l := DefaultLocalSettings()
+	l.DeviceGroups = []string{"Office", "Servers"}
+	l.DeviceMarks = map[string]DeviceMark{
+		"office-pc": {Label: "Accounting", Note: "Anna's desk", Favorite: true, Groups: []string{"Office"}},
+		"nas":       {Groups: []string{"Office", "Servers"}},
+	}
+	if err := l.Validate(eff); err != nil {
+		t.Fatalf("valid marks rejected: %v", err)
+	}
+	c := l.Clone()
+	c.DeviceMarks["nas"].Groups[0] = "changed"
+	c.DeviceMarks["new"] = DeviceMark{Favorite: true}
+	c.DeviceGroups[0] = "changed"
+	if l.DeviceMarks["nas"].Groups[0] != "Office" || len(l.DeviceMarks) != 2 || l.DeviceGroups[0] != "Office" {
+		t.Fatalf("the clone shares the marks: %+v %v", l.DeviceMarks, l.DeviceGroups)
 	}
 }

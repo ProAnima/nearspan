@@ -2845,4 +2845,189 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataErased => 'Ваши данные удалены';
+
+  @override
+  String get devicesSort => 'Порядок';
+
+  @override
+  String get devicesSortName => 'По имени';
+
+  @override
+  String get devicesSortOnline => 'Сначала в сети';
+
+  @override
+  String get devicesSortOs => 'По системе';
+
+  @override
+  String get filterOnline => 'В сети';
+
+  @override
+  String get devicesFavorites => 'Избранное';
+
+  @override
+  String get devicesAll => 'Все устройства';
+
+  @override
+  String get favoriteAdd => 'В избранное';
+
+  @override
+  String get favoriteRemove => 'Убрать из избранного';
+
+  @override
+  String get deviceActions => 'Действия с устройством';
+
+  @override
+  String get deviceEdit => 'Имя и заметка';
+
+  @override
+  String deviceEditBody(String device) {
+    return 'Своё имя и заметка видны только на этом устройстве. Имя в сети: $device.';
+  }
+
+  @override
+  String get deviceLabel => 'Ваше имя для устройства';
+
+  @override
+  String get deviceNote => 'Заметка';
+
+  @override
+  String get deviceGroups => 'Группы';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Группы $count устройства',
+      many: 'Группы $count устройств',
+      few: 'Группы $count устройств',
+      one: 'Группы $count устройства',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => 'Новая группа';
+
+  @override
+  String get deviceGroupExists => 'Группа с таким именем уже есть';
+
+  @override
+  String get deviceGroupsManage => 'Изменить группы';
+
+  @override
+  String get deviceGroupsCreate => 'Создать группу';
+
+  @override
+  String get deviceGroupsTitle => 'Группы устройств';
+
+  @override
+  String get deviceGroupsBody =>
+      'Группа — это метка: одно устройство может быть в нескольких группах. Выберите группу над списком, чтобы показать только её устройства.';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'Групп пока нет. Группа — это метка: одно устройство может быть сразу в нескольких, например «Офис» и «Серверы».';
+
+  @override
+  String get deviceGroupName => 'Название группы';
+
+  @override
+  String get deviceGroupRename => 'Переименовать группу';
+
+  @override
+  String get deviceGroupDelete => 'Удалить группу';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'Группа $group удалена';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count устройства',
+      many: '$count устройств',
+      few: '$count устройства',
+      one: '$count устройство',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'Скопировать имя в сети';
+
+  @override
+  String get nameCopied => 'Имя скопировано';
+
+  @override
+  String get addressCopied => 'Адрес скопирован';
+
+  @override
+  String get deviceSelect => 'Выбрать';
+
+  @override
+  String get deviceUnselect => 'Убрать из выбранных';
+
+  @override
+  String selectedCount(int count) {
+    return 'Выбрано: $count';
+  }
+
+  @override
+  String get selectAll => 'Выбрать все';
+
+  @override
+  String get selectionClear => 'Снять выбор';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count устройства перенесены в папку $folder',
+      many: '$count устройств перенесено в папку $folder',
+      few: '$count устройства перенесены в папку $folder',
+      one: '$count устройство перенесено в папку $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count устройства больше не в папках',
+      many: '$count устройств больше не в папках',
+      few: '$count устройства больше не в папках',
+      one: '$count устройство больше не в папке',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => 'Под эти фильтры ничего не подходит';
+
+  @override
+  String get filtersReset => 'Сбросить фильтры';
+
+  @override
+  String get folderEmptyHint =>
+      'Перетащите сюда устройство или выберите «Переместить в папку» в его меню';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Переместить $count устройства',
+      many: 'Переместить $count устройств',
+      few: 'Переместить $count устройства',
+      one: 'Переместить $count устройство',
+    );
+    return '$_temp0';
+  }
 }

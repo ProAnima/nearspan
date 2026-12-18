@@ -2867,4 +2867,180 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dataErased => 'Tus datos se han eliminado';
+
+  @override
+  String get devicesSort => 'Ordenar';
+
+  @override
+  String get devicesSortName => 'Por nombre';
+
+  @override
+  String get devicesSortOnline => 'En línea primero';
+
+  @override
+  String get devicesSortOs => 'Por sistema';
+
+  @override
+  String get filterOnline => 'En línea';
+
+  @override
+  String get devicesFavorites => 'Favoritos';
+
+  @override
+  String get devicesAll => 'Todos los dispositivos';
+
+  @override
+  String get favoriteAdd => 'Añadir a favoritos';
+
+  @override
+  String get favoriteRemove => 'Quitar de favoritos';
+
+  @override
+  String get deviceActions => 'Acciones del dispositivo';
+
+  @override
+  String get deviceEdit => 'Nombre y nota';
+
+  @override
+  String deviceEditBody(String device) {
+    return 'Tu nombre y tu nota solo se ven en este dispositivo. Nombre en la red: $device.';
+  }
+
+  @override
+  String get deviceLabel => 'Tu nombre para él';
+
+  @override
+  String get deviceNote => 'Nota';
+
+  @override
+  String get deviceGroups => 'Grupos';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Grupos de $count dispositivos',
+      one: 'Grupos de $count dispositivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => 'Nuevo grupo';
+
+  @override
+  String get deviceGroupExists => 'Ya existe un grupo con este nombre';
+
+  @override
+  String get deviceGroupsManage => 'Editar grupos';
+
+  @override
+  String get deviceGroupsCreate => 'Crear un grupo';
+
+  @override
+  String get deviceGroupsTitle => 'Grupos de dispositivos';
+
+  @override
+  String get deviceGroupsBody =>
+      'Un grupo es una etiqueta: un dispositivo puede estar en varios. Elige un grupo encima de la lista para ver solo sus dispositivos.';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'Aún no hay grupos. Un grupo es una etiqueta: un dispositivo puede estar en varios, como Oficina y Servidores.';
+
+  @override
+  String get deviceGroupName => 'Nombre del grupo';
+
+  @override
+  String get deviceGroupRename => 'Cambiar nombre del grupo';
+
+  @override
+  String get deviceGroupDelete => 'Eliminar grupo';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'Grupo $group eliminado';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dispositivos',
+      one: '$count dispositivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'Copiar el nombre de red';
+
+  @override
+  String get nameCopied => 'Nombre copiado';
+
+  @override
+  String get addressCopied => 'Dirección copiada';
+
+  @override
+  String get deviceSelect => 'Seleccionar';
+
+  @override
+  String get deviceUnselect => 'Quitar selección';
+
+  @override
+  String selectedCount(int count) {
+    return 'Seleccionados: $count';
+  }
+
+  @override
+  String get selectAll => 'Seleccionar todo';
+
+  @override
+  String get selectionClear => 'Borrar la selección';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dispositivos movidos a $folder',
+      one: '$count dispositivo movido a $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dispositivos ya no están en ninguna carpeta',
+      one: '$count dispositivo ya no está en ninguna carpeta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch =>
+      'Ningún dispositivo coincide con estos filtros';
+
+  @override
+  String get filtersReset => 'Restablecer filtros';
+
+  @override
+  String get folderEmptyHint =>
+      'Arrastra un dispositivo aquí o elige «Mover a carpeta» en su menú';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mover $count dispositivos',
+      one: 'Mover $count dispositivo',
+    );
+    return '$_temp0';
+  }
 }

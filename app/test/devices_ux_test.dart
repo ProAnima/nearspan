@@ -385,10 +385,7 @@ void main() {
         'Office': ['home-pc', 'phone'],
       });
       await _openDevices(tester, state, 'en');
-      final menu = find.descendant(
-        of: find.byKey(const ValueKey('device-home-pc')),
-        matching: find.byIcon(Icons.drive_file_move_outline),
-      );
+      final menu = find.byKey(const Key('device-menu-home-pc'));
       await tester.ensureVisible(menu);
       await tester.pumpAndSettle();
       final click = await tester.startGesture(tester.getCenter(menu), kind: PointerDeviceKind.mouse);
@@ -398,6 +395,8 @@ void main() {
       await click.up();
       await tester.pumpAndSettle();
       // The menu opened: its move says where the device went, with Undo.
+      await tester.tap(find.byKey(const Key('menu-move')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('No folder').last);
       await afterAction(tester);
       expect(savedFolders(core), {

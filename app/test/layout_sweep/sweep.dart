@@ -98,6 +98,17 @@ AppState _crowded() {
     {'name': 'Дом', 'devices': <String>[]},
   ];
   settings['folder_source'] = 'local';
+  // Own names, notes and groups as long as they may be.
+  settings['device_groups'] = ['Серверы и хранилища на третьем', 'Семья', 'Бухгалтерия и приёмная'];
+  settings['device_marks'] = {
+    'home-pc': {
+      'label': 'Компьютер в бухгалтерии у окна, второй этаж',
+      'note': 'Пароль от учётной записи у Анны; по пятницам после шести вечера выключен, звонить заранее',
+      'favorite': true,
+      'groups': ['Серверы и хранилища на третьем', 'Семья', 'Бухгалтерия и приёмная'],
+    },
+    'macbook': {'favorite': true, 'groups': ['Семья']},
+  };
   settings['trusted_wifi'] = ['Home', 'Офис на третьем этаже 5G', 'Очень длинное имя сети Wi-Fi 32б'];
   s.settings = LocalSettings.fromJson(settings);
   // The device is on a network that is not on the list, and the name of

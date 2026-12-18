@@ -2769,4 +2769,173 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dataErased => 'データを削除しました';
+
+  @override
+  String get devicesSort => '並べ替え';
+
+  @override
+  String get devicesSortName => '名前順';
+
+  @override
+  String get devicesSortOnline => 'オンラインを先に';
+
+  @override
+  String get devicesSortOs => 'OS 順';
+
+  @override
+  String get filterOnline => 'オンライン';
+
+  @override
+  String get devicesFavorites => 'お気に入り';
+
+  @override
+  String get devicesAll => 'すべてのデバイス';
+
+  @override
+  String get favoriteAdd => 'お気に入りに追加';
+
+  @override
+  String get favoriteRemove => 'お気に入りから外す';
+
+  @override
+  String get deviceActions => 'デバイスの操作';
+
+  @override
+  String get deviceEdit => '名前とメモ';
+
+  @override
+  String deviceEditBody(String device) {
+    return '名前とメモはこのデバイスでだけ表示されます。ネットワーク上の名前: $device';
+  }
+
+  @override
+  String get deviceLabel => '自分用の名前';
+
+  @override
+  String get deviceNote => 'メモ';
+
+  @override
+  String get deviceGroups => 'グループ';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台のデバイスのグループ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => '新しいグループ';
+
+  @override
+  String get deviceGroupExists => '同じ名前のグループがあります';
+
+  @override
+  String get deviceGroupsManage => 'グループを編集';
+
+  @override
+  String get deviceGroupsCreate => 'グループを作成';
+
+  @override
+  String get deviceGroupsTitle => 'デバイスのグループ';
+
+  @override
+  String get deviceGroupsBody =>
+      'グループはラベルです。1 台のデバイスを複数のグループに入れられます。一覧の上でグループを選ぶと、そのデバイスだけを表示します。';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'グループはまだありません。グループはラベルで、1 台のデバイスを「オフィス」と「サーバー」のように複数に入れられます。';
+
+  @override
+  String get deviceGroupName => 'グループ名';
+
+  @override
+  String get deviceGroupRename => 'グループ名を変更';
+
+  @override
+  String get deviceGroupDelete => 'グループを削除';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'グループ $group を削除しました';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'ネットワーク名をコピー';
+
+  @override
+  String get nameCopied => '名前をコピーしました';
+
+  @override
+  String get addressCopied => 'アドレスをコピーしました';
+
+  @override
+  String get deviceSelect => '選択';
+
+  @override
+  String get deviceUnselect => '選択を解除';
+
+  @override
+  String selectedCount(int count) {
+    return '$count 台を選択中';
+  }
+
+  @override
+  String get selectAll => 'すべて選択';
+
+  @override
+  String get selectionClear => '選択を解除';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台のデバイスをフォルダー $folder に移動しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台のデバイスをフォルダーから出しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => 'この絞り込みに合うデバイスはありません';
+
+  @override
+  String get filtersReset => '絞り込みを解除';
+
+  @override
+  String get folderEmptyHint => 'ここにデバイスをドラッグするか、デバイスのメニューで「フォルダーへ移動」を選びます';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 台のデバイスを移動',
+    );
+    return '$_temp0';
+  }
 }

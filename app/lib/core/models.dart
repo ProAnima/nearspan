@@ -687,6 +687,8 @@ class LocalSettings {
     this.routeOrder = const [],
     this.folderSource = '',
     this.folders = const [],
+    this.deviceMarks = const {},
+    this.deviceGroups = const [],
     this.trustedWifi = const [],
     this.routeGroups = const [],
     this.ruleSetGroups = const {},
@@ -722,6 +724,11 @@ class LocalSettings {
       routeOrder = ((j['route_order'] as List?) ?? const []).whereType<String>().toList(),
       folderSource = _str(j['folder_source']),
       folders = _list(j['folders']).map(DeviceFolder.fromJson).toList(),
+      deviceMarks = {
+        for (final e in ((j['device_marks'] as Map<String, dynamic>?) ?? const {}).entries)
+          if (e.value is Map<String, dynamic>) e.key: DeviceMark.fromJson(e.value as Map<String, dynamic>),
+      },
+      deviceGroups = ((j['device_groups'] as List?) ?? const []).whereType<String>().toList(),
       trustedWifi = ((j['trusted_wifi'] as List?) ?? const []).whereType<String>().toList(),
       routeGroups = _list(j['route_groups']).map(RouteGroup.fromJson).toList(),
       ruleSetGroups = {
@@ -794,6 +801,14 @@ class LocalSettings {
   /// This device's own device folders.
   final List<DeviceFolder> folders;
 
+  /// What the user keeps about the devices of the private network, by
+  /// device name: their own name, a note, a star and groups. Only on this
+  /// device.
+  final Map<String, DeviceMark> deviceMarks;
+
+  /// The user's device groups, in their order; a device may be in several.
+  final List<String> deviceGroups;
+
   /// Wi-Fi networks where the VPN is not needed: on one of them it turns
   /// off, on any other network on.
   final List<String> trustedWifi;
@@ -812,6 +827,8 @@ class LocalSettings {
     List<String>? routeOrder,
     String? folderSource,
     List<DeviceFolder>? folders,
+    Map<String, DeviceMark>? deviceMarks,
+    List<String>? deviceGroups,
     List<String>? trustedWifi,
     List<RouteGroup>? routeGroups,
     Map<String, String>? ruleSetGroups,
@@ -832,6 +849,8 @@ class LocalSettings {
     routeOrder: routeOrder ?? this.routeOrder,
     folderSource: folderSource ?? this.folderSource,
     folders: folders ?? this.folders,
+    deviceMarks: deviceMarks ?? this.deviceMarks,
+    deviceGroups: deviceGroups ?? this.deviceGroups,
     trustedWifi: trustedWifi ?? this.trustedWifi,
     routeGroups: routeGroups ?? this.routeGroups,
     ruleSetGroups: ruleSetGroups ?? this.ruleSetGroups,
@@ -861,6 +880,11 @@ class LocalSettings {
     'route_order': routeOrder,
     'folder_source': folderSource,
     'folders': folders.map((f) => f.toJson()).toList(),
+    'device_marks': {
+      for (final e in deviceMarks.entries)
+        if (!e.value.isEmpty) e.key: e.value.toJson(),
+    },
+    'device_groups': deviceGroups,
     'trusted_wifi': trustedWifi,
   };
 }
@@ -1033,6 +1057,42 @@ class DeviceFolder {
   final List<String> devices;
 
   Map<String, dynamic> toJson() => {'name': name, 'devices': devices};
+}
+
+/// What the user keeps about one device of the private network: their own
+/// name for it, a note, a star (Favourites) and the groups it is in.
+class DeviceMark {
+  const DeviceMark({this.label = '', this.note = '', this.favorite = false, this.groups = const []});
+
+  DeviceMark.fromJson(Map<String, dynamic> j)
+    : label = _str(j['label']),
+      note = _str(j['note']),
+      favorite = j['favorite'] == true,
+      groups = ((j['groups'] as List?) ?? const []).whereType<String>().toList();
+
+  static const none = DeviceMark();
+
+  final String label;
+  final String note;
+  final bool favorite;
+  final List<String> groups;
+
+  /// Nothing kept: the mark need not be stored.
+  bool get isEmpty => label.isEmpty && note.isEmpty && !favorite && groups.isEmpty;
+
+  DeviceMark copyWith({String? label, String? note, bool? favorite, List<String>? groups}) => DeviceMark(
+    label: label ?? this.label,
+    note: note ?? this.note,
+    favorite: favorite ?? this.favorite,
+    groups: groups ?? this.groups,
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (label.isNotEmpty) 'label': label,
+    if (note.isNotEmpty) 'note': note,
+    if (favorite) 'favorite': true,
+    if (groups.isNotEmpty) 'groups': groups,
+  };
 }
 
 class PathInfo {

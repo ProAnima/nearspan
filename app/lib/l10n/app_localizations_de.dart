@@ -2872,4 +2872,179 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataErased => 'Ihre Daten wurden gelöscht';
+
+  @override
+  String get devicesSort => 'Sortieren';
+
+  @override
+  String get devicesSortName => 'Nach Name';
+
+  @override
+  String get devicesSortOnline => 'Online zuerst';
+
+  @override
+  String get devicesSortOs => 'Nach System';
+
+  @override
+  String get filterOnline => 'Online';
+
+  @override
+  String get devicesFavorites => 'Favoriten';
+
+  @override
+  String get devicesAll => 'Alle Geräte';
+
+  @override
+  String get favoriteAdd => 'Zu Favoriten hinzufügen';
+
+  @override
+  String get favoriteRemove => 'Aus Favoriten entfernen';
+
+  @override
+  String get deviceActions => 'Geräteaktionen';
+
+  @override
+  String get deviceEdit => 'Name und Notiz';
+
+  @override
+  String deviceEditBody(String device) {
+    return 'Eigener Name und Notiz sind nur auf diesem Gerät zu sehen. Name im Netzwerk: $device.';
+  }
+
+  @override
+  String get deviceLabel => 'Eigener Name';
+
+  @override
+  String get deviceNote => 'Notiz';
+
+  @override
+  String get deviceGroups => 'Gruppen';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Gruppen für $count Geräte',
+      one: 'Gruppen für $count Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => 'Neue Gruppe';
+
+  @override
+  String get deviceGroupExists => 'Eine Gruppe mit diesem Namen gibt es schon';
+
+  @override
+  String get deviceGroupsManage => 'Gruppen bearbeiten';
+
+  @override
+  String get deviceGroupsCreate => 'Gruppe anlegen';
+
+  @override
+  String get deviceGroupsTitle => 'Gerätegruppen';
+
+  @override
+  String get deviceGroupsBody =>
+      'Eine Gruppe ist eine Markierung: Ein Gerät kann in mehreren sein. Wählen Sie eine Gruppe über der Liste, um nur ihre Geräte zu sehen.';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'Noch keine Gruppen. Eine Gruppe ist eine Markierung: Ein Gerät kann in mehreren sein, etwa Büro und Server.';
+
+  @override
+  String get deviceGroupName => 'Gruppenname';
+
+  @override
+  String get deviceGroupRename => 'Gruppe umbenennen';
+
+  @override
+  String get deviceGroupDelete => 'Gruppe löschen';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'Gruppe $group gelöscht';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte',
+      one: '$count Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'Netzwerknamen kopieren';
+
+  @override
+  String get nameCopied => 'Name kopiert';
+
+  @override
+  String get addressCopied => 'Adresse kopiert';
+
+  @override
+  String get deviceSelect => 'Auswählen';
+
+  @override
+  String get deviceUnselect => 'Auswahl aufheben';
+
+  @override
+  String selectedCount(int count) {
+    return '$count ausgewählt';
+  }
+
+  @override
+  String get selectAll => 'Alle auswählen';
+
+  @override
+  String get selectionClear => 'Auswahl aufheben';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte in den Ordner $folder verschoben',
+      one: '$count Gerät in den Ordner $folder verschoben',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte sind jetzt in keinem Ordner',
+      one: '$count Gerät ist jetzt in keinem Ordner',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => 'Kein Gerät passt zu diesen Filtern';
+
+  @override
+  String get filtersReset => 'Filter zurücksetzen';
+
+  @override
+  String get folderEmptyHint =>
+      'Ziehen Sie ein Gerät hierher oder wählen Sie „In Ordner verschieben“ in seinem Menü';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte verschieben',
+      one: '$count Gerät verschieben',
+    );
+    return '$_temp0';
+  }
 }

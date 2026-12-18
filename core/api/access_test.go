@@ -134,3 +134,39 @@ func TestSingleTokenMayDoEverything(t *testing.T) {
 		t.Fatalf("a wrong token: %d", code)
 	}
 }
+
+// The device marks are written whole: a mark or group taken away goes, and
+// a body without them keeps them.
+func TestDeviceMarksReplaceAndStay(t *testing.T) {
+	svc, err := service.New(service.Options{StateDir: t.TempDir(), Platform: configgen.Windows, RDP: &fakeRDP{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(Handler(svc, token))
+	defer srv.Close()
+	c := client{t, srv.URL}
+	two := `{"device_groups": ["Office", "Servers"], "device_marks": {` +
+		`"office-pc": {"label": "Accounting", "favorite": true, "groups": ["Office"]},` +
+		`"nas": {"note": "In the hall", "groups": ["Servers"]}}}`
+	if code, body := c.do("PUT", "/v1/settings", two, true); code != http.StatusOK {
+		t.Fatalf("two marks: %d %v", code, body)
+	}
+	one := `{"device_groups": ["Office"], "device_marks": {"office-pc": {"label": "Accounting", "groups": ["Office"]}}}`
+	if code, body := c.do("PUT", "/v1/settings", one, true); code != http.StatusOK {
+		t.Fatalf("one mark: %d %v", code, body)
+	}
+	got := svc.Settings()
+	if len(got.DeviceMarks) != 1 || got.DeviceMarks["office-pc"].Favorite || len(got.DeviceGroups) != 1 {
+		t.Fatalf("a mark taken away stayed: %+v %v", got.DeviceMarks, got.DeviceGroups)
+	}
+	if code, _ := c.do("PUT", "/v1/settings", `{"kill_switch": true}`, true); code != http.StatusOK {
+		t.Fatal("kill switch")
+	}
+	if got := svc.Settings(); got.DeviceMarks["office-pc"].Label != "Accounting" || len(got.DeviceGroups) != 1 {
+		t.Fatalf("marks not sent, marks kept: %+v", got.DeviceMarks)
+	}
+	bad := `{"device_marks": {"nas": {"groups": ["Nowhere"]}}}`
+	if code, _ := c.do("PUT", "/v1/settings", bad, true); code != http.StatusBadRequest {
+		t.Fatalf("a group not in device_groups must be refused, got %d", code)
+	}
+}

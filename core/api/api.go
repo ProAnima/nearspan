@@ -275,6 +275,10 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		// caller does not send keeps its value.
 		rules, folders, groups := next.Rules, next.Folders, next.RouteGroups
 		next.Rules, next.Folders, next.RouteGroups = nil, nil, nil
+		// The device marks too: decoding into the map they are in would
+		// keep a mark the caller took away.
+		marks, deviceGroups := next.DeviceMarks, next.DeviceGroups
+		next.DeviceMarks, next.DeviceGroups = nil, nil
 		if !readJSON(w, r, &next) {
 			return
 		}
@@ -294,6 +298,12 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		}
 		if next.RouteGroups == nil {
 			next.RouteGroups = groups
+		}
+		if next.DeviceMarks == nil {
+			next.DeviceMarks = marks
+		}
+		if next.DeviceGroups == nil {
+			next.DeviceGroups = deviceGroups
 		}
 		for set, group := range next.RuleSetGroups {
 			if group == "" {

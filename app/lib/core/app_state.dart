@@ -532,6 +532,20 @@ class AppState extends ChangeNotifier {
     settings = await core.updateSettings(settings.copyWith(folderSource: 'local', folders: folders));
   });
 
+  /// What the user keeps about the devices (own names, notes, Favourites)
+  /// and their groups; marks with nothing in them are not stored.
+  Future<void> saveDeviceMarks(Map<String, DeviceMark> marks, List<String> groups) => _run(() async {
+    settings = await core.updateSettings(
+      settings.copyWith(
+        deviceMarks: {
+          for (final e in marks.entries)
+            if (!e.value.isEmpty) e.key: e.value,
+        },
+        deviceGroups: groups,
+      ),
+    );
+  });
+
   Future<void> setUpdateChannel(bool beta) => _run(() async {
     settings = await core.updateSettings(settings.copyWith(updateChannel: beta ? 'beta' : ''));
   });

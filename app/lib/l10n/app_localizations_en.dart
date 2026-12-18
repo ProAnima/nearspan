@@ -2847,4 +2847,179 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataErased => 'Your data is deleted';
+
+  @override
+  String get devicesSort => 'Sort';
+
+  @override
+  String get devicesSortName => 'By name';
+
+  @override
+  String get devicesSortOnline => 'Online first';
+
+  @override
+  String get devicesSortOs => 'By system';
+
+  @override
+  String get filterOnline => 'Online';
+
+  @override
+  String get devicesFavorites => 'Favourites';
+
+  @override
+  String get devicesAll => 'All devices';
+
+  @override
+  String get favoriteAdd => 'Add to Favourites';
+
+  @override
+  String get favoriteRemove => 'Remove from Favourites';
+
+  @override
+  String get deviceActions => 'Device actions';
+
+  @override
+  String get deviceEdit => 'Name and note';
+
+  @override
+  String deviceEditBody(String device) {
+    return 'Your name and note are seen on this device only. Network name: $device.';
+  }
+
+  @override
+  String get deviceLabel => 'Your name for it';
+
+  @override
+  String get deviceNote => 'Note';
+
+  @override
+  String get deviceGroups => 'Groups';
+
+  @override
+  String deviceGroupsFor(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Groups of $count devices',
+      one: 'Groups of $count device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceGroupNew => 'New group';
+
+  @override
+  String get deviceGroupExists => 'A group with this name already exists';
+
+  @override
+  String get deviceGroupsManage => 'Edit groups';
+
+  @override
+  String get deviceGroupsCreate => 'Create a group';
+
+  @override
+  String get deviceGroupsTitle => 'Device groups';
+
+  @override
+  String get deviceGroupsBody =>
+      'A group is a label: one device may be in several. Choose a group above the list to see only its devices.';
+
+  @override
+  String get deviceGroupsEmpty =>
+      'No groups yet. A group is a label: one device may be in several, such as Office and Servers.';
+
+  @override
+  String get deviceGroupName => 'Group name';
+
+  @override
+  String get deviceGroupRename => 'Rename group';
+
+  @override
+  String get deviceGroupDelete => 'Delete group';
+
+  @override
+  String deviceGroupDeleted(String group) {
+    return 'Group $group deleted';
+  }
+
+  @override
+  String deviceGroupSize(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices',
+      one: '$count device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get copyName => 'Copy network name';
+
+  @override
+  String get nameCopied => 'Name copied';
+
+  @override
+  String get addressCopied => 'Address copied';
+
+  @override
+  String get deviceSelect => 'Select';
+
+  @override
+  String get deviceUnselect => 'Deselect';
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get selectionClear => 'Clear selection';
+
+  @override
+  String devicesMovedTo(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices moved to $folder',
+      one: '$count device moved to $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String devicesMovedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices are in no folder now',
+      one: '$count device is in no folder now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get devicesNoFilterMatch => 'No device matches these filters';
+
+  @override
+  String get filtersReset => 'Reset filters';
+
+  @override
+  String get folderEmptyHint =>
+      'Drag a device here, or choose “Move to folder” in its menu';
+
+  @override
+  String moveDevicesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count devices',
+      one: 'Move $count device',
+    );
+    return '$_temp0';
+  }
 }
