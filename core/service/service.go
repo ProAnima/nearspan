@@ -215,6 +215,10 @@ type Status struct {
 	// FailOpen: every route is down and the kill switch is off, so traffic
 	// goes direct until a route answers again.
 	FailOpen bool `json:"fail_open,omitempty"`
+	// DNSError: while the VPN runs, names do not resolve on the device the
+	// way apps ask for them (checked apart from the routes: watchDNS), so
+	// sites do not open although the route answers. Why, for the log.
+	DNSError string `json:"dns_error,omitempty"`
 	// CanConnect: there is at least one route (the relay's or the user's).
 	CanConnect bool `json:"can_connect"`
 	// Network is the private network's kind (relay, headscale, tailscale,
@@ -353,6 +357,8 @@ type Service struct {
 	lastActive string
 	// failOpen: the running engine sends traffic direct (see keepFailOpen).
 	failOpen bool
+	// dnsError is Status.DNSError for the running engine (see watchDNS).
+	dnsError string
 	// meshKeyPath is the running private network's one-time key file.
 	meshKeyPath string
 	// relayRevoked mirrors enroll.revoked for code that holds s.mu: the
@@ -878,6 +884,7 @@ func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, s
 	s.engine, s.ctrl, s.stopLoop, s.tunSlot = eng, ctrl, cancel, slot
 	s.groups = groups
 	s.failOpen = false
+	s.dnsError = ""
 	s.failures.reset()
 	s.netIface = eng.DefaultInterface()
 	s.wake = make(chan struct{}, 1)
@@ -891,6 +898,7 @@ func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, s
 	// done closes once the VPN's loop and the groups' have all returned.
 	mainDone := make(chan struct{})
 	go s.loop(loopCtx, eng, ctrl, wake, mainDone)
+	go s.watchDNS(loopCtx, eng)
 	go func() {
 		<-mainDone
 		groupWG.Wait()
@@ -1935,6 +1943,9 @@ func (s *Service) Status() Status {
 		MeshOnly: s.meshEng != nil && s.engine == nil, MeshError: s.meshError,
 		Blocking: s.ksApplied && s.ksOn && s.engine == nil, KillSwitchError: s.ksError,
 		FailOpen: s.failOpen && s.engine != nil,
+	}
+	if s.engine != nil {
+		st.DNSError = s.dnsError
 	}
 	if st.Wanted && !st.Connected {
 		st.NextRetryAt = s.nextRetry

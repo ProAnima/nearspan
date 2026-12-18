@@ -991,6 +991,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => 'サイトが開きません';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route は応答していますが、サイト名を解決できません';
+  }
+
+  @override
   String get updatesTitle => 'アップデート';
 
   @override

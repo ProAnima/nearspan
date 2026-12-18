@@ -1790,6 +1790,18 @@ abstract class AppLocalizations {
   /// **'Трафик идёт напрямую (kill switch выключен) · проверка через {seconds} с'**
   String stateFailOpenSub(int seconds);
 
+  /// No description provided for @stateNoDns.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сайты не открываются'**
+  String get stateNoDns;
+
+  /// No description provided for @stateNoDnsSub.
+  ///
+  /// In ru, this message translates to:
+  /// **'{route} отвечает, но имена сайтов не находятся'**
+  String stateNoDnsSub(String route);
+
   /// No description provided for @updatesTitle.
   ///
   /// In ru, this message translates to:

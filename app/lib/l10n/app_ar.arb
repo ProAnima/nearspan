@@ -279,6 +279,8 @@
   "trayOpen": "فتح Nearspan",
   "trayQuit": "إنهاء التطبيق (يستمر VPN في العمل)",
   "stateFailOpenSub": "تمر حركة البيانات مباشرة (مفتاح الإيقاف معطّل) · الفحص التالي بعد {seconds} ث",
+  "stateNoDns": "لا تُفتح المواقع",
+  "stateNoDnsSub": "{route} يستجيب، لكن تعذّر تحليل أسماء المواقع",
   "updatesTitle": "التحديثات",
   "updateChecking": "جارٍ البحث عن تحديثات…",
   "updateDownloading": "جارٍ تنزيل الإصدار {version} · {percent}%",

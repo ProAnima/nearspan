@@ -976,6 +976,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => '网站无法打开';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route 有响应，但无法解析网站名称';
+  }
+
+  @override
   String get updatesTitle => '更新';
 
   @override

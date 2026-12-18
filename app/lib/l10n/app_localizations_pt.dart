@@ -1017,6 +1017,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => 'Os sites não abrem';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route responde, mas os nomes dos sites não são resolvidos';
+  }
+
+  @override
   String get updatesTitle => 'Atualizações';
 
   @override

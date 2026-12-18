@@ -1017,6 +1017,14 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => 'Сайты не открываются';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route отвечает, но имена сайтов не находятся';
+  }
+
+  @override
   String get updatesTitle => 'Обновления';
 
   @override

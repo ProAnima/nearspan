@@ -279,6 +279,8 @@
   "trayOpen": "Nearspan を開く",
   "trayQuit": "アプリを終了（VPN は動作し続けます）",
   "stateFailOpenSub": "通信は直接接続中（Kill switch オフ）· {seconds} 秒後に再確認",
+  "stateNoDns": "サイトが開きません",
+  "stateNoDnsSub": "{route} は応答していますが、サイト名を解決できません",
   "updatesTitle": "アップデート",
   "updateChecking": "アップデートを確認中…",
   "updateDownloading": "バージョン {version} をダウンロード中 · {percent}%",
