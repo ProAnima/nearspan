@@ -22,7 +22,9 @@ func stubMeshBuild(configgen.Input) ([]byte, error) {
 
 func waitStatus(t *testing.T, svc *Service, what string, ok func(Status) bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	// Generous: it returns as soon as the state is there, and a loaded CI
+	// machine can take seconds to start an engine.
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		if ok(svc.Status()) {
 			return

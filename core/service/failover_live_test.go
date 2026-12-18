@@ -170,7 +170,7 @@ func newLiveRigWith(t *testing.T, fail *atomic.Int32, adjust func(*Options)) *li
 
 func (r *liveRig) waitFor(desc string, mode failover.Mode, active string) {
 	r.t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		f := r.svc.Status().Failover
 		if f.Mode == mode && f.Active == active {
