@@ -725,6 +725,15 @@
       }
     }
   },
+  "stateNoDns": "Сайты не открываются",
+  "stateNoDnsSub": "{route} отвечает, но имена сайтов не находятся",
+  "@stateNoDnsSub": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
   "updatesTitle": "Обновления",
   "updateChecking": "Проверяю обновления…",
   "updateDownloading": "Скачиваю версию {version} · {percent}%",

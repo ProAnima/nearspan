@@ -373,6 +373,7 @@ type apiStatus struct {
 	Blocking        bool      `json:"blocking"`
 	KillSwitchError string    `json:"kill_switch_error"`
 	FailOpen        bool      `json:"fail_open"`
+	DNSError        string    `json:"dns_error"`
 	CanConnect      bool      `json:"can_connect"`
 	Network         string    `json:"network"`
 }
@@ -503,6 +504,7 @@ func vpnStatus(ctx context.Context, api *Client) (any, error) {
 			"error":    orNil(redact(st.KillSwitchError)),
 		},
 		"fail_open":       st.FailOpen,
+		"dns_error":       orNil(redact(st.DNSError)),
 		"last_error":      orNil(redact(st.LastError)),
 		"can_connect":     st.CanConnect,
 		"enrolled":        st.Enrolled,

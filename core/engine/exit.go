@@ -3,6 +3,7 @@ package engine
 import (
 	"bufio"
 	"context"
+	cryptotls "crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,8 @@ import (
 
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+
+	"github.com/ProAnima/nearspan/core/internal/roots"
 )
 
 // Exit is what a site sees of traffic that leaves through a route: the
@@ -38,6 +41,7 @@ func (e *Engine) Exit(ctx context.Context, routeID string) (Exit, error) {
 	}
 	client := &http.Client{Transport: &http.Transport{
 		DisableKeepAlives: true,
+		TLSClientConfig:   &cryptotls.Config{RootCAs: roots.Pool()},
 		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 			return ob.DialContext(ctx, N.NetworkTCP, M.ParseSocksaddr(addr))
 		},

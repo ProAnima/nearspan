@@ -367,6 +367,7 @@ class CoreStatus {
       meshOnly = j['mesh_only'] == true,
       blocking = j['blocking'] == true,
       failOpen = j['fail_open'] == true,
+      dnsError = _str(j['dns_error']),
       killSwitchError = _str(j['kill_switch_error']),
       canConnect = j['can_connect'] != false,
       network = _str(j['network']).isEmpty ? 'relay' : _str(j['network']),
@@ -448,6 +449,14 @@ class CoreStatus {
 
   /// Every route is down and the kill switch is off: traffic goes direct.
   final bool failOpen;
+
+  /// While the VPN runs, names do not resolve on the device the way apps ask
+  /// for them, so sites do not open although the route answers; the core's
+  /// reason, for the log. Empty while names resolve.
+  final String dnsError;
+
+  /// Connected, and names do not resolve (see [dnsError]).
+  bool get dnsFailing => connected && dnsError.isNotEmpty;
 
   /// The kill switch could not be set (the VPN itself still works).
   final String killSwitchError;

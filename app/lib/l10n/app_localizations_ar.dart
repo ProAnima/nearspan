@@ -1011,6 +1011,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => 'لا تُفتح المواقع';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route يستجيب، لكن تعذّر تحليل أسماء المواقع';
+  }
+
+  @override
   String get updatesTitle => 'التحديثات';
 
   @override

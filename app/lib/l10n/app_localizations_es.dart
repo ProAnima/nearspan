@@ -1019,6 +1019,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get stateNoDns => 'Los sitios no se abren';
+
+  @override
+  String stateNoDnsSub(String route) {
+    return '$route responde, pero los nombres de los sitios no se resuelven';
+  }
+
+  @override
   String get updatesTitle => 'Actualizaciones';
 
   @override

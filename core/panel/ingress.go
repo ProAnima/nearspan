@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/internal/fallbackdns"
+	"github.com/ProAnima/nearspan/core/internal/roots"
 )
 
 // Ingress addresses are entry points that forward TCP to the panel's server
@@ -191,7 +192,7 @@ func (d *ingressDialer) DialTLSContext(ctx context.Context, network, addr string
 // handshake runs the TLS handshake on raw within limit (0: the caller's
 // context only) and closes raw when it fails.
 func (d *ingressDialer) handshake(ctx context.Context, raw net.Conn, host string, limit time.Duration) (net.Conn, error) {
-	cfg := &tls.Config{ServerName: host, NextProtos: []string{"http/1.1"}}
+	cfg := &tls.Config{ServerName: host, NextProtos: []string{"http/1.1"}, RootCAs: roots.Pool()}
 	if d.tlsConfig != nil {
 		cfg = d.tlsConfig(host)
 	}

@@ -279,6 +279,8 @@
   "trayOpen": "Nearspan खोलें",
   "trayQuit": "ऐप बंद करें (VPN चलता रहेगा)",
   "stateFailOpenSub": "ट्रैफ़िक सीधे जा रहा है (kill switch बंद) · {seconds} सेकंड में फिर जाँच",
+  "stateNoDns": "साइटें नहीं खुल रहीं",
+  "stateNoDnsSub": "{route} जवाब दे रहा है, लेकिन साइटों के नाम हल नहीं हो रहे",
   "updatesTitle": "अपडेट",
   "updateChecking": "अपडेट जाँच रहे हैं…",
   "updateDownloading": "संस्करण {version} डाउनलोड हो रहा है · {percent}%",
