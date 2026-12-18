@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -10,7 +11,10 @@ import (
 // Turning the VPN on and off many times leaves nothing behind: no
 // goroutines pile up (each would hold sockets and memory), and a cycle
 // stays fast. Not in parallel: it counts the goroutines of the whole
-// process, and times the cycles.
+// process, and times the cycles. The time is judged by the median cycle (a
+// cycle that waits for a timeout each time is slow every time), with a
+// wide bound on the slowest for a hang: one cycle of a loaded machine took
+// 4.8 s where they take about 0.1 s alone.
 func TestOnOffCyclesLeakNothing(t *testing.T) {
 	r := newLiveRig(t, nil)
 	ctx := context.Background()
@@ -43,19 +47,23 @@ func TestOnOffCyclesLeakNothing(t *testing.T) {
 		cycle()
 	}
 	before := settle()
-	var slowest time.Duration
 	const cycles = 25
+	took := make([]time.Duration, 0, cycles)
 	for range cycles {
-		if d := cycle(); d > slowest {
-			slowest = d
-		}
+		took = append(took, cycle())
 	}
 	after := settle()
-	t.Logf("goroutines: %d before, %d after %d cycles; slowest cycle %s", before, after, cycles, slowest.Round(time.Millisecond))
+	slices.Sort(took)
+	median, slowest := took[cycles/2], took[cycles-1]
+	t.Logf("goroutines: %d before, %d after %d cycles; cycles take %s, the slowest %s",
+		before, after, cycles, median.Round(time.Millisecond), slowest.Round(time.Millisecond))
 	if after > before+5 {
 		t.Fatalf("goroutines pile up: %d before, %d after %d on/off cycles", before, after, cycles)
 	}
-	if slowest > 3*time.Second {
+	if median > time.Second {
+		t.Fatalf("an on/off cycle takes %s", median)
+	}
+	if slowest > 15*time.Second {
 		t.Fatalf("an on/off cycle took %s", slowest)
 	}
 }
