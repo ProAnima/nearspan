@@ -240,7 +240,18 @@ type Status struct {
 	// TrustedNetwork: the VPN is paused because the device is on this
 	// trusted Wi-Fi network (Wanted stays true: it comes back elsewhere).
 	TrustedNetwork string `json:"trusted_network,omitempty"`
+	// StateReset names the saved files this core could not read when it
+	// started (StateSettings, StateRelayConfig, StateDevice): it started
+	// without them, and kept each beside it as <name>.damaged.
+	StateReset []string `json:"state_reset,omitempty"`
 }
+
+// What Status.StateReset names.
+const (
+	StateSettings    = "settings"
+	StateRelayConfig = "relay_config"
+	StateDevice      = "device"
+)
 
 // RuleSetInfo is a rule set with the device's on/off choice applied: one
 // of the user's own (their entries come from GET /v1/rule-sets/{id}) or
@@ -418,6 +429,9 @@ type Service struct {
 	// speedRun is the speed test under way (speedtest.go).
 	speedMu  sync.Mutex
 	speedRun *speedRun
+
+	// stateReset is Status.StateReset; set in New only.
+	stateReset []string
 }
 
 // New loads saved state from opts.StateDir.
@@ -457,21 +471,35 @@ func New(opts Options) (*Service, error) {
 	if len(opts.RetryBackoff) == 0 {
 		s.opts.RetryBackoff = DefaultRetryBackoff
 	}
-	if err := s.loadDevice(); err != nil {
+	// A file that cannot be read as what it should hold (a disk error, an
+	// edit by hand, a power cut on a file system that lost the rename)
+	// used to stop the core at every start: the service restarted it every
+	// 30 s for ever, and the app could only say that it was not running.
+	// Now it is kept aside, the core starts without it, and the status
+	// says so: a device that lost its config gets it again from the relay
+	// (RunRefresher asks at once), one that lost its identity or its
+	// settings is told to set them up again.
+	if err := s.loadDevice(); errors.Is(err, errDamaged) {
+		s.setAside(deviceFile, StateDevice, err)
+	} else if err != nil {
 		return nil, err
 	}
 	if data, err := os.ReadFile(s.path(serverFile)); err == nil {
 		cfg, err := contract.Parse(data)
 		if err != nil {
-			return nil, fmt.Errorf("service: saved server config is invalid: %w", err)
+			s.setAside(serverFile, StateRelayConfig, err)
+		} else {
+			s.server = cfg
 		}
-		s.server = cfg
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	if data, err := os.ReadFile(s.path(localFile)); err == nil {
-		if err := json.Unmarshal(data, &s.local); err != nil {
-			return nil, fmt.Errorf("service: saved local settings are invalid: %w", err)
+		var local contract.LocalSettings
+		if err := json.Unmarshal(data, &local); err != nil {
+			s.setAside(localFile, StateSettings, err)
+		} else {
+			s.local = local
 		}
 		if s.local.RuleSets == nil {
 			s.local.RuleSets = map[string]bool{}
@@ -480,6 +508,23 @@ func New(opts Options) (*Service, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// errDamaged: a saved file holds something that cannot be read.
+var errDamaged = errors.New("damaged")
+
+// setAside moves a saved file that cannot be read out of the way, to
+// <name>.damaged (one copy: an earlier one is replaced), for support to
+// look at, and notes it for Status.StateReset.
+func (s *Service) setAside(name, what string, why error) {
+	path := s.path(name)
+	if err := os.Rename(path, path+".damaged"); err != nil {
+		// It cannot be moved: it stays, and is written over by the next save.
+		log.Printf("service: %s could not be read (%v) nor moved aside: %v", name, why, err)
+	} else {
+		log.Printf("service: %s could not be read (%v); started without it, the file is kept as %s.damaged", name, why, name)
+	}
+	s.stateReset = append(s.stateReset, what)
 }
 
 func (s *Service) path(name string) string { return filepath.Join(s.opts.StateDir, name) }
@@ -1992,6 +2037,7 @@ func (s *Service) Status() Status {
 	}
 	st.Groups = s.groupStatesLocked()
 	st.SelectedGroup = s.local.SelectedGroup
+	st.StateReset = s.stateReset
 	st.CrashReports = int(s.crashReports.Load())
 	st.CrashReportNewest, _ = s.crashNewest.Load().(string)
 	return st

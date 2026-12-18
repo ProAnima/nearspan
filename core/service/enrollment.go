@@ -129,7 +129,7 @@ func (s *Service) loadDevice() error {
 	}
 	var d deviceState
 	if err := json.Unmarshal(data, &d); err != nil || d.Token == "" {
-		return fmt.Errorf("service: saved device identity is invalid")
+		return fmt.Errorf("service: saved device identity is invalid: %w", errDamaged)
 	}
 	s.enroll.device = &d
 	return nil
@@ -318,6 +318,7 @@ func (s *Service) RunRefresher(ctx context.Context) {
 	go s.askStoredUDPLater(ctx)
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
+	fails := 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -328,11 +329,13 @@ func (s *Service) RunRefresher(ctx context.Context) {
 		s.enroll.mu.Lock()
 		enrolled, revoked := s.enroll.device != nil, s.enroll.revoked
 		s.enroll.mu.Unlock()
+		failed := false
 		s.guard("refresh", func() {
 			rctx, cancel := context.WithTimeout(ctx, time.Minute)
 			defer cancel()
 			if enrolled && !revoked {
-				_, _ = s.RefreshConfig(rctx)
+				_, err := s.RefreshConfig(rctx)
+				failed = err != nil && !errors.Is(err, panel.ErrRevoked)
 			}
 			// The user's own subscriptions are kept fresh with or without a
 			// relay: a device that only has a subscription is a supported setup.
@@ -344,8 +347,28 @@ func (s *Service) RunRefresher(ctx context.Context) {
 			default:
 			}
 		}
-		timer.Reset(refreshInterval)
+		if failed {
+			fails++
+		} else {
+			fails = 0
+		}
+		timer.Reset(refreshDelay(fails))
 	}
+}
+
+// refreshRetries space the next attempts after a config refresh failed:
+// a core that started before the network was up (or whose saved config was
+// damaged) does not wait an hour for its config, nor ask more than a few
+// times an hour while the relay cannot be reached.
+var refreshRetries = []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
+
+// refreshDelay is how long after a refresh the next one comes, fails being
+// how many refreshes in a row failed.
+func refreshDelay(fails int) time.Duration {
+	if fails <= 0 {
+		return refreshInterval
+	}
+	return refreshRetries[min(fails, len(refreshRetries))-1]
 }
 
 // requestRefresh is the failover controller's OnRefresh hook.
