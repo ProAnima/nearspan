@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/internal/awg/netstack"
 	"github.com/amnezia-vpn/amneziawg-go/device"
@@ -41,14 +42,30 @@ type Outbound struct {
 	dialer    N.Dialer
 	dnsRouter adapter.DNSRouter
 
-	mu     sync.Mutex
-	dev    *device.Device
-	tnet   *netstack.Net
-	bind   *bind
-	err    error
-	ready  chan struct{}
-	closed bool
+	mu   sync.Mutex
+	dev  *device.Device
+	tnet *netstack.Net
+	bind *bind
+	// tunnelDNS are the resolvers asked through the tunnel (tunnelResolvers).
+	tunnelDNS []netip.Addr
+	// err is why the last start failed; fails counts the failed starts in a
+	// row, and retryAt is when the next may be made (see net).
+	err     error
+	fails   int
+	retryAt time.Time
+	// ready closes once the first start has ended; restart is the start
+	// under way after it, if any.
+	ready   chan struct{}
+	restart chan struct{}
+	closed  bool
+	// now is the clock of the retries (tests replace it).
+	now func() time.Time
 }
+
+// retryDelays space the starts of a tunnel that failed to start: the
+// first comes back within a second (a network that is coming up after a
+// boot or a wake), then they thin out to one in half a minute.
+var retryDelays = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second}
 
 // New builds the outbound; the tunnel comes up at Start.
 func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options Options) (adapter.Outbound, error) {
@@ -71,8 +88,39 @@ func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, t
 		options:   options,
 		dialer:    outboundDialer,
 		dnsRouter: service.FromContext[adapter.DNSRouter](ctx),
+		tunnelDNS: tunnelResolvers(options),
 		ready:     make(chan struct{}),
+		now:       time.Now,
 	}, nil
+}
+
+// defaultTunnelDNS are asked, through the tunnel, for the address of a
+// destination given by name.
+var defaultTunnelDNS = []netip.Addr{netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr("8.8.8.8")}
+
+// tunnelResolvers are the resolvers of defaultTunnelDNS the tunnel can reach:
+// of a family its own addresses have, and inside its allowed IPs. None: the
+// name is resolved by sing-box's DNS instead.
+func tunnelResolvers(o Options) []netip.Addr {
+	allowed := o.AllowedIPs
+	if len(allowed) == 0 {
+		allowed = []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("::/0")}
+	}
+	var out []netip.Addr
+	for _, server := range defaultTunnelDNS {
+		family := false
+		for _, a := range o.Address {
+			family = family || a.Addr().Is4() == server.Is4()
+		}
+		inside := false
+		for _, p := range allowed {
+			inside = inside || p.Contains(server)
+		}
+		if family && inside {
+			out = append(out, server)
+		}
+	}
+	return out
 }
 
 // Start brings the tunnel up once the router runs (the peer's name may
@@ -86,14 +134,54 @@ func (o *Outbound) Start(stage adapter.StartStage, _ *adapter.Scope) error {
 }
 
 func (o *Outbound) up() {
+	o.try()
+	close(o.ready)
+}
+
+// try makes one start and keeps its outcome: a failure is retried, by the
+// first connection after retryAt (net) or by a change of network
+// (InterfaceUpdated). A start that failed once - no network yet right
+// after a boot or a wake, the server's name not resolving yet - used to
+// leave the route dead until the VPN restarted, probed and found down
+// every minute for hours.
+func (o *Outbound) try() {
 	err := o.startGuarded()
 	o.mu.Lock()
-	o.err = err
-	o.mu.Unlock()
-	if err != nil {
-		o.logger.Error("amneziawg: ", err)
+	fails := o.fails
+	if err == nil {
+		o.err, o.fails, o.retryAt = nil, 0, time.Time{}
+	} else {
+		o.err = err
+		o.retryAt = o.now().Add(retryDelays[min(o.fails, len(retryDelays)-1)])
+		o.fails++
 	}
-	close(o.ready)
+	o.mu.Unlock()
+	switch {
+	case err != nil && fails == 0:
+		o.logger.Error("amneziawg: ", err)
+	case err != nil:
+		o.logger.Debug("amneziawg: start ", fails+1, ": ", err)
+	case fails > 0:
+		o.logger.Info("amneziawg: up after ", fails, " failed starts")
+	}
+}
+
+// retry starts the tunnel again in the background, unless a start is under
+// way already; it returns the channel that closes when that start ends.
+// Caller holds mu.
+func (o *Outbound) retry() chan struct{} {
+	if o.restart == nil {
+		done := make(chan struct{})
+		o.restart = done
+		go func() {
+			o.try()
+			o.mu.Lock()
+			o.restart = nil
+			o.mu.Unlock()
+			close(done)
+		}()
+	}
+	return o.restart
 }
 
 // startGuarded is start that cannot take the process down: it runs in a
@@ -121,7 +209,7 @@ func (o *Outbound) start() error {
 	if mtu == 0 {
 		mtu = 1420
 	}
-	tunDev, tnet, err := netstack.CreateNetTUN(locals, nil, mtu)
+	tunDev, tnet, err := netstack.CreateNetTUN(locals, o.tunnelDNS, mtu)
 	if err != nil {
 		return fmt.Errorf("amneziawg: network stack: %w", err)
 	}
@@ -170,7 +258,8 @@ func (o *Outbound) resolvePeer() (netip.AddrPort, error) {
 	return netip.AddrPortFrom(addrs[0], o.options.ServerPort), nil
 }
 
-// net waits for the tunnel (or its failure).
+// net waits for the tunnel. When the last start failed and its wait is over
+// (retryAt), the caller has it started again and waits for that start.
 func (o *Outbound) net(ctx context.Context) (*netstack.Net, error) {
 	select {
 	case <-o.ready:
@@ -178,19 +267,54 @@ func (o *Outbound) net(ctx context.Context) (*netstack.Net, error) {
 		return nil, ctx.Err()
 	}
 	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.err != nil {
-		return nil, o.err
+	var restart chan struct{}
+	if o.tnet == nil && !o.closed && (o.restart != nil || !o.now().Before(o.retryAt)) {
+		restart = o.retry()
 	}
-	if o.tnet == nil {
+	o.mu.Unlock()
+	if restart != nil {
+		select {
+		case <-restart:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	switch {
+	case o.tnet != nil:
+		return o.tnet, nil
+	case o.closed || o.err == nil:
 		return nil, net.ErrClosed
 	}
-	return o.tnet, nil
+	return nil, o.err
 }
 
-func (o *Outbound) destination(ctx context.Context, d M.Socksaddr) (netip.AddrPort, error) {
+// destination is where a connection goes. A name is resolved through the
+// tunnel itself, the way the server of any other route resolves it: through
+// sing-box's DNS it went out over the route in use, so a check of this route
+// failed whenever that other route was slow or its DNS broken, and the time
+// it took counted against this route's probe.
+func (o *Outbound) destination(ctx context.Context, tnet *netstack.Net, d M.Socksaddr) (netip.AddrPort, error) {
 	if d.IsIP() {
 		return netip.AddrPortFrom(d.Addr.Unmap(), d.Port), nil
+	}
+	if len(o.tunnelDNS) > 0 {
+		addr, err := lookupIn(ctx, tnet, d.Fqdn)
+		if err == nil {
+			return netip.AddrPortFrom(addr, d.Port), nil
+		}
+		var dnsErr *net.DNSError
+		if ctx.Err() != nil || (errors.As(err, &dnsErr) && dnsErr.IsTimeout) {
+			// Nothing came back through the tunnel: the tunnel does not
+			// answer, which is not a name that does not resolve.
+			return netip.AddrPort{}, fmt.Errorf("amneziawg: no answer through the tunnel (looking up %s): %w", d.Fqdn,
+				context.DeadlineExceeded)
+		}
+		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
+			return netip.AddrPort{}, err
+		}
+		// The resolvers refused or failed: sing-box's DNS may still know.
 	}
 	if o.dnsRouter == nil {
 		return netip.AddrPort{}, errors.New("amneziawg: cannot resolve " + d.Fqdn)
@@ -202,13 +326,39 @@ func (o *Outbound) destination(ctx context.Context, d M.Socksaddr) (netip.AddrPo
 	return netip.AddrPortFrom(addrs[0], d.Port), nil
 }
 
+// lookupIn resolves host through the tunnel's resolvers, an IPv4 address
+// first (as sing-box's DNS gives them: the tunnel may carry no IPv6).
+func lookupIn(ctx context.Context, tnet *netstack.Net, host string) (netip.Addr, error) {
+	found, err := tnet.LookupContextHost(ctx, host)
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	var first netip.Addr
+	for _, s := range found {
+		a, err := netip.ParseAddr(s)
+		if err != nil {
+			continue
+		}
+		if a.Unmap().Is4() {
+			return a.Unmap(), nil
+		}
+		if !first.IsValid() {
+			first = a
+		}
+	}
+	if !first.IsValid() {
+		return netip.Addr{}, &net.DNSError{Err: "no address", Name: host, IsNotFound: true}
+	}
+	return first, nil
+}
+
 // DialContext opens a connection through the tunnel.
 func (o *Outbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
 	tnet, err := o.net(ctx)
 	if err != nil {
 		return nil, err
 	}
-	addr, err := o.destination(ctx, destination)
+	addr, err := o.destination(ctx, tnet, destination)
 	if err != nil {
 		return nil, err
 	}
@@ -252,10 +402,19 @@ func (o *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 
 // InterfaceUpdated rebinds the tunnel's socket after the network changed
 // (Wi-Fi <-> cable, resume): the old socket is tied to the interface it
-// was opened on.
+// was opened on. A tunnel that failed to start is started again at once:
+// the new network may be what it lacked.
 func (o *Outbound) InterfaceUpdated(context.Context) {
 	o.mu.Lock()
 	dev := o.dev
+	select {
+	case <-o.ready:
+		if dev == nil && !o.closed {
+			o.retryAt = time.Time{}
+			o.retry()
+		}
+	default:
+	}
 	o.mu.Unlock()
 	if dev != nil {
 		if err := dev.BindUpdate(); err != nil {
