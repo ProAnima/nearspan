@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -93,6 +94,10 @@ type Options struct {
 	// KillSwitchHeld tells whether the blocker is still in place, where
 	// other programs can remove it (killswitch.HeldFor); nil: it stays.
 	KillSwitchHeld func() bool
+	// RouteOwner names the adapter the system sends traffic for an address
+	// through (netroute.ForSystem): the service checks with it that the
+	// device's traffic goes into the VPN's adapter. nil: not checked.
+	RouteOwner func(dst netip.Addr) (string, error)
 	// TunRetryDelay spaces the retries of a VPN adapter that Windows has
 	// not finished removing; zero uses a second per attempt.
 	TunRetryDelay time.Duration
@@ -208,6 +213,11 @@ type Status struct {
 	Blocking bool `json:"blocking,omitempty"`
 	// KillSwitchError: the blocker could not be set (the VPN still runs).
 	KillSwitchError string `json:"kill_switch_error,omitempty"`
+	// RouteTakenBy names the adapter that carries the device's traffic
+	// while the VPN runs, when it is not the VPN's own: most likely another
+	// VPN took the route. The tunnel and the route checks still work then,
+	// but the device's traffic does not go through them (routeowner.go).
+	RouteTakenBy string `json:"route_taken_by,omitempty"`
 	// RouteCheckLimited is set when sing-box cannot build a route by itself
 	// on this system, so own routes are checked by their JSON only and one
 	// it cannot build is not kept out of a start (the reason, for support).
@@ -370,6 +380,11 @@ type Service struct {
 	failOpen bool
 	// dnsError is Status.DNSError for the running engine (see watchDNS).
 	dnsError string
+	// The check of who carries the device's traffic (routeowner.go).
+	routeChecked time.Time
+	routeMisses  int
+	routeTaken   string
+	routeErr     string
 	// meshKeyPath is the running private network's one-time key file.
 	meshKeyPath string
 	// relayRevoked mirrors enroll.revoked for code that holds s.mu: the
@@ -1649,6 +1664,7 @@ func (s *Service) RunSupervisor(ctx context.Context) {
 			}
 			s.mu.Unlock()
 		})
+		s.guard("supervisor", s.checkRoute)
 		// A tick that itself took long (a slow start, a stuck stop) is not
 		// a sleep: the pause is counted from its end.
 		s.mu.Lock()
@@ -1998,6 +2014,7 @@ func (s *Service) Status() Status {
 	}
 	if s.engine != nil {
 		st.DNSError = s.dnsError
+		st.RouteTakenBy = s.routeTaken
 	}
 	if st.Wanted && !st.Connected {
 		st.NextRetryAt = s.nextRetry
