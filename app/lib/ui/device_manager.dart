@@ -639,8 +639,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _toolbar(l, narrow),
-          const SizedBox(height: 10),
-          _chips(l, narrow),
+          if (narrow) ...[const SizedBox(height: 10), _chips(l)],
           const SizedBox(height: 6),
           if (shown.isEmpty)
             Padding(
@@ -763,8 +762,9 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
         children: [
           SizedBox(
             // The whole width on a phone; on a desktop room for the hint,
-            // not the whole row.
-            width: c.maxWidth < 480 ? c.maxWidth : 460,
+            // and the filters on the same line, so the page still opens
+            // without a scrollbar in the default window.
+            width: c.maxWidth < 480 ? c.maxWidth : 300,
             child: Row(
               children: [
                 Expanded(
@@ -828,12 +828,33 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
               icon: const Icon(Icons.create_new_folder_outlined, size: 18),
               label: Text(l.folderNew),
             ),
+          // On a desktop the filters follow on the same line (a phone has
+          // them in a line of their own that scrolls sideways: _chips).
+          if (!narrow) ..._chipItems(l, compact: true),
         ],
       ),
     );
   }
 
-  Widget _chips(AppLocalizations l, bool narrow) {
+  /// The filters on a phone: one line that scrolls sideways.
+  Widget _chips(AppLocalizations l) {
+    final chips = _chipItems(l);
+    return SingleChildScrollView(
+      key: const Key('filter-chips'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (i, c) in chips.indexed) ...[if (i > 0) const SizedBox(width: 8), c],
+        ],
+      ),
+    );
+  }
+
+  /// The filter chips (online, each system, each group) and the button for
+  /// the groups: with its name on a phone, where it ends a line of its own,
+  /// and as an icon with the name in its tooltip on a desktop (compact), so
+  /// it stays on the toolbar's line.
+  List<Widget> _chipItems(AppLocalizations l, {bool compact = false}) {
     final peers = widget.peers;
     final systems = {
       for (final d in peers)
@@ -904,24 +925,22 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
           (v) => setState(() => v ? _groups.add(g) : _groups.remove(g)),
           icon: Icons.label_outline_rounded,
         ),
-      TextButton.icon(
-        key: const Key('groups-manage'),
-        onPressed: state.busy ? null : _manageGroups,
-        icon: const Icon(Icons.new_label_outlined, size: 18),
-        label: Text(_allGroups.isEmpty ? l.deviceGroupsCreate : l.deviceGroupsManage),
-      ),
+      if (compact)
+        IconButton(
+          key: const Key('groups-manage'),
+          tooltip: _allGroups.isEmpty ? l.deviceGroupsCreate : l.deviceGroupsManage,
+          onPressed: state.busy ? null : _manageGroups,
+          icon: Icon(Icons.new_label_outlined, size: 20, color: Pa.accent),
+        )
+      else
+        TextButton.icon(
+          key: const Key('groups-manage'),
+          onPressed: state.busy ? null : _manageGroups,
+          icon: const Icon(Icons.new_label_outlined, size: 18),
+          label: Text(_allGroups.isEmpty ? l.deviceGroupsCreate : l.deviceGroupsManage),
+        ),
     ];
-    if (!narrow) return Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: chips);
-    // A phone: one line that scrolls sideways.
-    return SingleChildScrollView(
-      key: const Key('filter-chips'),
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (i, c) in chips.indexed) ...[if (i > 0) const SizedBox(width: 8), c],
-        ],
-      ),
-    );
+    return chips;
   }
 }
 

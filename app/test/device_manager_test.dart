@@ -399,7 +399,8 @@ void main() {
   testWidgets('groups: several devices at once, then a chip shows only them', (tester) async {
     final core = _ManagerCore();
     await _open(tester, _state(core));
-    expect(find.text('Create a group'), findsOneWidget);
+    // On a desktop the button is an icon with its name in the tooltip.
+    expect(find.byTooltip('Create a group'), findsOneWidget);
     await _ctrlTap(tester, 'nas');
     await _ctrlTap(tester, 'backup-01');
     await tester.tap(find.byKey(const Key('bulk-groups')));
@@ -421,7 +422,7 @@ void main() {
     expect(_row('nas'), findsOneWidget);
     expect(_row('backup-01'), findsOneWidget);
     expect(_row('home-pc'), findsNothing);
-    expect(find.text('Edit groups'), findsOneWidget);
+    expect(find.byTooltip('Edit groups'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
