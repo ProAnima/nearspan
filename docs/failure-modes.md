@@ -1,0 +1,122 @@
+# Failure modes
+
+How the Nearspan client (the Go core and the Flutter app) behaves when something around it fails: whether it notices, whether it recovers by itself, and whether the person is told the truth. Written after the December 2026 incident, in which Nearspan 0.7.2 said "Protected" on several Windows PCs while nothing went through the VPN.
+
+The lesson of that incident, and the class of bug this page is about: **a green status while the device is broken**. Route checks go out through the physical adapter to the servers; they say nothing about the device's own DNS or about where the device's own traffic goes. Each check below is about what the person's traffic meets, not only what the core's probes meet.
+
+"Open" marks what is known and not handled yet.
+
+## Network
+
+### The network changes, or the computer sleeps and wakes
+
+- **Detected:** the engine reports a new default interface (`onDefaultInterface`); the supervisor notices a tick that came much later than it should (`noticeResume`).
+- **Recovery:** a change is debounced (`netSettle`) and the failover controller drops what it saw and reselects from the primary route. After a wake a failed start is retried at once instead of at the next backoff step. An AmneziaWG route whose start failed is retried as soon as the interface changes.
+- **Shown:** "Reconnecting" with the attempt and the countdown while it happens.
+
+### DNS fails through the tunnel
+
+Proxied names are resolved with DoH to 1.1.1.1 through the active route.
+
+- **The 0.7.2 incident:** 1.1.1.1's certificate chains to SSL.com TLS ECC Root CA 2022, which Windows fetches on demand. With the VPN on, the fetch needed DNS and DNS needed the root. Every route check passed.
+- **Handled** (PR #10): the core adds Mozilla's roots to the ones it trusts, checks every minute that names resolve the way apps ask for them (`engine.CheckDNS`, `service.watchDNS`) and reports `dns_error`; the home screen and the tray say "Sites do not open".
+
+### DNS fails outside the tunnel
+
+- **Recovery:** the core asks Windows' own DNS and the adapter's server; when neither answers within a second it asks public DNS servers as well and keeps doing so for two minutes (`internal/fallbackdns`, 0.7.1 and 0.7.2). This covers the relay, updates, subscriptions and the latency test.
+
+### Every route is down
+
+- **Kill switch on:** the internet stays closed; the status says "Internet closed" with the countdown to the next attempt.
+- **Kill switch off:** traffic goes direct until a route answers (`FailOpen`); the status says so under "Reconnecting".
+- Both are covered by `TestOutageBlocksWithKillSwitch` and `TestOutageGoesDirectOnlyWithoutKillSwitch`.
+
+### Another VPN on the same machine
+
+Throne in TUN mode, on the test PC, holds `0.0.0.0/2` to `192.0.0.0/2`. Nearspan's adapter holds the internet in wider routes (`0.0.0.0/2` … `128.0.0.0/1`, all of it but the private network's range), so the other VPN wins the quarters where its routes are narrower and ties where they are not.
+
+- **Before:** the tunnel, its route checks and its DNS still worked (they leave through the physical adapter), so the status said "Protected" while the device's traffic went through the other VPN. With the kill switch on, that traffic could also be blocked outright.
+- **Now:** every 10 seconds while the VPN runs, the core asks Windows which adapter carries one public address in each quarter of IPv4 (`internal/netroute`, `service/routeowner.go`). Another adapter for two checks in a row sets `route_taken_by`; the status card and the tray say "Traffic goes past the VPN" and name the adapter, with no shield. The addresses are only looked up in the routing table, never contacted.
+- 0.7.2 already lets the core reach the relay through another VPN that drops DNS outside its tunnel.
+- **Open:** Linux (the VPN's routes live in a table of their own, so the main table says nothing), the Mac and the phones (the system owns the route) are not checked. Nearspan does not take the route back by itself; the person turns the other VPN off.
+
+### IPv6-only and captive networks
+
+- **Open, IPv6-only:** DNS uses `ipv4_only`, and the relay's routes are IPv4 addresses. On an IPv6-only network without NAT64 every route fails, and the status says "Reconnecting", which is true but does not say why.
+- **Open, captive portals:** the route checks fail behind a Wi-Fi sign-in page, so the status says "Reconnecting". With the kill switch on, the sign-in page cannot be opened until the person turns the VPN or the kill switch off; nothing tells them so.
+
+## Routes and servers
+
+### AmneziaWG routes
+
+The relay's route reports showed `awg-nl` and `awg-msk` failing on every device, mostly as `dns` and `timeout`; on one device (0.5.0 and 0.7.1) both failed 100% as `other` for hours at a time. Three causes were on the client side, and are fixed:
+
+- **A start that failed was never retried.** The outbound kept the error until the engine restarted: the hours of `other`. Now it is retried after 1, 2, 5, 10 and then every 30 seconds, and at once when the network changes (`TestFailedStartIsRetried`, `TestNetworkChangeRetriesAFailedStart`).
+- **One read error ended reception for good.** amneziawg-go ends its receive loop on any non-temporary error from the socket; the route then timed out until the engine restarted: the long blocks of `dns` and `timeout`. The bind now opens a new socket after a short pause and keeps reading; only closing the bind ends it (`TestBindReadsOnAfterASocketFails`, `TestBindCloseEndsTheReader`).
+- **Names were resolved through the active route's DoH**, so an AmneziaWG check could fail for another route's reasons, and a timeout there was reported as `dns`. Names are now resolved through the AmneziaWG tunnel itself, at 1.1.1.1 and 8.8.8.8 where the route's AllowedIPs let them through (`TestAmneziaWGResolvesNamesThroughItsTunnel`).
+
+What may still belong to the relay or the network, for the relay's side to look at:
+
+- A lost handshake costs WireGuard's REKEY_TIMEOUT of 5 seconds, which equals the probe timeout: one lost packet on a cold tunnel is a failed check.
+- The obfuscation parameters and how DPI in Russia treats them.
+- The persistent keepalive is set by the relay; without it a NAT mapping can expire between checks.
+
+### The relay cannot be reached
+
+- **Recovery:** the last relay config is kept and its routes keep working. A failed refresh is now retried after 30 seconds, 1, 2, 5 and 10 minutes, instead of an hour later (`TestRefreshRetriesAfterAFailure`). A revoked device is not retried.
+
+### ProAnima Hub cannot be reached
+
+- **Recovery:** an update check that cannot reach the server is tried again in a few seconds, then later by itself; Settings says so in words (0.7.1).
+
+### Certificates and the clock
+
+- Missing roots on Windows: see "DNS fails through the tunnel".
+- **Open, clock skew:** a clock far off makes TLS fail on the routes that use it; the routes are reported down, and the status says only "Reconnecting".
+
+## The core and its state
+
+### A saved file is damaged
+
+`device.json`, `server-config.json` and `local-settings.json` can be cut short by a power failure or changed by hand.
+
+- **Before:** `service.New` failed, so the Windows service restarted every 30 seconds forever and the app said only "not running".
+- **Now:** the file is renamed to `<name>.damaged`, the core starts without it (default settings, no relay config, no device) and the status names it in `state_reset`; the home screen shows a notice with "Report a problem" (`TestDamagedStateFilesAreSetAside`, `TestDeviceWithoutTokenIsSetAside`).
+
+### The disk is full or read-only
+
+- Saves return their error to the caller: the app shows it on the action that failed, and the log has it.
+- **Open:** nothing in the status says that the state can no longer be saved.
+
+### The VPN adapter is still busy
+
+Windows may not have finished removing the previous adapter.
+
+- **Recovery:** the engine alternates between two adapters, skips a busy one and retries (`TunRetryDelay`).
+
+### A panic
+
+- **In the supervisor:** recovered (`guard`); the error is shown and the next tick runs.
+- **Elsewhere:** the process ends, the service restarts it, and the next start keeps a crash report that the app offers to send.
+- **Open:** the private network's status goroutine (`watchMesh`) is not guarded.
+
+### The core crashes again and again
+
+- **Recovery:** the Windows service is restarted after 1 second, 5 seconds, then every 30 seconds without end. The kill switch's firewall rules belong to the running core (a dynamic WFP session), so a dead core does not hold the internet closed.
+- **Open:** nothing stops auto-connect after several crashes in a row during a start; a start that crashes the core is tried again on every restart.
+
+### The core runs but does not answer
+
+- **Before:** a hung core, or one that drops every request, left the app showing its last state, "Protected" included: a status call waited up to 35 seconds and the app kept the old status.
+- **Now:** the status call gives up after 8 seconds, and after 6 seconds without an answer the app treats the core as down: "The Nearspan service does not answer" on the home screen, in the tray, in Activity and in the first run (`a core that stops answering is shown as down, not as its last state`).
+
+### An update fails halfway
+
+- The update is installed only when its signature, its version and its file name match, and the version is newer than the one installed (0.6.0). On Linux a failed apt or dnf run leaves the old version running.
+- **Open:** not audited in depth in this pass. On Windows the installer stops the service and replaces the files; a failure in between relies on the installer's own rollback.
+
+## Tests that depended on timing
+
+- `TestSupervisorRetriesAFailedStart`, `TestKillSwitchHoldsTheInternetWhileTheVPNIsDown` and `TestPrivateNetworkCoversAFailedVPNStart` started the supervisor before the failed start they checked, so the supervisor's own retry could win the race (Windows CI run 50256871291). The supervisor now starts after the failed start is in place.
+- `TestWakeFromSleepRetriesAFailedStartAtOnce` moved the clock while a tick was under way, and the end of that tick could absorb the jump. The test now moves the clock from a hook that runs after a tick ends (`afterTick`).
+- The live service tests wait up to 30 seconds for a state instead of 10 to 15: they return as soon as the state is there, and a loaded machine took longer.
