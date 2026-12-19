@@ -57,7 +57,7 @@ The relay's route reports showed `awg-nl` and `awg-msk` failing on every device,
 
 What may still belong to the relay or the network, for the relay's side to look at:
 
-- A lost handshake costs WireGuard's REKEY_TIMEOUT of 5 seconds, which equals the probe timeout: one lost packet on a cold tunnel is a failed check.
+- A lost handshake costs WireGuard's REKEY_TIMEOUT of 5 seconds, which equals the probe timeout of the route in use: one lost packet on a cold tunnel is a failed check of it. A route that is not in use is given 10 s, so there one lost handshake no longer counts as a failure.
 - The obfuscation parameters and how DPI in Russia treats them.
 - The persistent keepalive is set by the relay; without it a NAT mapping can expire between checks.
 
