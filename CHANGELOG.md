@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-19
+
 - **Slow routes are not listed as not answering.** A route that is not in use now has 10 seconds to answer its check instead of 5. One that answers after 5 seconds is shown as ready with its latency; Nearspan does not switch to it while another route answers in time, uses it when none does, and returns to it once it answers in time again. Before, a route that worked in another client could be listed among the routes that do not answer, because on some networks a fresh connection through it now and then took more than 5 seconds.
 
 ## [1.0.0] - 2026-12-18
