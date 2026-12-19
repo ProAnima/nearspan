@@ -19,7 +19,7 @@
 - **Exceptions in one field:** paste a site, a link, an address or an app, and send it direct, through the VPN or nowhere.
 - **No server of ours in the middle:** your traffic goes through your relay or your own VPN servers, and your logs stay on your device.
 
-Nearspan is the free client for Windows and Android, with Linux in the next release and macOS and iOS on the way. It works with **Nearspan Relay**, the server you run on your own VPS, and with your own VPN servers, Headscale or Tailscale.
+Nearspan is the free client for Windows, Android and Linux, with macOS and iOS on the way. It works with **Nearspan Relay**, the server you run on your own VPS, and with your own VPN servers, Headscale or Tailscale.
 
 <p align="center">
   <img src="docs/images/tour.webp" alt="A short tour of Nearspan: the connect button, a route that fails over to the next one, the devices of the private network, exceptions, the app on a phone and in the light theme" width="880">
@@ -141,7 +141,7 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 | Android 7.0 and later | available | `Nearspan-<version>.apk` |
 | macOS 12 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
 | iOS 15 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
-| Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and later) | in the next release ([docs/linux.md](docs/linux.md)) | `nearspan_<version>_amd64.deb`, `nearspan-<version>-1.x86_64.rpm` |
+| Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and later) | available since 1.0.0, without app rules and Remote Desktop ([docs/linux.md](docs/linux.md)) | `nearspan_<version>_amd64.deb`, `nearspan-<version>-1.x86_64.rpm` |
 
 <p align="center">
   <img src="docs/images/android.png" alt="The Nearspan home screen on Android" width="320">
