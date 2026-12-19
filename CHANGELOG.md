@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+- **Slow routes are not listed as not answering.** A route that is not in use now has 10 seconds to answer its check instead of 5. One that answers after 5 seconds is shown as ready with its latency; Nearspan does not switch to it while another route answers in time, uses it when none does, and returns to it once it answers in time again. Before, a route that worked in another client could be listed among the routes that do not answer, because on some networks a fresh connection through it now and then took more than 5 seconds.
+
 ## [1.0.0] - 2026-12-18
 
 - **Sites open through the VPN on every computer.** On some Windows computers the VPN connected and its route answered, yet no site through it opened and Windows showed no internet; only sites that go around the VPN worked. Nearspan resolves those names with DNS over HTTPS, and 1.1.1.1 now has a certificate from SSL.com, whose root Windows fetches from Windows Update the first time it is needed: through the VPN, whose DNS was waiting for that root. Nearspan now also trusts the root certificates Mozilla includes, the list sing-box carries, so such a certificate is checked without the network; the roots in the system come first, so ones a company or you installed keep working. The core's own connections (the relay, updates, subscriptions) trust the same list.

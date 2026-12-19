@@ -44,9 +44,18 @@ type Policy struct {
 	// Recheck is how soon the active route is probed again after a failed
 	// probe, so a dead route is confirmed in seconds instead of after
 	// FailThreshold full intervals; zero uses CheckInterval.
-	Recheck          time.Duration
-	FailThreshold    int
-	ProbeTimeout     time.Duration
+	Recheck       time.Duration
+	FailThreshold int
+	// ProbeTimeout bounds a check of the route in use, and is how long a
+	// choice of route waits for an answer: a route that answers later is
+	// too slow to be switched to while another answers in time.
+	ProbeTimeout time.Duration
+	// StandbyTimeout bounds a check of a route that is not in use. A route
+	// that answers after ProbeTimeout but within it is up, only slow: it is
+	// shown as ready with its latency, used when no route answers in time,
+	// and never returned to while it stays that slow. Zero (or less than
+	// ProbeTimeout) is ProbeTimeout.
+	StandbyTimeout   time.Duration
 	RecoverInterval  time.Duration
 	RecoverSuccesses int
 	RecoverMin       time.Duration
@@ -63,6 +72,7 @@ func DefaultPolicy() Policy {
 		Recheck:          5 * time.Second,
 		FailThreshold:    3,
 		ProbeTimeout:     5 * time.Second,
+		StandbyTimeout:   10 * time.Second,
 		RecoverInterval:  60 * time.Second,
 		RecoverSuccesses: 3,
 		RecoverMin:       2 * time.Minute,
@@ -75,7 +85,7 @@ func DefaultPolicy() Policy {
 }
 
 func (p Policy) validate() error {
-	if p.CheckInterval <= 0 || p.Recheck < 0 || p.ProbeTimeout <= 0 || p.RecoverInterval <= 0 || p.FailThreshold < 1 ||
+	if p.CheckInterval <= 0 || p.Recheck < 0 || p.ProbeTimeout <= 0 || p.StandbyTimeout < 0 || p.RecoverInterval <= 0 || p.FailThreshold < 1 ||
 		p.RecoverSuccesses < 1 || p.RecoverMin < 0 || p.FlapWindow < 0 || p.HoldMax <= 0 ||
 		p.StableReset <= 0 || len(p.Backoff) == 0 || p.RefreshEvery < 1 {
 		return errors.New("failover: invalid policy")
@@ -86,6 +96,11 @@ func (p Policy) validate() error {
 		}
 	}
 	return nil
+}
+
+// standbyTimeout is StandbyTimeout, never shorter than ProbeTimeout.
+func (p Policy) standbyTimeout() time.Duration {
+	return max(p.StandbyTimeout, p.ProbeTimeout)
 }
 
 // Mode is what the UI shows as the connection state.
@@ -530,76 +545,117 @@ type probeResult struct {
 	err     error
 }
 
-func (c *Controller) probe(ctx context.Context, idx int) probeResult {
-	pctx, cancel := context.WithTimeout(ctx, c.policy.ProbeTimeout)
+func (c *Controller) probe(ctx context.Context, idx int, timeout time.Duration) probeResult {
+	pctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	lat, err := c.prober.Probe(pctx, c.routes[idx].id)
 	return probeResult{lat, err}
 }
 
-// probeEach probes the given routes in parallel and hands each outcome to
-// got as it arrives (one at a time, from the calling goroutine). It returns
-// when every probe has ended.
-func (c *Controller) probeEach(ctx context.Context, idxs []int, got func(idx int, r probeResult)) {
-	type outcome struct {
-		idx int
-		r   probeResult
-	}
-	results := make(chan outcome, len(idxs))
+type probeOutcome struct {
+	idx int
+	r   probeResult
+}
+
+// probeAll starts a probe of every given route, in parallel, each bounded
+// by timeout; the outcomes arrive on the channel as they end.
+func (c *Controller) probeAll(ctx context.Context, idxs []int, timeout time.Duration) <-chan probeOutcome {
+	results := make(chan probeOutcome, len(idxs))
 	for _, i := range idxs {
-		go func(i int) { results <- outcome{i, c.probe(ctx, i)} }(i)
+		go func(i int) { results <- probeOutcome{i, c.probe(ctx, i, timeout)} }(i)
 	}
-	for range idxs {
-		o := <-results
-		got(o.idx, o.r)
-	}
+	return results
 }
 
 // probeMany probes the given routes in parallel and waits for all of them.
-func (c *Controller) probeMany(ctx context.Context, idxs []int) map[int]probeResult {
+func (c *Controller) probeMany(ctx context.Context, idxs []int, timeout time.Duration) map[int]probeResult {
 	results := make(map[int]probeResult, len(idxs))
-	c.probeEach(ctx, idxs, func(i int, r probeResult) { results[i] = r })
+	outcomes := c.probeAll(ctx, idxs, timeout)
+	for range idxs {
+		o := <-outcomes
+		results[o.idx] = o.r
+	}
 	return results
+}
+
+// slow reports whether an answer came too late to switch to its route.
+func (c *Controller) slow(r probeResult) bool {
+	return r.err == nil && r.latency > c.policy.ProbeTimeout
 }
 
 // pickBest probes idxs (in priority order) and activates the
 // highest-priority route that answers. It switches as soon as that route is
 // known - every route above it has failed - instead of waiting for the
 // routes below it, which may take the whole probe timeout to give up; their
-// outcomes are still recorded before it returns. false: nothing answered,
-// or ctx ended (a controller that is being stopped decides nothing).
+// outcomes are still recorded before it returns.
+//
+// The choice waits ProbeTimeout for answers; the probes go on to
+// StandbyTimeout, so that a route which only answers slowly is seen as up,
+// not as down. A slow route is chosen only when no route answered in time:
+// a slow connection is better than none. false: nothing answered, or ctx
+// ended (a controller that is being stopped decides nothing).
 func (c *Controller) pickBest(ctx context.Context, now time.Time, idxs []int, reason string) bool {
-	done := make(map[int]probeResult, len(idxs))
+	outcomes := c.probeAll(ctx, idxs, c.policy.standbyTimeout())
+	decide := time.NewTimer(c.policy.ProbeTimeout)
+	defer decide.Stop()
+	ended := make(map[int]probeResult, len(idxs))
 	refused := map[int]bool{} // answered, but the switch itself failed
-	activated := false
-	c.probeEach(ctx, idxs, func(i int, r probeResult) {
-		if ctx.Err() != nil {
-			return
+	late, activated := false, false
+	try := func(j int) bool {
+		if c.activate(now, j, reason) {
+			activated = true
+			// Tell the listener now, not after the slow probes end.
+			c.flush()
+			return true
 		}
-		done[i] = r
-		c.mu.Lock()
-		c.record(i, now, r)
-		c.mu.Unlock()
-		if activated {
-			return
-		}
+		refused[j] = true
+		return false
+	}
+	choose := func() {
+		var slow []int
 		for _, j := range idxs {
-			res, ok := done[j]
-			if !ok {
-				return // a higher-priority route has not answered yet
+			res, done := ended[j]
+			switch {
+			case refused[j]:
+			case !done:
+				if !late {
+					return // a higher-priority route may still answer in time
+				}
+			case res.err != nil:
+			case c.slow(res):
+				slow = append(slow, j)
+			default:
+				if try(j) {
+					return
+				}
 			}
-			if res.err != nil || refused[j] {
-				continue
-			}
-			if c.activate(now, j, reason) {
-				activated = true
-				// Tell the listener now, not after the slow probes end.
-				c.flush()
+		}
+		// Nothing answers in time, and nothing still can: the fastest of the
+		// rest by priority, since every route that answers late is slow.
+		for _, j := range slow {
+			if try(j) {
 				return
 			}
-			refused[j] = true
 		}
-	})
+	}
+	for pending := len(idxs); pending > 0; {
+		select {
+		case o := <-outcomes:
+			pending--
+			if ctx.Err() != nil {
+				continue
+			}
+			ended[o.idx] = o.r
+			c.mu.Lock()
+			c.record(o.idx, now, o.r)
+			c.mu.Unlock()
+		case <-decide.C:
+			late = true
+		}
+		if !activated && ctx.Err() == nil {
+			choose()
+		}
+	}
 	return activated
 }
 
@@ -613,6 +669,12 @@ func (c *Controller) record(idx int, now time.Time, r probeResult) {
 	rs.lastCheck = now
 	if r.err == nil {
 		rs.health, rs.latency, rs.fails = HealthUp, r.latency, 0
+		if c.slow(r) {
+			// It answers, too slowly to carry the traffic while another
+			// route can: up, and not a step towards returning to it.
+			rs.successes, rs.firstSuccess = 0, time.Time{}
+			return
+		}
 		if rs.successes == 0 {
 			rs.firstSuccess = now
 		}
@@ -766,7 +828,7 @@ func (c *Controller) checkActive(ctx context.Context, now time.Time, confirmsRep
 	if idx < 0 {
 		return
 	}
-	r := c.probe(ctx, idx)
+	r := c.probe(ctx, idx, c.policy.ProbeTimeout)
 	if ctx.Err() != nil {
 		// Stopped mid-probe: a cancelled probe says nothing about the route.
 		return
@@ -828,7 +890,7 @@ func (c *Controller) checkOthers(ctx context.Context, now time.Time) {
 			idxs = append(idxs, i)
 		}
 	}
-	results := c.probeMany(ctx, idxs)
+	results := c.probeMany(ctx, idxs, c.policy.standbyTimeout())
 	if ctx.Err() != nil {
 		return
 	}
