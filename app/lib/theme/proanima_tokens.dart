@@ -1,7 +1,7 @@
 // Copied unchanged from ProAnima Brand, dist/flutter/proanima_tokens.dart
 // (https://github.com/ProAnima/proanima-brand). Not edited in this repository:
 // a colour changes in the brand first, then the file is copied again.
-// ProAnima Brand 2.13.20 — generated. Do not edit.
+// ProAnima Brand 2.13.24 — generated. Do not edit.
 import 'package:flutter/animation.dart';
 
 class ProAnimaDark {
@@ -75,7 +75,7 @@ class ProAnimaProduct {
   static const signalLab = ProAnimaProduct('Signal Lab', Color(0xFF3CEABF), Color(0xFF047B62));
   static const vdsGuardian = ProAnimaProduct('VDS Guardian', Color(0xFFD3EF1C), Color(0xFF66750A));
   static const cartalith = ProAnimaProduct('Cartalith', Color(0xFF7DDB8F), Color(0xFF167F38));
-  static const urbemachina = ProAnimaProduct('UrbeMachina', Color(0xFFE77C5F), Color(0xFFB44E32));
+  static const streetloom = ProAnimaProduct('Streetloom', Color(0xFFE77C5F), Color(0xFFB44E32));
   static const plotale = ProAnimaProduct('Plotale', Color(0xFFFD729F), Color(0xFFC13B6C));
   static const kodeksNexus = ProAnimaProduct('Kodeks Nexus', Color(0xFFA193FC), Color(0xFF6F5FC2));
   static const sketchover = ProAnimaProduct('Sketchover', Color(0xFFDE80ED), Color(0xFFA348B1));
@@ -159,6 +159,8 @@ class ProAnimaStandard {
   static const supportUrl = 'https://github.com/sponsors/ProAnima';
   static const supportPublished = false;
   static const installIdHeader = 'X-Install-Id';
+  /// The file in the install folder with the language chosen in the installer (rule inst-handoff).
+  static const handoffFile = 'setup-choice.json';
   static const settingLanguage = 'language';
   static const settingRecommendations = 'recommendations';
   static const settingThemeMode = 'theme.mode';
@@ -170,6 +172,7 @@ class ProAnimaStandard {
   static const settingCrashReports = 'crash_reports';
   static const settingServerReports = 'server_reports';
   static const settingInstallId = 'install_id';
+  static const settingSetupHandoff = 'setup.handoff';
   static const settingNotifications = 'notifications';
   static const settingSoundSignals = 'sound.signals';
   static const settingSoundEffects = 'sound.effects';
@@ -195,6 +198,7 @@ class ProAnimaStandard {
   static const licenceMismatch = 'mismatch';
   static const routeUpdate = '/v1/{project}/update/{target}/{arch}/{current}';
   static const routeDownload = '/v1/{project}/download/{version}/{file}';
+  static const routeRelayDownload = '/v1/{project}/download/{version}/{file}';
   static const routeEvents = '/v1/{project}/events';
   static const routeFeedback = '/v1/{project}/feedback';
   static const routeChallenge = '/v1/{project}/challenge';
@@ -205,6 +209,7 @@ class ProAnimaStandard {
   static const routeWebEvents = '/v1/{project}/web-events';
   static const routeContact = '/v1/{project}/contact';
   static const routePaywall = '/v1/{project}/paywall';
+  static const routePromoRedeem = '/v1/{project}/promo/redeem';
   static const routeBillingClaim = '/v1/{project}/billing/claim';
   /// key: {ru, en}
   static const strings = {
