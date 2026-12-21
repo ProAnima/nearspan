@@ -164,8 +164,9 @@
   "setsEmpty": "Набор — это список сайтов, адресов и приложений с одним действием: напрямую, через VPN или блокировать. Наборов пока нет: создайте свой или импортируйте файлы наборов.",
   "setNew": "Новый набор",
   "setImport": "Импорт",
-  "setImportFiles": "Импорт файлов",
   "setExport": "Экспорт",
+  "fileTypeAll": "Все файлы",
+  "@fileTypeAll": {"description": "The filter of the system's file dialog (Windows, Linux) that shows every file, next to JSON"},
   "setFromRelay": "От релея",
   "setMine": "Мой набор",
   "setCopy": "Скопировать в мои наборы",
@@ -279,7 +280,6 @@
       }
     }
   },
-  "setExportUnavailable": "На этом устройстве экспорт пока недоступен",
   "setCopied": "Скопировано в ваши наборы: {name}",
   "@setCopied": {
     "placeholders": {
