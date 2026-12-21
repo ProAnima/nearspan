@@ -264,10 +264,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setImport => 'Importer';
 
   @override
-  String get setImportFiles => 'Importer des fichiers';
+  String get setExport => 'Exporter';
 
   @override
-  String get setExport => 'Exporter';
+  String get fileTypeAll => 'Tous les fichiers';
 
   @override
   String get setFromRelay => 'Du relais';
@@ -405,10 +405,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String setExportDone(int count) {
     return 'Fichiers enregistrés : $count';
   }
-
-  @override
-  String get setExportUnavailable =>
-      'L’export n’est pas encore disponible sur cet appareil';
 
   @override
   String setCopied(String name) {

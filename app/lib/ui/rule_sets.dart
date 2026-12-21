@@ -130,7 +130,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
     final l = AppLocalizations.of(context);
     final List<SetFileRead>? read;
     try {
-      read = await RuleSetIo.instance.pickImport();
+      read = await RuleSetIo.instance.pickImport(allFiles: l.fileTypeAll);
     } on Object catch (e) {
       _say(l.errGeneric('$e'), failed: true);
       return;
@@ -314,7 +314,6 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
     final sets = state.status?.ruleSets ?? const <RuleSetInfo>[];
     final own = sets.where((s) => s.own).toList();
     final relay = sets.where((s) => !s.own).toList();
-    final io = RuleSetIo.instance;
     final busy = state.busy;
     final newButton = FilledButton.icon(
       key: const Key('set-new'),
@@ -326,15 +325,14 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
       key: const Key('set-import'),
       onPressed: busy ? null : _import,
       icon: const Icon(Icons.file_download_outlined, size: 18),
-      label: Text(io.picksFiles ? l.setImportFiles : l.setImport),
+      label: Text(l.setImport),
     );
-    Widget exportButton = OutlinedButton.icon(
+    final exportButton = OutlinedButton.icon(
       key: const Key('set-export'),
-      onPressed: busy || own.isEmpty || !io.canExport ? null : _export,
+      onPressed: busy || own.isEmpty ? null : _export,
       icon: const Icon(Icons.file_upload_outlined, size: 18),
       label: Text(l.setExport),
     );
-    if (!io.canExport) exportButton = Tooltip(message: l.setExportUnavailable, child: exportButton);
     final candidates = state.status?.allRoutes ?? const <RouteInfo>[];
     final pickable = (state.status?.serviceRoutes.isNotEmpty ?? false) || candidates.length > 1;
 

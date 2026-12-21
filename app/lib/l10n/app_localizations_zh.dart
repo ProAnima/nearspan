@@ -259,10 +259,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setImport => '导入';
 
   @override
-  String get setImportFiles => '导入文件';
+  String get setExport => '导出';
 
   @override
-  String get setExport => '导出';
+  String get fileTypeAll => '所有文件';
 
   @override
   String get setFromRelay => '来自中继';
@@ -394,9 +394,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String setExportDone(int count) {
     return '已保存文件：$count';
   }
-
-  @override
-  String get setExportUnavailable => '此设备暂不支持导出';
 
   @override
   String setCopied(String name) {

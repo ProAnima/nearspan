@@ -263,10 +263,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get setImport => 'इम्पोर्ट';
 
   @override
-  String get setImportFiles => 'फ़ाइलें इम्पोर्ट करें';
+  String get setExport => 'एक्सपोर्ट';
 
   @override
-  String get setExport => 'एक्सपोर्ट';
+  String get fileTypeAll => 'सभी फ़ाइलें';
 
   @override
   String get setFromRelay => 'रिले से';
@@ -400,10 +400,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String setExportDone(int count) {
     return 'सहेजी गई फ़ाइलें: $count';
   }
-
-  @override
-  String get setExportUnavailable =>
-      'इस डिवाइस पर एक्सपोर्ट अभी उपलब्ध नहीं है';
 
   @override
   String setCopied(String name) {

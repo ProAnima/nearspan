@@ -80,7 +80,6 @@ A system extension runs as root, and the app as the signed-in user; neither shou
 - Updates: the core's own updater finds nothing for `ios` or `macos` on the Hub (and does not run in the iOS tunnel at all), and the app does not answer `installUpdate`. iOS updates come from the App Store; for the Developer ID Mac app a signed update path is still to choose (the Hub's signed releases, as on Windows, or Sparkle).
 - Notifications: none are sent on Apple, so none are asked for.
 - Remote Desktop: the address goes to the clipboard; opening Microsoft's Windows App is TODO.
-- Rule set export on iOS (already a TODO in `rule_set_files.dart`).
 
 - Updates of the Developer ID app: the release job makes a signed, notarized `Nearspan-<version>.dmg`; the app does not update itself yet. The way that fits the rest: the core in the extension downloads the release named in `latest.json` and checks its signature as on Windows, leaves it in the App Group, and the app opens it for the person (the extension, root and sandboxed, cannot replace the app in /Applications). TODO, with a `macos-*` key in `latest.json`.
 

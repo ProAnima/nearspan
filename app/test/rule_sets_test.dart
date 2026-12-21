@@ -1,16 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
 import 'package:nearspan/core/core_client.dart';
+import 'package:nearspan/core/file_dialogs.dart';
 import 'package:nearspan/core/models.dart';
 import 'package:nearspan/core/rule_set_files.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
 import 'package:nearspan/ui/exceptions_screen.dart';
 import 'package:nearspan/ui/rule_sets.dart';
 
+import 'file_dialogs_test.dart' show FakeDialogs, answerCore, nameOf;
 import 'fixtures.dart';
 import 'screens_test.dart' show desktop, phone, pumpApp, settle;
 import 'services_test.dart' show ServiceCore, serviceState;
@@ -120,15 +123,13 @@ class SetCore extends ServiceCore {
 class FakeIo implements RuleSetIo {
   List<SetFileRead>? toImport;
   final exported = <List<OwnRuleSet>>[];
+  String? allFiles;
 
   @override
-  bool get picksFiles => false;
-
-  @override
-  bool get canExport => true;
-
-  @override
-  Future<List<SetFileRead>?> pickImport() async => toImport;
+  Future<List<SetFileRead>?> pickImport({required String allFiles}) async {
+    this.allFiles = allFiles;
+    return toImport;
+  }
 
   @override
   Future<({int count, String folder})?> export(List<OwnRuleSet> sets) async {
@@ -171,6 +172,7 @@ const work = OwnRuleSet(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FakeIo io;
   setUp(() => RuleSetIo.instance = io = FakeIo());
 
@@ -328,40 +330,133 @@ void main() {
       final back = jsonDecode(File('${dir.path}/Work-2.nearspan-set.json').readAsStringSync());
       expect(back['id'], 'own.work-0a0a0a');
     });
+  });
 
-    test('import reads set files, not subfolders, and says what is wrong', () async {
-      await writeSetFolder(dir, [work]);
-      File('${dir.path}/plain.json').writeAsStringSync(ruleSetFileJson(work));
-      File('${dir.path}/package.json').writeAsStringSync('{"name": "something else"}');
-      File('${dir.path}/broken.nearspan-set.json').writeAsStringSync('{not json');
-      File('${dir.path}/other.nearspan-set.json').writeAsStringSync('{"schema": "other/v2"}');
-      File('${dir.path}/huge.nearspan-set.json').writeAsBytesSync(List.filled(maxRuleSetFileBytes + 1, 32));
-      File('${dir.path}/bom.nearspan-set.json').writeAsStringSync('﻿${ruleSetFileJson(work)}');
-      File(
-        '${dir.path}/bad-types.nearspan-set.json',
-      ).writeAsStringSync('{"schema": "nearspan.rule-set/v1", "name": "x", "domains": [1]}');
-      File('${dir.path}/notes.txt').writeAsStringSync('ignored');
-      Directory('${dir.path}/sub').createSync();
-      File('${dir.path}/sub/deep.nearspan-set.json').writeAsStringSync(ruleSetFileJson(work));
+  group('files through the dialogs', () {
+    late Directory dir;
+    late FakeDialogs dialogs;
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('nearspan-sets-');
+      FileDialogs.instance = dialogs = FakeDialogs();
+    });
+    tearDown(() {
+      FileDialogs.instance = const SystemFileDialogs();
+      dir.deleteSync(recursive: true);
+    });
 
-      final read = await readSetFolder(dir);
-      final byFile = {for (final r in read) r.file: r};
-      expect(byFile.keys.toSet(), {
+    String inDir(String name) => '${dir.path}${Platform.pathSeparator}$name';
+
+    test('import reads the files chosen, each meant as a set file, and says what is wrong', () async {
+      File(inDir('Work.nearspan-set.json')).writeAsStringSync(ruleSetFileJson(work));
+      File(inDir('plain.json')).writeAsStringSync(ruleSetFileJson(work));
+      File(inDir('no-extension')).writeAsStringSync(ruleSetFileJson(work));
+      File(inDir('package.json')).writeAsStringSync('{"name": "something else"}');
+      File(inDir('broken.nearspan-set.json')).writeAsStringSync('{not json');
+      File(inDir('huge.json')).writeAsBytesSync(List.filled(maxRuleSetFileBytes + 1, 32));
+      File(inDir('bom.json')).writeAsStringSync('\uFEFF${ruleSetFileJson(work)}');
+      File(inDir('bad-types.json')).writeAsStringSync('{"schema": "nearspan.rule-set/v1", "name": "x", "domains": [1]}');
+      final names = [
         'Work.nearspan-set.json',
         'plain.json',
+        'no-extension',
+        'package.json',
         'broken.nearspan-set.json',
-        'other.nearspan-set.json',
-        'huge.nearspan-set.json',
-        'bom.nearspan-set.json',
-        'bad-types.nearspan-set.json',
-      });
-      expect(byFile['Work.nearspan-set.json']!.set!['name'], 'Work');
-      expect(byFile['plain.json']!.set, isNotNull);
-      expect(byFile['bom.nearspan-set.json']!.set, isNotNull);
+        'huge.json',
+        'bom.json',
+        'bad-types.json',
+        'gone.json',
+      ];
+      dialogs.toOpen = [for (final n in names) XFile(inDir(n))];
+
+      final read = await PlatformRuleSetIo(os: DialogOs.windows).pickImport(allFiles: 'All files');
+      expect(dialogs.openGroups!.map((g) => g.label), ['JSON', 'All files']);
+      final byFile = {for (final r in read!) r.file: r};
+      expect(byFile.keys, names);
+      for (final good in ['Work.nearspan-set.json', 'plain.json', 'no-extension', 'bom.json']) {
+        expect(byFile[good]!.set!['name'], 'Work', reason: good);
+      }
+      expect(byFile['package.json']!.code, 'set_schema');
       expect(byFile['broken.nearspan-set.json']!.code, 'json');
-      expect(byFile['other.nearspan-set.json']!.code, 'set_schema');
-      expect(byFile['huge.nearspan-set.json']!.code, 'too_large');
-      expect(byFile['bad-types.nearspan-set.json']!.code, 'json');
+      expect(byFile['huge.json']!.code, 'too_large');
+      expect(byFile['bad-types.json']!.code, 'json');
+      expect(byFile['gone.json']!.code, 'unreadable');
+    });
+
+    test('nothing chosen: no import', () async {
+      expect(await PlatformRuleSetIo(os: DialogOs.linux).pickImport(allFiles: 'x'), isNull);
+    });
+
+    test('export of one set: save as, the set\'s file name offered', () async {
+      dialogs.toSave = inDir('Work.nearspan-set.json');
+      final written = await PlatformRuleSetIo(os: DialogOs.windows).export([work]);
+      expect(dialogs.suggested, 'Work.nearspan-set.json');
+      expect(dialogs.saveGroups, [jsonTypeGroup]);
+      expect(dialogs.folders, 0);
+      expect(written, (count: 1, folder: dir.path));
+      expect(jsonDecode(File(inDir('Work.nearspan-set.json')).readAsStringSync())['id'], work.id);
+    });
+
+    test('export of several sets: a folder, one file each', () async {
+      dialogs.toFolder = dir.path;
+      const other = OwnRuleSet(id: 'own.b', name: 'Банк', action: RuleAction.direct, domains: ['example.net']);
+      final written = await PlatformRuleSetIo(os: DialogOs.macos).export([work, other]);
+      expect(dialogs.suggested, isNull);
+      expect(written, (count: 2, folder: dir.path));
+      expect(dir.listSync().map((e) => nameOf(e.path)).toSet(), {'Work.nearspan-set.json', 'Банк.nearspan-set.json'});
+    });
+
+    test('what export writes, import finds', () async {
+      // The name typed without an extension: Linux's dialog adds none.
+      dialogs.toSave = inDir('my sets');
+      final written = await PlatformRuleSetIo(os: DialogOs.linux).export([work]);
+      expect(written!.count, 1);
+      final file = File(inDir('my sets.json'));
+      expect(file.existsSync(), isTrue);
+      // The import's JSON filter shows it.
+      expect(jsonTypeGroup.extensions, contains(file.path.split('.').last));
+      dialogs.toOpen = [XFile(file.path)];
+      final read = await PlatformRuleSetIo(os: DialogOs.linux).pickImport(allFiles: 'x');
+      expect(read!.single.set!['id'], work.id);
+      expect(read.single.set!['domains'], work.domains);
+    });
+
+    test('Android: one set saved as, several into a folder, import through its picker', () async {
+      final calls = answerCore(
+        (call) => switch (call.method) {
+          'saveFile' => true,
+          'exportFiles' => 2,
+          'pickFiles' => [
+            {'name': 'Work.nearspan-set.json', 'bytes': utf8.encode(ruleSetFileJson(work))},
+            {'name': 'photo.jpg', 'code': 'too_large'},
+          ],
+          _ => null,
+        },
+      );
+      final io = PlatformRuleSetIo(os: DialogOs.android);
+      expect(await io.export([work]), (count: 1, folder: ''));
+      expect(calls.last.method, 'saveFile');
+      expect((calls.last.arguments as Map)['name'], 'Work.nearspan-set.json');
+      const other = OwnRuleSet(id: 'own.b', name: 'B', action: RuleAction.direct, domains: ['example.net']);
+      expect(await io.export([work, other]), (count: 2, folder: ''));
+      expect(calls.last.method, 'exportFiles');
+      final read = await io.pickImport(allFiles: 'x');
+      expect(calls.last.arguments, {'maxBytes': maxRuleSetFileBytes});
+      expect(read!.first.set!['name'], 'Work');
+      expect(read.last.code, 'too_large');
+      expect(dialogs.openGroups, isNull);
+    });
+
+    test('iOS: export goes to the export sheet, one set or several', () async {
+      final calls = answerCore((call) => ((call.arguments as Map)['files'] as List).length);
+      final io = PlatformRuleSetIo(os: DialogOs.ios);
+      expect(await io.export([work]), (count: 1, folder: ''));
+      const other = OwnRuleSet(id: 'own.b', name: 'B', action: RuleAction.direct, domains: ['example.net']);
+      expect(await io.export([work, other]), (count: 2, folder: ''));
+      expect(calls.map((c) => c.method), ['exportFiles', 'exportFiles']);
+      expect(((calls.last.arguments as Map)['files'] as List).map((f) => (f as Map)['name']), [
+        'Work.nearspan-set.json',
+        'B.nearspan-set.json',
+      ]);
     });
   });
 
@@ -514,8 +609,11 @@ void main() {
       skipped: [(file: 'bad.nearspan-set.json', code: 'set_domain', entry: 'not a domain')],
     );
     await openExceptions(tester, setsState(core));
+    expect(find.widgetWithText(OutlinedButton, 'Import'), findsOneWidget);
     await tapVisible(tester, find.byKey(const Key('set-import')));
     await done(tester);
+    // The dialog's filter that shows every file, in the app's language.
+    expect(io.allFiles, 'All files');
     expect(find.text('Replace sets?'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Replace sets'), findsOneWidget);
     expect(find.textContaining('Work  (Work.nearspan-set.json)'), findsOneWidget);

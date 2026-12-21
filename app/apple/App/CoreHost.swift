@@ -39,6 +39,8 @@ final class CoreHost: NSObject {
   private var observing = false
   #if os(iOS)
   private var platform: AppCorePlatform?
+  /// The export sheet on screen: the picker holds its delegate weakly.
+  private var exporter: FileExporter?
   /// While true the app keeps its own core down (the app is in the
   /// background, or hands over to the tunnel).
   private var paused = false
@@ -143,6 +145,14 @@ final class CoreHost: NSObject {
     case "installedApps":
       // A packet tunnel cannot leave single apps out.
       result([Any]())
+    case "exportFiles":
+      #if os(iOS)
+      let files = args["files"] as? [[String: Any]] ?? []
+      DispatchQueue.main.async { self.exportFiles(files, result) }
+      #else
+      // macOS: the app saves through file_selector's panels.
+      result(FlutterMethodNotImplemented)
+      #endif
     case "clipStamp":
       // Changes whenever the clipboard does: the app reads the clipboard
       // only then (iOS asks the person on every read).
@@ -152,11 +162,10 @@ final class CoreHost: NSObject {
       result(NSPasteboard.general.changeCount)
       #endif
     default:
-      // exportFiles (iOS: TODO in lib/core/rule_set_files.dart),
       // installUpdate (the App Store and, on macOS, a signed download
-      // update the app: docs/apple.md), and the Android-only scanQr,
-      // location and requestLocation: the Dart side asks them on Android
-      // only.
+      // update the app: docs/apple.md), and the Android-only saveFile,
+      // pickFiles, scanQr, location and requestLocation: the Dart side
+      // asks them on Android only.
       result(FlutterMethodNotImplemented)
     }
   }
@@ -446,6 +455,79 @@ final class CoreHost: NSObject {
   }
   #endif
 
+  // MARK: - Files (iOS)
+
+  #if os(iOS)
+  /// Saves copies of JSON files (rule sets, the copy of the data) where the
+  /// person picks, with the system's export sheet: a folder in Files, iCloud
+  /// Drive or another app's provider, which asks before it replaces a file.
+  /// The files are written into a fresh temporary folder first, under their
+  /// own names, and removed once the sheet closes (the copy of the data holds
+  /// the passwords of the person's routes). Answers how many were saved, or
+  /// nil when the person cancelled.
+  private func exportFiles(_ files: [[String: Any]], _ result: @escaping FlutterResult) {
+    exporter?.finish(nil)
+    let manager = FileManager.default
+    let temporary = manager.temporaryDirectory
+    // Folders an earlier sheet left behind: the app ended while it was open.
+    for old in (try? manager.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? []
+    where old.lastPathComponent.hasPrefix(Self.exportPrefix) {
+      try? manager.removeItem(at: old)
+    }
+    let folder = temporary.appendingPathComponent("\(Self.exportPrefix)\(UUID().uuidString)", isDirectory: true)
+    var urls: [URL] = []
+    do {
+      try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+      for file in files {
+        guard let name = file["name"] as? String, let content = file["content"] as? String else { continue }
+        // A bare file name: nothing the app sends names a folder.
+        let bare = (name as NSString).lastPathComponent
+        guard !bare.isEmpty, bare != ".", bare != "..", !urls.contains(where: { $0.lastPathComponent == bare })
+        else { continue }
+        let url = folder.appendingPathComponent(bare, isDirectory: false)
+        try Data(content.utf8).write(to: url, options: .atomic)
+        urls.append(url)
+      }
+    } catch {
+      try? manager.removeItem(at: folder)
+      result(FlutterError(code: "export", message: error.localizedDescription, details: nil))
+      return
+    }
+    guard !urls.isEmpty else {
+      try? manager.removeItem(at: folder)
+      result(0)
+      return
+    }
+    guard let presenter = Self.topViewController() else {
+      try? manager.removeItem(at: folder)
+      result(FlutterError(code: "export", message: "No view controller to present the export sheet", details: nil))
+      return
+    }
+    let exporter = FileExporter { [weak self] saved in
+      try? FileManager.default.removeItem(at: folder)
+      self?.exporter = nil
+      result(saved)
+    }
+    self.exporter = exporter
+    let picker = UIDocumentPickerViewController(forExporting: urls, asCopy: true)
+    picker.delegate = exporter
+    presenter.present(picker, animated: true)
+  }
+
+  private static let exportPrefix = "nearspan-export-"
+
+  /// The view controller on top of the key window, to present a sheet from.
+  private static func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let windows = scenes.flatMap { $0.windows }
+    var top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    return top
+  }
+  #endif
+
   // MARK: - Small things
 
   private func openWebPage(_ text: String) {
@@ -494,6 +576,30 @@ final class OneShot<Value> {
 }
 
 #if os(iOS)
+/// The delegate of the export sheet: answers once, with how many files were
+/// saved or nil when the person cancelled.
+final class FileExporter: NSObject, UIDocumentPickerDelegate {
+  private var done: ((Int?) -> Void)?
+
+  init(_ done: @escaping (Int?) -> Void) {
+    self.done = done
+  }
+
+  func finish(_ saved: Int?) {
+    let callback = done
+    done = nil
+    callback?(saved)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    finish(urls.count)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finish(nil)
+  }
+}
+
 /// Platform for the core while it runs in the app: it has no tunnel to
 /// give. A connect goes through "prepareVpn" first, which hands the core to
 /// the extension; a start the core begins by itself here (auto-connect, the

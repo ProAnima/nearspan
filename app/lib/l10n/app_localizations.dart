@@ -554,17 +554,17 @@ abstract class AppLocalizations {
   /// **'Импорт'**
   String get setImport;
 
-  /// No description provided for @setImportFiles.
-  ///
-  /// In ru, this message translates to:
-  /// **'Импорт файлов'**
-  String get setImportFiles;
-
   /// No description provided for @setExport.
   ///
   /// In ru, this message translates to:
   /// **'Экспорт'**
   String get setExport;
+
+  /// The filter of the system's file dialog (Windows, Linux) that shows every file, next to JSON
+  ///
+  /// In ru, this message translates to:
+  /// **'Все файлы'**
+  String get fileTypeAll;
 
   /// No description provided for @setFromRelay.
   ///
@@ -787,12 +787,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сохранено файлов: {count}'**
   String setExportDone(int count);
-
-  /// No description provided for @setExportUnavailable.
-  ///
-  /// In ru, this message translates to:
-  /// **'На этом устройстве экспорт пока недоступен'**
-  String get setExportUnavailable;
 
   /// No description provided for @setCopied.
   ///

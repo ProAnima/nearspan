@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
-
 import 'android_bridge.dart';
+import 'file_dialogs.dart';
 import 'models.dart';
 import 'rule_input.dart';
 
@@ -250,30 +249,6 @@ SetFileRead? parseSetFile(String file, List<int> bytes, {bool chosen = false}) {
   );
 }
 
-/// Reads every set file in [dir], not in its subfolders, by name.
-Future<List<SetFileRead>> readSetFolder(Directory dir) async {
-  final files = <File>[];
-  await for (final e in dir.list(followLinks: false)) {
-    if (e is File && e.path.toLowerCase().endsWith('.json')) files.add(e);
-  }
-  files.sort((a, b) => _name(a.path).toLowerCase().compareTo(_name(b.path).toLowerCase()));
-  final out = <SetFileRead>[];
-  for (final f in files) {
-    final name = _name(f.path);
-    try {
-      if (await f.length() > maxRuleSetFileBytes) {
-        if (name.toLowerCase().endsWith(ruleSetFileSuffix)) out.add(SetFileRead(name, code: 'too_large'));
-        continue;
-      }
-      final read = parseSetFile(name, await f.readAsBytes());
-      if (read != null) out.add(read);
-    } on FileSystemException {
-      if (name.toLowerCase().endsWith(ruleSetFileSuffix)) out.add(SetFileRead(name, code: 'unreadable'));
-    }
-  }
-  return out;
-}
-
 /// Writes every set into [dir], one file each; an existing file is never
 /// replaced (the new one gets a suffix). Returns how many were written.
 Future<int> writeSetFolder(Directory dir, List<OwnRuleSet> sets) async {
@@ -304,73 +279,62 @@ Future<int> writeSetFolder(Directory dir, List<OwnRuleSet> sets) async {
 
 String _name(String path) => path.split(RegExp(r'[\\/]')).last;
 
-/// Where set files come from and go to: a folder on Windows and Linux;
-/// chosen files (import) on Android and iOS, where a folder is not a plain
-/// path. Tests put their own in [instance].
+/// Where set files come from and go to: files the person picks (import) and
+/// the system's dialogs for saving (export), with the JSON filters of
+/// file_dialogs.dart. Tests put their own in [instance].
 abstract class RuleSetIo {
   static RuleSetIo instance = PlatformRuleSetIo();
 
-  /// Import picks files rather than a folder (the button says so).
-  bool get picksFiles;
-
-  /// Export works on this platform.
-  bool get canExport;
-
-  /// The files to import, read; null when the user chose nothing.
-  Future<List<SetFileRead>?> pickImport();
+  /// The files to import, read; null when the user chose nothing. [allFiles]
+  /// names the dialog's filter that shows every file.
+  Future<List<SetFileRead>?> pickImport({required String allFiles});
 
   /// Writes the sets: how many files were written and into which folder
   /// ('' when the system chose the place and does not say it), or null
-  /// when the user chose no folder.
+  /// when the user chose no place.
   Future<({int count, String folder})?> export(List<OwnRuleSet> sets);
 }
 
 class PlatformRuleSetIo implements RuleSetIo {
-  bool get _mobile => Platform.isAndroid || Platform.isIOS;
+  PlatformRuleSetIo({DialogOs? os}) : os = os ?? DialogOs.current;
+
+  final DialogOs os;
 
   @override
-  bool get picksFiles => _mobile;
-
-  // iOS: file_selector cannot choose a folder there, and the app has no
-  // share sheet. TODO(rule-sets): export on iOS (UIDocumentPickerViewController
-  // in export mode through a method channel).
-  @override
-  bool get canExport => !Platform.isIOS;
-
-  @override
-  Future<List<SetFileRead>?> pickImport() async {
-    if (_mobile) {
-      final files = await openFiles();
-      if (files.isEmpty) return null;
-      final out = <SetFileRead>[];
-      for (final f in files) {
-        if (await f.length() > maxRuleSetFileBytes) {
-          out.add(SetFileRead(f.name, code: 'too_large'));
-          continue;
-        }
-        // Chosen one by one: every file is meant as a set file.
-        out.add(parseSetFile(f.name, await f.readAsBytes(), chosen: true)!);
-      }
-      return out;
-    }
-    final dir = await getDirectoryPath();
-    if (dir == null) return null;
-    return readSetFolder(Directory(dir));
+  Future<List<SetFileRead>?> pickImport({required String allFiles}) async {
+    final files = await chooseFilesToOpen(maxBytes: maxRuleSetFileBytes, allFiles: allFiles, os: os);
+    if (files == null) return null;
+    return setFilesRead(files);
   }
 
   @override
   Future<({int count, String folder})?> export(List<OwnRuleSet> sets) async {
-    if (Platform.isAndroid) {
-      // The Storage Access Framework: the system picks the folder and makes
-      // the files, with its own suffix for a name that is taken.
-      final names = setFileNames([for (final s in sets) s.name]);
-      final count = await AndroidBridge.exportFiles([
-        for (var i = 0; i < sets.length; i++) (name: names[i], content: ruleSetFileJson(sets[i])),
-      ]);
-      return count == null ? null : (count: count, folder: '');
+    final names = setFileNames([for (final s in sets) s.name]);
+    final files = [for (var i = 0; i < sets.length; i++) (name: names[i], content: ruleSetFileJson(sets[i]))];
+    if (files.length == 1) {
+      // One set: the system's "save as", with the file's name offered.
+      final path = await saveJsonFile(files.single.name, files.single.content, os: os);
+      if (path == null) return null;
+      return (count: 1, folder: path.isEmpty ? '' : File(path).parent.path);
     }
-    final dir = await getDirectoryPath();
-    if (dir == null) return null;
-    return (count: await writeSetFolder(Directory(dir), sets), folder: dir);
+    switch (os) {
+      case DialogOs.android || DialogOs.ios:
+        // Android: a folder through the Storage Access Framework, where the
+        // system makes the files, with its own suffix for a name that is
+        // taken. iOS: the export sheet, one place for all the files.
+        final count = await AndroidBridge.exportFiles(files);
+        return count == null ? null : (count: count, folder: '');
+      case DialogOs.windows || DialogOs.linux || DialogOs.macos:
+        final dir = await FileDialogs.instance.folder();
+        if (dir == null) return null;
+        return (count: await writeSetFolder(Directory(dir), sets), folder: dir);
+    }
   }
 }
+
+/// The chosen files as set files: every one was picked by itself, so each is
+/// meant as a set file and whatever is wrong with it is reported.
+List<SetFileRead> setFilesRead(List<ChosenFile> files) => [
+  for (final f in files)
+    if (f.bytes case final bytes?) parseSetFile(f.name, bytes, chosen: true)! else SetFileRead(f.name, code: f.code),
+];

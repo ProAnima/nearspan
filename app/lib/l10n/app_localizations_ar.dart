@@ -267,10 +267,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get setImport => 'استيراد';
 
   @override
-  String get setImportFiles => 'استيراد ملفات';
+  String get setExport => 'تصدير';
 
   @override
-  String get setExport => 'تصدير';
+  String get fileTypeAll => 'كل الملفات';
 
   @override
   String get setFromRelay => 'من المرحّل';
@@ -405,9 +405,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String setExportDone(int count) {
     return 'الملفات المحفوظة: $count';
   }
-
-  @override
-  String get setExportUnavailable => 'التصدير غير متاح على هذا الجهاز بعد';
 
   @override
   String setCopied(String name) {
