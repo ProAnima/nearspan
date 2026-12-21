@@ -4,6 +4,8 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-21
+
 - **The file dialogs find set files.** On Windows, Linux and macOS, "Import" opened a dialog for choosing a folder, which shows no files, so a `.json` set file could not be found there. It now opens the system's dialog for files, where several can be picked at once. Windows and Linux show JSON files first, with "All files" to switch to, and Linux now also finds files ending in `.JSON`; macOS shows JSON files. On Android and iOS any file can be picked, wherever it is kept, and what it holds decides, because the apps that keep files do not always mark a `.json` file as JSON. Android now also reads a file when the app that keeps it does not report its size, and never reads more than 2 MB.
 - **Export keeps the `.json` name.** Exporting one set is now a "Save as" with the set's file name offered. A name typed without `.json` gets it, so "Import" finds the file. A file that is already there is replaced only after the system's dialog asked about it; on Linux, whose dialog does not ask, it is kept and the new file gets `-2`. Several sets still go into a folder you pick. "Save a copy" of your data works the same way, and on Android it is a "Save as" too, so the copy can go into Downloads.
 - **Export on iOS.** Exporting sets and "Save a copy" of your data now work on iOS, through the system's export sheet: a folder in Files, iCloud Drive or another app.
