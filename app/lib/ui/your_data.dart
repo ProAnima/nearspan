@@ -1,10 +1,7 @@
-import 'dart:io';
-
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/android_bridge.dart';
 import '../core/app_state.dart';
+import '../core/file_dialogs.dart';
 import '../core/locale_controller.dart';
 import '../core/models.dart' show isoDay;
 import '../l10n/app_localizations.dart';
@@ -12,34 +9,15 @@ import '../theme/tokens.dart';
 import 'common.dart';
 import 'dialogs.dart';
 
-/// Writes [text] to a file the person chooses: the system's save dialog on
-/// a computer, the Storage Access Framework on Android. Where it went ('' when
-/// the system chose and does not say), or null when nothing was saved.
+/// Writes [text] to a file the person chooses: the system's "save as" with
+/// [name] offered, or the export sheet on iOS (file_dialogs.dart). Where it
+/// went ('' when the system chose and does not say), or null when nothing was
+/// saved.
 typedef SaveTextFile = Future<String?> Function(String name, String text);
 
 /// Saves a copy of the person's data; tests replace it.
 @visibleForTesting
-SaveTextFile saveDataFile = _saveWithTheSystem;
-
-Future<String?> _saveWithTheSystem(String name, String text) async {
-  if (Platform.isAndroid) {
-    final n = await AndroidBridge.exportFiles([(name: name, content: text)]);
-    return n == null || n == 0 ? null : '';
-  }
-  final place = await getSaveLocation(
-    suggestedName: name,
-    acceptedTypeGroups: const [
-      XTypeGroup(label: 'JSON', extensions: ['json']),
-    ],
-  );
-  if (place == null) return null;
-  await File(place.path).writeAsString(text);
-  return place.path;
-}
-
-/// iOS: file_selector cannot save a file there (as with the rule sets'
-/// export). TODO(data): a copy on iOS through UIDocumentPickerViewController.
-bool get canSaveDataFile => !Platform.isIOS;
+SaveTextFile saveDataFile = saveJsonFile;
 
 /// "Your data" in Privacy (ProAnima Brand `set-data`, `sec-data-delete`):
 /// a copy of what this device keeps about the person, in a JSON file, and
@@ -71,13 +49,12 @@ class YourDataBlock extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (canSaveDataFile)
-              OutlinedButton.icon(
-                key: const Key('data-export'),
-                onPressed: state.busy ? null : () => _export(context),
-                icon: const Icon(Icons.download_rounded, size: 18),
-                label: Text(l.dataExport),
-              ),
+            OutlinedButton.icon(
+              key: const Key('data-export'),
+              onPressed: state.busy ? null : () => _export(context),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: Text(l.dataExport),
+            ),
             OutlinedButton.icon(
               key: const Key('data-erase'),
               style: OutlinedButton.styleFrom(

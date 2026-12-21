@@ -265,10 +265,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setImport => 'Импорт';
 
   @override
-  String get setImportFiles => 'Импорт файлов';
+  String get setExport => 'Экспорт';
 
   @override
-  String get setExport => 'Экспорт';
+  String get fileTypeAll => 'Все файлы';
 
   @override
   String get setFromRelay => 'От релея';
@@ -403,10 +403,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String setExportDone(int count) {
     return 'Сохранено файлов: $count';
   }
-
-  @override
-  String get setExportUnavailable =>
-      'На этом устройстве экспорт пока недоступен';
 
   @override
   String setCopied(String name) {

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,6 +28,10 @@ class MainActivity : FlutterActivity() {
     private var pendingScan: MethodChannel.Result? = null
     private var pendingLocation: MethodChannel.Result? = null
     private var exportFiles: List<Map<String, String>> = emptyList()
+    private var pendingSave: MethodChannel.Result? = null
+    private var saveContent = ""
+    private var pendingPick: MethodChannel.Result? = null
+    private var pickLimit = 0
     private val main = Handler(Looper.getMainLooper())
 
     // A link the app has not taken yet; once it has (linksReady), links go to
@@ -161,6 +166,46 @@ class MainActivity : FlutterActivity() {
                         result.error("export", e.message, null)
                     }
                 }
+                // One JSON file to save where the person picks, its name
+                // offered (a single rule set, the copy of the data). With the
+                // JSON type the provider keeps ".json" on the name, or adds
+                // it to a name typed without one, where it knows the type.
+                "saveFile" -> {
+                    pendingSave?.success(false)
+                    pendingSave = result
+                    saveContent = call.argument<String>("content") ?: ""
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json")
+                        .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "nearspan.json")
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQUEST_SAVE)
+                    } catch (e: ActivityNotFoundException) {
+                        pendingSave = null
+                        saveContent = ""
+                        result.error("save", e.message, null)
+                    }
+                }
+                // Files to import, of any type: providers do not all give a
+                // .json file the JSON type, and a MIME filter would grey
+                // those out. The app checks what the files hold.
+                "pickFiles" -> {
+                    pendingPick?.success(null)
+                    pendingPick = result
+                    pickLimit = call.argument<Int>("maxBytes") ?: 0
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQUEST_PICK)
+                    } catch (e: ActivityNotFoundException) {
+                        pendingPick = null
+                        result.error("pick", e.message, null)
+                    }
+                }
                 // When the clipboard was last set, without reading it: the
                 // app reads it only when this changed (Android shows a notice
                 // on every read).
@@ -227,6 +272,37 @@ class MainActivity : FlutterActivity() {
                 main.post {
                     written.fold({ result.success(it) }, { result.error("export", it.message, null) })
                 }
+            }.start()
+        }
+        if (requestCode == REQUEST_SAVE) {
+            val result = pendingSave ?: return
+            pendingSave = null
+            val content = saveContent
+            saveContent = ""
+            val doc = data?.data
+            if (resultCode != RESULT_OK || doc == null) {
+                result.success(false)
+                return
+            }
+            Thread {
+                val written = runCatching { writeDocument(doc, content) }
+                main.post {
+                    written.fold({ result.success(true) }, { result.error("save", it.message, null) })
+                }
+            }.start()
+        }
+        if (requestCode == REQUEST_PICK) {
+            val result = pendingPick ?: return
+            pendingPick = null
+            val docs = pickedDocuments(data)
+            if (resultCode != RESULT_OK || docs.isEmpty()) {
+                result.success(null)
+                return
+            }
+            val limit = pickLimit
+            Thread {
+                val files = docs.map { readPicked(it, limit) }
+                main.post { result.success(files) }
             }.start()
         }
     }
@@ -335,6 +411,73 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
+     * Writes a document the person just made with "save as". "wt" empties it
+     * first, in case the picker handed back a file that was there; a provider
+     * that does not take "wt" gets "w". A document left empty by a failed
+     * write is removed.
+     */
+    private fun writeDocument(doc: Uri, content: String) {
+        try {
+            val stream = runCatching { contentResolver.openOutputStream(doc, "wt") }.getOrNull()
+                ?: contentResolver.openOutputStream(doc, "w")
+                ?: throw java.io.IOException("The provider gave no stream for $doc")
+            stream.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(contentResolver, doc) }
+            throw e
+        }
+    }
+
+    /** The documents a picker returned: several in its clip, one in its data (some fill both). */
+    private fun pickedDocuments(data: Intent?): List<Uri> {
+        if (data == null) return emptyList()
+        val docs = LinkedHashSet<Uri>()
+        data.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { docs.add(it) }
+        }
+        data.data?.let { docs.add(it) }
+        return docs.toList()
+    }
+
+    /**
+     * Reads one picked document, never more than [limit] + 1 bytes: the
+     * provider may not know its size, or say a wrong one. Its name and
+     * "bytes", or a "code": "too_large", "unreadable".
+     */
+    private fun readPicked(doc: Uri, limit: Int): Map<String, Any> {
+        val name = displayName(doc)
+        return try {
+            val stream = contentResolver.openInputStream(doc)
+                ?: return mapOf("name" to name, "code" to "unreadable")
+            stream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    if (out.size() > limit) return mapOf("name" to name, "code" to "too_large")
+                }
+                mapOf("name" to name, "bytes" to out.toByteArray())
+            }
+        } catch (e: Exception) {
+            // SecurityException, IOException, IllegalArgumentException: a
+            // provider that went away or refuses.
+            mapOf("name" to name, "code" to "unreadable")
+        }
+    }
+
+    /** The name the provider shows for a document, else the end of its URI. */
+    private fun displayName(doc: Uri): String {
+        val name = runCatching {
+            contentResolver.query(doc, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+            }
+        }.getOrNull()
+        return name?.takeIf { it.isNotBlank() } ?: doc.lastPathSegment?.substringAfterLast('/') ?: "file"
+    }
+
+    /**
      * Copies the PC's address and opens Microsoft's Windows App (the new
      * client ignores rdp:// links, and an old saved PC would open instead).
      * False when the app is missing: its store page opens.
@@ -364,6 +507,8 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_NOTIFICATIONS = 1003
         const val REQUEST_SCAN = 1004
         const val REQUEST_LOCATION = 1005
+        const val REQUEST_SAVE = 1006
+        const val REQUEST_PICK = 1007
         const val PREF_ASKED = "asked"
         const val MAX_LINK_LENGTH = 8192
         const val RDP_PACKAGE = "com.microsoft.rdc.androidx"

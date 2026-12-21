@@ -8,7 +8,8 @@ import 'package:flutter/services.dart';
 /// packet tunnel extension while it is on; prepareVpn hands it over. On
 /// macOS it runs only in the system extension, and its port and token come
 /// from there ([token]; docs/apple.md). The Android-only methods (installed
-/// apps, the APK installer, export to a folder) are not answered there.
+/// apps, the APK installer, save and pick files) are not answered there; iOS
+/// answers [exportFiles] with its export sheet.
 class AndroidBridge {
   static const _channel = MethodChannel('nearspan/core');
 
@@ -59,9 +60,11 @@ class AndroidBridge {
   static Future<bool> openRdp(String address) async =>
       await _channel.invokeMethod<bool>('openRdp', {'address': address}) ?? false;
 
-  /// Asks for a folder (the Storage Access Framework) and writes the files
-  /// there; a name that is taken gets the system's suffix, nothing is
-  /// replaced. How many were written, or null when no folder was chosen.
+  /// Android: asks for a folder (the Storage Access Framework) and writes the
+  /// files there; a name that is taken gets the system's suffix, nothing is
+  /// replaced. iOS: the system's export sheet saves copies of the files where
+  /// the person picks. How many were written, or null when no place was
+  /// chosen.
   static Future<int?> exportFiles(List<({String name, String content})> files) => _channel.invokeMethod<int>(
     'exportFiles',
     {
@@ -70,6 +73,17 @@ class AndroidBridge {
       ],
     },
   );
+
+  /// Android: the system's "save as" (ACTION_CREATE_DOCUMENT) for one JSON
+  /// file, [name] offered; true once written, false when cancelled.
+  static Future<bool> saveFile(String name, String content) async =>
+      await _channel.invokeMethod<bool>('saveFile', {'name': name, 'content': content}) ?? false;
+
+  /// Android: files the person picks (ACTION_OPEN_DOCUMENT, of any type), each
+  /// read up to [maxBytes]: maps with the name and either "bytes" or a "code"
+  /// (too_large, unreadable); see file_dialogs.dart. Null when none.
+  static Future<List<Object?>?> pickFiles({required int maxBytes}) =>
+      _channel.invokeMethod<List<Object?>>('pickFiles', {'maxBytes': maxBytes});
 
   /// When the clipboard's content was set (ClipDescription's timestamp), or
   /// null when it holds nothing: the app reads the clipboard only when this

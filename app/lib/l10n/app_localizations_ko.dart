@@ -261,10 +261,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get setImport => '가져오기';
 
   @override
-  String get setImportFiles => '파일 가져오기';
+  String get setExport => '내보내기';
 
   @override
-  String get setExport => '내보내기';
+  String get fileTypeAll => '모든 파일';
 
   @override
   String get setFromRelay => '릴레이에서';
@@ -397,9 +397,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String setExportDone(int count) {
     return '저장한 파일: $count개';
   }
-
-  @override
-  String get setExportUnavailable => '이 기기에서는 아직 내보낼 수 없어요';
 
   @override
   String setCopied(String name) {

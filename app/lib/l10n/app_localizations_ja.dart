@@ -261,10 +261,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setImport => 'インポート';
 
   @override
-  String get setImportFiles => 'ファイルをインポート';
+  String get setExport => 'エクスポート';
 
   @override
-  String get setExport => 'エクスポート';
+  String get fileTypeAll => 'すべてのファイル';
 
   @override
   String get setFromRelay => 'リレーから';
@@ -397,9 +397,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String setExportDone(int count) {
     return '保存したファイル：$count';
   }
-
-  @override
-  String get setExportUnavailable => 'このデバイスではまだエクスポートできません';
 
   @override
   String setCopied(String name) {
