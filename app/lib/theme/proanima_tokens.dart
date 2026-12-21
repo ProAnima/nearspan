@@ -1,7 +1,7 @@
 // Copied unchanged from ProAnima Brand, dist/flutter/proanima_tokens.dart
 // (https://github.com/ProAnima/proanima-brand). Not edited in this repository:
 // a colour changes in the brand first, then the file is copied again.
-// ProAnima Brand 2.13.24 — generated. Do not edit.
+// ProAnima Brand 2.13.31 — generated. Do not edit.
 import 'package:flutter/animation.dart';
 
 class ProAnimaDark {

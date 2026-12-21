@@ -2,7 +2,8 @@
 .SYNOPSIS
   Builds build\Nearspan-Setup-<version>.exe: nearspan-core.exe and the app
   (staged in build\dist\Nearspan), packed into ProAnima Setup, the shared
-  installer of the studio. Its code lives in proanima-brand\setup; what it
+  installer of the studio. Its code lives in proanima-brand\setup and is
+  taken at the commit pinned in $setupCommit below; what it
   does for Nearspan is written in setup.toml next to this script.
 
   Uses $env:GO / $env:FLUTTER / $env:CARGO when set, else D:\Tools and
@@ -29,12 +30,39 @@ $go = Find-Tool $env:GO 'D:\Tools\go\bin\go.exe' 'go'
 $flutter = Find-Tool $env:FLUTTER 'D:\Tools\flutter\bin\flutter.bat' 'flutter'
 $cargo = Find-Tool $env:CARGO (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe') 'cargo'
 
+# ProAnima Setup is built from this commit of proanima-brand (rule inst-source: a pinned
+# version), whatever the brand checkout has in its working tree or on its branch. A change
+# to the installer is made in the brand first; then this commit moves.
+# Brand 2.13.31: installer rules inst-*; ProAnima Setup in eleven languages since 2.13.30.
+$setupCommit = 'edb095a20b2f4f16055648ee33f6783f50a4af74'
+
 # Asked before the long builds, so a missing checkout fails at once.
 if (-not $Brand) { $Brand = Join-Path (Split-Path $root -Parent) 'proanima-brand' }
-$setupCrate = Join-Path $Brand 'setup\Cargo.toml'
-if (-not (Test-Path $setupCrate)) {
-    throw "ProAnima Setup was not found at $setupCrate. Check out https://github.com/ProAnima/proanima-brand next to this repository or pass -Brand <path>."
+if (-not (Test-Path (Join-Path $Brand '.git'))) {
+    throw "No checkout of proanima-brand (ProAnima Setup) at $Brand. Check out https://github.com/ProAnima/proanima-brand next to this repository or pass -Brand <path>."
 }
+# git writes to stderr when the commit is missing; with 'Stop' that would end the script
+# before the message below.
+$ErrorActionPreference = 'Continue'
+& git -C $Brand cat-file -e "${setupCommit}^{commit}" 2>&1 | Out-Null
+$found = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if (-not $found) {
+    throw "proanima-brand at $Brand has no commit ${setupCommit}: run git -C `"$Brand`" fetch origin."
+}
+# setup\ of that commit, taken out into build\setup-src (git archive leaves the checkout alone).
+$setupSrc = Join-Path $root 'build\setup-src'
+if (Test-Path $setupSrc) { Remove-Item -Recurse -Force $setupSrc }
+New-Item -ItemType Directory -Force -Path $setupSrc | Out-Null
+$setupTar = Join-Path $root 'build\setup-src.tar'
+& git -C $Brand archive --format=tar -o $setupTar $setupCommit setup
+if ($LASTEXITCODE) { throw "git archive of proanima-brand $setupCommit failed" }
+# Windows' own tar (bsdtar): a GNU tar from PATH would read "D:" as a remote host.
+& (Join-Path $env:SystemRoot 'System32\tar.exe') -xf $setupTar -C $setupSrc
+if ($LASTEXITCODE) { throw "unpacking ProAnima Setup failed" }
+Remove-Item -Force $setupTar
+$setupCrate = Join-Path $setupSrc 'setup\Cargo.toml'
+Write-Host "ProAnima Setup from proanima-brand $($setupCommit.Substring(0, 8))"
 
 # The version comes from the app: pubspec.yaml "version: 0.1.0+1".
 $pubspec = Get-Content (Join-Path $root 'app\pubspec.yaml') -Raw

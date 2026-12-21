@@ -17,7 +17,7 @@ Every screen and state at ten window widths (320 px to the default window), at 1
 flutter test test/layout_sweep
 ```
 
-Screenshots of every screen in all six languages with the real Windows fonts (for checking the layout by eye, C11):
+Screenshots of every screen in all eleven languages with the real Windows fonts (for checking the layout by eye, C11):
 
 ```powershell
 flutter test --tags screenshots test/screenshots

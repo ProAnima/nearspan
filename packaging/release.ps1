@@ -10,9 +10,9 @@
   3. Signs them all with the update key (%USERPROFILE%\.proanima\nearspan-update.key,
      or $env:PROANIMA_SIGNING_DIR) and checks the signatures against the key
      built into the core.
-  4. Writes latest.json and creates a draft GitHub release vX.Y.Z with the
-     installer, the APK, the .deb, the .rpm and latest.json (as the ProAnima
-     account).
+  4. Writes latest.json and SHA256SUMS and creates a draft GitHub release
+     vX.Y.Z with the installer, the APK, the .deb, the .rpm, latest.json and
+     SHA256SUMS (as the ProAnima account); the notes repeat the sums.
 
   Then: publish the draft on GitHub, and promote the version to stable (or
   beta) in ProAnima Hub (https://hub.proanima.net). Installed copies pick it
@@ -102,17 +102,23 @@ $latest = Join-Path $out 'latest.json'
     "linux-x86_64-rpm=$base/$rpmName=$rpm"
 if ($LASTEXITCODE) { throw 'writing latest.json failed' }
 
-# The draft release, as the ProAnima account (the repository is private).
+# SHA256SUMS beside the files (sec-upd-codesign: checksums next to the release),
+# in the format sha256sum -c reads: every file of the release and latest.json.
+$hashes = foreach ($f in $files + @($latest)) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
+$sums = Join-Path $out 'SHA256SUMS'
+[IO.File]::WriteAllText($sums, ($hashes -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
+$assets = $files + @($latest, $sums)
+
+# The draft release, as the ProAnima account.
 $env:GH_TOKEN = (& gh auth token --user ProAnima)
 if (-not $env:GH_TOKEN) { throw 'gh has no ProAnima account: gh auth login' }
 try {
-    $hashes = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
     $fence = '```'
     $body = $notes + "`n`nSHA-256:`n$fence`n" + ($hashes -join "`n") + "`n$fence`n"
     $bodyFile = Join-Path $out "release-body-$version.md"
     [IO.File]::WriteAllText($bodyFile, $body, (New-Object Text.UTF8Encoding $false))
     $argv = @('release', 'create', $tag, '--repo', $repo, '--target', 'main', '--draft',
-        '--title', "Nearspan $version", '--notes-file', $bodyFile) + $files + @($latest)
+        '--title', "Nearspan $version", '--notes-file', $bodyFile) + $assets
     if ($Prerelease) { $argv += '--prerelease' }
     # gh writes to stderr when GitHub drops the connection; with 'Stop' that
     # ended the script before the retries below could run.
@@ -126,7 +132,7 @@ try {
             # A half-made draft: upload what is missing on the next try.
             & gh release view $tag --repo $repo *> $null
             if ($LASTEXITCODE -eq 0) {
-                & gh release upload $tag --repo $repo --clobber @files $latest
+                & gh release upload $tag --repo $repo --clobber @assets
                 if ($LASTEXITCODE -eq 0) { $done = $true }
             }
         }

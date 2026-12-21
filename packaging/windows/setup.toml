@@ -9,15 +9,18 @@ name = "Nearspan"
 scope = "machine"
 main_exe = "nearspan.exe"
 dir_name = "Nearspan"
-languages = ["en", "ru", "es", "zh-Hans", "ja", "hi"]
+# The app's eleven languages in the brand's order (rule inst-l10n); the window opens in the
+# Windows language, else English.
+languages = ["ru", "en", "de", "fr", "es", "pt-BR", "zh-Hans", "ja", "ko", "hi", "ar"]
 icon = "assets/nearspan.ico"
 tile = "assets/nearspan-512.png"
 # Next to the log of the core. Removed with the enrollment at uninstall.
 log = '{commonappdata}\Nearspan\install.log'
 
+# The app's default palette and mode: Graphite, as in the system.
 [theme]
 palette = "graphite"
-mode = "dark"
+mode = "system"
 
 [tagline]
 en = "A VPN and a private network for your devices."
@@ -26,6 +29,11 @@ es = "Una VPN y una red privada para tus dispositivos."
 zh-Hans = "为你的设备提供 VPN 和私有网络。"
 ja = "あなたのデバイスのための VPN とプライベート ネットワーク。"
 hi = "आपके डिवाइसों के लिए VPN और निजी नेटवर्क।"
+de = "Ein VPN und ein privates Netzwerk für Ihre Geräte."
+fr = "Un VPN et un réseau privé pour vos appareils."
+pt-BR = "Uma VPN e uma rede privada para seus dispositivos."
+ko = "내 기기를 위한 VPN과 사설 네트워크."
+ar = "شبكة VPN وشبكة خاصة لأجهزتك."
 
 [[point]]
 icon = "shield-check"
@@ -36,6 +44,11 @@ es = "Protege tu conexión con una VPN"
 zh-Hans = "通过 VPN 保护你的连接"
 ja = "VPN で接続を保護"
 hi = "VPN से आपके कनेक्शन को सुरक्षित रखता है"
+de = "Schützt Ihre Verbindung mit einem VPN"
+fr = "Protège votre connexion avec un VPN"
+pt-BR = "Protege sua conexão com uma VPN"
+ko = "VPN으로 연결 보호"
+ar = "يحمي اتصالك عبر VPN"
 
 [[point]]
 icon = "network"
@@ -46,6 +59,11 @@ es = "Une tus dispositivos en una red privada"
 zh-Hans = "把你的设备组成私有网络"
 ja = "デバイスをプライベート ネットワークにまとめる"
 hi = "आपके डिवाइसों को एक निजी नेटवर्क में जोड़ता है"
+de = "Verbindet Ihre Geräte zu einem privaten Netzwerk"
+fr = "Réunit vos appareils dans un réseau privé"
+pt-BR = "Une seus dispositivos em uma rede privada"
+ko = "내 기기를 사설 네트워크로 연결"
+ar = "يجمع أجهزتك في شبكة خاصة"
 
 [[point]]
 icon = "laptop"
@@ -56,6 +74,11 @@ es = "Escritorio remoto sin tocar el router"
 zh-Hans = "无需设置路由器即可使用远程桌面"
 ja = "ルーターの設定なしでリモート デスクトップ"
 hi = "राउटर सेट किए बिना रिमोट डेस्कटॉप"
+de = "Remotedesktop ohne Einstellungen am Router"
+fr = "Bureau à distance sans toucher au routeur"
+pt-BR = "Área de trabalho remota sem mexer no roteador"
+ko = "라우터 설정 없이 원격 데스크톱"
+ar = "سطح المكتب البعيد دون إعداد جهاز التوجيه"
 
 [[point]]
 icon = "refresh-cw"
@@ -66,6 +89,11 @@ es = "Funciona como servicio de Windows y se reconecta sola"
 zh-Hans = "作为 Windows 服务运行，并会自动重新连接"
 ja = "Windows サービスとして動作し、自動で再接続"
 hi = "Windows सेवा के रूप में चलता है और खुद फिर से कनेक्ट हो जाता है"
+de = "Läuft als Windows-Dienst und verbindet sich selbst neu"
+fr = "Fonctionne comme service Windows et se reconnecte tout seul"
+pt-BR = "Funciona como serviço do Windows e se reconecta sozinho"
+ko = "Windows 서비스로 실행되고 스스로 다시 연결"
+ar = "يعمل كخدمة Windows ويعيد الاتصال تلقائيًا"
 
 # After a first install. An update keeps the enrollment, so the generic text is right there.
 [finish]
@@ -75,6 +103,11 @@ es = "Ábrelo e introduce el código de un solo uso del panel para añadir este 
 zh-Hans = "打开它并输入面板中的一次性代码，即可添加这台电脑。"
 ja = "起動してパネルのワンタイム コードを入力すると、このコンピューターが追加されます。"
 hi = "इसे खोलें और इस कंप्यूटर को जोड़ने के लिए पैनल से मिला एक-बार का कोड डालें।"
+de = "Öffnen Sie Nearspan und geben Sie den Einmalcode aus dem Panel ein, um diesen Computer hinzuzufügen."
+fr = "Ouvrez Nearspan et saisissez le code à usage unique du panneau pour ajouter cet ordinateur."
+pt-BR = "Abra o Nearspan e digite o código de uso único do painel para adicionar este computador."
+ko = "Nearspan을 열고 패널의 일회용 코드를 입력해 이 컴퓨터를 추가하세요."
+ar = "افتح Nearspan وأدخل الرمز لمرة واحدة من اللوحة لإضافة هذا الكمبيوتر."
 
 [stopping]
 en = "Stopping the running Nearspan…"
@@ -83,6 +116,11 @@ es = "Deteniendo Nearspan en ejecución…"
 zh-Hans = "正在停止运行中的 Nearspan…"
 ja = "実行中の Nearspan を停止しています…"
 hi = "चल रहा Nearspan रोका जा रहा है…"
+de = "Das laufende Nearspan wird beendet…"
+fr = "Arrêt de Nearspan en cours d’exécution…"
+pt-BR = "Parando o Nearspan em execução…"
+ko = "실행 중인 Nearspan을 중지하는 중…"
+ar = "جارٍ إيقاف Nearspan قيد التشغيل…"
 
 # A silent update must not bring back a desktop shortcut the user removed.
 [[toggle]]
@@ -102,6 +140,11 @@ es = "Iniciar Nearspan en la bandeja al iniciar sesión"
 zh-Hans = "登录 Windows 时在托盘中启动 Nearspan"
 ja = "サインイン時に Nearspan をトレイで起動"
 hi = "साइन इन करने पर Nearspan को ट्रे में शुरू करें"
+de = "Nearspan bei der Anmeldung im Infobereich starten"
+fr = "Démarrer Nearspan dans la zone de notification à l’ouverture de session"
+pt-BR = "Iniciar o Nearspan na bandeja ao entrar na sessão"
+ko = "로그인 시 트레이에서 Nearspan 시작"
+ar = "تشغيل Nearspan في علبة النظام عند تسجيل الدخول"
 
 # Close the window first, the way its close button does, while the service still answers:
 # a window that keeps failing to reach a stopped core can take up to a minute to exit.
@@ -151,6 +194,11 @@ es = "Iniciando el servicio de Nearspan…"
 zh-Hans = "正在启动 Nearspan 服务…"
 ja = "Nearspan サービスを起動しています…"
 hi = "Nearspan सेवा शुरू की जा रही है…"
+de = "Der Nearspan-Dienst wird gestartet…"
+fr = "Démarrage du service Nearspan…"
+pt-BR = "Iniciando o serviço do Nearspan…"
+ko = "Nearspan 서비스를 시작하는 중…"
+ar = "جارٍ تشغيل خدمة Nearspan…"
 [step.error]
 en = "The Nearspan service could not be registered. Close the Services window if it is open and run the setup again."
 ru = "Не удалось зарегистрировать службу Nearspan. Закройте окно «Службы», если оно открыто, и запустите установку ещё раз."
@@ -158,6 +206,11 @@ es = "No se pudo registrar el servicio de Nearspan. Cierra la ventana Servicios 
 zh-Hans = "无法注册 Nearspan 服务。如果“服务”窗口已打开，请关闭它，然后重新运行安装程序。"
 ja = "Nearspan サービスを登録できませんでした。「サービス」ウィンドウが開いていれば閉じて、もう一度セットアップを実行してください。"
 hi = "Nearspan सेवा पंजीकृत नहीं हो सकी। अगर Services विंडो खुली है तो उसे बंद करें और सेटअप फिर से चलाएँ।"
+de = "Der Nearspan-Dienst konnte nicht registriert werden. Schließen Sie das Fenster „Dienste“, falls es geöffnet ist, und starten Sie die Installation erneut."
+fr = "Impossible d’enregistrer le service Nearspan. Fermez la fenêtre Services si elle est ouverte et relancez l’installation."
+pt-BR = "Não foi possível registrar o serviço do Nearspan. Feche a janela Serviços, se estiver aberta, e execute a instalação de novo."
+ko = "Nearspan 서비스를 등록하지 못했습니다. 서비스 창이 열려 있으면 닫고 설치를 다시 실행하세요."
+ar = "تعذّر تسجيل خدمة Nearspan. أغلق نافذة الخدمات إن كانت مفتوحة وشغّل الإعداد مرة أخرى."
 [step.wait_warning]
 en = "The Nearspan service did not start. Restart the computer; if that does not help, run the setup again."
 ru = "Служба Nearspan не запустилась. Перезагрузите компьютер; если не поможет, запустите установку ещё раз."
@@ -165,6 +218,11 @@ es = "El servicio de Nearspan no se inició. Reinicia el equipo; si no ayuda, vu
 zh-Hans = "Nearspan 服务未能启动。请重启电脑；如果仍不行，请重新运行安装程序。"
 ja = "Nearspan サービスが起動しませんでした。コンピューターを再起動し、それでも解決しない場合はもう一度セットアップを実行してください。"
 hi = "Nearspan सेवा शुरू नहीं हुई। कंप्यूटर रीस्टार्ट करें; फिर भी न चले तो सेटअप दोबारा चलाएँ।"
+de = "Der Nearspan-Dienst wurde nicht gestartet. Starten Sie den Computer neu; wenn das nicht hilft, führen Sie die Installation erneut aus."
+fr = "Le service Nearspan n’a pas démarré. Redémarrez l’ordinateur ; si cela ne suffit pas, relancez l’installation."
+pt-BR = "O serviço do Nearspan não iniciou. Reinicie o computador; se não resolver, execute a instalação de novo."
+ko = "Nearspan 서비스가 시작되지 않았습니다. 컴퓨터를 다시 시작하고, 그래도 안 되면 설치를 다시 실행하세요."
+ar = "لم تبدأ خدمة Nearspan. أعد تشغيل الكمبيوتر، وإن لم يُفد ذلك فشغّل الإعداد مرة أخرى."
 
 # For all users: the scope is the machine.
 [[shortcut]]
@@ -242,6 +300,11 @@ es = "Eliminar también el registro de este dispositivo y los ajustes"
 zh-Hans = "同时删除此设备的注册信息和设置"
 ja = "このデバイスの登録と設定も削除する"
 hi = "इस डिवाइस का पंजीकरण और सेटिंग्स भी हटाएँ"
+de = "Auch die Registrierung dieses Geräts und die Einstellungen entfernen"
+fr = "Supprimer aussi l’inscription de cet appareil et les réglages"
+pt-BR = "Remover também o registro deste dispositivo e as configurações"
+ko = "이 기기의 등록 정보와 설정도 삭제"
+ar = "إزالة تسجيل هذا الجهاز والإعدادات أيضًا"
 [uninstall.data.hint]
 en = "Keep them to reinstall later without setting anything up again."
 ru = "Если оставить, после повторной установки ничего не придётся настраивать заново."
@@ -249,3 +312,8 @@ es = "Si los conservas, podrás reinstalar sin configurar nada de nuevo."
 zh-Hans = "保留它们，以后重新安装时无需重新设置。"
 ja = "残しておけば、再インストール後に設定し直す必要はありません。"
 hi = "रखेंगे तो दोबारा इंस्टॉल करने पर कुछ भी फिर से सेट नहीं करना पड़ेगा।"
+de = "Wenn Sie sie behalten, müssen Sie nach einer erneuten Installation nichts neu einrichten."
+fr = "Si vous les gardez, vous n’aurez rien à reconfigurer après une réinstallation."
+pt-BR = "Se você mantiver, não precisará configurar nada de novo ao reinstalar."
+ko = "남겨 두면 다시 설치한 뒤 아무것도 새로 설정하지 않아도 됩니다."
+ar = "إن أبقيتها فلن تحتاج إلى إعداد أي شيء من جديد بعد إعادة التثبيت."
