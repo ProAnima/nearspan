@@ -57,7 +57,7 @@ flutter test
 - **No secrets in the repository.** Signing keys and passwords live outside it
   (`PROANIMA_SIGNING_DIR`).
 - **Text people see is translated.** All of it lives in `app/lib/l10n/*.arb`
-  in the six languages of the app; run `flutter gen-l10n` and commit the result.
+  in the eleven languages of the app (the brand's set); run `flutter gen-l10n` and commit the result.
 - **Formatting.** `gofmt` for Go. For Dart, format only the files you change,
   with `dart format -l 120 <files>`; do not reformat the whole app in one change.
 - **Tests.** New behaviour comes with tests. The screenshot tests compare

@@ -4,6 +4,9 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
+- **The Windows installer speaks all eleven languages of the app.** German, French, Portuguese (Brazil), Korean and Arabic join the six it had, and Arabic reads from right to left. The installer's window is light or dark as Windows is, like the app.
+- **SHA256SUMS next to each release.** The release has a SHA256SUMS file with the checksum of every file, so `sha256sum -c --ignore-missing SHA256SUMS` checks a download; the notes keep the same sums.
+
 ## [1.0.2] - 2026-12-21
 
 - **The file dialogs find set files.** On Windows, Linux and macOS, "Import" opened a dialog for choosing a folder, which shows no files, so a `.json` set file could not be found there. It now opens the system's dialog for files, where several can be picked at once. Windows and Linux show JSON files first, with "All files" to switch to, and Linux now also finds files ending in `.JSON`; macOS shows JSON files. On Android and iOS any file can be picked, wherever it is kept, and what it holds decides, because the apps that keep files do not always mark a `.json` file as JSON. Android now also reads a file when the app that keeps it does not report its size, and never reads more than 2 MB.

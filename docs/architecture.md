@@ -231,9 +231,9 @@ Each entry is one connection, in plain words:
 
 ### Languages (T6)
 
-- Six languages: **ru** (source), **en**, **es**, **zh-Hans**, **ja**, **hi**. The language comes from the system and can be switched in the settings without a restart. None of them is right-to-left; no RTL needed.
+- Eleven languages, the brand's set in its order: **ru** (source), **en**, **de**, **fr**, **es**, **pt-BR**, **zh-Hans**, **ja**, **ko**, **hi**, **ar**. The language comes from the system and can be switched in the settings without a restart; the installer's window offers the same eleven. Arabic is right to left: the interface is mirrored.
 - Strings live in Flutter ARB files (`intl`); dates, numbers and sizes are formatted per locale. **The build fails if a language is missing a key.**
-- The es/zh/ja/hi translations are machine-assisted but **proofread by a native speaker** before a release; a language does not ship before that.
+- The translations other than ru and en are machine-assisted but **proofread by a native speaker** before a release; a language does not ship before that.
 - The layout is checked on a pseudo-locale with lengthened strings and on Hindi: no clipped text anywhere in the interface.
 - **Fonts**: Inter (the brand's variable font, bundled; Flutter drives its weight axis from FontWeight) for Latin, Cyrillic and Greek, JetBrains Mono for code-like text. Chinese, Japanese, Korean, Hindi and Arabic use the system's fonts (Microsoft YaHei, Yu Gothic, Malgun Gothic, Nirmala UI, Segoe UI on Windows) rather than tens of MB of embedded CJK fonts.
 
