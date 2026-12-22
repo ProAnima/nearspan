@@ -33,8 +33,8 @@ $cargo = Find-Tool $env:CARGO (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
 # ProAnima Setup is built from this commit of proanima-brand (rule inst-source: a pinned
 # version), whatever the brand checkout has in its working tree or on its branch. A change
 # to the installer is made in the brand first; then this commit moves.
-# Brand 2.13.31: installer rules inst-*; ProAnima Setup in eleven languages since 2.13.30.
-$setupCommit = 'edb095a20b2f4f16055648ee33f6783f50a4af74'
+# Brand 2.14.0: installer rules inst-*, three window layouts; eleven languages since 2.13.30.
+$setupCommit = '9330e205cf64bfbcd7a63cc534cada35029dc1e1'
 
 # Asked before the long builds, so a missing checkout fails at once.
 if (-not $Brand) { $Brand = Join-Path (Split-Path $root -Parent) 'proanima-brand' }
