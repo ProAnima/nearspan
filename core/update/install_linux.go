@@ -3,6 +3,7 @@
 package update
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -38,6 +39,11 @@ func StartInstaller(file string) error {
 	if err != nil {
 		return err
 	}
+	// Before the package replaces it: the file this core was started from.
+	core, err := os.Executable()
+	if err != nil {
+		return err
+	}
 	unit := fmt.Sprintf("nearspan-update-%d", time.Now().Unix())
 	args := append([]string{
 		// No --collect: a failed unit stays until its result is read.
@@ -50,7 +56,26 @@ func StartInstaller(file string) error {
 	if err != nil {
 		return fmt.Errorf("update: systemd-run: %v: %s", err, strings.TrimSpace(string(out)))
 	}
-	return waitUnit(unit+".service", installLimit)
+	return checkCore(core, waitUnit(unit+".service", installLimit))
+}
+
+// errDoesNotRun: the package leaves the old core running when the new one
+// does not start here. A restart is then what takes a server away from
+// whoever reaches it through the private network.
+var errDoesNotRun = errors.New("update: the new version does not run on this machine; the old one goes on until it is " +
+	"restarted: do not restart it or the computer, install the old version again")
+
+// checkCore says so when an install that ended with failure (this process
+// still runs) left a core that does not run here. rpm calls such an install
+// a success, apt an error of the package's script.
+func checkCore(core string, failure error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := exec.CommandContext(ctx, core, "version").Run(); err != nil {
+		log.Printf("update: %s version: %v", core, err)
+		return errDoesNotRun
+	}
+	return failure
 }
 
 // installLimit is how long an install may take: the wait for another
@@ -78,7 +103,12 @@ func installCommand(file string, has func(string) bool) ([]string, error) {
 		return []string{"/usr/bin/dpkg", "--force-confdef", "--force-confold", "-i", file}, nil
 	case ".rpm":
 		if has("/usr/bin/dnf") {
-			return []string{"/usr/bin/dnf", "install", "--assumeyes", file}, nil
+			// Without the repositories first: dnf asks them all before it
+			// looks at the file, and fails where one cannot be reached (a
+			// server behind a strict firewall). They are asked when the new
+			// version needs something the system does not have.
+			const dnf = `/usr/bin/dnf install --assumeyes --disablerepo='*' "$0" || exec /usr/bin/dnf install --assumeyes "$0"`
+			return []string{"/bin/sh", "-c", dnf, file}, nil
 		}
 		if has("/usr/bin/zypper") {
 			return []string{"/usr/bin/zypper", "--non-interactive", "install", "--allow-unsigned-rpm", file}, nil

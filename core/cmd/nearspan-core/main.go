@@ -81,7 +81,7 @@ func serverCommand(name string, args []string) int {
 	defer stop()
 	env := serverEnv()
 	env.In, env.Out, env.Err = os.Stdin, os.Stdout, os.Stderr
-	env.Terminal = servercli.IsTerminal(os.Stdin)
+	env.Terminal, env.Session = servercli.IsTerminal(os.Stdin), servercli.SSHSession
 	env.Secret = func(ctx context.Context) (string, error) { return servercli.ReadSecret(ctx, os.Stdin) }
 	return servercli.Run(ctx, name, args, env)
 }

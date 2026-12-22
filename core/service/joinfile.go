@@ -301,7 +301,7 @@ func (s *Service) refuseJoinFile(why error) {
 		log.Printf("service: %v", err)
 	}
 	if err := os.Remove(s.opts.JoinFile); err != nil {
-		// It stays (a read-only /etc): neither this run nor the next asks with
+		// It stays (a read-only disk): neither this run nor the next asks with
 		// it again.
 		log.Printf("service: %v; delete it, it may hold a key", err)
 		s.join.next = s.opts.Now().Add(joinNever)

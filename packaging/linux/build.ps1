@@ -110,6 +110,12 @@ if (-not $ServerOnly) {
     if ($LASTEXITCODE) { throw 'the Linux build failed' }
 }
 
+# What the packages were built from: release.ps1 -SkipBuild refuses a mix.
+$commit = "$(& git -C $root rev-parse HEAD)"
+if (& git -C $root status --porcelain -- core app packaging) { $commit += " with changes of $(Get-Date -Format s)" }
+$groups = if ($ServerOnly) { , 'server' } else { 'server', 'desktop' }
+foreach ($g in $groups) { [IO.File]::WriteAllText((Join-Path $out "built-from-$g.txt"), $commit) }
+
 foreach ($f in $packages) {
     if (-not (Test-Path (Join-Path $out $f))) { throw "missing $f" }
     Write-Host "Package: $(Join-Path $out $f)" -ForegroundColor Green

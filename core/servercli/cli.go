@@ -16,7 +16,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
 	"unicode"
@@ -59,7 +58,9 @@ type Env struct {
 	JoinFile string
 	// Preflight says what on this machine gets in the private network's way.
 	Preflight func() []preflight.Problem
-	Getenv    func(string) string
+	// Session is SSH_CONNECTION of the session the command runs in, "" for
+	// none (SSHSession).
+	Session func() string
 	// Poll spaces the questions to the service while it works; ServiceWait
 	// is how long it may take to start.
 	Poll, ServiceWait time.Duration
@@ -106,9 +107,6 @@ func Run(ctx context.Context, name string, args []string, env Env) int {
 	}
 	if env.ServiceWait == 0 {
 		env.ServiceWait = 30 * time.Second
-	}
-	if env.Getenv == nil {
-		env.Getenv = os.Getenv
 	}
 	c := &command{Env: env, api: newClient(env.AccessFiles)}
 	for _, cmd := range commands {

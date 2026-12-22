@@ -124,7 +124,7 @@ func envFor(t *testing.T, h http.Handler) Env {
 	return Env{
 		AccessFiles: []string{filepath.Join(t.TempDir(), "missing.json"), file},
 		In:          strings.NewReader(""), Poll: time.Millisecond, ServiceWait: 20 * time.Millisecond,
-		Getenv: func(string) string { return "" },
+		Session: func() string { return "" },
 	}
 }
 
@@ -383,12 +383,12 @@ func TestLeave(t *testing.T) {
 		t.Fatalf("left without a yes: %v", f.calls)
 	}
 	env.In = strings.NewReader("y\n")
-	env.Getenv = func(string) string { return "100.64.0.9 51000 100.64.0.7 22" }
+	env.Session = func() string { return "100.64.0.9 51000 100.64.0.7 22" }
 	f.listed = true
 	run(t, env, "leave").want(t, "over the network itself", ExitOK, "cut off", "Left", `remove "pve-1"`)
 	f.listed = false
 	env.Terminal = false
-	env.Getenv = func(string) string { return "192.0.2.9 51000 192.0.2.7 22" }
+	env.Session = func() string { return "192.0.2.9 51000 192.0.2.7 22" }
 	r := run(t, env, "leave", "--yes")
 	r.want(t, "by a script", ExitOK, "Left")
 	if strings.Contains(r.err, "still lists") {
@@ -399,6 +399,116 @@ func TestLeave(t *testing.T) {
 	}
 	if len(f.calls) != 2 || f.calls[1] != "POST /v1/leave" {
 		t.Errorf("calls: %v", f.calls)
+	}
+}
+
+// A key file that waits is not the business of leave: it may be for the next
+// network. Whoever leaves is told that the service will use it.
+func TestLeaveNamesTheKeyFileThatWaits(t *testing.T) {
+	f := newFake()
+	env := envFor(t, f)
+	env.JoinFile = filepath.Join(t.TempDir(), "join")
+	r := run(t, env, "leave")
+	if strings.Contains(r.err, env.JoinFile) {
+		t.Errorf("no file is there: %s", r.err)
+	}
+	if err := os.WriteFile(env.JoinFile, []byte(secret), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(t, env, "leave").want(t, "in no network", ExitOK, "no private network", env.JoinFile)
+	f.joined()
+	r = run(t, env, "leave", "--yes")
+	r.want(t, "in a network", ExitOK, "Left", env.JoinFile)
+	if strings.Contains(r.out+r.err, secret) {
+		t.Errorf("the key is shown: %s", r.err)
+	}
+	if _, err := os.Stat(env.JoinFile); err != nil {
+		t.Errorf("the file is gone: %v", err)
+	}
+}
+
+// Ctrl+C at a question is a no, also when a yes is typed after it.
+func TestCtrlCIsANo(t *testing.T) {
+	for _, name := range []string{"leave", "prepare-template"} {
+		f := newFake()
+		f.joined()
+		env := envFor(t, f)
+		env.Terminal, env.StateDir = true, t.TempDir()
+		env.Systemctl = func(string) error { t.Errorf("%s: the service was stopped", name); return nil }
+		in, typed, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		env.In = in
+		var out bytes.Buffer
+		env.Out, env.Err = &out, &out
+		ctx, interrupt := context.WithCancel(context.Background())
+		done := make(chan int, 1)
+		go func() { done <- Run(ctx, name, nil, env) }()
+		time.Sleep(100 * time.Millisecond)
+		interrupt()
+		select {
+		case code := <-done:
+			if code != ExitError || !strings.Contains(out.String(), "cancelled") || len(f.calls) != 0 {
+				t.Errorf("%s: %d %s %v", name, code, out.String(), f.calls)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s: still waiting for an answer", name)
+		}
+		_, _ = typed.WriteString("y\n")
+		_ = typed.Close()
+		if _, err := os.Stat(env.StateDir); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		// With --yes as well: stopped before anything was done.
+		env.In = strings.NewReader("")
+		if code := Run(ctx, name, []string{"--yes"}, env); code != ExitError || len(f.calls) != 0 {
+			t.Errorf("%s --yes: %d %v", name, code, f.calls)
+		}
+	}
+}
+
+// Over ssh without a terminal nobody ends the input: Enter ends the key.
+func TestTheKeyEndsWithItsLine(t *testing.T) {
+	f := newFake()
+	f.after = func(string) { f.joined() }
+	env := envFor(t, f)
+	in, typed, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer typed.Close()
+	env.In = in
+	if _, err := typed.WriteString("\n" + secret + "@relay.example.com\n"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan result, 1)
+	go func() { done <- run(t, env, "join") }()
+	select {
+	case r := <-done:
+		r.want(t, "a key typed over ssh", ExitOK, "standard input")
+		if body := f.bodies["POST /v1/enroll"]; body["code"] != secret || body["server"] != relay {
+			t.Errorf("the service got %v", body)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting for the end of the input")
+	}
+}
+
+// A second update while the first one installs follows it.
+func TestUpdateFollowsAnInstall(t *testing.T) {
+	f := newFake()
+	f.update = update.Status{Current: "1.0.3", Latest: "1.0.4", State: update.StateInstalling, Enabled: true}
+	env := envFor(t, f)
+	run(t, env, "update", "--check").want(t, "a look", ExitOK, "1.0.4 is being installed")
+	time.AfterFunc(100*time.Millisecond, func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.update.State, f.update.Current = update.StateIdle, "1.0.4"
+	})
+	run(t, env, "update").want(t, "the install", ExitOK, "being installed already", "1.0.4 is installed")
+	if len(f.calls) != 0 {
+		t.Errorf("asked for another: %v", f.calls)
 	}
 }
 
@@ -466,7 +576,8 @@ func TestPrepareTemplate(t *testing.T) {
 		t.Fatal("the state of a running service was deleted")
 	}
 	env.Systemctl, env.Terminal, env.In = stop, true, strings.NewReader("y\n")
-	run(t, env, "prepare-template").want(t, "a template", ExitOK, "ready to be cloned", relay)
+	env.Session = func() string { return "100.64.0.9 51000 100.64.0.7 22" }
+	run(t, env, "prepare-template").want(t, "a template", ExitOK, "ready to be cloned", relay, "cut off")
 	if _, err := os.Stat(env.StateDir); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the state is still there: %v", err)
 	}

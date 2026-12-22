@@ -60,7 +60,7 @@ stage "server-deb-$debarch" "$deb"
 install -D -m 0644 "$src/LICENSE" "$deb/usr/share/doc/$name/copyright"
 install -D -m 0644 "$out/THIRD-PARTY-LICENSES.txt" "$deb/usr/share/doc/$name/THIRD-PARTY-LICENSES.txt"
 install -d "$deb/DEBIAN"
-for s in postinst prerm postrm; do install -m 0755 "$pkg/deb/$s" "$deb/DEBIAN/$s"; done
+for s in preinst postinst prerm postrm; do install -m 0755 "$pkg/deb/$s" "$deb/DEBIAN/$s"; done
 cat > "$deb/DEBIAN/control" <<CONTROL
 Package: $name
 Version: $VERSION

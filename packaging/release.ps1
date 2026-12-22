@@ -76,6 +76,14 @@ $serverDebArm = Join-Path $out "linux\nearspan-server_${version}_arm64.deb"
 $serverRpmArm = Join-Path $out "linux\nearspan-server-$version-1.aarch64.rpm"
 $files = @($setup, $apk, $deb, $rpm, $serverDeb, $serverRpm, $serverDebArm, $serverRpmArm)
 foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
+# linux\build.ps1 -ServerOnly leaves the app's packages of an earlier build.
+$from = foreach ($g in 'server', 'desktop') {
+    $note = Join-Path $out "linux\built-from-$g.txt"
+    if (Test-Path $note) { [IO.File]::ReadAllText($note) } else { "unknown ($g)" }
+}
+if ($from[0] -ne $from[1]) {
+    throw "the Linux packages are of different builds ($($from -join ' and ')): run packaging\linux\build.ps1 without -ServerOnly"
+}
 
 # The release tool (signing, verifying against the core's key, latest.json).
 $go = if ($env:GO) { $env:GO } elseif (Test-Path 'D:\Tools\go\bin\go.exe') { 'D:\Tools\go\bin\go.exe' } else { 'go' }

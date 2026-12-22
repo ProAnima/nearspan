@@ -34,7 +34,9 @@ fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || :
     if [ "$1" -eq 1 ]; then
-        systemctl start nearspan-server.service >/dev/null 2>&1 || :
+        # Not waited for: the unit starts after cloud-init, which may be
+        # what installs this.
+        systemctl --no-block start nearspan-server.service >/dev/null 2>&1 || :
     fi
 fi
 if [ "$1" -eq 1 ]; then

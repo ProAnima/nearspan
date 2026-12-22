@@ -31,13 +31,11 @@ func (c *command) leave(ctx context.Context, args []string) error {
 	in := s.network()
 	if in == "" {
 		c.note("This machine is in no private network.")
+		c.noteKeyFile()
 		return nil
 	}
 	question := fmt.Sprintf("Leave the private network of %s? This machine will no longer be reachable through it.", in)
-	if c.throughNetwork() {
-		question = "This session comes through the private network and will be cut off.\n" + question
-	}
-	if err := c.confirm(*yes, question); err != nil {
+	if err := c.confirm(ctx, *yes, c.cutOff()+question); err != nil {
 		return err
 	}
 	var left struct {
@@ -50,7 +48,27 @@ func (c *command) leave(ctx context.Context, args []string) error {
 	if left.StillListed {
 		c.note("The relay still lists this machine: remove %q in its panel.", s.status.Device.Name)
 	}
+	c.noteKeyFile()
 	return nil
+}
+
+// noteKeyFile says that the service joins by itself with the key file that
+// waits: it may be meant for the next network, so it is left alone.
+func (c *command) noteKeyFile() {
+	if c.JoinFile == "" {
+		return
+	}
+	if _, err := os.Lstat(c.JoinFile); err == nil {
+		c.note("The key in %s stays, and the service joins with it by itself: delete the file if it must not.", c.JoinFile)
+	}
+}
+
+// cutOff warns, before a question, that the answer may end this session.
+func (c *command) cutOff() string {
+	if c.throughNetwork() {
+		return "This session comes through the private network and will be cut off.\n"
+	}
+	return ""
 }
 
 // networkRanges are the private network's addresses (configgen.MeshPrefixes).
@@ -59,7 +77,10 @@ var networkRanges = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip
 // throughNetwork: this SSH session came to one of this machine's addresses
 // in the private network (SSH_CONNECTION: client, its port, server, its port).
 func (c *command) throughNetwork() bool {
-	f := strings.Fields(c.Getenv("SSH_CONNECTION"))
+	if c.Session == nil {
+		return false
+	}
+	f := strings.Fields(c.Session())
 	if len(f) != 4 {
 		return false
 	}
@@ -75,21 +96,38 @@ func (c *command) throughNetwork() bool {
 	return false
 }
 
-// confirm asks the person at the terminal; a script says --yes.
-func (c *command) confirm(yes bool, question string) error {
-	if yes {
+var errCancelled = errors.New("cancelled, nothing was changed")
+
+// confirm asks the person at the terminal; a script says --yes. Ctrl+C is a
+// no, whatever is typed after it.
+func (c *command) confirm(ctx context.Context, yes bool, question string) error {
+	switch {
+	case ctx.Err() != nil:
+		return errCancelled
+	case yes:
 		return nil
-	}
-	if !c.Terminal {
+	case !c.Terminal:
 		return usagef("add --yes: nobody is at the terminal to confirm")
 	}
 	fmt.Fprintf(c.Err, "%s [y/N] ", question)
-	line, _ := bufio.NewReader(c.In).ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(line)) {
-	case "y", "yes":
-		return nil
+	read := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(c.In).ReadString('\n')
+		read <- line
+	}()
+	select {
+	case <-ctx.Done():
+		fmt.Fprintln(c.Err)
+		return errCancelled
+	case line := <-read:
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "y", "yes":
+			if ctx.Err() == nil {
+				return nil
+			}
+		}
+		return errCancelled
 	}
-	return errors.New("cancelled, nothing was changed")
 }
 
 // How long an update may take to download, and then to install (the package
@@ -122,7 +160,7 @@ func (c *command) update(ctx context.Context, args []string) error {
 		return errors.New("this build gets no updates: it is not a released package")
 	}
 	now := before
-	if now.State != update.StateReady {
+	if now.State != update.StateReady && now.State != update.StateInstalling {
 		if err := c.api.call(ctx, quick, http.MethodPost, "/v1/update/check", nil, nil); err != nil {
 			return err
 		}
@@ -133,6 +171,14 @@ func (c *command) update(ctx context.Context, args []string) error {
 	}
 	switch now.State {
 	case update.StateReady:
+	case update.StateInstalling:
+		// Somebody else's `update` is at it.
+		if *check {
+			fmt.Fprintf(c.Out, "Nearspan %s is being installed (this is %s).\n", now.Latest, now.Current)
+			return nil
+		}
+		c.note("%s is being installed already ...", now.Latest)
+		return c.waitInstall(ctx, now)
 	case update.StateError:
 		return fmt.Errorf("the check for a new version failed: %s", now.Error)
 	default:
@@ -214,9 +260,9 @@ func (c *command) prepareTemplate(ctx context.Context, args []string) error {
 	}
 	question := "Delete everything Nearspan keeps on this machine, so that its copies start clean?"
 	if s, err := c.state(ctx); err == nil && s.network() != "" {
-		question = fmt.Sprintf("This machine is in the private network of %s and will leave it.\n%s", s.network(), question)
+		question = fmt.Sprintf("%sThis machine is in the private network of %s and will leave it.\n%s", c.cutOff(), s.network(), question)
 	}
-	if err := c.confirm(*yes, question); err != nil {
+	if err := c.confirm(ctx, *yes, question); err != nil {
 		return err
 	}
 	// Stopped first: a running service would write its state back.

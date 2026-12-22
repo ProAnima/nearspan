@@ -1,6 +1,7 @@
 package servercli
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -170,6 +171,8 @@ func enrollError(err error) error {
 		return errors.New("the server key has expired, was revoked or has been used by as many machines as it allows: make a new one in the relay's panel")
 	case "mesh_rules_external":
 		return errors.New("the relay takes no servers yet: its panel does not manage the access rules of the private network (docs/client-api.md of Nearspan Relay, Servers)")
+	case "server_name_shared":
+		return errors.New("another user of the relay has the same name in its private network: its administrator has to rename one of them")
 	case "device_limit":
 		return errors.New("the relay's user has as many devices as the relay allows: remove one in the panel, or add this machine to another user")
 	case "inactive":
@@ -264,12 +267,45 @@ func (c *command) readKey(ctx context.Context, file, prompt string) (string, err
 		fmt.Fprintln(c.Err)
 		return text, err
 	}
-	return readAll(c.In)
+	if file == "" {
+		// Over ssh without a terminal nothing would be asked, and nothing said.
+		c.note("Reading the key from standard input ...")
+	}
+	return firstLine(ctx, c.In)
 }
 
 func readAll(r io.Reader) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(r, joinkey.MaxText+2))
 	return strings.TrimSpace(string(data)), err
+}
+
+// firstLine reads the first line that is not empty: whoever types the key
+// has no other way to end it than Enter.
+func firstLine(ctx context.Context, r io.Reader) (string, error) {
+	type answer struct {
+		line string
+		err  error
+	}
+	read := make(chan answer, 1)
+	go func() {
+		in := bufio.NewReader(io.LimitReader(r, joinkey.MaxText+2))
+		for {
+			line, err := in.ReadString('\n')
+			if line = strings.TrimSpace(line); line != "" || err != nil {
+				if errors.Is(err, io.EOF) {
+					err = nil
+				}
+				read <- answer{line, err}
+				return
+			}
+		}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case a := <-read:
+		return a.line, a.err
+	}
 }
 
 // list is a flag that may be repeated.

@@ -3,6 +3,7 @@
 package update
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -47,7 +48,7 @@ func TestThePackageToolResolvesDependenciesWhereItCan(t *testing.T) {
 	}{
 		{"/var/lib/nearspan/updates/nearspan_1.0.0_amd64.deb", all, "/usr/bin/apt-get"},
 		{"/var/lib/nearspan/updates/nearspan_1.0.0_amd64.deb", none, "/usr/bin/dpkg"},
-		{"/var/lib/nearspan/updates/nearspan-1.0.0-1.x86_64.rpm", all, "/usr/bin/dnf"},
+		{"/var/lib/nearspan/updates/nearspan-1.0.0-1.x86_64.rpm", all, "/bin/sh"},
 		{"/var/lib/nearspan/updates/nearspan-1.0.0-1.x86_64.rpm", none, "/usr/bin/rpm"},
 	} {
 		argv, err := installCommand(c.file, c.has)
@@ -56,6 +57,24 @@ func TestThePackageToolResolvesDependenciesWhereItCan(t *testing.T) {
 		}
 		if c.want == "/usr/bin/apt-get" && !slices.Contains(argv, "DPkg::Lock::Timeout=300") {
 			t.Fatalf("apt-get waits for the lock: %v", argv)
+		}
+		if c.want == "/bin/sh" && !strings.Contains(argv[2], "/usr/bin/dnf install") {
+			t.Fatalf("not dnf: %v", argv)
+		}
+	}
+}
+
+// A core that does not start here is said to be one: "restart the service"
+// is then the wrong advice.
+func TestACoreThatDoesNotRunIsNoReasonToRestart(t *testing.T) {
+	failure := errors.New("the service did not restart")
+	broken := filepath.Join(t.TempDir(), "nearspan-core")
+	if err := os.WriteFile(broken, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for core, want := range map[string]error{"/bin/true": failure, broken: errDoesNotRun, "/no/such/core": errDoesNotRun} {
+		if err := checkCore(core, failure); err != want {
+			t.Errorf("%s: %v", core, err)
 		}
 	}
 }

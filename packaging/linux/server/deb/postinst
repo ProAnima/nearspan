@@ -5,16 +5,16 @@
 # on a first install.
 set -e
 unit=nearspan-server.service
-removed=/var/lib/nearspan-server/.removed
+mark=/var/lib/nearspan-server/.first
 case "$1" in
     configure)
-        # A first install, or one after a removal (prerm disabled it).
-        if [ -z "$2" ] || [ -e "$removed" ]; then
+        # A first install, or one after a removal (preinst).
+        if [ -z "$2" ] || [ -e "$mark" ]; then
             first=1
         else
             first=
         fi
-        rm -f "$removed"
+        rm -f "$mark"
         # Enabled even where systemd is not running (an image being built, a
         # chroot): enabling only makes links. Started only where it runs.
         if [ -n "$first" ]; then
@@ -23,7 +23,9 @@ case "$1" in
         if [ -d /run/systemd/system ]; then
             systemctl daemon-reload >/dev/null 2>&1 || true
             if [ -n "$first" ]; then
-                systemctl restart "$unit" >/dev/null 2>&1 || true
+                # Not waited for: the unit starts after cloud-init, which
+                # may be what installs this.
+                systemctl --no-block restart "$unit" >/dev/null 2>&1 || true
             elif /opt/nearspan-server/nearspan-core version >/dev/null 2>&1; then
                 systemctl try-restart "$unit" >/dev/null 2>&1 || true
             else
@@ -34,13 +36,12 @@ case "$1" in
                 exit 1
             fi
         fi
-        if [ -z "$2" ]; then
+        if [ -n "$first" ]; then
             echo "Nearspan is installed. Join the private network: nearspan-core join"
         fi
         ;;
     abort-remove|abort-deconfigure)
         # The removal failed after prerm stopped the service: back as it was.
-        rm -f "$removed"
         systemctl enable "$unit" >/dev/null 2>&1 || true
         if [ -d /run/systemd/system ]; then
             systemctl start "$unit" >/dev/null 2>&1 || true

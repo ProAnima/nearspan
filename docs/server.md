@@ -232,9 +232,10 @@ package installed over the old one with `apt` or `dnf` does the same. An SSH
 session through the private network survives it.
 
 The package restarts the service only if the new core runs on this machine. If it
-does not, the installation ends with an error and the old core keeps the network
-up until the service or the machine restarts: install the old version again
-before that. Still, do not update a machine whose only way in is the private
+does not, the old core keeps the network up until the service or the machine
+restarts: install the old version again before that. `nearspan-core update` and
+`apt` report an error; `dnf` only prints a line about it and ends with
+"Complete!". Still, do not update a machine whose only way in is the private
 network without another way within reach.
 
 The check sends ProAnima Hub the version, the system, the architecture and a
@@ -253,7 +254,13 @@ machine from its list. If the relay cannot be reached, or is 0.5.2 or older,
 `/var/lib/nearspan-server`, `apt purge` and `dnf remove` delete it.
 
 If you are connected through the private network, `leave`, `update` and a
-restart of the service interrupt your session. `leave` warns you about it.
+restart of the service interrupt your session. `leave` and `prepare-template`
+warn you about it, also under `sudo`.
+
+A script adds `--yes` to `leave` and `prepare-template`; without it and without a
+terminal they do nothing and end with exit code 2. A
+[key file](#with-a-key-file-unattended) that still waits stays where it is, and
+the service joins with it: delete it if the machine must stay out.
 
 ## Proxmox VE
 
@@ -335,8 +342,11 @@ poweroff
 ```
 
 A copy joins at its first start with cloud-init, which leaves the link in the
-[key file](#with-a-key-file-unattended). On Proxmox, save this as a snippet, for
-example `/var/lib/vz/snippets/nearspan.yaml`, readable by root only:
+[key file](#with-a-key-file-unattended). On Proxmox this is a snippet. The storage
+`local` does not take snippets at first: Datacenter → Storage → local → Edit →
+Content → Snippets. Then save this on the host as
+`/var/lib/vz/snippets/nearspan.yaml` (create the folder if it is missing),
+readable by root only:
 
 ```yaml
 #cloud-config

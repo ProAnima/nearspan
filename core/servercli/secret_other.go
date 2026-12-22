@@ -8,6 +8,9 @@ import (
 	"os"
 )
 
+// SSHSession: Linux only.
+func SSHSession() string { return "" }
+
 // IsTerminal: the server install is for Linux; elsewhere the key comes from
 // a file or standard input.
 func IsTerminal(*os.File) bool { return false }
