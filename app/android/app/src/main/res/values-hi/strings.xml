@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="notification_running">सुरक्षा और निजी नेटवर्क चालू हैं</string>
+    <string name="channel_ongoing">जारी काम</string>
     <string name="quick_on">सुरक्षित</string>
     <string name="quick_off">बंद</string>
     <string name="quick_connecting">कनेक्ट हो रहा है…</string>

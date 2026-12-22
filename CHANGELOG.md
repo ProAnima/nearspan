@@ -6,6 +6,9 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 - **The Windows installer speaks all eleven languages of the app.** German, French, Portuguese (Brazil), Korean and Arabic join the six it had, and Arabic reads from right to left. The installer's window is light or dark as Windows is, like the app.
 - **SHA256SUMS next to each release.** The release has a SHA256SUMS file with the checksum of every file, so `sha256sum -c --ignore-missing SHA256SUMS` checks a download; the notes keep the same sums.
+- **Android notifications, the quick settings tile and the widget speak all eleven languages.** German, French, Portuguese (Brazil), Korean and Arabic used to get them in English, and Spanish, Hindi, Japanese and Chinese had one notification in English.
+- **Links to the site in your language.** The product page, privacy and the legal line in About open in all eleven languages of the app; German, French, Portuguese (Brazil), Japanese, Korean, Hindi and Arabic used to get the English pages.
+- **Removing Nearspan in Windows.** The uninstaller moves itself out of the way before it quits, so an installation started right after it in the same folder stays whole. A folder that held other files before Nearspan was installed keeps them.
 
 ## [1.0.2] - 2026-12-21
 

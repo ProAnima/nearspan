@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="notification_running">保護とプライベートネットワークが動作中</string>
+    <string name="channel_ongoing">進行中の処理</string>
     <string name="quick_on">保護中</string>
     <string name="quick_off">オフ</string>
     <string name="quick_connecting">接続中…</string>

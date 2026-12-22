@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_running">الحماية والشبكة الخاصة تعملان</string>
+    <string name="channel_ongoing">عمل جارٍ</string>
+    <string name="quick_on">محمي</string>
+    <string name="quick_off">متوقف</string>
+    <string name="quick_connecting">جارٍ الاتصال…</string>
+    <string name="quick_trusted">متوقف مؤقتًا: شبكة موثوقة %1$s</string>
+    <string name="quick_unknown">افتح Nearspan</string>
+    <string name="quick_turn_on">تشغيل</string>
+    <string name="quick_turn_off">إيقاف</string>
+    <string name="notification_trusted">شبكة VPN متوقفة مؤقتًا على الشبكة الموثوقة %1$s</string>
+    <string name="quick_direct">الكل مباشر: بلا حماية</string>
+    <string name="notification_direct">الكل مباشر: شبكة VPN لا تحمي</string>
+    <string name="widget_description">حالة شبكة VPN ومفتاح تشغيل</string>
+</resources>

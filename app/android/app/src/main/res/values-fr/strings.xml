@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_running">La protection et le réseau privé sont actifs</string>
+    <string name="channel_ongoing">Tâches en cours</string>
+    <string name="quick_on">Protégé</string>
+    <string name="quick_off">Désactivé</string>
+    <string name="quick_connecting">Connexion…</string>
+    <string name="quick_trusted">En pause : réseau de confiance %1$s</string>
+    <string name="quick_unknown">Ouvrir Nearspan</string>
+    <string name="quick_turn_on">Activer</string>
+    <string name="quick_turn_off">Désactiver</string>
+    <string name="notification_trusted">Le VPN est en pause sur le réseau de confiance %1$s</string>
+    <string name="quick_direct">Tout en direct : non protégé</string>
+    <string name="notification_direct">Tout en direct : le VPN ne protège pas</string>
+    <string name="widget_description">L’état du VPN et un interrupteur</string>
+</resources>

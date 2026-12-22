@@ -39,8 +39,20 @@ const appSourceUrl = 'https://github.com/ProAnima/nearspan';
 /// Release notes of every version.
 const appReleasesUrl = 'https://github.com/ProAnima/nearspan/releases';
 
-/// The languages the studio's site has; the others get English.
-const _siteLanguages = {'en', 'ru', 'es', 'zh'};
+/// The languages the studio's site has, with its folder for each; the others get English.
+const _siteLanguages = {
+  'ru': 'ru',
+  'en': 'en',
+  'de': 'de',
+  'fr': 'fr',
+  'es': 'es',
+  'pt': 'pt-br',
+  'zh': 'zh',
+  'ja': 'ja',
+  'ko': 'ko',
+  'hi': 'hi',
+  'ar': 'ar',
+};
 
 /// The product's page on the studio's site, in the interface language
 /// (ProAnima Brand, `about-links`).
@@ -54,7 +66,7 @@ String appPrivacyUrl(String languageCode) => 'https://proanima.net/${_siteLangua
 /// privacy page of the site, in its "Operator and contact" section.
 String appLegalUrl(String languageCode) => '${appPrivacyUrl(languageCode)}#operator';
 
-String _siteLanguage(String languageCode) => _siteLanguages.contains(languageCode) ? languageCode : 'en';
+String _siteLanguage(String languageCode) => _siteLanguages[languageCode] ?? 'en';
 
 /// "0.1.14 (15)", with the channel when it is not the stable one
 /// (ProAnima Brand, `about-version`).
