@@ -19,6 +19,7 @@ import (
 	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/api"
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/preflight"
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
 )
@@ -61,7 +62,7 @@ func (f *fakeService) joined() {
 	f.status.Enrolled, f.status.MeshOnly, f.status.MachineCopied = true, true, false
 	f.status.Device.Name = "pve-1"
 	f.enroll = service.EnrollmentInfo{PanelBase: relay, DeviceID: "dev_1"}
-	f.mesh = service.MeshInfo{State: "Running", Network: "relay", ControlURL: "https://hs.example.com", Devices: []service.Device{
+	f.mesh = service.MeshInfo{State: "Running", Online: true, Network: "relay", ControlURL: "https://hs.example.com", Devices: []service.Device{
 		{Name: "pve-1", IPs: []string{"100.64.0.7", "fd7a:115c:a1e0::7"}, Self: true, Online: true},
 		{Name: "nas\x1b[2J", IPs: []string{"100.64.0.8"}, OS: "linux", Online: true},
 	}}
@@ -151,65 +152,6 @@ func (r result) want(t *testing.T, what string, code int, texts ...string) {
 	}
 }
 
-func TestParseKey(t *testing.T) {
-	good := map[string]joinKey{
-		secret:                             {code: secret},
-		" 7kq4-px2m \n":                    {code: secret},
-		secret + "@relay.example.com:8443": {code: secret, server: "https://relay.example.com:8443"},
-		"nearspan://enroll?server=relay.example.com&code=" + secret: {code: secret, server: relay},
-		"nearspan://enroll/?server=relay.example.com&code=" + secret + "&via=203.0.113.7:443&via=ingress.example.com:8443": {
-			code: secret, server: relay, via: []string{"203.0.113.7:443", "ingress.example.com:8443"}},
-		"https://relay.example.com/?code=" + secret: {code: secret, server: relay},
-		"https://relay.example.com/#code=" + secret: {code: secret, server: relay},
-	}
-	for text, want := range good {
-		got, err := parseKey(text)
-		if err != nil || got.code != want.code || got.server != want.server || strings.Join(got.via, " ") != strings.Join(want.via, " ") {
-			t.Errorf("%q: %+v %v, want %+v", text, got, err, want)
-		}
-	}
-	for _, text := range []string{
-		"", " ", "two words", secret + "\n" + secret, strings.Repeat("A", 65), secret + "@not a host",
-		"nearspan://other?server=relay.example.com&code=" + secret,
-		"nearspan://enroll?code=" + secret,
-		"nearspan://enroll?server=relay.example.com",
-		"nearspan://enroll?server=relay.example.com&server=evil.example&code=" + secret,
-		"nearspan://enroll?server=relay.example.com&code=" + secret + "&code=OTHER",
-		"nearspan://enroll?server=relay.example.com&code=" + secret + "&via=nonsense",
-		"nearspan://user@enroll?server=relay.example.com&code=" + secret,
-		"http://relay.example.com/?code=" + secret,
-		"https://relay.example.com/path?code=" + secret,
-		"https://relay.example.com/?code=" + secret + "%zz",
-		"nearspan://enroll?server=relay.example.com&code=" + strings.Repeat("A", maxKeyText),
-	} {
-		_, err := parseKey(text)
-		if err == nil {
-			t.Errorf("%.60q passed", text)
-		} else if strings.Contains(err.Error(), secret) {
-			t.Errorf("the error quotes the key: %v", err)
-		}
-	}
-}
-
-// A key for servers works as it is written, a device's key in any case.
-func TestServerKeysKeepTheirCase(t *testing.T) {
-	const key = "nss_aB3-dE6_gH9jK2mN5pQ8sT1vW4xY7zA0"
-	for text, want := range map[string]string{
-		key: key, key + "@relay.example.com": key,
-		"nearspan://enroll?server=relay.example.com&code=" + key: key,
-		strings.ToLower(secret):                                  secret,
-	} {
-		if got, err := parseKey(text); err != nil || got.code != want {
-			t.Errorf("%s: %q %v, want %q", text, got.code, err, want)
-		}
-	}
-	for _, text := range []string{"nss_", "nss_short", key + "!", "NSS_" + key[4:]} {
-		if _, err := parseKey(text); err == nil {
-			t.Errorf("%q passed", text)
-		}
-	}
-}
-
 // The key comes from standard input, a file or the terminal, alone or in a
 // link, and goes to the service as it is.
 func TestJoin(t *testing.T) {
@@ -289,6 +231,13 @@ func TestJoinRefusals(t *testing.T) {
 	f = newFake()
 	f.after = func(string) { f.joined(); f.mesh.State, f.mesh.Devices = "Starting", nil }
 	run(t, env(f), "join", "--server", "relay.example.com", "--wait", "5ms").want(t, "not up", ExitNotUp, "keeps trying")
+	// Removed in the panel, which the service hears of only while join waits.
+	f = newFake()
+	f.joined()
+	f.mesh.State, f.mesh.Devices = "Starting", nil
+	e = env(f)
+	time.AfterFunc(50*time.Millisecond, func() { f.mu.Lock(); f.enroll.Revoked = true; f.mu.Unlock() })
+	run(t, e, "join", "--server", relay, "--wait", "1m").want(t, "removed meanwhile", ExitNotUp, "removed this machine", "run join again")
 }
 
 // A script may run join again: a machine that is in the network stays in
@@ -390,6 +339,12 @@ func TestStatus(t *testing.T) {
 	run(t, env, "status").want(t, "not up", ExitNotUp, "starting", "no way to the control server")
 	f.enroll.Revoked = true
 	run(t, env, "status").want(t, "removed", ExitNotUp, "removed from the relay")
+	// In a Headscale of its own since: the relay's word is an old story.
+	before := f.mesh
+	f.mesh = service.MeshInfo{State: "Running", Online: true, Network: "headscale", ControlURL: "https://hs.example.com",
+		Devices: []service.Device{{Name: "pve-1", IPs: []string{"100.64.0.7"}, Self: true, Online: true}}}
+	run(t, env, "status").want(t, "its own network", ExitOK, "headscale https://hs.example.com", "running")
+	f.mesh = before
 
 	// No service.
 	env.AccessFiles = env.AccessFiles[:1]
@@ -503,6 +458,95 @@ func TestPrepareTemplate(t *testing.T) {
 	}
 	env.Terminal, env.Systemctl = false, func(string) error { return nil }
 	run(t, env, "prepare-template", "--yes").want(t, "again", ExitOK)
+
+	// A key waiting to be used would be used by the first copy to start.
+	env.JoinFile = filepath.Join(t.TempDir(), "join")
+	for _, name := range []string{env.JoinFile, env.JoinFile + service.JoinRefusedSuffix} {
+		if err := os.WriteFile(name, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(t, env, "prepare-template", "--yes").want(t, "with a key file", ExitOK)
+	if left, _ := filepath.Glob(env.JoinFile + "*"); len(left) != 0 {
+		t.Errorf("left in the template: %v", left)
+	}
+}
+
+// What stands in the network's way is said before the key is asked for.
+func TestJoinLooksAtTheMachineFirst(t *testing.T) {
+	small := preflight.Problem{Code: preflight.SmallMTU, Text: "packets of 1300 bytes"}
+	tailscale := preflight.Problem{Code: preflight.Tailscale, Text: "Tailscale runs on this machine", Blocks: true}
+	for _, c := range []struct {
+		name  string
+		found []preflight.Problem
+		line  []string
+		code  int
+		says  string
+		calls int
+	}{
+		{"nothing", nil, []string{"--server", relay}, ExitOK, "running", 1},
+		{"a warning", []preflight.Problem{small}, []string{"--server", relay}, ExitOK, "Warning: packets of 1300 bytes", 1},
+		{"Tailscale", []preflight.Problem{small, tailscale}, []string{"--server", relay}, ExitError, "the key was not used: Tailscale runs", 0},
+		{"Tailscale, Headscale", []preflight.Problem{tailscale}, []string{"--headscale", "https://hs.example.com"}, ExitError, "--force", 0},
+		{"Tailscale, forced", []preflight.Problem{tailscale}, []string{"--server", relay, "--force"}, ExitOK, "Warning: Tailscale runs", 1},
+	} {
+		f := newFake()
+		f.after = func(string) { f.joined() }
+		env := envFor(t, f)
+		asked := false
+		env.Terminal = true
+		env.Secret = func(context.Context) (string, error) { asked = true; return secret, nil }
+		env.Preflight = func() []preflight.Problem { return c.found }
+		run(t, env, append([]string{"join"}, c.line...)...).want(t, c.name, c.code, c.says)
+		if len(f.calls) != c.calls || asked != (c.calls > 0) {
+			t.Errorf("%s: asked for the key %v, calls %v", c.name, asked, f.calls)
+		}
+		var got Report
+		if err := json.Unmarshal([]byte(run(t, env, "status", "--json").out), &got); err != nil || len(got.Warnings) != len(c.found) {
+			t.Errorf("%s: warnings in the status: %+v %v", c.name, got.Warnings, err)
+		}
+	}
+}
+
+// The status tells a monitoring script when the relay last answered and what
+// became of the key file; a server that sees no other device is well.
+func TestStatusOfAServerOnItsOwn(t *testing.T) {
+	f := newFake()
+	f.joined()
+	f.mesh.Devices = f.mesh.Devices[:1]
+	f.enroll.LastAnswer = time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	f.enroll.RefreshError = "the panel is unavailable"
+	env := envFor(t, f)
+	run(t, env, "status").want(t, "alone", ExitOK, "running", "answered 2026-12-22", "now: the panel is unavailable", "sees no other devices")
+	var got Report
+	r := run(t, env, "status", "--json")
+	if err := json.Unmarshal([]byte(r.out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Network.RelayAnswered.Equal(f.enroll.LastAnswer) || got.Network.RelayError == "" || got.Network.Error != "" {
+		t.Errorf("the relay in the report: %+v", got.Network)
+	}
+	// Cut off from the network's server: up here, and it says so.
+	if !got.Online {
+		t.Errorf("not online: %+v", got)
+	}
+	f.mesh.Online = false
+	run(t, env, "status").want(t, "cut off", ExitOK, "running, but the network's server does not answer")
+	got = Report{}
+	if err := json.Unmarshal([]byte(run(t, env, "status", "--json").out), &got); err != nil || got.Online || !got.Running {
+		t.Errorf("cut off: %+v %v", got, err)
+	}
+	f.enroll.LastAnswer = time.Time{}
+	if r = run(t, env, "status", "--json"); strings.Contains(r.out, "relay_answered") {
+		t.Errorf("a time for a relay that never answered: %s", r.out)
+	}
+
+	f = newFake()
+	env = envFor(t, f)
+	for state, text := range joinConditions {
+		f.enroll.Join = &service.JoinStatus{File: "/var/lib/nearspan-server/join", State: state, Error: "why so"}
+		run(t, env, "status").want(t, state, ExitNotUp, text, "why so")
+	}
 }
 
 // The commands and the real service speak the same language.

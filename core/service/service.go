@@ -30,6 +30,7 @@ import (
 	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/failover"
 	"github.com/ProAnima/nearspan/core/killswitch"
+	"github.com/ProAnima/nearspan/core/preflight"
 	"github.com/ProAnima/nearspan/core/rdp"
 	"github.com/ProAnima/nearspan/core/traffic"
 	"github.com/ProAnima/nearspan/core/update"
@@ -137,6 +138,13 @@ type Options struct {
 	// share (machine.IDs); a server compares them at its start (machine.go).
 	// nil: not checked.
 	MachineIDs func() map[string]string
+	// JoinFile is where a server looks for a key to join with by itself
+	// (joinfile.go); "": it does not.
+	JoinFile string
+	// Preflight says what on this computer gets in the private network's way
+	// (preflight.Check); asked before a server joins with JoinFile. nil: not
+	// checked.
+	Preflight func() []preflight.Problem
 }
 
 // DefaultRetryBackoff: quick first retries (network still coming up after
@@ -159,7 +167,11 @@ type Device struct {
 
 // MeshInfo is the private network state.
 type MeshInfo struct {
-	State   string   `json:"state"`
+	State string `json:"state"`
+	// Online: the network's own server answers this device. On a server
+	// install it is asked for all the time (askMesh); elsewhere it is as of
+	// the network's last change.
+	Online  bool     `json:"online"`
 	Devices []Device `json:"devices"`
 	// Network is its kind (relay, headscale, tailscale, none) and
 	// ControlURL its control server.
@@ -462,8 +474,11 @@ type Service struct {
 	// stateReset is Status.StateReset; set in New only.
 	stateReset []string
 
-	// serverMode: the private network only (servermode.go); set in New only.
-	serverMode bool
+	// serverMode: the private network only (servermode.go). Set in New, or
+	// once by serverConfig; never taken back.
+	serverMode atomic.Bool
+	// join is what the service does with Options.JoinFile (joinfile.go).
+	join joinFile
 	// machineCopied: the state is another machine's (machine.go).
 	machineCopied atomic.Bool
 }
@@ -494,7 +509,9 @@ func New(opts Options) (*Service, error) {
 	if err := os.MkdirAll(filepath.Join(opts.StateDir, meshStateDir), 0o700); err != nil {
 		return nil, err
 	}
-	server, err := loadServerMode(opts.StateDir, opts.Server)
+	// A config that calls this device a server counts too: the mark may have
+	// been lost since it came.
+	server, err := loadServerMode(opts.StateDir, opts.Server || (!configgen.MeshInVPN(opts.Platform) && savedAsServer(opts.StateDir)))
 	if err != nil {
 		return nil, err
 	}
@@ -507,7 +524,8 @@ func New(opts Options) (*Service, error) {
 	if opts.TrafficLog <= 0 {
 		opts.TrafficLog = defaultTrafficLog
 	}
-	s := &Service{opts: opts, serverMode: server, traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
+	s := &Service{opts: opts, traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
+	s.serverMode.Store(server)
 	s.local = s.defaultSettings()
 	s.noteCrashReports()
 	s.enroll.kick = make(chan struct{}, 1)
@@ -552,7 +570,7 @@ func New(opts Options) (*Service, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if s.serverMode {
+	if s.serverMode.Load() {
 		s.local = serverSettings(s.local)
 		// An intent to have the VPN on, from before this was a server.
 		if err := os.Remove(s.path(wantFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -588,6 +606,9 @@ func (s *Service) path(name string) string { return filepath.Join(s.opts.StateDi
 func (s *Service) ImportServerConfig(data []byte, meshAuthKey string) error {
 	cfg, err := contract.Parse(data)
 	if err != nil {
+		return err
+	}
+	if err := s.serverConfig(cfg); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -642,6 +663,9 @@ func (s *Service) Settings() contract.LocalSettings {
 // UpdateSettings validates, saves and applies new local settings.
 func (s *Service) UpdateSettings(ctx context.Context, next contract.LocalSettings) error {
 	return s.editSettings(ctx, func(current *contract.LocalSettings) error {
+		if s.serverMode.Load() && changesVPN(*current, next) {
+			return ErrServerMode
+		}
 		*current = next
 		return nil
 	})
@@ -669,7 +693,7 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 		}
 		return err
 	}
-	if s.serverMode && wantsVPN(next) {
+	if s.serverMode.Load() && wantsVPN(next) {
 		s.mu.Unlock()
 		return ErrServerMode
 	}
@@ -851,7 +875,7 @@ func (s *Service) connect(onlyIfWanted bool) error {
 
 // connectOp is connect for a caller that holds opMu.
 func (s *Service) connectOp(onlyIfWanted bool) error {
-	if s.serverMode {
+	if s.serverMode.Load() {
 		return ErrServerMode
 	}
 	s.mu.Lock()
@@ -903,7 +927,7 @@ func (s *Service) startVPNOp(server *contract.ServerConfig, local contract.Local
 // may move to the other adapter when this one is busy, and the slot it
 // started on is returned. Caller holds opMu.
 func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.LocalSettings, slot int, startRoute string, either bool) (*engine.Engine, *failover.Controller, int, error) {
-	if s.serverMode {
+	if s.serverMode.Load() {
 		return nil, nil, slot, ErrServerMode
 	}
 	// An own route sing-box cannot build is left out, not allowed to fail
@@ -1304,7 +1328,7 @@ func (s *Service) stopVPNOp() {
 // Start records that the user wants to be connected and tries right away;
 // if that fails the supervisor keeps retrying (see RunSupervisor).
 func (s *Service) Start(ctx context.Context) error {
-	if s.serverMode {
+	if s.serverMode.Load() {
 		return ErrServerMode
 	}
 	s.mu.Lock()
@@ -1505,11 +1529,14 @@ func (s *Service) startMeshOp() error {
 	// As for the VPN: an own route sing-box cannot build is left out, not
 	// allowed to keep the private network down.
 	local, _ = s.withoutBrokenRoutes(local, "")
+	if s.serverMode.Load() {
+		server = withoutBrokenRelayRoutes(server)
+	}
 	config, err := s.opts.BuildMesh(configgen.Input{
 		Server: server, Local: local, Platform: s.opts.Platform,
 		StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
 	})
-	if err == nil && s.serverMode {
+	if err == nil && s.serverMode.Load() {
 		err = onlyPrivateNetwork(config)
 	}
 	if err == nil {
@@ -1538,6 +1565,9 @@ func (s *Service) startMeshOp() error {
 // blocks for the whole subscription, so it runs in its own goroutine. Once
 // the node is signed in, the one-time key is no longer needed.
 func (s *Service) watchMesh(ctx context.Context, mesh adapter.TailscaleEndpoint) {
+	if s.serverMode.Load() {
+		go s.askMesh(ctx, mesh, meshStatusEvery)
+	}
 	go func() {
 		err := mesh.SubscribeTailscaleStatus(ctx, func(st *adapter.TailscaleEndpointStatus) {
 			if ctx.Err() != nil {
@@ -1559,6 +1589,50 @@ func (s *Service) watchMesh(ctx context.Context, mesh adapter.TailscaleEndpoint)
 			s.mu.Unlock()
 		}
 	}()
+}
+
+// meshStatusEvery is how often a server asks for the network's state.
+const meshStatusEvery = 20 * time.Second
+
+// meshNeedsKey is the engine's state when the network does not know this
+// device, or no longer.
+const meshNeedsKey = "NeedsLogin"
+
+// askMesh keeps s.mesh current where nobody looks at it for hours: the
+// engine reports a change of the network, and losing the network's own
+// server is none, so a server cut off from it was "online" for good. A new
+// subscription begins with the state as it is.
+//
+// A network that wants a new key after it ran is most likely one an
+// administrator removed this server from: the relay is asked then, once,
+// not at the next hourly refresh.
+func (s *Service) askMesh(ctx context.Context, mesh adapter.TailscaleEndpoint, every time.Duration) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	ran := false
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		once, stop := context.WithTimeout(ctx, every)
+		_ = mesh.SubscribeTailscaleStatus(once, func(st *adapter.TailscaleEndpointStatus) {
+			if once.Err() == nil {
+				s.mesh.Store(st)
+				stop()
+			}
+		})
+		stop()
+		switch st := s.mesh.Load(); {
+		case st == nil:
+		case st.BackendState == "Running":
+			ran = true
+		case ran && st.BackendState == meshNeedsKey:
+			ran = false
+			s.requestRefresh()
+		}
+	}
 }
 
 // stopMeshOp stops the private-network-only engine. Caller holds opMu.
@@ -2109,7 +2183,7 @@ func (s *Service) Status() Status {
 	st.Groups = s.groupStatesLocked()
 	st.SelectedGroup = s.local.SelectedGroup
 	st.StateReset = s.stateReset
-	st.ServerMode, st.MachineCopied = s.serverMode, s.machineCopied.Load()
+	st.ServerMode, st.MachineCopied = s.serverMode.Load(), s.machineCopied.Load()
 	st.CrashReports = int(s.crashReports.Load())
 	st.CrashReportNewest, _ = s.crashNewest.Load().(string)
 	return st
@@ -2153,6 +2227,7 @@ func (s *Service) Mesh() MeshInfo {
 		info.Name = strings.TrimSuffix(st.MagicDNSSuffix, ".")
 	}
 	if st.Self != nil {
+		info.Online = st.Self.Online
 		info.Devices = append(info.Devices, device(st.Self, true))
 	}
 	var peers []Device

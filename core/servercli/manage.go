@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
 )
 
@@ -224,6 +225,13 @@ func (c *command) prepareTemplate(ctx context.Context, args []string) error {
 	}
 	if err := os.RemoveAll(c.StateDir); err != nil {
 		return err
+	}
+	if c.JoinFile != "" {
+		for _, name := range []string{c.JoinFile, c.JoinFile + service.JoinRefusedSuffix} {
+			if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
 	}
 	fmt.Fprintln(c.Out, "Nearspan is ready to be cloned: it starts with each copy and waits for a key.")
 	c.note("Shut this machine down now and turn it into a template. Give the copies their own /etc/machine-id " +

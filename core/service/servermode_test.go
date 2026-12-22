@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sagernet/sing-box/adapter"
+
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/panel"
@@ -612,5 +614,60 @@ func TestServerTellsTheRelayItLeaves(t *testing.T) {
 		if svc.Status().Enrolled {
 			t.Errorf("%s: still in the relay's network", c.name)
 		}
+	}
+}
+
+// lostServer is a private network whose status changes without a word from
+// the engine; each subscription begins with the state as it is.
+type lostServer struct {
+	adapter.TailscaleEndpoint
+	online atomic.Bool
+	out    atomic.Bool
+}
+
+func (l *lostServer) SubscribeTailscaleStatus(ctx context.Context, fn func(*adapter.TailscaleEndpointStatus)) error {
+	state := "Running"
+	if l.out.Load() {
+		state = meshNeedsKey
+	}
+	fn(&adapter.TailscaleEndpointStatus{BackendState: state, Self: &adapter.TailscalePeer{Online: l.online.Load()}})
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// A server nobody looks at still knows that it lost the network's server.
+func TestServerNoticesItIsCutOff(t *testing.T) {
+	t.Parallel()
+	svc := newServer(t, serverOptionsFor(t.TempDir(), &systemSpy{}))
+	mesh := &lostServer{}
+	mesh.online.Store(true)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); svc.askMesh(ctx, mesh, 5*time.Millisecond) }()
+	defer func() { stop(); <-done; svc.mesh.Store(nil) }()
+	for _, online := range []bool{true, false, true} {
+		mesh.online.Store(online)
+		deadline := time.Now().Add(20 * time.Second)
+		for {
+			if info := svc.Mesh(); info.State == "Running" && info.Online == online {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("online %v was not noticed", online)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	// Taken out of the network: the relay is asked why, once.
+	mesh.out.Store(true)
+	select {
+	case <-svc.enroll.kick:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the relay was not asked")
+	}
+	select {
+	case <-svc.enroll.kick:
+		t.Error("the relay was asked again")
+	case <-time.After(100 * time.Millisecond):
 	}
 }

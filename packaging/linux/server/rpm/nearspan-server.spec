@@ -1,12 +1,11 @@
 # Packs the files packaging/linux/server/build.sh has staged in @ROOT@;
-# nothing is built here.
+# nothing is built here. The architecture is rpmbuild's --target.
 Name:           nearspan-server
 Version:        @VERSION@
 Release:        1
 Summary:        @SUMMARY@
 License:        GPL-3.0-or-later
 URL:            https://github.com/ProAnima/nearspan
-BuildArch:      x86_64
 Requires:       systemd
 Conflicts:      nearspan
 
@@ -55,8 +54,14 @@ fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || :
     # An upgrade: the new core takes over.
+    # Not when it does not run here at all: the old one still does, and the
+    # session that installs this may have come through it.
     if [ "$1" -ge 1 ]; then
-        systemctl try-restart nearspan-server.service >/dev/null 2>&1 || :
+        if /opt/nearspan-server/nearspan-core version >/dev/null 2>&1; then
+            systemctl try-restart nearspan-server.service >/dev/null 2>&1 || :
+        else
+            echo "nearspan-server: the new version does not run on this machine; the old one runs until the service restarts. Install the old version again." >&2
+        fi
     fi
 fi
 # Removed: the state goes too (keys, the enrollment).

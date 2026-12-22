@@ -24,8 +24,14 @@ case "$1" in
             systemctl daemon-reload >/dev/null 2>&1 || true
             if [ -n "$first" ]; then
                 systemctl restart "$unit" >/dev/null 2>&1 || true
-            else
+            elif /opt/nearspan-server/nearspan-core version >/dev/null 2>&1; then
                 systemctl try-restart "$unit" >/dev/null 2>&1 || true
+            else
+                # The old core still runs, and the session that installs
+                # this may have come through it: it is not stopped for one
+                # that does not run here.
+                echo "nearspan-server: the new version does not run on this machine; the old one runs until the service restarts. Install the old version again." >&2
+                exit 1
             fi
         fi
         if [ -z "$2" ]; then

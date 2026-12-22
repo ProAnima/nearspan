@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
@@ -50,7 +51,7 @@ func (s *Service) effLocked() *contract.ServerConfig {
 // whose relay's routes only carry the private network's own traffic).
 // Caller holds s.mu.
 func (s *Service) canConnectLocked() bool {
-	return !s.serverMode && len(s.local.LadderIDs(s.effLocked())) > 0
+	return !s.serverMode.Load() && len(s.local.LadderIDs(s.effLocked())) > 0
 }
 
 // meshPathsLocked is where a private network keeps its node state and its
@@ -208,6 +209,7 @@ func (s *Service) foldersLocked() (folders []contract.Folder, source string, rel
 func (s *Service) LeaveRelay(ctx context.Context) error {
 	s.enroll.mu.Lock()
 	s.enroll.device, s.enroll.revoked, s.enroll.refreshErr = nil, false, ""
+	s.enroll.lastAnswer = time.Time{}
 	s.enroll.mu.Unlock()
 	s.relayRevoked.Store(false)
 

@@ -90,6 +90,10 @@ const (
 	TagMeshPath = "mesh-path"
 )
 
+// MeshAdapter names the private network's own adapter on the systems that
+// have one.
+const MeshAdapter = "nearspan-mesh"
+
 // MeshPrefixes are the Headscale address ranges.
 var MeshPrefixes = []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"}
 
@@ -610,7 +614,7 @@ func buildMesh(in Input) object {
 	}
 	if IsDesktop(in.Platform) {
 		mesh["system_interface"] = true
-		mesh["system_interface_name"] = "nearspan-mesh"
+		mesh["system_interface_name"] = MeshAdapter
 	}
 	return mesh
 }

@@ -130,6 +130,41 @@ A server install ([server.md](server.md)) has nobody in front of it, so a mistak
 - **Shown:** `nearspan-core status`: "held down: this machine is a copy of another one".
 - **Open:** a backup restored next to its running original with the same ids cannot be told apart. The app on desktops and phones does not check at all.
 
+### The key of an unattended server does not work, or the network is not there yet
+
+- **Recovery:** without a network or an answer the service tries again, from 15 seconds to 10 minutes apart, and keeps to the relay's `Retry-After`; a limit, a licence or a disabled user is asked about once an hour.
+- **Prevented:** a key the relay refused is deleted and not repeated, after a restart either: the relay counts wrong keys by address, and one machine would lock out all the others behind the same NAT (`core/service/joinfile_test.go`).
+- **Shown:** `nearspan-core status`, and `join.refused` next to where the key was.
+
+### Tailscale runs on the same server
+
+- **Prevented:** `join` stops before the key is used, and the key file waits: Tailscale's firewall rules drop what comes from `100.64.0.0/10` through any other adapter (`core/preflight`). `--force` joins all the same.
+
+### A server is cut off from Headscale
+
+- **Detected:** the core asks its network engine every 20 seconds; the engine does not report it by itself (`TestServerNoticesItIsCutOff`).
+- **Recovery:** the engine connects again by itself; what is connected stays so meanwhile.
+- **Shown:** `nearspan-core status`: "running, but the network's server does not answer"; `online` in its JSON.
+
+### A server is removed in the relay's panel
+
+- **Detected:** the network wants a new key, and the core asks the relay why at once instead of at the next hourly refresh.
+- **Recovery:** on the relay's 401 the core takes the private network down, stops asking and waits for a new key. A 403 (a disabled user) leaves the network as it is.
+
+### One of the relay's routes is broken
+
+- **Recovery:** a server leaves out a route that sing-box does not accept and says so in the log; the others still carry the private network's own traffic.
+- **Open:** on an ordinary client such a route still keeps the private network down while the VPN is off.
+
+### The disk of a server is full
+
+- **Recovery:** the private network stays up and comes back after a restart; the settings and the log are not written until there is room.
+- **Prevented:** a new machine checks that it can keep what the relay sends before it uses its key.
+
+### A new version does not run on the server
+
+- **Prevented:** the package restarts the service only after the new core has run once; otherwise the installation fails and the old core keeps the network up until the next restart.
+
 ### The core of a server is killed
 
 - **Recovery:** systemd starts it again after three seconds, without end. The interface and its routes go with the process; the default route, the firewall and the DNS were never touched.

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnrollAndFetchAgainstPanelShapes(t *testing.T) {
@@ -283,9 +284,38 @@ func TestServerKeyAnswers(t *testing.T) {
 		{404, `{"detail": "The server key is unknown"}`, ErrInvalidCode},
 		{404, `{"detail": "Enrollment code is invalid or expired"}`, ErrInvalidCode},
 	} {
-		if err := statusError(c.status, []byte(c.body)); !errors.Is(err, c.want) {
+		if err := statusError(c.status, 0, []byte(c.body)); !errors.Is(err, c.want) {
 			t.Errorf("%d %s: %v, want %v", c.status, c.body, err, c.want)
 		}
+	}
+}
+
+// The panel says how long to wait before the next try.
+func TestRetryAfter(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		header string
+		want   time.Duration
+	}{
+		{503, "600", 10 * time.Minute}, {429, "900", 15 * time.Minute}, {503, "", 0}, {429, "soon", 0}, {503, "-5", 0},
+		{503, "99999999", 0},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", c.header)
+			w.WriteHeader(c.status)
+		}))
+		client := &Client{Bases: []string{srv.URL}, HTTP: srv.Client()}
+		_, err := client.Enroll(context.Background(), "ABCD-EFGH", "pc", "linux")
+		srv.Close()
+		if got := RetryAfter(err); err == nil || got != c.want {
+			t.Errorf("%d %q: %s, want %s (%v)", c.status, c.header, got, c.want, err)
+		}
+		if want := map[int]error{503: ErrUnavailable, 429: ErrRateLimited}[c.status]; !errors.Is(err, want) {
+			t.Errorf("%d is %v", c.status, err)
+		}
+	}
+	if RetryAfter(nil) != 0 || RetryAfter(ErrUnavailable) != 0 {
+		t.Error("a wait nobody asked for")
 	}
 }
 

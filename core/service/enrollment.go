@@ -63,6 +63,12 @@ type EnrollmentInfo struct {
 	Revoked      bool      `json:"revoked"`
 	LastRefresh  time.Time `json:"last_refresh,omitempty"`
 	RefreshError string    `json:"refresh_error,omitempty"`
+	// LastAnswer is when the relay last answered this device, with a config
+	// or a refusal, since the core started; LastRefresh is when it was asked.
+	LastAnswer time.Time `json:"last_answer,omitzero"`
+	// Join is what a server does with the key left for it in a file
+	// (joinfile.go); nil: there is none.
+	Join *JoinStatus `json:"join,omitempty"`
 }
 
 type enrollment struct {
@@ -70,9 +76,12 @@ type enrollment struct {
 	device      *deviceState
 	revoked     bool
 	lastRefresh time.Time
+	lastAnswer  time.Time
 	refreshErr  string
 	refreshing  sync.Mutex
-	kick        chan struct{}
+	// joining: one enrollment at a time.
+	joining sync.Mutex
+	kick    chan struct{}
 }
 
 // PanelClient builds the panel API client; tests replace it.
@@ -88,7 +97,7 @@ func (s *Service) panelClient(base string, ep panel.Endpoints) (*panel.Client, e
 	if err != nil {
 		return nil, err
 	}
-	client.Server = s.serverMode
+	client.Server = s.serverMode.Load()
 	return client, nil
 }
 
@@ -148,6 +157,13 @@ func (s *Service) loadDevice() error {
 // addresses of an enrollment link are the ingress to use until the panel's
 // own config says otherwise.
 func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
+	s.enroll.joining.Lock()
+	defer s.enroll.joining.Unlock()
+	return s.enrollNow(ctx, req)
+}
+
+// enrollNow is Enroll for a caller that holds enroll.joining.
+func (s *Service) enrollNow(ctx context.Context, req EnrollRequest) error {
 	base, err := panel.NormalizeBase(req.Server)
 	if err != nil {
 		return err
@@ -180,6 +196,13 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
 	if err != nil {
 		return err
 	}
+	if s.serverMode.Load() {
+		// The key is used up once the relay has taken it: not for a machine
+		// that has no room to keep what it gets for it.
+		if err := s.checkRoom(); err != nil {
+			return err
+		}
+	}
 	result, err := client.Enroll(ctx, code, name, string(s.opts.Platform))
 	if err != nil {
 		return err
@@ -188,6 +211,9 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
 	next, err := contract.Parse(result.Config)
 	if err != nil {
 		return fmt.Errorf("service: the panel's config is not usable: %w", err)
+	}
+	if err := s.serverConfig(next); err != nil {
+		return err
 	}
 	// Another relay (another private network server): the old relay's node
 	// identity must not go with this device to the new server.
@@ -220,9 +246,32 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
 	}
 	s.enroll.mu.Lock()
 	s.enroll.device, s.enroll.revoked, s.enroll.lastRefresh, s.enroll.refreshErr = &device, false, s.opts.Now(), ""
+	s.enroll.lastAnswer = s.enroll.lastRefresh
 	s.enroll.mu.Unlock()
 	s.relayRevoked.Store(false)
-	return s.ImportServerConfig(result.Config, result.MeshAuthKey)
+	if err := s.ImportServerConfig(result.Config, result.MeshAuthKey); err != nil {
+		return err
+	}
+	if s.serverMode.Load() {
+		// Joined: a key left for this machine has done its work, whichever
+		// key it was.
+		s.dropJoinFile()
+	}
+	return nil
+}
+
+// roomNeeded is more than an enrollment writes.
+const roomNeeded = 256 << 10
+
+// checkRoom: the state folder can be written to.
+func (s *Service) checkRoom() error {
+	path := s.path("room")
+	err := writeFile(path, make([]byte, roomNeeded))
+	_ = os.Remove(path)
+	if err != nil {
+		return fmt.Errorf("service: this machine cannot keep what the relay sends, so the key was not used: %w", err)
+	}
+	return nil
 }
 
 // RefreshConfig fetches the config and applies it when its revision changed.
@@ -250,6 +299,9 @@ func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
 		s.enroll.refreshErr = err.Error()
 	} else {
 		s.enroll.refreshErr = ""
+	}
+	if err == nil || errors.Is(err, panel.ErrRevoked) || errors.Is(err, panel.ErrInactive) {
+		s.enroll.lastAnswer = s.enroll.lastRefresh
 	}
 	if errors.Is(err, panel.ErrRevoked) {
 		s.enroll.revoked = true
@@ -306,6 +358,9 @@ func (s *Service) IssueCode(ctx context.Context) (*panel.Code, error) {
 	if s.machineCopied.Load() {
 		return nil, ErrMachineCopied
 	}
+	if s.serverMode.Load() {
+		return nil, fmt.Errorf("%w; it adds no devices to the relay either: make the key in the relay's panel", ErrServerMode)
+	}
 	s.enroll.mu.Lock()
 	device := s.enroll.device
 	s.enroll.mu.Unlock()
@@ -323,7 +378,12 @@ func (s *Service) IssueCode(ctx context.Context) (*panel.Code, error) {
 func (s *Service) Enrollment() EnrollmentInfo {
 	s.enroll.mu.Lock()
 	defer s.enroll.mu.Unlock()
-	info := EnrollmentInfo{Revoked: s.enroll.revoked, LastRefresh: s.enroll.lastRefresh, RefreshError: s.enroll.refreshErr}
+	info := EnrollmentInfo{Revoked: s.enroll.revoked, LastRefresh: s.enroll.lastRefresh, RefreshError: s.enroll.refreshErr,
+		LastAnswer: s.enroll.lastAnswer}
+	if s.join.status != nil {
+		st := *s.join.status
+		info.Join = &st
+	}
 	if d := s.enroll.device; d != nil {
 		info.PanelBase, info.DeviceID = d.PanelBase, d.ID
 	}

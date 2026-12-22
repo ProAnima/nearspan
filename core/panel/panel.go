@@ -29,7 +29,9 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/contract"
 )
@@ -282,11 +284,45 @@ func (c *Client) SendRouteReports(ctx context.Context, token string, body []byte
 type StatusError struct {
 	Status int
 	Err    error
+	// After is how long the panel asks to wait (Retry-After), 0 when it
+	// does not say.
+	After time.Duration
 }
 
 func (e *StatusError) Error() string   { return e.Err.Error() }
 func (e *StatusError) Unwrap() error   { return e.Err }
 func (e *StatusError) HTTPStatus() int { return e.Status }
+
+// laterError is an answer of 500 and up that says when to come back.
+type laterError struct {
+	error
+	after time.Duration
+}
+
+func (e *laterError) Unwrap() error { return e.error }
+
+// RetryAfter is how long the panel asked to wait before the next try, 0
+// when err says nothing about it.
+func RetryAfter(err error) time.Duration {
+	var answer *StatusError
+	if errors.As(err, &answer) {
+		return answer.After
+	}
+	var later *laterError
+	if errors.As(err, &later) {
+		return later.after
+	}
+	return 0
+}
+
+// retryAfter reads the header, in seconds (the panel sends no dates).
+func retryAfter(h http.Header) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || n <= 0 || n > 24*60*60 {
+		return 0
+	}
+	return time.Duration(n) * time.Second
+}
 
 // OutboundsHeader tells the panel which route types this client supports.
 const OutboundsHeader = "X-ProAnima-Outbounds"
@@ -363,14 +399,16 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 			continue
 		}
 		if resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("%w: HTTP %d %s", ErrUnavailable, resp.StatusCode, detailOf(data))
+			lastErr = &laterError{
+				fmt.Errorf("%w: HTTP %d %s", ErrUnavailable, resp.StatusCode, detailOf(data)), retryAfter(resp.Header),
+			}
 			if delivered() {
 				return lastErr
 			}
 			continue
 		}
 		if resp.StatusCode >= 400 {
-			return statusError(resp.StatusCode, data)
+			return statusError(resp.StatusCode, retryAfter(resp.Header), data)
 		}
 		if err := json.Unmarshal(data, out); err != nil {
 			return ErrInvalidReply
@@ -389,8 +427,8 @@ func detailOf(data []byte) string {
 	return detail.Detail
 }
 
-func statusError(status int, data []byte) error {
-	return &StatusError{Status: status, Err: statusMeaning(status, data)}
+func statusError(status int, after time.Duration, data []byte) error {
+	return &StatusError{Status: status, After: after, Err: statusMeaning(status, data)}
 }
 
 func statusMeaning(status int, data []byte) error {
@@ -412,7 +450,9 @@ func statusMeaning(status int, data []byte) error {
 		if text := strings.ToLower(detail.Detail); strings.Contains(text, "code") || strings.Contains(text, "server key") {
 			return ErrInvalidCode
 		}
-		return fmt.Errorf("panel: %s", detail.Detail)
+		if detail.Detail != "" {
+			return fmt.Errorf("panel: %s", detail.Detail)
+		}
 	case http.StatusUnauthorized:
 		return ErrRevoked
 	case http.StatusForbidden:

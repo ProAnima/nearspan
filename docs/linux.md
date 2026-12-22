@@ -6,8 +6,8 @@ Nearspan for Linux is the same app and core as on Windows: the Flutter app
 network and the kill switch up for every user of the computer.
 
 For a server, a hypervisor or a virtual machine without a desktop there is a
-package of its own, `nearspan-server`: the private network only, never a VPN
-([server.md](server.md)).
+package of its own, `nearspan-server`, for x86_64 and arm64: the private network
+only, never a VPN ([server.md](server.md)).
 
 ## What is supported
 

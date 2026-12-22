@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/ProAnima/nearspan/core/preflight"
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
 )
@@ -53,6 +54,11 @@ type Env struct {
 	// systemctl on its unit ("start", "stop"): only for prepare-template.
 	StateDir  string
 	Systemctl func(action string) error
+	// JoinFile is where the service looks for a key to join with by itself;
+	// a template must not carry one.
+	JoinFile string
+	// Preflight says what on this machine gets in the private network's way.
+	Preflight func() []preflight.Problem
 	Getenv    func(string) string
 	// Poll spaces the questions to the service while it works; ServiceWait
 	// is how long it may take to start.
@@ -258,7 +264,16 @@ func (s state) network() string {
 	return ""
 }
 
+// removed: the relay's administrator took this machine out, and it is in no
+// network of its own since.
+func (s state) removed() bool {
+	return s.enroll.Revoked && s.mesh.Network != "headscale" && s.mesh.Network != "tailscale"
+}
+
 func (s state) running() bool { return s.mesh.State == "Running" && len(s.addresses()) > 0 }
+
+// online: the network's server answers this machine.
+func (s state) online() bool { return s.running() && s.mesh.Online }
 
 // addresses are this machine's in the private network.
 func (s state) addresses() []string {
@@ -280,15 +295,28 @@ func (s state) name() string {
 	return s.status.Device.Name
 }
 
+// joinConditions put into words where joining with the key file stands.
+var joinConditions = map[string]string{
+	service.JoinWaiting: "joining with the key file",
+	service.JoinHeld:    "not joined: the key file waits",
+	service.JoinRefused: "not joined: the key in the key file was refused",
+}
+
 // condition puts the network's state in words.
 func (s state) condition() string {
 	switch {
 	case s.status.MachineCopied:
 		return "held down: this machine is a copy of another one"
-	case s.network() == "":
+	case s.network() == "" || s.removed():
+		if j := s.enroll.Join; j != nil {
+			return joinConditions[j.State]
+		}
+		if s.removed() {
+			return "removed from the relay by its administrator"
+		}
 		return "not joined"
-	case s.enroll.Revoked:
-		return "removed from the relay by its administrator"
+	case s.running() && !s.online():
+		return "running, but the network's server does not answer"
 	case s.running():
 		return "running"
 	case s.mesh.State == "NeedsLogin":
@@ -304,15 +332,22 @@ type Report struct {
 	Version    string `json:"version"`
 	ServerMode bool   `json:"server_mode"`
 	// Joined: this machine is in a private network; Running: the network
-	// is up on it.
+	// is up on it. Online: the network's server (the relay's Headscale)
+	// answers this machine; without it, what is connected stays so, and
+	// nothing new is learned of the other devices.
 	Joined  bool `json:"joined"`
 	Running bool `json:"running"`
+	Online  bool `json:"online"`
 	// MachineCopied: the state came with a copy of another machine.
 	MachineCopied bool          `json:"machine_copied"`
 	Network       ReportNetwork `json:"network"`
 	Name          string        `json:"name,omitempty"`
 	Addresses     []string      `json:"addresses"`
 	Devices       []ReportPeer  `json:"devices"`
+	// KeyFile is where joining with the key file stands, when there is one.
+	KeyFile *service.JoinStatus `json:"key_file,omitempty"`
+	// Warnings are what on this machine gets in the network's way.
+	Warnings []preflight.Problem `json:"warnings"`
 	// Update is a version that is ready to install.
 	Update string `json:"update,omitempty"`
 }
@@ -322,7 +357,13 @@ type ReportNetwork struct {
 	Kind   string `json:"kind"`
 	Server string `json:"server,omitempty"`
 	State  string `json:"state"`
-	Error  string `json:"error,omitempty"`
+	// Error is why the network is not up; RelayError why the relay did not
+	// answer last. A network that is up stays up without the relay.
+	Error      string `json:"error,omitempty"`
+	RelayError string `json:"relay_error,omitempty"`
+	// RelayAnswered is when the relay last answered since the service
+	// started, absent when it has not (or there is no relay).
+	RelayAnswered time.Time `json:"relay_answered,omitzero"`
 }
 
 // ReportPeer is another machine of the network.
@@ -336,9 +377,11 @@ type ReportPeer struct {
 func (s state) report(up update.Status) Report {
 	r := Report{
 		Version: up.Current, ServerMode: s.status.ServerMode, MachineCopied: s.status.MachineCopied,
-		Joined: s.network() != "" && !s.enroll.Revoked && !s.status.MachineCopied, Running: s.running(),
-		Network: ReportNetwork{Kind: s.mesh.Network, Server: s.network(), State: s.condition(), Error: s.trouble()},
-		Name:    s.name(), Addresses: s.addresses(), Devices: []ReportPeer{},
+		Joined: s.network() != "" && !s.removed() && !s.status.MachineCopied, Running: s.running(), Online: s.online(),
+		Network: ReportNetwork{Kind: s.mesh.Network, Server: s.network(), State: s.condition(), Error: s.trouble(),
+			RelayError: s.enroll.RefreshError, RelayAnswered: s.enroll.LastAnswer},
+		Name: s.name(), Addresses: s.addresses(), Devices: []ReportPeer{},
+		KeyFile: s.enroll.Join, Warnings: []preflight.Problem{},
 	}
 	if r.Addresses == nil {
 		r.Addresses = []string{}
@@ -358,6 +401,9 @@ func (s state) report(up update.Status) Report {
 func (s state) trouble() string {
 	if s.running() {
 		return ""
+	}
+	if j := s.enroll.Join; j != nil && j.Error != "" {
+		return j.Error
 	}
 	if s.status.MeshError != "" {
 		return s.status.MeshError
@@ -386,6 +432,9 @@ func (c *command) show(ctx context.Context, s state, asJSON bool) error {
 		return err
 	}
 	r := s.report(up)
+	if c.Preflight != nil {
+		r.Warnings = append(r.Warnings, c.Preflight()...)
+	}
 	if asJSON {
 		if err := c.printJSON(r); err != nil {
 			return err
@@ -413,9 +462,25 @@ func (c *command) print(r Report) {
 	line("Network", strings.TrimSpace(r.Network.Kind+" "+r.Network.Server))
 	line("State", r.Network.State)
 	line("Error", r.Network.Error)
+	if r.KeyFile != nil && !r.KeyFile.Next.IsZero() {
+		line("Next try", r.KeyFile.Next.Local().Format(time.DateTime))
+	}
 	if r.Joined {
 		line("Name", r.Name)
 		line("Address", strings.Join(r.Addresses, ", "))
+	}
+	if r.Joined && r.Network.Kind == "relay" {
+		answered := "no answer since the service started"
+		if !r.Network.RelayAnswered.IsZero() {
+			answered = "answered " + r.Network.RelayAnswered.Local().Format(time.DateTime)
+		}
+		if r.Network.RelayError != "" && r.Network.RelayError != r.Network.Error {
+			answered += "; now: " + r.Network.RelayError
+		}
+		line("Relay", answered)
+	}
+	for _, w := range r.Warnings {
+		line("Warning", w.Text)
 	}
 	if r.Update != "" {
 		line("Update", r.Update+" is ready: nearspan-core update")
@@ -433,6 +498,10 @@ func (c *command) print(r Report) {
 			}
 			fmt.Fprintf(c.Out, "  %-16s %-8s %s\n", plain(address), online, plain(d.Name))
 		}
+	} else if r.Running {
+		// A server with a server key opens no connection itself: that it
+		// sees nobody is how it should be.
+		fmt.Fprintln(c.Out, "\nThis machine sees no other devices; those that may reach it see it.")
 	}
 	if r.MachineCopied {
 		fmt.Fprintln(c.Out, "\n"+copiedHelp)

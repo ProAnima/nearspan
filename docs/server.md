@@ -21,10 +21,16 @@ network only**. It never:
   uses an exit node.
 
 The core refuses all of this itself, whoever asks: the local API answers 409
-with the code `server_mode`. The mode is kept in the state folder (the file
-`server-mode`), so a restart, an update, new settings from the relay or a state
-folder copied from a desktop do not change it. If the mark cannot be read, the
-core counts as a server.
+with the code `server_mode` to every call that would change more than the
+private network, and so do the tools of the MCP server ([mcp.md](mcp.md)). A
+server cannot make keys for other devices either. The mode is kept in the state
+folder (the file `server-mode`), so a restart, an update, new settings from the
+relay or a state folder copied from a desktop do not change it. If the mark
+cannot be read, the core counts as a server.
+
+The relay can turn the mode on and never off: when it says that this device is a
+server (`device.kind`), the core of any computer becomes a server install and
+stays one.
 
 What does change on the machine: a network interface `nearspan-mesh` with the
 machine's private addresses, and routes through it to the addresses of your
@@ -42,8 +48,9 @@ Two things follow from this:
 
 ## What is supported
 
-x86_64 with systemd: Debian 12 and later, Ubuntu 22.04 and later, Fedora and
-RHEL-like distributions. The core is one static binary and needs nothing else.
+x86_64 and arm64 with systemd: Debian 12 and later, Ubuntu 22.04 and later,
+Fedora and RHEL-like distributions. The core is one static binary and needs
+nothing else.
 A Windows virtual machine uses the ordinary client with "Only a private
 network".
 
@@ -56,6 +63,8 @@ Download the package and `SHA256SUMS` from the release and check it:
 apt install ./nearspan-server_<version>_amd64.deb      # Debian, Ubuntu, Proxmox VE
 dnf install ./nearspan-server-<version>-1.x86_64.rpm   # Fedora, RHEL-like
 ```
+
+On arm64 the names end in `_arm64.deb` and `.aarch64.rpm`.
 
 The service starts and waits. Nothing on the network changes until you join.
 
@@ -94,6 +103,7 @@ nearspan-core join --server relay.example.com --key-file /run/nearspan-key
 | `--wait 1m` | how long to wait for the network to come up |
 | `--json` | print the result as JSON |
 | `--same-machine` | see [Clones and backups](#clones-and-backups) |
+| `--force` | join although something on this machine gets in the way, see below |
 
 Which key to use:
 
@@ -111,6 +121,48 @@ Which key to use:
 Running `join` again on a joined machine changes nothing and does not use the
 key.
 
+`join` does not repeat a key that the relay refused: the relay counts wrong keys
+by address and locks the address out for a while, together with every machine
+behind the same NAT.
+
+### Before it joins
+
+`join` looks at the machine before it asks for the key:
+
+- **Tailscale runs here.** `join` stops. Tailscale's firewall rules drop what
+  comes from `100.64.0.0/10` through any other adapter, so the machine would join
+  and nothing would reach it. Stop Tailscale, or add `--force` if you have
+  changed those rules.
+- **The machine has an address from `100.64.0.0/10`**, as behind the NAT of some
+  providers. A warning: it joins and works. Only a neighbour with the same
+  address as one of your devices cannot be reached.
+- **The way out carries packets under 1340 bytes.** A warning: large packets of
+  the private network are split, which is slower, or lost on some networks.
+
+`status` shows the same warnings later.
+
+### With a key file, unattended
+
+The service also joins by itself with a key it finds in
+`/var/lib/nearspan-server/join`: the whole link from the relay's panel, or
+`KEY@relay.example.com`, on one line. The folder is open to root only; give the
+file the mode 0600. It is looked for every five seconds, at the first start and
+at any time later, so whatever sets the machine up only has to leave it there
+([cloud-init](#templates-and-cloud-init)).
+
+| What happens | What the service does |
+| --- | --- |
+| it joined | deletes the file |
+| no network yet, the relay does not answer or asks to wait | tries again after 15 seconds, then less and less often, up to every 10 minutes |
+| the relay's limit of servers, its licence, a disabled user | tries again every hour: an administrator can change it |
+| Tailscale runs here | keeps the file and looks again every minute |
+| the key is unknown, expired, revoked or used up | deletes the file and does not ask again, after a restart either |
+| the machine is in another network already | keeps the file and says so: `nearspan-core leave` first |
+
+`nearspan-core status` shows where it stands. The reason of a refusal, without
+the key, stays in `/var/lib/nearspan-server/join.refused` until the machine
+joins. After a refusal, put a new file in place.
+
 ## Check
 
 ```console
@@ -120,17 +172,35 @@ Network:   relay https://relay.example.com
 State:     running
 Name:      web-1
 Address:   100.64.0.2, fd7a:115c:a1e0::2
+Relay:     answered 2027-01-12 09:41:07
 
 Devices:
   100.64.0.1       online   pve
 ```
 
-`nearspan-core status --json` prints the same as one JSON object. Every command
-ends with one of these codes:
+A machine that joined with a server key may see no other devices at all: that is
+no error, those that may reach it see it.
+
+`nearspan-core status --json` prints the same as one JSON object. For
+monitoring:
+
+| Field | Meaning |
+| --- | --- |
+| `joined` | this machine is in a private network |
+| `running` | the network is up on it |
+| `online` | the network's own server answers it; losing it takes about 20 seconds to show |
+| `name`, `addresses` | its name and its private addresses |
+| `network.state`, `network.error` | the state in words, and why the network is not up |
+| `network.relay_answered`, `network.relay_error` | when the relay last answered since the service started, and why it did not the last time |
+| `key_file` | where joining with the key file stands: `state` (`waiting`, `held`, `refused`), `error`, `next` |
+| `warnings` | what on this machine gets in the way: `code` (`tailscale`, `address_range`, `small_mtu`), `text`, `blocks` |
+| `update` | a version that is ready to install |
+
+Every command ends with one of these codes:
 
 | Code | Meaning |
 | --- | --- |
-| 0 | done; for `status`, the private network is up |
+| 0 | done; for `status`, the private network is up (also while its server does not answer: what is connected stays so) |
 | 1 | the command failed, standard error says why |
 | 2 | the command line is wrong, nothing was done |
 | 3 | not joined, or the network is not up yet |
@@ -151,7 +221,14 @@ nearspan-core update           # install it
 ```
 
 The private network is down for a few seconds while the service restarts. A
-package installed over the old one with `apt` or `dnf` does the same.
+package installed over the old one with `apt` or `dnf` does the same. An SSH
+session through the private network survives it.
+
+The package restarts the service only if the new core runs on this machine. If it
+does not, the installation ends with an error and the old core keeps the network
+up until the service or the machine restarts: install the old version again
+before that. Still, do not update a machine whose only way in is the private
+network without another way within reach.
 
 The check sends ProAnima Hub the version, the system, the architecture and a
 random install ID. Usage statistics are off.
@@ -165,8 +242,8 @@ apt purge nearspan-server      # or: dnf remove nearspan-server
 
 `leave` deletes this machine's keys and tells the relay, which removes the
 machine from its list. If the relay cannot be reached, or is 0.5.2 or older,
-`leave` says so: remove the machine in the panel. `apt remove` keeps the state in `/var/lib/nearspan-server`, `apt
-purge` and `dnf remove` delete it.
+`leave` says so: remove the machine in the panel. `apt remove` keeps the state in
+`/var/lib/nearspan-server`, `apt purge` and `dnf remove` delete it.
 
 If you are connected through the private network, `leave`, `update` and a
 restart of the service interrupt your session. `leave` warns you about it.
@@ -250,19 +327,17 @@ cloud-init clean               # if cloud-init is installed
 poweroff
 ```
 
-A copy joins at its first start with cloud-init. On Proxmox, save this as a
-snippet, for example `/var/lib/vz/snippets/nearspan.yaml`, readable by root only:
+A copy joins at its first start with cloud-init, which leaves the link in the
+[key file](#with-a-key-file-unattended). On Proxmox, save this as a snippet, for
+example `/var/lib/vz/snippets/nearspan.yaml`, readable by root only:
 
 ```yaml
 #cloud-config
 write_files:
-  - path: /run/nearspan-key
+  - path: /var/lib/nearspan-server/join
     permissions: "0600"
     content: |
-      PUT-THE-SERVER-KEY-HERE
-runcmd:
-  - nearspan-core join --server relay.example.com --key-file /run/nearspan-key
-  - rm -f /run/nearspan-key
+      PUT-THE-LINK-FROM-THE-PANEL-HERE
 ```
 
 and give it to the copy as vendor data, which leaves the user, the SSH keys and
@@ -273,12 +348,14 @@ qm set 120 --cicustom "vendor=local:snippets/nearspan.yaml"
 ```
 
 The machine is named after its host name, which cloud-init takes from the name
-of the virtual machine.
+of the virtual machine. The service starts after cloud-init has set it.
 
 The key stays readable to root in the copy (`/var/lib/cloud`) and on the
 cloud-init drive. Make it for the number of machines you are about to start and
-for a few hours, and revoke it in the panel afterwards. Without a relay, use a
-reusable pre-auth key with `--headscale https://hs.example.com` the same way.
+for a few hours, and revoke it in the panel afterwards. The key file is for a
+relay only: with your own Headscale, write a reusable pre-auth key to a file of
+its own and run `nearspan-core join --headscale https://hs.example.com
+--key-file FILE` from `runcmd`.
 
 Proxmox does not set containers up through cloud-init. Join one from the host
 after it starts:
@@ -299,8 +376,9 @@ for anything, and `status` says:
 State:     held down: this machine is a copy of another one
 ```
 
-- **It is a copy:** `nearspan-core join` with a key of its own. The original
-  keeps its place in the network.
+- **It is a copy:** `nearspan-core join` with a key of its own, or a
+  [key file](#with-a-key-file-unattended), which the service takes by itself. The
+  original keeps its place in the network.
 - **It is the same machine** with new hardware, or restored from a backup in
   place of the old one: `nearspan-core join --same-machine`.
 
@@ -324,11 +402,23 @@ Keep at least one of them within reach before you rely on the private address.
 If the relay or Headscale goes away, machines that are connected keep talking to
 each other. One that restarts meanwhile joins when the relay is back, by itself.
 
+If an administrator removes the machine in the relay's panel, it is out of the
+network at once. Within half a minute `status` says so; the service then stops
+asking the relay and waits for a new key. A disabled user
+or an expired licence does not take a joined machine out.
+
+A full disk does not take the network down, nor does a restart with one. A new
+machine does not join while it cannot keep what the relay sends, and says so
+before the key is used.
+
 | `status` says | What to do |
 | --- | --- |
 | the service is not running | `systemctl status nearspan-server`, `journalctl -u nearspan-server` |
 | starting, with an error | the error names the reason; the service keeps trying |
 | starting, no error | the relay or Headscale does not answer: check the machine's own network, then the relay |
+| running, but the network's server does not answer | the same; what is connected stays so |
+| not joined: the key file waits, or was refused | [With a key file](#with-a-key-file-unattended) |
+| removed from the relay by its administrator | join with a new key |
 | held down: a copy | [Clones and backups](#clones-and-backups) |
 | running, but a device does not answer | with a server key only your devices open connections, not the server; otherwise the policy of your Headscale, then the firewall of that device |
 
@@ -340,6 +430,7 @@ each other. One that restarts meanwhile joins when the relay is back, by itself.
 | `/usr/bin/nearspan-core` | a link to it |
 | `/usr/lib/systemd/system/nearspan-server.service` | the service |
 | `/var/lib/nearspan-server/state/` | the state with the machine's keys, and `core.log`; root only |
+| `/var/lib/nearspan-server/join` | a key to join with, until it is used; `join.refused` says why the last one was not taken |
 | `/run/nearspan-server/access/0.json` | root's access to the local API |
 
 The service runs as root with two capabilities, `CAP_NET_ADMIN` and
@@ -348,7 +439,8 @@ answers root only.
 
 ## Building
 
-`packaging/linux/build.ps1 -ServerOnly` builds both packages into `build/linux/`
-in about a minute; without the option it builds the desktop packages too.
-`packaging/release.ps1` signs them and lists them in `latest.json` as
-`linux-x86_64-server-deb` and `linux-x86_64-server-rpm`.
+`packaging/linux/build.ps1 -ServerOnly` builds the four packages into
+`build/linux/` in a few minutes; without the option it builds the desktop
+packages too. `packaging/release.ps1` signs them and lists them in `latest.json`
+as `linux-x86_64-server-deb`, `linux-x86_64-server-rpm`,
+`linux-aarch64-server-deb` and `linux-aarch64-server-rpm`.

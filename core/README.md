@@ -20,6 +20,8 @@ The client's Go core on top of upstream sing-box 1.14.4. The same code runs on W
 | `api` | The local API for the UI (JSON over HTTP with a token); what only administrators may do |
 | `access` | Access files: where the API listens and the caller's token; the Windows service's file per signed-in user |
 | `servercli` | The commands of a server install: `join`, `status`, `leave`, `update`, `prepare-template` ([docs/server.md](../docs/server.md)) |
+| `joinkey` | Reads a connection key as it is given: the link from the panel, `KEY@relay` or the bare key |
+| `preflight` | What on a server gets in the private network's way: Tailscale, addresses of the same range, a small MTU |
 | `machine` | The ids that tell this machine from a copy of it |
 | `mobile` | The gomobile binding for Android (the VpnService bridge) |
 | `cmd/nearspan-core` | The binary: `run` (`--server`: the private network only), `import`, `service install/uninstall`, the commands of `servercli` |

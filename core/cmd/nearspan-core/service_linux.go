@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/access"
+	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/killswitch"
+	"github.com/ProAnima/nearspan/core/preflight"
 	"github.com/ProAnima/nearspan/core/servercli"
 	"github.com/ProAnima/nearspan/core/update"
 )
@@ -33,6 +35,16 @@ func serviceStateDir() string {
 		return "/var/lib/nearspan-server/state"
 	}
 	return "/var/lib/nearspan/state"
+}
+
+// serverJoinFile is the key a server joins with by itself: next to the state,
+// in a folder of root's alone, so it is there before the first start and goes
+// with the package.
+func serverJoinFile() string {
+	if update.ServerPackage() {
+		return "/var/lib/nearspan-server/join"
+	}
+	return ""
 }
 
 // accessCheck is how often the users' access files follow logind's list:
@@ -104,6 +116,7 @@ func runService() error {
 		systemShutdown: systemStopping,
 		readyFile:      filepath.Join(state, readyFile),
 		server:         server,
+		joinFile:       serverJoinFile(),
 	})
 	if server {
 		// No blocker was ever set, and the firewall is not this core's to
@@ -151,14 +164,24 @@ func userAccessLinux(port int) (access.Authorizer, func(), error) {
 	}, nil
 }
 
+// ownAccessFile is the file the service of this package gives the user this
+// runs as: on a server root alone has one.
+func ownAccessFile() string {
+	if update.ServerPackage() {
+		return filepath.Join(access.ServerDir(), "0.json")
+	}
+	return access.OwnServiceFile()
+}
+
 // serverEnv is what the server commands work with on this machine: the
 // service's own access file, and for a template its state and its unit. The
 // files of an ordinary install and of a development core are looked for
 // too, so `status` works there.
 func serverEnv() servercli.Env {
 	env := servercli.Env{AccessFiles: append([]string{filepath.Join(access.ServerDir(), "0.json")}, tokenFiles("", "")...)}
+	env.Preflight = func() []preflight.Problem { return preflight.Check(configgen.MeshAdapter) }
 	if update.ServerPackage() {
-		env.StateDir = serviceStateDir()
+		env.StateDir, env.JoinFile = serviceStateDir(), serverJoinFile()
 		env.Systemctl = func(action string) error { return systemctl(action, unitName) }
 	}
 	return env

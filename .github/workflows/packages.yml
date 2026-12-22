@@ -68,10 +68,15 @@ jobs:
           go mod download
           go run ./cmd/nearspan-licenses -out ../app/assets/licenses/core.json
           go run ./cmd/nearspan-licenses -text "$out/THIRD-PARTY-LICENSES.txt"
-          for format in deb rpm server-deb server-rpm; do
-            GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags "$TAGS" \
-              -ldflags "-s -w -X github.com/ProAnima/nearspan/core/version.Version=$VERSION -X github.com/ProAnima/nearspan/core/update.packageFormat=$format" \
-              -o "$out/core-$format/nearspan-core" ./cmd/nearspan-core
+          core() { # <package format> <architecture> <folder>
+            GOOS=linux GOARCH=$2 CGO_ENABLED=0 go build -trimpath -tags "$TAGS" \
+              -ldflags "-s -w -X github.com/ProAnima/nearspan/core/version.Version=$VERSION -X github.com/ProAnima/nearspan/core/update.packageFormat=$1" \
+              -o "$out/$3/nearspan-core" ./cmd/nearspan-core
+          }
+          core deb amd64 core-deb
+          core rpm amd64 core-rpm
+          for arch in amd64 arm64; do
+            for format in server-deb server-rpm; do core "$format" "$arch" "core-$format-$arch"; done
           done
       - name: Server packages (Docker)
         run: |

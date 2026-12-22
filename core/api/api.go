@@ -84,8 +84,9 @@
 //	                             links and passwords of the own routes  [admin]
 //	POST   /v1/data/erase        delete the person's data, as on a fresh install  [admin]
 //
-// A server install (status "server_mode", docs/server.md) refuses what would
-// turn a VPN or the kill switch on: 409, code "server_mode". A copy of a
+// A server install (status "server_mode", docs/server.md) refuses every change
+// about a VPN - turning it or the kill switch on, its routes, rules, mode and
+// settings - and to add devices: 409, code "server_mode". A copy of a
 // server refuses to act in the original's name: 409, "machine_copied".
 //
 // Errors are {"error": message, "code": machine_code}; the UI translates the code.
@@ -945,7 +946,31 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		core.NetworkChanged()
 		w.WriteHeader(http.StatusNoContent)
 	})
-	return withAuth(mux, auth)
+	return withAuth(serverOnly(mux, core), auth)
+}
+
+// serverCalls are the calls that change something on a server install. Each
+// other one is about a VPN - its routes, rules, mode, networks - or about
+// Remote Desktop: a server has none of it and refuses them all, a call added
+// later too (sec-auth-object).
+var serverCalls = map[string]bool{
+	"POST /v1/disconnect": true, "PUT /v1/settings": true, "POST /v1/import": true, "PUT /v1/network": true,
+	"POST /v1/relay/leave": true, "POST /v1/leave": true, "POST /v1/machine/confirm": true, "POST /v1/devices/ping": true,
+	"POST /v1/enroll": true, "POST /v1/enroll-codes": true, "POST /v1/config/refresh": true,
+	"POST /v1/update/check": true, "POST /v1/update/install": true, "DELETE /v1/crash-reports/{id}": true,
+	"POST /v1/data/erase": true, "POST /v1/network-changed": true,
+}
+
+func serverOnly(mux *http.ServeMux, core Core) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if _, call := mux.Handler(r); call != "" && !serverCalls[call] && core.Status().ServerMode {
+				writeError(w, http.StatusConflict, service.ErrServerMode)
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 type callerKey struct{}

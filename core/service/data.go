@@ -105,7 +105,7 @@ func (s *Service) EraseData(ctx context.Context) error {
 	// The node of a private network of the person's own (Headscale,
 	// Tailscale): editSettings stopped it with the network gone.
 	errs = append(errs, s.removeOwnNodes())
-	if s.serverMode {
+	if s.serverMode.Load() {
 		errs = append(errs, s.keepMachine())
 	}
 	errs = append(errs, crashreport.RemoveAll(s.opts.StateDir))

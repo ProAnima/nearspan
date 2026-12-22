@@ -1,4 +1,7 @@
-package servercli
+// Package joinkey reads a connection key as the relay's panel gives it to a
+// person: for the join command (core/servercli) and for the file a server
+// joins with at its first start (core/service).
+package joinkey
 
 import (
 	"errors"
@@ -11,16 +14,15 @@ import (
 	"github.com/ProAnima/nearspan/core/panel"
 )
 
-// joinKey is what the administrator pasted: a connection key, alone or with
-// its relay.
-type joinKey struct {
-	code   string
-	server string // "" when the text names none
-	via    []string
+// Key is a connection key, alone or with its relay.
+type Key struct {
+	Code   string
+	Server string // "" when the text names none
+	Via    []string
 }
 
-// maxKeyText is the longest text read as a key: the app's limit for a link.
-const maxKeyText = 8192
+// MaxText is the longest text read as a key: the app's limit for a link.
+const MaxText = 8192
 
 // codeShape is a connection key as the relay writes it, in capitals.
 // serverKeyShape is a key for servers, which works for several machines: its
@@ -30,41 +32,41 @@ var (
 	serverKeyShape = regexp.MustCompile(`^nss_[A-Za-z0-9_-]{16,128}$`)
 )
 
-// errKeyShape never quotes what was given: it may be a key.
-var errKeyShape = errors.New("this is not a connection key: give the key from the relay's panel (ABCD-EFGH or nss_...), or its whole link")
+// ErrShape never quotes what was given: it may be a key.
+var ErrShape = errors.New("this is not a connection key: give the key from the relay's panel (ABCD-EFGH or nss_...), or its whole link")
 
-// parseKey reads a connection key as the relay's panel gives it: the key,
+// Parse reads a connection key as the relay's panel gives it: the key,
 // "KEY@relay.example.com", nearspan://enroll?server=...&code=...&via=..., or
 // https://relay.example.com/?code=... (also after #). It is text from
 // outside, so a link is read strictly (sec-inj-url): one server, one key,
 // no login, no path.
-func parseKey(text string) (joinKey, error) {
+func Parse(text string) (Key, error) {
 	text = strings.TrimSpace(text)
 	switch {
 	case text == "":
-		return joinKey{}, errors.New("the connection key is empty")
-	case len(text) > maxKeyText || strings.ContainsAny(text, "\r\n"):
-		return joinKey{}, errKeyShape
+		return Key{}, errors.New("the connection key is empty")
+	case len(text) > MaxText || strings.ContainsAny(text, "\r\n"):
+		return Key{}, ErrShape
 	case strings.Contains(text, "://"):
 		return parseLink(text)
 	}
-	key := joinKey{code: text}
+	key := Key{Code: text}
 	if at := strings.LastIndex(text, "@"); at > 0 {
-		key.code, key.server = text[:at], text[at+1:]
+		key.Code, key.Server = text[:at], text[at+1:]
 	}
 	return key.checked()
 }
 
-func parseLink(text string) (joinKey, error) {
+func parseLink(text string) (Key, error) {
 	u, err := url.Parse(text)
 	if err != nil || u.User != nil || (u.Path != "" && u.Path != "/") {
-		return joinKey{}, errKeyShape
+		return Key{}, ErrShape
 	}
 	query, server := u.RawQuery, ""
 	switch strings.ToLower(u.Scheme) {
 	case "nearspan":
 		if strings.ToLower(u.Host) != "enroll" || u.Fragment != "" {
-			return joinKey{}, errKeyShape
+			return Key{}, ErrShape
 		}
 	case "https":
 		if query == "" {
@@ -72,45 +74,46 @@ func parseLink(text string) (joinKey, error) {
 		}
 		server = "https://" + u.Host
 	default:
-		return joinKey{}, errKeyShape
+		return Key{}, ErrShape
 	}
 	q, err := url.ParseQuery(query)
 	if err != nil || len(q["code"]) != 1 {
-		return joinKey{}, errKeyShape
+		return Key{}, ErrShape
 	}
 	if server == "" {
 		if len(q["server"]) != 1 {
-			return joinKey{}, errKeyShape
+			return Key{}, ErrShape
 		}
 		server = q["server"][0]
 	}
-	return joinKey{code: q["code"][0], server: server, via: q["via"]}.checked()
+	return Key{Code: q["code"][0], Server: server, Via: q["via"]}.checked()
 }
 
 // checked normalises the parts and refuses what the service would.
-func (k joinKey) checked() (joinKey, error) {
-	k.code = strings.TrimSpace(k.code)
-	if !serverKeyShape.MatchString(k.code) {
-		if k.code = strings.ToUpper(k.code); !codeShape.MatchString(k.code) {
-			return joinKey{}, errKeyShape
+func (k Key) checked() (Key, error) {
+	k.Code = strings.TrimSpace(k.Code)
+	if !serverKeyShape.MatchString(k.Code) {
+		if k.Code = strings.ToUpper(k.Code); !codeShape.MatchString(k.Code) {
+			return Key{}, ErrShape
 		}
 	}
-	if k.server != "" {
-		base, err := panel.NormalizeBase(k.server)
+	if k.Server != "" {
+		base, err := panel.NormalizeBase(k.Server)
 		if err != nil {
-			return joinKey{}, err
+			return Key{}, err
 		}
-		k.server = base
+		k.Server = base
 	}
-	via, err := checkVia(k.via)
+	via, err := CheckVia(k.Via)
 	if err != nil {
-		return joinKey{}, err
+		return Key{}, err
 	}
-	k.via = via
+	k.Via = via
 	return k, nil
 }
 
-func checkVia(list []string) ([]string, error) {
+// CheckVia normalises ingress addresses (host:port).
+func CheckVia(list []string) ([]string, error) {
 	var out []string
 	for _, v := range list {
 		a, ok := contract.NormalizeIngress(v)

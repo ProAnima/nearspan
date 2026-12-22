@@ -6,7 +6,7 @@ The agent may **look** and, if you allow it, **configure**. Through this server 
 
 These limits hold for what goes through the MCP server. They are not a sandbox: an agent that can run programs on this computer (Claude Code can, Claude Desktop with a shell or file tool can too) runs as you, can read your token for the core (your own access file, so the app can reach the core) and can call the core's local API itself, around the server, with your rights: what only an administrator may do (Remote Desktop, a route's link, the private network) it may do only if you are one. Connect only agents you trust, and keep an eye on what they run.
 
-The server is part of the core: `nearspan-core mcp`. It speaks MCP (revision 2025-11-25; 2025-06-18 and 2024-11-05 are accepted, 2025-03-26 is not, as this server takes no JSON-RPC batches) over stdio and talks to the running core through its local API on 127.0.0.1, with the port and your token from your access file, `%ProgramData%\Nearspan\access\<your SID>.json`. Nearspan must be installed and its service running; the agent starts the server itself when it needs it.
+The server is part of the core: `nearspan-core mcp`. It speaks MCP (revision 2025-11-25; 2025-06-18 and 2024-11-05 are accepted, 2025-03-26 is not, as this server takes no JSON-RPC batches) over stdio and talks to the running core through its local API on 127.0.0.1, with the port and your token from your access file, `%ProgramData%\Nearspan\access\<your SID>.json`. Nearspan must be installed and its service running; the agent starts the server itself when it needs it. On a [server install](server.md) it runs as root, and every tool that changes something is refused there: there is no VPN to tune.
 
 ## Connect an agent on Windows
 

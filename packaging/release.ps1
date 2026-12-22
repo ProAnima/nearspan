@@ -72,7 +72,9 @@ $deb = Join-Path $out "linux\nearspan_${version}_amd64.deb"
 $rpm = Join-Path $out "linux\nearspan-$version-1.x86_64.rpm"
 $serverDeb = Join-Path $out "linux\nearspan-server_${version}_amd64.deb"
 $serverRpm = Join-Path $out "linux\nearspan-server-$version-1.x86_64.rpm"
-$files = @($setup, $apk, $deb, $rpm, $serverDeb, $serverRpm)
+$serverDebArm = Join-Path $out "linux\nearspan-server_${version}_arm64.deb"
+$serverRpmArm = Join-Path $out "linux\nearspan-server-$version-1.aarch64.rpm"
+$files = @($setup, $apk, $deb, $rpm, $serverDeb, $serverRpm, $serverDebArm, $serverRpmArm)
 foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
 
 # The release tool (signing, verifying against the core's key, latest.json).
@@ -98,6 +100,8 @@ $debName = Split-Path $deb -Leaf
 $rpmName = Split-Path $rpm -Leaf
 $serverDebName = Split-Path $serverDeb -Leaf
 $serverRpmName = Split-Path $serverRpm -Leaf
+$serverDebArmName = Split-Path $serverDebArm -Leaf
+$serverRpmArmName = Split-Path $serverRpmArm -Leaf
 $latest = Join-Path $out 'latest.json'
 & $tool manifest -version $version -notes $notesFile -out $latest `
     "windows-x86_64=$base/$setupName=$setup" `
@@ -106,7 +110,9 @@ $latest = Join-Path $out 'latest.json'
     "linux-x86_64-deb=$base/$debName=$deb" `
     "linux-x86_64-rpm=$base/$rpmName=$rpm" `
     "linux-x86_64-server-deb=$base/$serverDebName=$serverDeb" `
-    "linux-x86_64-server-rpm=$base/$serverRpmName=$serverRpm"
+    "linux-x86_64-server-rpm=$base/$serverRpmName=$serverRpm" `
+    "linux-aarch64-server-deb=$base/$serverDebArmName=$serverDebArm" `
+    "linux-aarch64-server-rpm=$base/$serverRpmArmName=$serverRpmArm"
 if ($LASTEXITCODE) { throw 'writing latest.json failed' }
 
 # SHA256SUMS beside the files (sec-upd-codesign: checksums next to the release),

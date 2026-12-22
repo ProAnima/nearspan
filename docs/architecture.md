@@ -281,7 +281,9 @@ The principle: **the server builds the base config** (the ladder, the server rul
 - The mode belongs to the state on disk (`core/service/servermode.go`), not to the command line: the mark is written once and read at every start, and an unreadable one counts as set. The core gets no kill switch, route or Wi-Fi hooks, builds only the private network's config and refuses to run one with an inbound, a service or a route for others (`onlyPrivateNetwork`).
 - A copy of a joined machine is recognised by the machine's ids and stays out of the network until it has a key of its own (`core/service/machine.go`).
 - The commands (`core/servercli`) are a client of the local API, which on a server answers root only.
-- It names `server-mode` to the relay, joins with a key for several machines (`nss_...`) and tells the relay when it leaves (`POST /client/v1/leave`).
+- It names `server-mode` to the relay, joins with a key for several machines (`nss_...`) and tells the relay when it leaves (`POST /client/v1/leave`). A config whose `device.kind` is `server` turns the mode on; nothing the relay sends turns it off.
+- Unattended, the service joins with a key file that cloud-init leaves (`core/service/joinfile.go`): it waits out a missing network, deletes the file after joining and never repeats a key the relay refused.
+- The local API of a server has a closed list of changing calls (`serverCalls` in `core/api/api.go`); every other one is refused.
 - An update is downloaded and checked, and installed only by `nearspan-core update`.
 
 ### Android

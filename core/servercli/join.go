@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ProAnima/nearspan/core/joinkey"
 	"github.com/ProAnima/nearspan/core/panel"
 )
 
@@ -24,6 +25,7 @@ func (c *command) join(ctx context.Context, args []string) error {
 	keyFile := fs.String("key-file", "", "read the connection key or link from this `file` (\"-\" or nothing: from standard input)")
 	name := fs.String("name", "", "this machine's `name` in the relay's panel (default: its host name)")
 	headscale := fs.String("headscale", "", "join your own Headscale at this `URL` instead of a relay; the key is its pre-auth key")
+	force := fs.Bool("force", false, "join although something on this machine is in the network's way (it says what)")
 	same := fs.Bool("same-machine", false, "this is the machine that joined, not a copy of it: bring its network back")
 	wait := fs.Duration("wait", time.Minute, "how long to wait for the network to come up")
 	asJSON := fs.Bool("json", false, "print one JSON object")
@@ -60,9 +62,9 @@ func (c *command) join(ctx context.Context, args []string) error {
 			return err
 		}
 	case *headscale != "":
-		err = c.joinHeadscale(ctx, s, *headscale, *keyFile)
+		err = c.joinHeadscale(ctx, s, *headscale, *keyFile, *force)
 	default:
-		err = c.joinRelay(ctx, s, *server, *keyFile, *name, via)
+		err = c.joinRelay(ctx, s, *server, *keyFile, *name, via, *force)
 	}
 	if err != nil {
 		return err
@@ -75,7 +77,7 @@ func (c *command) join(ctx context.Context, args []string) error {
 // network is an error, and so is any while none is named.
 func (s state) member(address string) (bool, error) {
 	in := s.network()
-	if in == "" || s.enroll.Revoked || s.status.MachineCopied {
+	if in == "" || s.removed() || s.status.MachineCopied {
 		return false, nil
 	}
 	if address != "" && !strings.EqualFold(strings.TrimRight(address, "/"), strings.TrimRight(in, "/")) {
@@ -86,7 +88,27 @@ func (s state) member(address string) (bool, error) {
 	return s.mesh.State != "NeedsLogin", nil
 }
 
-func (c *command) joinRelay(ctx context.Context, s state, server, keyFile, name string, via []string) error {
+// checkMachine says what on this machine gets in the network's way before
+// the key is asked for, and stops there when the network would not work.
+func (c *command) checkMachine(force bool) error {
+	if c.Preflight == nil {
+		return nil
+	}
+	var blocks []string
+	for _, p := range c.Preflight() {
+		if p.Blocks && !force {
+			blocks = append(blocks, p.Text)
+			continue
+		}
+		c.note("Warning: %s.", p.Text)
+	}
+	if len(blocks) > 0 {
+		return fmt.Errorf("not joined, and the key was not used: %s (or add --force)", strings.Join(blocks, "; "))
+	}
+	return nil
+}
+
+func (c *command) joinRelay(ctx context.Context, s state, server, keyFile, name string, via []string, force bool) error {
 	if server != "" {
 		base, err := panel.NormalizeBase(server)
 		if err != nil {
@@ -94,7 +116,7 @@ func (c *command) joinRelay(ctx context.Context, s state, server, keyFile, name 
 		}
 		server = base
 	}
-	extra, err := checkVia(via)
+	extra, err := joinkey.CheckVia(via)
 	if err != nil {
 		return usagef("%v", err)
 	}
@@ -108,27 +130,30 @@ func (c *command) joinRelay(ctx context.Context, s state, server, keyFile, name 
 			return nil
 		}
 	}
+	if err := c.checkMachine(force); err != nil {
+		return err
+	}
 	text, err := c.readKey(ctx, keyFile, "Connection key or link: ")
 	if err != nil {
 		return err
 	}
-	key, err := parseKey(text)
+	key, err := joinkey.Parse(text)
 	if err != nil {
 		return err
 	}
 	switch {
-	case server == "" && key.server == "":
+	case server == "" && key.Server == "":
 		return usagef("the relay's address is missing: add --server ADDRESS, or give the whole link from the relay's panel")
 	case server == "":
-		server = key.server
-	case key.server != "" && key.server != server:
-		return usagef("the link is for %s, not for %s", key.server, server)
+		server = key.Server
+	case key.Server != "" && key.Server != server:
+		return usagef("the link is for %s, not for %s", key.Server, server)
 	}
 	if _, err := s.member(server); err != nil {
 		return err
 	}
 	c.note("Joining %s ...", server)
-	body := map[string]any{"server": server, "code": key.code, "name": name, "via": append(key.via, extra...)}
+	body := map[string]any{"server": server, "code": key.Code, "name": name, "via": append(key.Via, extra...)}
 	return enrollError(c.api.call(ctx, enrollLimit, http.MethodPost, "/v1/enroll", body, nil))
 }
 
@@ -157,7 +182,7 @@ func enrollError(err error) error {
 	return err
 }
 
-func (c *command) joinHeadscale(ctx context.Context, s state, url, keyFile string) error {
+func (c *command) joinHeadscale(ctx context.Context, s state, url, keyFile string, force bool) error {
 	if !strings.HasPrefix(url, "https://") {
 		return usagef("--headscale needs an https:// address")
 	}
@@ -168,6 +193,9 @@ func (c *command) joinHeadscale(ctx context.Context, s state, url, keyFile strin
 	if in {
 		c.note("This machine is in the private network already; the key was not used.")
 		return nil
+	}
+	if err := c.checkMachine(force); err != nil {
+		return err
 	}
 	key, err := c.readKey(ctx, keyFile, "Pre-auth key: ")
 	if err != nil {
@@ -189,9 +217,13 @@ func (c *command) waitNetwork(ctx context.Context, wait time.Duration, asJSON bo
 		if err != nil {
 			return err
 		}
-		if s.running() || time.Now().After(deadline) {
+		if s.running() || s.removed() || time.Now().After(deadline) {
 			err := c.show(ctx, s, asJSON)
 			var notUp *notUpError
+			if s.removed() && errors.As(err, &notUp) {
+				// The service had not heard of it when join looked.
+				return &notUpError{text: "the relay has removed this machine, and the key was not used: run join again"}
+			}
 			if errors.As(err, &notUp) {
 				return &notUpError{text: "joined, but the private network is not up yet; the service keeps trying " +
 					"(nearspan-core status)"}
@@ -233,7 +265,7 @@ func (c *command) readKey(ctx context.Context, file, prompt string) (string, err
 }
 
 func readAll(r io.Reader) (string, error) {
-	data, err := io.ReadAll(io.LimitReader(r, maxKeyText+2))
+	data, err := io.ReadAll(io.LimitReader(r, joinkey.MaxText+2))
 	return strings.TrimSpace(string(data)), err
 }
 

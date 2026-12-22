@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
@@ -31,10 +32,14 @@ import (
 //   - the service has no kill switch, no owner of the default route to
 //     watch and no Wi-Fi to follow (serverOptions);
 //   - the settings that would start a VPN are held off (serverSettings) and
-//     a request to turn one on is refused (ErrServerMode);
+//     a request to change anything about one is refused (ErrServerMode);
 //   - the one place that starts a VPN engine refuses (startEngineOp), and
 //     the private network's config is checked before it runs
 //     (onlyPrivateNetwork).
+
+// The mode is the machine's own: no config of the relay takes it away, and one
+// that calls this device a server gives it to an install that did not have it
+// (serverConfig).
 
 // serverModeFile marks a state folder as a server's.
 const serverModeFile = "server-mode"
@@ -68,6 +73,47 @@ func loadServerMode(stateDir string, asked bool) (bool, error) {
 	return true, nil
 }
 
+// savedAsServer: the relay's config kept in this folder calls the device a
+// server.
+func savedAsServer(stateDir string) bool {
+	data, err := os.ReadFile(filepath.Join(stateDir, serverFile))
+	if err != nil {
+		return false
+	}
+	cfg, err := contract.Parse(data)
+	return err == nil && cfg.Device.Kind == contract.DeviceServer
+}
+
+// serverConfig makes this install a server for good when the relay's config
+// calls it one: the relay let it in as a server, with a server's rights, and
+// a VPN on it is what neither side expects. An ordinary install does not
+// name the server mode to the relay and gets no such config; this holds
+// whatever the relay sends. On a phone, where the private network is a VPN
+// tunnel, the config is refused.
+func (s *Service) serverConfig(cfg *contract.ServerConfig) error {
+	if cfg.Device.Kind != contract.DeviceServer || s.serverMode.Load() {
+		return nil
+	}
+	if err := checkServerPlatform(s.opts.Platform); err != nil {
+		return err
+	}
+	// The mark first: from here on every start is a server's.
+	if _, err := loadServerMode(s.opts.StateDir, true); err != nil {
+		return err
+	}
+	log.Print("service: the relay calls this device a server: the private network only from now on, no VPN")
+	s.serverMode.Store(true)
+	s.mu.Lock()
+	s.local = serverSettings(s.local)
+	data, err := json.MarshalIndent(s.local, "", "  ")
+	if err == nil {
+		err = writeFile(s.path(localFile), data)
+	}
+	s.mu.Unlock()
+	// Whatever ran is stopped, and the kill switch comes off.
+	return errors.Join(err, s.Stop(), s.keepMachine())
+}
+
 // serverOptions takes away what lets the core change the system beyond its
 // own private network adapter.
 func serverOptions(o Options) Options {
@@ -91,9 +137,48 @@ func wantsVPN(local contract.LocalSettings) bool {
 	return local.AutoConnect || local.KillSwitch || !local.MeshAlways || len(local.TrustedWiFi) > 0
 }
 
+// changesVPN: next differs from current in something about a VPN: its rules,
+// routes, order and protection. A server has none of it; what is left to
+// change is the updates, the statistics, the private network and how its
+// devices are listed.
+func changesVPN(current, next contract.LocalSettings) bool {
+	return !reflect.DeepEqual(vpnSettings(current), vpnSettings(next))
+}
+
+// vpnSettings are the settings about a VPN by name, without the empty ones
+// (an empty list and none are the same).
+func vpnSettings(l contract.LocalSettings) map[string]any {
+	l.UpdateChannel, l.StatisticsEnabled, l.StatisticsAsked, l.ServerReports = "", false, "", nil
+	l.Network = nil
+	l.FolderSource, l.Folders, l.DeviceMarks, l.DeviceGroups = "", nil, nil, nil
+	set := map[string]any{}
+	data, err := json.Marshal(l)
+	if err == nil {
+		err = json.Unmarshal(data, &set)
+	}
+	if err != nil {
+		log.Printf("service: settings: %v", err)
+	}
+	for name, value := range set {
+		switch v := value.(type) {
+		case nil:
+			delete(set, name)
+		case []any:
+			if len(v) == 0 {
+				delete(set, name)
+			}
+		case map[string]any:
+			if len(v) == 0 {
+				delete(set, name)
+			}
+		}
+	}
+	return set
+}
+
 // defaultSettings are the settings of a fresh install of this kind.
 func (s *Service) defaultSettings() contract.LocalSettings {
-	if s.serverMode {
+	if s.serverMode.Load() {
 		return serverSettings(contract.DefaultLocalSettings())
 	}
 	return contract.DefaultLocalSettings()
@@ -152,7 +237,7 @@ func (s *Service) tellRelayLeaving(ctx context.Context) (listed bool) {
 	s.enroll.mu.Lock()
 	device := s.enroll.device
 	s.enroll.mu.Unlock()
-	if !s.serverMode || device == nil || s.machineCopied.Load() {
+	if !s.serverMode.Load() || device == nil || s.machineCopied.Load() {
 		return false
 	}
 	client, err := s.panelClient(device.PanelBase, device.endpoints())
@@ -179,7 +264,7 @@ func (s *Service) leaveNetworks(ctx context.Context) error {
 		return nil
 	}))
 	errs = append(errs, s.removeOwnNodes())
-	if s.serverMode {
+	if s.serverMode.Load() {
 		// Nothing is left that a copy of this machine could share with it.
 		errs = append(errs, s.keepMachine())
 	}

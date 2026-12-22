@@ -5,6 +5,9 @@ Documentation=https://github.com/ProAnima/nearspan/blob/main/docs/server.md
 # that one for two minutes at every start, and the server would be out of
 # reach meanwhile. The core waits for the network by itself.
 After=network.target
+# A new machine gets its host name and its key from cloud-init first (the
+# service has two names; neither has to exist).
+After=cloud-init.service cloud-init-network.service
 # A core that keeps failing is started again without end, never left
 # stopped (systemd's default gives up after five starts in ten seconds).
 StartLimitIntervalSec=0

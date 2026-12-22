@@ -25,6 +25,7 @@ import (
 	"github.com/ProAnima/nearspan/core/internal/netroute"
 	"github.com/ProAnima/nearspan/core/killswitch"
 	"github.com/ProAnima/nearspan/core/machine"
+	"github.com/ProAnima/nearspan/core/preflight"
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
 	"github.com/ProAnima/nearspan/core/version"
@@ -77,6 +78,8 @@ type Options struct {
 	OnHold func(hold bool)
 	// Server: the private network only, no VPN (service.Options.Server).
 	Server bool
+	// JoinFile: see service.Options.JoinFile.
+	JoinFile string
 	// Small: the core runs in a process the system holds to a few tens of
 	// megabytes (the iOS packet tunnel, docs/apple.md). No update checks
 	// (the App Store updates the app) and no route reports run, and the
@@ -167,6 +170,8 @@ func Run(ctx context.Context, o Options) error {
 		InstallID:  installID.Get,
 		Server:     o.Server,
 		MachineIDs: machine.IDs,
+		JoinFile:   o.JoinFile,
+		Preflight:  func() []preflight.Problem { return preflight.Check(configgen.MeshAdapter) },
 		OnErase: func() {
 			if stats != nil {
 				stats.Erase()
@@ -217,6 +222,7 @@ func Run(ctx context.Context, o Options) error {
 	go svc.RunRefresher(bg)
 	go svc.RunSupervisor(bg)
 	go svc.RunPeerInfo(bg)
+	go svc.RunJoinFile(bg)
 	if !o.Small {
 		go svc.RunReports(bg)
 		go updater.Run(bg)
