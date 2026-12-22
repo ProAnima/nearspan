@@ -95,12 +95,18 @@ nearspan-core join --server relay.example.com --key-file /run/nearspan-key
 | `--json` | print the result as JSON |
 | `--same-machine` | see [Clones and backups](#clones-and-backups) |
 
-A relay's key works once and expires in 10 minutes, so it suits one machine. For
-many machines at once use a reusable pre-auth key of your Headscale with
-`--headscale`. A machine that joined this way gets no settings from the relay:
-if the address of your Headscale is blocked where the machine stands, it has no
-other way around, while a machine added to the relay goes through the relay's
-routes.
+Which key to use:
+
+- **A server key** (`nss_...`) from the relay's panel is made for this. It works
+  for as many machines and for as long as you choose when you make it. With it
+  your own devices reach the server, and the server opens no connection to them
+  or to other servers. It needs a relay whose panel has server keys (Nearspan
+  Relay later than 0.5.2).
+- **A device's key** (`ABCD-EFGH`) works once and expires in 10 minutes. The
+  machine then counts as one of your devices, towards their limit too.
+- **A pre-auth key of your own Headscale**, with `--headscale`, when you have no
+  relay. Such a machine gets no routes from a relay: if the address of your
+  Headscale is blocked where the machine stands, it has no way around.
 
 Running `join` again on a joined machine changes nothing and does not use the
 key.
@@ -157,8 +163,9 @@ nearspan-core leave
 apt purge nearspan-server      # or: dnf remove nearspan-server
 ```
 
-`leave` deletes this machine's keys. The relay still lists the device: remove it
-in the panel. `apt remove` keeps the state in `/var/lib/nearspan-server`, `apt
+`leave` deletes this machine's keys and tells the relay, which removes the
+machine from its list. If the relay cannot be reached, or is 0.5.2 or older,
+`leave` says so: remove the machine in the panel. `apt remove` keeps the state in `/var/lib/nearspan-server`, `apt
 purge` and `dnf remove` delete it.
 
 If you are connected through the private network, `leave`, `update` and a
@@ -231,8 +238,8 @@ nearspan-core prepare-template
 ```
 
 It stops the service and deletes everything Nearspan keeps on this machine. The
-service starts again with each copy and waits for a key. If the machine was in
-the relay, remove it in the panel.
+service starts again with each copy and waits for a key. It does not tell the
+relay: run `nearspan-core leave` first, or remove the machine in the panel.
 
 Then clear the machine's own ids, as for any template, and shut it down:
 
@@ -252,9 +259,9 @@ write_files:
   - path: /run/nearspan-key
     permissions: "0600"
     content: |
-      PUT-THE-REUSABLE-PRE-AUTH-KEY-HERE
+      PUT-THE-SERVER-KEY-HERE
 runcmd:
-  - nearspan-core join --headscale https://hs.example.com --key-file /run/nearspan-key
+  - nearspan-core join --server relay.example.com --key-file /run/nearspan-key
   - rm -f /run/nearspan-key
 ```
 
@@ -269,15 +276,15 @@ The machine is named after its host name, which cloud-init takes from the name
 of the virtual machine.
 
 The key stays readable to root in the copy (`/var/lib/cloud`) and on the
-cloud-init drive. Make it short-lived, use it for this batch only and expire it
-in Headscale afterwards. A key that opens your network for a year does not
-belong in a template.
+cloud-init drive. Make it for the number of machines you are about to start and
+for a few hours, and revoke it in the panel afterwards. Without a relay, use a
+reusable pre-auth key with `--headscale https://hs.example.com` the same way.
 
 Proxmox does not set containers up through cloud-init. Join one from the host
 after it starts:
 
 ```sh
-pct exec 101 -- nearspan-core join --headscale https://hs.example.com < /root/nearspan-key
+pct exec 101 -- nearspan-core join --server relay.example.com < /root/nearspan-key
 ```
 
 ## Clones and backups
@@ -323,7 +330,7 @@ each other. One that restarts meanwhile joins when the relay is back, by itself.
 | starting, with an error | the error names the reason; the service keeps trying |
 | starting, no error | the relay or Headscale does not answer: check the machine's own network, then the relay |
 | held down: a copy | [Clones and backups](#clones-and-backups) |
-| running, but a device does not answer | the policy of your Headscale, then the firewall of that device |
+| running, but a device does not answer | with a server key only your devices open connections, not the server; otherwise the policy of your Headscale, then the firewall of that device |
 
 ## Installed files
 

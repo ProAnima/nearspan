@@ -8,9 +8,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/panel"
 )
 
 // Server mode: the private network and nothing else (docs/server.md).
@@ -132,9 +134,42 @@ func onlyPrivateNetwork(config []byte) error {
 // LeaveNetworks takes this device out of every private network it is in:
 // the relay is forgotten (LeaveRelay) and so is a network of its own
 // (Headscale, Tailscale), with this device's node in each. The own routes
-// and the other settings stay. The devices' lists of the relay and of
-// Headscale still show this device: only their administrator removes it.
-func (s *Service) LeaveNetworks(ctx context.Context) error {
+// and the other settings stay. listed: the relay still lists this device,
+// and only its administrator removes it; the relay was not reached or is too
+// old to be told. A Headscale of the person's own always keeps its entry.
+func (s *Service) LeaveNetworks(ctx context.Context) (listed bool, err error) {
+	listed = s.tellRelayLeaving(ctx)
+	return listed, s.leaveNetworks(ctx)
+}
+
+// leaveLimit is how long the relay may take to hear that a server leaves:
+// leaving never waits for a relay that is gone.
+const leaveLimit = 15 * time.Second
+
+// tellRelayLeaving asks the relay to remove this server and reports whether
+// it is still listed there. A copy says nothing: its token is the original's.
+func (s *Service) tellRelayLeaving(ctx context.Context) (listed bool) {
+	s.enroll.mu.Lock()
+	device := s.enroll.device
+	s.enroll.mu.Unlock()
+	if !s.serverMode || device == nil || s.machineCopied.Load() {
+		return false
+	}
+	client, err := s.panelClient(device.PanelBase, device.endpoints())
+	if err == nil {
+		ctx, cancel := context.WithTimeout(ctx, leaveLimit)
+		defer cancel()
+		err = client.Leave(ctx, device.Token)
+	}
+	if err == nil || errors.Is(err, panel.ErrRevoked) {
+		return false
+	}
+	log.Printf("service: the relay was not told that this server leaves: %v", err)
+	return true
+}
+
+// leaveNetworks is LeaveNetworks on this machine alone.
+func (s *Service) leaveNetworks(ctx context.Context) error {
 	errs := []error{s.LeaveRelay(ctx)}
 	errs = append(errs, s.editSettings(ctx, func(next *contract.LocalSettings) error {
 		if next.Network == nil {

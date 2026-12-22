@@ -148,7 +148,7 @@ func (s *Service) ConfirmMachine() error {
 // forgetOriginal drops everything a copied machine brought from the
 // original before it joins a network as itself, the install id too.
 func (s *Service) forgetOriginal(ctx context.Context) error {
-	if err := s.LeaveNetworks(ctx); err != nil {
+	if err := s.leaveNetworks(ctx); err != nil {
 		return err
 	}
 	if s.opts.OnErase != nil {

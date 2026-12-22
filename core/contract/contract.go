@@ -261,6 +261,10 @@ var DefaultDNS = DNS{Remote: "1.1.1.1", Direct: "8.8.8.8"}
 type Device struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Kind is "server" for a device that joined with a server key; the panel
+	// sends it only to a server install (panel.ServerFeature). The client
+	// goes by its own mode, never by this.
+	Kind string `json:"kind,omitempty"`
 }
 
 // Route is one rung of the priority ladder; Routes[0] is the primary.

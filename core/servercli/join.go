@@ -140,7 +140,11 @@ func enrollError(err error) error {
 	}
 	switch r.code {
 	case "invalid_code":
-		return errors.New("the relay did not accept the key: it is wrong, used already or expired (a key works once, for 10 minutes)")
+		return errors.New("the relay did not accept the key: it is wrong, used already or expired (a device's key works once, for 10 minutes)")
+	case "server_key_spent":
+		return errors.New("the server key has expired, was revoked or has been used by as many machines as it allows: make a new one in the relay's panel")
+	case "mesh_rules_external":
+		return errors.New("the relay takes no servers yet: its panel does not manage the access rules of the private network (docs/client-api.md of Nearspan Relay, Servers)")
 	case "device_limit":
 		return errors.New("the relay's user has as many devices as the relay allows: remove one in the panel, or add this machine to another user")
 	case "inactive":

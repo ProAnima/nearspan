@@ -39,11 +39,14 @@ func (c *command) leave(ctx context.Context, args []string) error {
 	if err := c.confirm(*yes, question); err != nil {
 		return err
 	}
-	if err := c.api.call(ctx, time.Minute, http.MethodPost, "/v1/leave", nil, nil); err != nil {
+	var left struct {
+		StillListed bool `json:"still_listed"`
+	}
+	if err := c.api.call(ctx, time.Minute, http.MethodPost, "/v1/leave", nil, &left); err != nil {
 		return err
 	}
 	fmt.Fprintf(c.Out, "Left the private network of %s.\n", in)
-	if s.enroll.PanelBase != "" && !s.status.MachineCopied {
+	if left.StillListed {
 		c.note("The relay still lists this machine: remove %q in its panel.", s.status.Device.Name)
 	}
 	return nil

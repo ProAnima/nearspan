@@ -79,10 +79,17 @@ type enrollment struct {
 type PanelClient func(base string, ep panel.Endpoints) (*panel.Client, error)
 
 func (s *Service) panelClient(base string, ep panel.Endpoints) (*panel.Client, error) {
-	if s.opts.Panel != nil {
-		return s.opts.Panel(base, ep)
+	client, err := func() (*panel.Client, error) {
+		if s.opts.Panel != nil {
+			return s.opts.Panel(base, ep)
+		}
+		return panel.New(base, ep)
+	}()
+	if err != nil {
+		return nil, err
 	}
-	return panel.New(base, ep)
+	client.Server = s.serverMode
+	return client, nil
 }
 
 // panelEndpoints are the endpoints a config carries (none when it has no

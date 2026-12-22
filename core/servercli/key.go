@@ -22,11 +22,16 @@ type joinKey struct {
 // maxKeyText is the longest text read as a key: the app's limit for a link.
 const maxKeyText = 8192
 
-// codeShape is a connection key as the relay writes it.
-var codeShape = regexp.MustCompile(`^[A-Z0-9-]{1,64}$`)
+// codeShape is a connection key as the relay writes it, in capitals.
+// serverKeyShape is a key for servers, which works for several machines: its
+// letters count as they are.
+var (
+	codeShape      = regexp.MustCompile(`^[A-Z0-9-]{1,64}$`)
+	serverKeyShape = regexp.MustCompile(`^nss_[A-Za-z0-9_-]{16,128}$`)
+)
 
 // errKeyShape never quotes what was given: it may be a key.
-var errKeyShape = errors.New("this is not a connection key: give the key from the relay's panel (ABCD-EFGH), or its whole link")
+var errKeyShape = errors.New("this is not a connection key: give the key from the relay's panel (ABCD-EFGH or nss_...), or its whole link")
 
 // parseKey reads a connection key as the relay's panel gives it: the key,
 // "KEY@relay.example.com", nearspan://enroll?server=...&code=...&via=..., or
@@ -84,9 +89,11 @@ func parseLink(text string) (joinKey, error) {
 
 // checked normalises the parts and refuses what the service would.
 func (k joinKey) checked() (joinKey, error) {
-	k.code = strings.ToUpper(strings.TrimSpace(k.code))
-	if !codeShape.MatchString(k.code) {
-		return joinKey{}, errKeyShape
+	k.code = strings.TrimSpace(k.code)
+	if !serverKeyShape.MatchString(k.code) {
+		if k.code = strings.ToUpper(k.code); !codeShape.MatchString(k.code) {
+			return joinKey{}, errKeyShape
+		}
 	}
 	if k.server != "" {
 		base, err := panel.NormalizeBase(k.server)

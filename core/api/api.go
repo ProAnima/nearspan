@@ -59,7 +59,8 @@
 //	POST   /v1/subscriptions/refresh
 //	POST   /v1/relay/leave       forget the relay (own routes and network stay)
 //	POST   /v1/leave             forget the relay and a private network of the person's own, with this
-//	                             device's node in each  [admin]
+//	                             device's node in each; "still_listed": the relay was not told and
+//	                             still lists this device  [admin]
 //	POST   /v1/machine/confirm   a server held down as a copy of another machine (status "machine_copied")
 //	                             is that machine after all  [admin]
 //	PUT    /v1/network           {"kind": "headscale", "control_url": "https://...", "auth_key": "..."}  [admin]
@@ -164,7 +165,7 @@ type Core interface {
 	CopyRuleSet(ctx context.Context, relayID string) (contract.OwnRuleSet, error)
 	ImportRuleSets(ctx context.Context, items []service.RuleSetImport, dryRun bool) (service.ImportReport, error)
 	LeaveRelay(ctx context.Context) error
-	LeaveNetworks(ctx context.Context) error
+	LeaveNetworks(ctx context.Context) (listed bool, err error)
 	ConfirmMachine() error
 	UpdateStatus() update.Status
 	CheckUpdate()
@@ -437,11 +438,12 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 	mux.HandleFunc("POST /v1/leave", admin(func(w http.ResponseWriter, r *http.Request) {
 		// Finished even if the caller goes: on a server it may have come
 		// through the private network this takes down.
-		if err := core.LeaveNetworks(context.WithoutCancel(r.Context())); err != nil {
+		listed, err := core.LeaveNetworks(context.WithoutCancel(r.Context()))
+		if err != nil {
 			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, core.Status())
+		writeJSON(w, http.StatusOK, map[string]bool{"still_listed": listed})
 	}))
 	mux.HandleFunc("POST /v1/machine/confirm", admin(func(w http.ResponseWriter, r *http.Request) {
 		if err := core.ConfirmMachine(); err != nil {
@@ -1096,6 +1098,12 @@ func writePanelError(w http.ResponseWriter, err error) {
 		status, code = http.StatusBadRequest, "invalid_via"
 	case errors.Is(err, panel.ErrInvalidCode):
 		status, code = http.StatusBadRequest, "invalid_code"
+	case errors.Is(err, panel.ErrServerKeySpent):
+		status, code = http.StatusBadRequest, "server_key_spent"
+	case errors.Is(err, panel.ErrServerModeRequired):
+		status, code = http.StatusBadRequest, "server_mode_required"
+	case errors.Is(err, panel.ErrMeshRulesExternal):
+		status, code = http.StatusConflict, "mesh_rules_external"
 	case errors.Is(err, panel.ErrRevoked):
 		status, code = http.StatusUnauthorized, "revoked"
 	case errors.Is(err, panel.ErrInactive):

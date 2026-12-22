@@ -251,6 +251,44 @@ func TestRequestsCarryTheConfigFeatures(t *testing.T) {
 	}
 }
 
+// A server install names itself, and only it: a server key would make an
+// ordinary device a server, or the other way round.
+func TestAServerNamesItself(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path+" "+r.Header.Get(FeaturesHeader))
+		_, _ = w.Write([]byte(`{"left": true}`))
+	}))
+	defer srv.Close()
+	c := &Client{Bases: []string{srv.URL}, HTTP: srv.Client(), Server: true}
+	if err := c.Leave(context.Background(), "tok"); err != nil {
+		t.Fatal(err)
+	}
+	if want := "POST /client/v1/leave route-reports,panel-endpoints,rule-set-apps,server-mode"; len(got) != 1 || got[0] != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// The panel's answers to a server key are told apart by their code.
+func TestServerKeyAnswers(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		body   string
+		want   error
+	}{
+		{410, `{"detail": "x", "code": "server_key_spent", "params": {}}`, ErrServerKeySpent},
+		{400, `{"detail": "x", "code": "server_mode_required"}`, ErrServerModeRequired},
+		{409, `{"detail": "x", "code": "mesh_rules_external"}`, ErrMeshRulesExternal},
+		{409, `{"detail": "Device limit reached"}`, ErrDeviceLimit},
+		{404, `{"detail": "The server key is unknown"}`, ErrInvalidCode},
+		{404, `{"detail": "Enrollment code is invalid or expired"}`, ErrInvalidCode},
+	} {
+		if err := statusError(c.status, []byte(c.body)); !errors.Is(err, c.want) {
+			t.Errorf("%d %s: %v, want %v", c.status, c.body, err, c.want)
+		}
+	}
+}
+
 // An enrollment that reached the panel is not sent again to a mirror (the
 // same panel): the panel may have used up the code before failing, and the
 // mirror would answer "code invalid or expired" instead of the real reason.

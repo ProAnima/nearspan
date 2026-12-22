@@ -47,6 +47,12 @@ var (
 	ErrDeviceLimit  = errors.New("device limit reached")
 	ErrUnavailable  = errors.New("the panel is unavailable")
 	ErrInvalidReply = errors.New("the panel returned an invalid answer")
+
+	// The answers to a server key (nearspan-relay, docs/client-api.md,
+	// Servers).
+	ErrServerKeySpent     = errors.New("the server key has expired, was revoked or is used up")
+	ErrServerModeRequired = errors.New("this key is for servers: join with Nearspan in server mode")
+	ErrMeshRulesExternal  = errors.New("the relay does not manage the access rules of its private network, so servers cannot be added")
 )
 
 // Enrollment is the panel's answer to a successful enrollment.
@@ -85,6 +91,9 @@ type Endpoints struct {
 type Client struct {
 	Bases []string
 	HTTP  *http.Client
+	// Server: this device is a server install, the private network only. The
+	// panel lets it in with a server key and says so in its config.
+	Server bool
 	// dialer is the ingress-aware dialer behind HTTP (nil when the client
 	// was put together by hand).
 	dialer *ingressDialer
@@ -247,6 +256,16 @@ func (c *Client) IssueCode(ctx context.Context, token string) (*Code, error) {
 	return &code, nil
 }
 
+// Leave tells the panel that this device leaves: the panel then does what it
+// does when its administrator removes the device. A panel that does not know
+// the call answers 404.
+func (c *Client) Leave(ctx context.Context, token string) error {
+	var reply struct {
+		Left bool `json:"left"`
+	}
+	return c.do(ctx, http.MethodPost, "/client/v1/leave", token, map[string]string{}, &reply)
+}
+
 // SendRouteReports posts a route report body (nearspan-relay,
 // docs/route-reports.md) with the device token. An answer of 400 and up
 // comes back as a *StatusError (with the sentinel errors above inside), so
@@ -283,6 +302,17 @@ const FeaturesHeader = "X-Nearspan-Features"
 // relay's rule sets ("apps" in rule_sets).
 const Features = "route-reports,panel-endpoints,rule-set-apps"
 
+// ServerFeature is added to Features by a server install: it takes a server
+// key, and "kind" in the config's device.
+const ServerFeature = "server-mode"
+
+func (c *Client) features() string {
+	if c.Server {
+		return Features + "," + ServerFeature
+	}
+	return Features
+}
+
 func (c *Client) do(ctx context.Context, method, path, token string, body, out any) error {
 	var payload []byte
 	if body != nil {
@@ -300,7 +330,7 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 		req.Header.Set("Accept", "application/json")
 		// The route types this client can run; the panel offers only those.
 		req.Header.Set(OutboundsHeader, strings.Join(contract.OutboundTypes, ","))
-		req.Header.Set(FeaturesHeader, Features)
+		req.Header.Set(FeaturesHeader, c.features())
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -366,11 +396,20 @@ func statusError(status int, data []byte) error {
 func statusMeaning(status int, data []byte) error {
 	var detail struct {
 		Detail string `json:"detail"`
+		Code   string `json:"code"`
 	}
 	_ = json.Unmarshal(data, &detail)
+	switch detail.Code {
+	case "server_key_spent":
+		return ErrServerKeySpent
+	case "server_mode_required":
+		return ErrServerModeRequired
+	case "mesh_rules_external":
+		return ErrMeshRulesExternal
+	}
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound:
-		if strings.Contains(strings.ToLower(detail.Detail), "code") {
+		if text := strings.ToLower(detail.Detail); strings.Contains(text, "code") || strings.Contains(text, "server key") {
 			return ErrInvalidCode
 		}
 		return fmt.Errorf("panel: %s", detail.Detail)

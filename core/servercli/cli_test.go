@@ -37,6 +37,8 @@ type fakeService struct {
 	enroll service.EnrollmentInfo
 	mesh   service.MeshInfo
 	update update.Status
+	// listed: the relay was not told that this machine left.
+	listed bool
 	// refuse is the answer to every change.
 	refuse *refusal
 	calls  []string
@@ -98,7 +100,7 @@ func (f *fakeService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if f.after != nil {
 			f.after(call)
 		}
-		answer(http.StatusOK, map[string]string{})
+		answer(http.StatusOK, map[string]bool{"still_listed": f.listed})
 	}
 }
 
@@ -185,6 +187,25 @@ func TestParseKey(t *testing.T) {
 			t.Errorf("%.60q passed", text)
 		} else if strings.Contains(err.Error(), secret) {
 			t.Errorf("the error quotes the key: %v", err)
+		}
+	}
+}
+
+// A key for servers works as it is written, a device's key in any case.
+func TestServerKeysKeepTheirCase(t *testing.T) {
+	const key = "nss_aB3-dE6_gH9jK2mN5pQ8sT1vW4xY7zA0"
+	for text, want := range map[string]string{
+		key: key, key + "@relay.example.com": key,
+		"nearspan://enroll?server=relay.example.com&code=" + key: key,
+		strings.ToLower(secret):                                  secret,
+	} {
+		if got, err := parseKey(text); err != nil || got.code != want {
+			t.Errorf("%s: %q %v, want %q", text, got.code, err, want)
+		}
+	}
+	for _, text := range []string{"nss_", "nss_short", key + "!", "NSS_" + key[4:]} {
+		if _, err := parseKey(text); err == nil {
+			t.Errorf("%q passed", text)
 		}
 	}
 }
@@ -391,11 +412,16 @@ func TestLeave(t *testing.T) {
 	}
 	env.In = strings.NewReader("y\n")
 	env.Getenv = func(string) string { return "100.64.0.9 51000 100.64.0.7 22" }
+	f.listed = true
 	run(t, env, "leave").want(t, "over the network itself", ExitOK, "cut off", "Left", `remove "pve-1"`)
+	f.listed = false
 	env.Terminal = false
 	env.Getenv = func(string) string { return "192.0.2.9 51000 192.0.2.7 22" }
 	r := run(t, env, "leave", "--yes")
 	r.want(t, "by a script", ExitOK, "Left")
+	if strings.Contains(r.err, "still lists") {
+		t.Errorf("the relay was told: %s", r.err)
+	}
 	if strings.Contains(r.err, "cut off") {
 		t.Errorf("a session over the LAN is not cut off: %s", r.err)
 	}

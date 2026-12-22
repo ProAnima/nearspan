@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/panel"
 	"github.com/ProAnima/nearspan/core/wifi"
 )
 
@@ -505,7 +507,7 @@ func TestServerLeavesItsNetworks(t *testing.T) {
 	if st := svc.Status(); st.Network != contract.NetworkHeadscale {
 		t.Fatalf("its own network: %q", st.Network)
 	}
-	if err := svc.LeaveNetworks(ctx); err != nil {
+	if _, err := svc.LeaveNetworks(ctx); err != nil {
 		t.Fatal(err)
 	}
 	st := svc.Status()
@@ -525,8 +527,90 @@ func TestServerLeavesItsNetworks(t *testing.T) {
 	if st := svc.Status(); st.MeshOnly || st.MeshError != "" {
 		t.Errorf("a private network after leaving: %+v", st)
 	}
-	if err := svc.LeaveNetworks(ctx); err != nil {
+	if _, err := svc.LeaveNetworks(ctx); err != nil {
 		t.Errorf("leaving twice: %v", err)
 	}
 	spy.check(t, svc, "after leaving")
+}
+
+// serverKey is a key for servers as the relay writes it: its letters count.
+const serverKey = "nss_aB3-dE6_gH9jK2mN5pQ8sT1vW4xY7zA0"
+
+// A server joins with a server key, keeps a config that calls it a server,
+// and tells the relay when it leaves. A copy never does: the relay would
+// remove the original. A relay that is too old or gone does not keep it from
+// leaving.
+func TestServerTellsTheRelayItLeaves(t *testing.T) {
+	t.Parallel()
+	var fixture map[string]any
+	if err := json.Unmarshal(panelFixture(t), &fixture); err != nil {
+		t.Fatal(err)
+	}
+	fixture["device"].(map[string]any)["kind"] = "server"
+	var leaves, leaveStatus atomic.Int32
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.Header.Get(panel.FeaturesHeader), panel.ServerFeature) {
+			t.Errorf("%s: the server did not name itself", r.URL.Path)
+		}
+		switch r.URL.Path {
+		case "/client/v1/enroll":
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body["code"] != serverKey {
+				t.Errorf("the relay got the key %q", body["code"])
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"device": fixture["device"], "device_token": "token-1",
+				"mesh_auth_key": "hskey-auth-fixture", "config": fixture})
+		case "/client/v1/leave":
+			leaves.Add(1)
+			if r.Header.Get("Authorization") != "Bearer token-1" {
+				t.Errorf("leave without the device's token")
+			}
+			w.WriteHeader(int(leaveStatus.Load()))
+			_, _ = w.Write([]byte(`{"left": true}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer relay.Close()
+
+	ctx := context.Background()
+	for _, c := range []struct {
+		name           string
+		status         int32
+		copied, listed bool
+		leaves         int32
+	}{
+		{name: "told", status: http.StatusOK, leaves: 1},
+		{name: "removed there already", status: http.StatusUnauthorized, leaves: 1},
+		{name: "an older relay", status: http.StatusNotFound, listed: true, leaves: 1},
+		{name: "a relay in trouble", status: http.StatusBadGateway, listed: true, leaves: 1},
+		{name: "a copy", status: http.StatusOK, copied: true},
+	} {
+		leaves.Store(0)
+		leaveStatus.Store(c.status)
+		machine := newMachine(map[string]string{"machine-id": "m-1"})
+		o := serverOptionsFor(t.TempDir(), &systemSpy{})
+		o.MachineIDs = machine.get
+		svc := newServer(t, o)
+		if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if c.copied {
+			if err := svc.Shutdown(); err != nil {
+				t.Fatal(err)
+			}
+			o.MachineIDs = newMachine(map[string]string{"machine-id": "m-2"}).get
+			if svc = newServer(t, o); !svc.Status().MachineCopied {
+				t.Fatal("the copy was not noticed")
+			}
+		}
+		listed, err := svc.LeaveNetworks(ctx)
+		if err != nil || listed != c.listed || leaves.Load() != c.leaves {
+			t.Errorf("%s: listed %v, %d calls, %v; want %v, %d", c.name, listed, leaves.Load(), err, c.listed, c.leaves)
+		}
+		if svc.Status().Enrolled {
+			t.Errorf("%s: still in the relay's network", c.name)
+		}
+	}
 }
