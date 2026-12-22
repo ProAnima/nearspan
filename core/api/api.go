@@ -1129,6 +1129,8 @@ func writePanelError(w http.ResponseWriter, err error) {
 		status, code = http.StatusBadRequest, "server_mode_required"
 	case errors.Is(err, panel.ErrMeshRulesExternal):
 		status, code = http.StatusConflict, "mesh_rules_external"
+	case errors.Is(err, panel.ErrServerNameShared):
+		status, code = http.StatusConflict, "server_name_shared"
 	case errors.Is(err, panel.ErrRevoked):
 		status, code = http.StatusUnauthorized, "revoked"
 	case errors.Is(err, panel.ErrInactive):

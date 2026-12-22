@@ -16,13 +16,19 @@ type SignIn struct {
 
 // notRefusals begin the errors of a sign-in that say nothing about the key
 // (third_party/tailscale/control/controlclient/direct.go): the server was
-// not reached, could not be understood or asks to wait. Whatever else comes
-// is the server's own word (RegisterResponse.Error).
+// not reached, could not be understood or asks to wait.
 var notRefusals = []string{
 	"create control key request", "fetch control key", "getNoiseClient", "register request",
-	"node registration rate limited", "getMachinePrivKey", "hostinfo", "internal server error",
-	"context ", "invalid character", "unexpected end", "weird: ",
+	"node registration rate limited", "getMachinePrivKey", "hostinfo", "control server is too old",
 }
+
+// refusal is the server's own word (RegisterResponse.Error) that the key or
+// the machine is not let in. A server in trouble uses the same field: its
+// database is locked, or its own request timed out. A new key would be spent
+// on that for nothing.
+var refusal = regexp.MustCompile(`(?i)auth-? ?key|(invalid|expired|unknown|used|revoked) key|key (is |has |was )?(been )?(invalid|expired|used|revoked|not found)|` +
+	`(node|machine|user|device) (is |has |was )?(been )?(expired|not (found|authorized|approved|allowed|permitted)|removed|deleted)|` +
+	`not (authorized|permitted|allowed)|unauthori[sz]ed|forbidden|access denied`)
 
 // refusedStatus is an HTTP answer about this machine or its key: any 4xx
 // but "too slow" and "too often".
@@ -44,6 +50,6 @@ func signIn(text string) SignIn {
 			return s
 		}
 	}
-	s.Refused = text != ""
+	s.Refused = refusal.MatchString(text)
 	return s
 }

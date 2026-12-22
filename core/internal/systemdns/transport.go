@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"time"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/dns"
@@ -89,14 +90,59 @@ func (t *Transport) Exchange(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg,
 		}
 		return upstream.Exchange(ctx, message)
 	}
-	// Both families are asked for whatever the question is: a name without
-	// an IPv6 address is known to the machine's DNS all the same, and the
-	// upstream, which may be out of reach, is not waited for.
-	addrs, err := t.dialer.Lookup(ctx, "ip", dns.FqdnToDomain(question.Name))
+	addrs, err := t.lookup(ctx, dns.FqdnToDomain(question.Name), question.Qtype)
 	if err != nil {
 		return nil, err
 	}
 	return dns.FixedResponse(message.Id, question, addrs, ttl), nil
+}
+
+// silentFamily is how long the answer about IPv6 is waited for once the
+// name's IPv4 addresses are known.
+const silentFamily = 2 * time.Second
+
+// lookup finds the addresses of host for a question about kind.
+//
+// Both families are asked for whatever the question is: a name without an
+// IPv6 address is known to the machine's DNS all the same, and the upstream,
+// which may be out of reach, is not waited for. IPv4 is asked for alone as
+// well: some routers and firewalls drop the questions about IPv6 without a
+// word, and then the two together never come.
+func (t *Transport) lookup(ctx context.Context, host string, kind uint16) ([]netip.Addr, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type answer struct {
+		addrs []netip.Addr
+		err   error
+	}
+	both, v4 := make(chan answer, 1), make(chan answer, 1)
+	for network, answers := range map[string]chan answer{"ip": both, "ip4": v4} {
+		go func() {
+			addrs, err := t.dialer.Lookup(ctx, network, host)
+			answers <- answer{addrs, err}
+		}()
+	}
+	var late <-chan time.Time
+	for {
+		select {
+		case a := <-both:
+			return a.addrs, a.err
+		case a := <-v4:
+			v4 = nil
+			if a.err != nil {
+				continue
+			}
+			if kind == mDNS.TypeA {
+				return a.addrs, nil
+			}
+			timer := time.NewTimer(silentFamily)
+			defer timer.Stop()
+			late = timer.C
+		case <-late:
+			// The name is known, its IPv6 addresses are not.
+			return nil, nil
+		}
+	}
 }
 
 func (t *Transport) ExchangeAsync(ctx context.Context, message *mDNS.Msg, callback func(*mDNS.Msg, error)) {

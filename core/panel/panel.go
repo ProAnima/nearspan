@@ -55,6 +55,9 @@ var (
 	ErrServerKeySpent     = errors.New("the server key has expired, was revoked or is used up")
 	ErrServerModeRequired = errors.New("this key is for servers: join with Nearspan in server mode")
 	ErrMeshRulesExternal  = errors.New("the relay does not manage the access rules of its private network, so servers cannot be added")
+	// ErrServerNameShared: two accounts of the relay are one user of its
+	// private network, and one of them has servers.
+	ErrServerNameShared = errors.New("another account of the relay has the same name in its private network: its administrator has to rename one of them")
 )
 
 // Enrollment is the panel's answer to a successful enrollment.
@@ -96,6 +99,11 @@ type Client struct {
 	// Server: this device is a server install, the private network only. The
 	// panel lets it in with a server key and says so in its config.
 	Server bool
+	// Request, when set, goes with an enrollment and stays the same while one
+	// machine repeats it: a relay that knows it takes no second use of the key
+	// when only its answer was lost. It never goes to disk: copies of the
+	// machine would take the place of one another.
+	Request string
 	// dialer is the ingress-aware dialer behind HTTP (nil when the client
 	// was put together by hand).
 	dialer *ingressDialer
@@ -216,6 +224,9 @@ func ValidateBase(base string) error {
 // Enroll registers this device with a one-time code.
 func (c *Client) Enroll(ctx context.Context, code, name, platform string) (*Enrollment, error) {
 	body := map[string]string{"code": code, "name": name, "platform": platform}
+	if c.Request != "" {
+		body["request"] = c.Request
+	}
 	var reply struct {
 		Device struct {
 			ID   string `json:"id"`
@@ -315,13 +326,14 @@ func RetryAfter(err error) time.Duration {
 	return 0
 }
 
-// retryAfter reads the header, in seconds (the panel sends no dates).
+// retryAfter reads the header, in seconds (the panel sends no dates); a day
+// is the longest wait.
 func retryAfter(h http.Header) time.Duration {
 	n, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
-	if err != nil || n <= 0 || n > 24*60*60 {
+	if err != nil || n <= 0 {
 		return 0
 	}
-	return time.Duration(n) * time.Second
+	return time.Duration(min(n, 24*60*60)) * time.Second
 }
 
 // OutboundsHeader tells the panel which route types this client supports.
@@ -444,6 +456,8 @@ func statusMeaning(status int, data []byte) error {
 		return ErrServerModeRequired
 	case "mesh_rules_external":
 		return ErrMeshRulesExternal
+	case "server_name_shared":
+		return ErrServerNameShared
 	}
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound:
@@ -454,7 +468,11 @@ func statusMeaning(status int, data []byte) error {
 			return fmt.Errorf("panel: %s", detail.Detail)
 		}
 	case http.StatusUnauthorized:
-		return ErrRevoked
+		// The relay says why; a proxy or a hotel's sign-in page in front of it
+		// answers 401 as well, and takes no device out of the network.
+		if detail.Detail != "" {
+			return ErrRevoked
+		}
 	case http.StatusForbidden:
 		return ErrInactive
 	case http.StatusConflict:

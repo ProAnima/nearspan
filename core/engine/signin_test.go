@@ -34,6 +34,21 @@ func TestARefusedKeyIsToldFromAServerNotReached(t *testing.T) {
 		"register request: http 403: ":                                                       true,
 		"invalid pre auth key":                                                               true,
 		"authkey expired":                                                                    true,
+		"auth-key not found":                                                                 true,
+		"authkey already used":                                                               true,
+		"invalid key: unable to validate API key":                                            true,
+		"node has expired":                                                                   true,
+		"machine is not authorized":                                                          true,
+		"requested tags [tag:x] are invalid or not permitted":                                true,
+		// The server's word as well, about its own trouble.
+		"control server is too old; no noise key":                     false,
+		"json: cannot unmarshal string into Go value of type int":     false,
+		"registration timed out":                                      false,
+		"rate limited: try again in 5s":                               false,
+		"database is locked":                                          false,
+		"failed to connect to `host=/var/run user=hs database=hs`":    false,
+		"looking up machine: context deadline exceeded":               false,
+		"register request: http 500: loading auth key: database gone": false,
 	} {
 		if got := signIn(text); got.Refused != refused || got.Error != strings.TrimSpace(text) {
 			t.Errorf("%q: %+v, want refused %v", text, got, refused)

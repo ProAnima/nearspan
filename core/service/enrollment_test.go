@@ -57,6 +57,7 @@ func (p *fakePanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/client/v1/config":
 		if p.revoked || r.Header.Get("Authorization") != "Bearer "+strings.Repeat("t", 43) {
 			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"detail":"Unknown or revoked device"}`))
 			return
 		}
 		_ = json.NewEncoder(w).Encode(p.config)

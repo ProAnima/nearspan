@@ -2,9 +2,13 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"slices"
 	"strings"
@@ -81,7 +85,49 @@ type enrollment struct {
 	refreshing  sync.Mutex
 	// joining: one enrollment at a time.
 	joining sync.Mutex
+	// applying is held while an answer of the relay is put to use and while
+	// this device leaves; it is taken after joining or refreshing, never held
+	// while the relay is waited for. Whoever holds it looks first whether the
+	// answer still concerns this device: the relay may have been left, or
+	// joined anew, meanwhile.
+	applying sync.Mutex
+	// left counts the times this device left its networks.
+	left uint64
+	// request is the enrollment that is being repeated (joinRequest). Its
+	// fields are guarded by joining.
+	request struct{ base, code, id string }
 	kick    chan struct{}
+}
+
+// ErrLeft: this device left its networks while it was joining one.
+var ErrLeft = errors.New("service: this machine left its networks while it was joining")
+
+// joinRequest is the random text a server sends with this key at this relay
+// until it has joined: when only the answer was lost, the relay sees that the
+// same machine asks again (panel.Client.Request). Caller holds joining.
+func (s *Service) joinRequest(base, code string) string {
+	r := &s.enroll.request
+	if r.id == "" || r.base != base || r.code != code {
+		var id [24]byte
+		if _, err := rand.Read(id[:]); err != nil {
+			return ""
+		}
+		r.base, r.code, r.id = base, code, base64.RawURLEncoding.EncodeToString(id[:])
+	}
+	return r.id
+}
+
+// serverName is a name the relay takes: it keeps Latin letters and digits,
+// and a host name may have none.
+func serverName(name string) string {
+	if strings.ContainsFunc(name, func(c rune) bool {
+		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+	}) {
+		return name
+	}
+	var id [3]byte
+	_, _ = rand.Read(id[:])
+	return "server-" + hex.EncodeToString(id[:])
 }
 
 // PanelClient builds the panel API client; tests replace it.
@@ -157,7 +203,15 @@ func (s *Service) loadDevice() error {
 // addresses of an enrollment link are the ingress to use until the panel's
 // own config says otherwise.
 func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
-	s.enroll.joining.Lock()
+	if !s.enroll.joining.TryLock() {
+		// Another join is on its way, with the key file or from another
+		// terminal: once it has brought this server in, this key is not needed.
+		s.enroll.joining.Lock()
+		if base, err := panel.NormalizeBase(req.Server); err == nil && s.serverMode.Load() && s.memberOf() == base {
+			s.enroll.joining.Unlock()
+			return nil
+		}
+	}
 	defer s.enroll.joining.Unlock()
 	return s.enrollNow(ctx, req)
 }
@@ -202,10 +256,29 @@ func (s *Service) enrollNow(ctx context.Context, req EnrollRequest) error {
 		if err := s.checkRoom(); err != nil {
 			return err
 		}
+		name = serverName(name)
+		client.Request = s.joinRequest(client.Bases[0], code)
 	}
+	s.enroll.mu.Lock()
+	left := s.enroll.left
+	s.enroll.mu.Unlock()
 	result, err := client.Enroll(ctx, code, name, string(s.opts.Platform))
 	if err != nil {
 		return err
+	}
+	s.enroll.applying.Lock()
+	defer s.enroll.applying.Unlock()
+	s.enroll.mu.Lock()
+	stale := s.enroll.left != left
+	s.enroll.mu.Unlock()
+	if stale {
+		// Whoever took this machine out meant it: the relay forgets it too.
+		leave, cancel := context.WithTimeout(context.WithoutCancel(ctx), leaveLimit)
+		defer cancel()
+		if err := client.Leave(leave, result.DeviceToken); err != nil {
+			log.Printf("service: the relay was not told that this machine did not join: %v", err)
+		}
+		return ErrLeft
 	}
 	// Validate before persisting anything.
 	next, err := contract.Parse(result.Config)
@@ -241,18 +314,46 @@ func (s *Service) enrollNow(ctx context.Context, req EnrollRequest) error {
 	if err != nil {
 		return err
 	}
+	if s.serverMode.Load() {
+		// The identity belongs to the machine as it is now: its ids may have
+		// been set after the service first ran (a clone given its own).
+		if err := s.keepMachine(); err != nil {
+			return err
+		}
+	}
+	// The network's key first: with device.json there a power cut costs
+	// nothing any more, the config is fetched again, but the relay gives the
+	// key only once.
+	if result.MeshAuthKey != "" {
+		if err := writeFile(s.path(meshKeyFile), []byte(result.MeshAuthKey)); err != nil {
+			return err
+		}
+	}
 	if err := writeFile(s.path(deviceFile), data); err != nil {
+		_ = os.Remove(s.path(meshKeyFile))
 		return err
 	}
 	s.enroll.mu.Lock()
 	s.enroll.device, s.enroll.revoked, s.enroll.lastRefresh, s.enroll.refreshErr = &device, false, s.opts.Now(), ""
 	s.enroll.lastAnswer = s.enroll.lastRefresh
 	s.enroll.mu.Unlock()
+	s.enroll.request.id = ""
 	s.relayRevoked.Store(false)
 	if err := s.ImportServerConfig(result.Config, result.MeshAuthKey); err != nil {
 		return err
 	}
 	if s.serverMode.Load() {
+		// The private network is all a server has; "none" is a choice of the
+		// desktop install this was.
+		if err := s.editSettings(ctx, func(next *contract.LocalSettings) error {
+			if next.Network == nil || next.Network.Kind != contract.NetworkNone {
+				return errUnchanged
+			}
+			next.Network = nil
+			return nil
+		}); err != nil {
+			return err
+		}
 		// Joined: a key left for this machine has done its work, whichever
 		// key it was.
 		s.dropJoinFile()
@@ -293,7 +394,15 @@ func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	raw, err := client.FetchConfig(ctx, device.Token)
+	s.enroll.applying.Lock()
+	defer s.enroll.applying.Unlock()
 	s.enroll.mu.Lock()
+	if now := s.enroll.device; now == nil || now.ID != device.ID || now.Token != device.Token {
+		// This device left the relay or joined anew while it was asked: the
+		// answer is about the one it was before.
+		s.enroll.mu.Unlock()
+		return false, nil
+	}
 	s.enroll.lastRefresh = s.opts.Now()
 	if err != nil {
 		s.enroll.refreshErr = err.Error()
@@ -307,7 +416,16 @@ func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
 		s.enroll.revoked = true
 		s.relayRevoked.Store(true)
 	}
+	restored := err == nil && s.enroll.revoked
+	if restored {
+		s.enroll.revoked = false
+		s.relayRevoked.Store(false)
+	}
 	s.enroll.mu.Unlock()
+	if restored {
+		log.Print("service: the relay knows this device after all")
+		s.pokeSupervisor()
+	}
 	if errors.Is(err, panel.ErrRevoked) {
 		// The relay's routes and network are gone for this device; its own
 		// routes (if any) carry on.
@@ -408,6 +526,10 @@ func (s *Service) RunRefresher(ctx context.Context) {
 		}
 		s.enroll.mu.Lock()
 		enrolled, revoked := s.enroll.device != nil, s.enroll.revoked
+		if revoked && s.serverMode.Load() && s.opts.Now().Sub(s.enroll.lastRefresh) > refreshInterval/2 {
+			// Nobody sits at a server to notice that the relay was wrong.
+			revoked = false
+		}
 		s.enroll.mu.Unlock()
 		failed := false
 		s.guard("refresh", func() {

@@ -32,6 +32,14 @@ type serverRelay struct {
 	*httptest.Server
 	mu      sync.Mutex
 	enrolls []string // the keys it was asked with
+	// requests and names are what came with them; tokens is how many devices
+	// were let in, leaves how many left. The first device is token-1, the next
+	// one token-2 when several is set.
+	requests, names []string
+	tokens, leaves  int
+	several         bool
+	// hold, when set, runs before an answer, outside the lock.
+	hold func(path string)
 	// answer, when set, is the answer to the next enrollments; config the
 	// one to a config request (200 with the config when 0).
 	answer func(w http.ResponseWriter) bool
@@ -53,18 +61,36 @@ func newServerRelay(t *testing.T) *serverRelay {
 
 func (r *serverRelay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	r.mu.Lock()
+	hold := r.hold
+	r.mu.Unlock()
+	if hold != nil {
+		hold(req.URL.Path + " " + strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer "))
+	}
+	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch req.URL.Path {
 	case "/client/v1/enroll":
 		var body map[string]string
 		_ = json.NewDecoder(req.Body).Decode(&body)
 		r.enrolls = append(r.enrolls, body["code"])
+		r.requests, r.names = append(r.requests, body["request"]), append(r.names, body["name"])
 		if r.answer != nil && r.answer(w) {
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"device": r.body["device"], "device_token": "token-1",
+		if r.tokens == 0 || r.several {
+			r.tokens++
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"device": r.body["device"], "device_token": fmt.Sprintf("token-%d", r.tokens),
 			"mesh_auth_key": "hskey-auth-fixture", "config": r.body})
+	case "/client/v1/leave":
+		r.leaves++
+		_, _ = w.Write([]byte(`{"left": true}`))
 	case "/client/v1/config":
+		if r.several && req.Header.Get("Authorization") != fmt.Sprintf("Bearer token-%d", r.tokens) {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"detail": "Unknown or revoked device"}`))
+			return
+		}
 		if r.config != 0 {
 			w.WriteHeader(r.config)
 			_, _ = w.Write([]byte(`{"detail": "no"}`))
@@ -106,11 +132,20 @@ func (r *serverRelay) link(key string) string {
 
 func forward(c *clock, d time.Duration) { c.ahead.Add(int64(d)) }
 
+// writeKey leaves the file as it is a while after it was written.
 func writeKey(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(text+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if before := time.Now().Add(-time.Minute); os.Chtimes(path, before, before) != nil {
+		t.Fatal("the file's time could not be set")
+	}
+}
+
+// meshOnline is a private network this machine is in, by its server's word.
+func meshOnline(online bool) *adapter.TailscaleEndpointStatus {
+	return &adapter.TailscaleEndpointStatus{BackendState: "Running", Self: &adapter.TailscalePeer{Online: online}}
 }
 
 func gone(t *testing.T, path, when string) {
@@ -175,8 +210,15 @@ func TestServerJoinsWithTheKeyFile(t *testing.T) {
 	if _, err := os.Stat(o.JoinFile); err != nil {
 		t.Errorf("thrown away before the network took this machine in: %v", err)
 	}
-	svc.mesh.Store(&adapter.TailscaleEndpointStatus{BackendState: "Running"})
+	// The engine runs on without the network's server, which alone knows
+	// whether this machine is still in.
+	svc.mesh.Store(meshOnline(false))
 	defer svc.mesh.Store(nil)
+	svc.joinWithFile(ctx)
+	if _, err := os.Stat(o.JoinFile); err != nil {
+		t.Errorf("thrown away while the network's server is away: %v", err)
+	}
+	svc.mesh.Store(meshOnline(true))
 	svc.joinWithFile(ctx)
 	gone(t, o.JoinFile, "joined already")
 	// Another relay's: the administrator decides.
@@ -335,6 +377,415 @@ func TestTheKeyFileOnAMachineInTheWay(t *testing.T) {
 		t.Errorf("the copy did not join as itself: %+v", copied.Enrollment())
 	}
 	gone(t, o.JoinFile, "the copy joined")
+}
+
+// Half a key is no key: a file that is being written is neither used nor
+// deleted under the hands of whoever writes it.
+func TestAKeyFileIsWaitedForUntilItIsWritten(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	svc := newServer(t, o)
+	ctx := context.Background()
+	whole := relay.link(serverKey)
+	for _, part := range []string{"", serverKey, whole[:len(whole)-10]} {
+		if err := os.WriteFile(o.JoinFile, []byte(part), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		svc.joinWithFile(ctx)
+		if _, err := os.Stat(o.JoinFile); err != nil || relay.asked() != 0 {
+			t.Fatalf("%q: used or deleted (%v, asked %d times)", part, err, relay.asked())
+		}
+	}
+	// Empty for long: said, not deleted.
+	writeKey(t, o.JoinFile, "")
+	for range 3 {
+		svc.joinWithFile(ctx)
+	}
+	if st := svc.Enrollment().Join; st == nil || st.State != JoinWaiting || !strings.Contains(st.Error, "empty") {
+		t.Errorf("an empty file: %+v", st)
+	}
+	// Just written, and the same at the next look: that is all of it, also
+	// with a clock that is not set yet.
+	if err := os.WriteFile(o.JoinFile, []byte(whole), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(48 * time.Hour)
+	if err := os.Chtimes(o.JoinFile, later, later); err != nil {
+		t.Fatal(err)
+	}
+	svc.joinWithFile(ctx)
+	svc.joinWithFile(ctx)
+	if svc.Enrollment().PanelBase != relay.URL {
+		t.Errorf("not joined: %+v", svc.Enrollment().Join)
+	}
+}
+
+// A machine that got its own ids after the service first ran joins with
+// them: its next start is no copy.
+func TestIdsSetBeforeTheJoinMakeNoCopy(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	for name, join := range map[string]func(*Service) error{
+		"the relay": func(s *Service) error {
+			return s.Enroll(context.Background(), EnrollRequest{Server: relay.URL, Code: serverKey})
+		},
+		"a Headscale": func(s *Service) error {
+			return s.SetNetwork(context.Background(), contract.Network{Kind: contract.NetworkHeadscale, ControlURL: "https://hs.example.com"}, "key")
+		},
+	} {
+		o, _ := joinOptions(t)
+		machine := newMachine(map[string]string{"machine-id": "from the template"})
+		o.MachineIDs = machine.get
+		svc := newServer(t, o)
+		own := map[string]string{"machine-id": "its own"}
+		machine.ids.Store(&own)
+		if err := join(svc); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := svc.Shutdown(); err != nil {
+			t.Fatal(err)
+		}
+		if newServer(t, o).Status().MachineCopied {
+			t.Errorf("%s: the server is taken for a copy at its next start", name)
+		}
+	}
+}
+
+// The relay's answer to who this machine was says nothing about who it is.
+func TestALateAnswerIsNotAboutTheNewIdentity(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for _, c := range []struct {
+		name string
+		// meanwhile happens while the relay is asked for the config.
+		meanwhile func(*Service, *serverRelay) error
+		enrolled  bool
+	}{
+		{"joined anew", func(s *Service, r *serverRelay) error {
+			return s.Enroll(ctx, EnrollRequest{Server: r.URL, Code: serverKey + "2"})
+		}, true},
+		{"left", func(s *Service, r *serverRelay) error { _, err := s.LeaveNetworks(ctx); return err }, false},
+	} {
+		relay := newServerRelay(t)
+		relay.several = true
+		o, _ := joinOptions(t)
+		svc := newServer(t, o)
+		if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+			t.Fatal(err)
+		}
+		reached, answer := make(chan struct{}), make(chan struct{})
+		var once sync.Once
+		relay.set(func() {
+			relay.body["revision"] = "later"
+			relay.hold = func(call string) {
+				if call == "/client/v1/config token-1" {
+					once.Do(func() { close(reached); <-answer })
+				}
+			}
+		})
+		done := make(chan error, 1)
+		go func() { _, err := svc.RefreshConfig(ctx); done <- err }()
+		<-reached
+		if err := c.meanwhile(svc, relay); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		close(answer)
+		if err := <-done; err != nil {
+			t.Errorf("%s: the late answer: %v", c.name, err)
+		}
+		info := svc.Enrollment()
+		if (info.PanelBase != "") != c.enrolled || info.Revoked {
+			t.Errorf("%s: %+v", c.name, info)
+		}
+		svc.mu.Lock()
+		if has := svc.server != nil; has != c.enrolled {
+			t.Errorf("%s: the relay's config is there: %v", c.name, has)
+		}
+		svc.mu.Unlock()
+	}
+}
+
+// Leaving, or choosing another network, during a join ends that join; the
+// relay is told, so it lists no machine that is not there.
+func TestLeavingDuringAJoin(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	svc := newServer(t, o)
+	reached, answer := make(chan struct{}), make(chan struct{})
+	relay.set(func() {
+		relay.hold = func(call string) {
+			if strings.HasPrefix(call, "/client/v1/enroll") {
+				close(reached)
+				<-answer
+			}
+		}
+	})
+	done := make(chan error, 1)
+	go func() { done <- svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}) }()
+	<-reached
+	if _, err := svc.LeaveNetworks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	close(answer)
+	if err := <-done; !errors.Is(err, ErrLeft) {
+		t.Errorf("the join: %v", err)
+	}
+	if svc.Status().Enrolled || relay.leaves != 1 {
+		t.Errorf("in the network after leaving it (the relay was told %d times)", relay.leaves)
+	}
+}
+
+// Two joins at once are one: the second key stays unused.
+func TestTwoJoinsAtOnceUseOneKey(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	svc := newServer(t, o)
+	reached, answer := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	relay.set(func() { relay.hold = func(string) { once.Do(func() { close(reached); <-answer }) } })
+	writeKey(t, o.JoinFile, relay.link(serverKey))
+	var both sync.WaitGroup
+	both.Go(func() { svc.joinWithFile(context.Background()) })
+	<-reached
+	both.Go(func() {
+		if err := svc.Enroll(context.Background(), EnrollRequest{Server: relay.URL, Code: serverKey + "2"}); err != nil {
+			t.Error(err)
+		}
+	})
+	time.Sleep(100 * time.Millisecond)
+	close(answer)
+	both.Wait()
+	if n := relay.asked(); n != 1 || svc.Enrollment().PanelBase != relay.URL {
+		t.Errorf("the relay was asked %d times", n)
+	}
+}
+
+// A join that is repeated says so, whatever was lost: the relay's answer, or
+// the use this machine could make of it.
+func TestARepeatedJoinIsTheSameRequest(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, now := joinOptions(t)
+	svc := newServer(t, o)
+	ctx := context.Background()
+	writeKey(t, o.JoinFile, relay.link(serverKey))
+	relay.set(func() { relay.answer = refusal(http.StatusBadGateway, "", "") })
+	svc.joinWithFile(ctx)
+	relay.set(func() {
+		relay.answer = refusal(http.StatusOK, "", `{"device": {"id": "d", "name": "n"}, "device_token": "t", "config": {"schema": 99}}`)
+	})
+	forward(now, time.Hour)
+	svc.joinWithFile(ctx)
+	if st := svc.Enrollment().Join; st == nil || st.State != JoinWaiting || st.Error == "" {
+		t.Errorf("a config of no use: %+v", st)
+	}
+	relay.set(func() { relay.answer = nil })
+	forward(now, 2*time.Hour)
+	svc.joinWithFile(ctx)
+	if svc.Enrollment().PanelBase == "" {
+		t.Fatalf("not joined: %+v", svc.Enrollment().Join)
+	}
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+		t.Fatal(err)
+	}
+	r := relay.requests
+	if len(r) != 4 || len(r[0]) < 22 || r[0] != r[1] || r[1] != r[2] || r[2] == r[3] {
+		t.Errorf("requests: %q", r)
+	}
+	err := filepath.WalkDir(o.StateDir, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if data, _ := os.ReadFile(path); strings.Contains(string(data), r[3]) {
+				t.Errorf("%s keeps the request: copies of this machine would share it", d.Name())
+			}
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A power cut after device.json was written costs nothing: the key of the
+// network is there before it, the config is fetched again.
+func TestTheNetworksKeyIsKeptFirst(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	svc := newServer(t, o)
+	// device.json cannot be written: nothing of the join may stay.
+	if err := os.MkdirAll(svc.path(deviceFile+".tmp/x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err == nil {
+		t.Fatal("joined with no room for the identity")
+	}
+	gone(t, svc.path(meshKeyFile), "no identity")
+	gone(t, svc.path(serverFile), "no identity")
+	if err := os.RemoveAll(svc.path(deviceFile + ".tmp")); err != nil {
+		t.Fatal(err)
+	}
+	// The config cannot: the machine is in, and has what it needs to go on.
+	if err := os.MkdirAll(svc.path(serverFile+".tmp/x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err == nil {
+		t.Fatal("no error without the config")
+	}
+	if key := readKey(svc.path(meshKeyFile)); key != "hskey-auth-fixture" {
+		t.Errorf("the network's key: %q", key)
+	}
+	if err := os.RemoveAll(svc.path(serverFile + ".tmp")); err != nil {
+		t.Fatal(err)
+	}
+	again := newServer(t, o)
+	if changed, err := again.RefreshConfig(ctx); err != nil || !changed {
+		t.Errorf("the config after a restart: %v %v", changed, err)
+	}
+	if relay.asked() != 2 {
+		t.Errorf("asked %d times", relay.asked())
+	}
+}
+
+// A refused file on a disk that cannot be written to is not asked with again
+// at every start.
+func TestARefusedFileThatCannotBeDeleted(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	relay.answer = refusal(404, "", `{"detail": "The server key is unknown"}`)
+	o, _ := joinOptions(t)
+	ctx := context.Background()
+	for start := range 3 {
+		svc := newServer(t, o)
+		writeKey(t, o.JoinFile, relay.link(serverKey))
+		if start == 0 {
+			svc.join.text = relay.link(serverKey)
+			svc.keepRefused(svc.join.text, errors.New("the key is unknown"))
+			svc.join.text = ""
+		}
+		for range 3 {
+			svc.joinWithFile(ctx)
+		}
+		if st := svc.Enrollment().Join; st == nil || st.State != JoinRefused || st.Error != "the key is unknown" {
+			t.Errorf("start %d: %+v", start, st)
+		}
+		data, err := os.ReadFile(svc.path(refusedFile))
+		if err != nil || strings.Contains(string(data), serverKey) {
+			t.Errorf("start %d: what is kept: %s %v", start, data, err)
+		}
+		if err := svc.Shutdown(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := relay.asked(); n != 0 {
+		t.Errorf("asked %d times with a refused key", n)
+	}
+	relay.set(func() { relay.answer = nil })
+	svc := newServer(t, o)
+	writeKey(t, o.JoinFile, relay.link(serverKey+"2"))
+	svc.joinWithFile(ctx)
+	if svc.Enrollment().PanelBase == "" {
+		t.Errorf("a new key: %+v", svc.Enrollment().Join)
+	}
+	gone(t, svc.path(refusedFile), "joined")
+}
+
+// A relay that takes its word back finds the server listening.
+func TestAServerComesBackWhenTheRelayKnowsItAgain(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	svc := newServer(t, o)
+	ctx := context.Background()
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+		t.Fatal(err)
+	}
+	relay.set(func() { relay.config = 401 })
+	if _, err := svc.RefreshConfig(ctx); !errors.Is(err, panel.ErrRevoked) {
+		t.Fatal(err)
+	}
+	relay.set(func() { relay.config = 0 })
+	if _, err := svc.RefreshConfig(ctx); err != nil || svc.Enrollment().Revoked {
+		t.Fatalf("still out: %v", err)
+	}
+	supervise(t, svc)
+	if !svc.Status().MeshOnly {
+		t.Error("the private network did not start again")
+	}
+}
+
+// A new config that changes nothing for the private network leaves it alone:
+// while Headscale is away, a restart would end the direct connections.
+func TestARefreshDoesNotRestartTheNetworkForNothing(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	// What the network runs on is its address here.
+	o.BuildMesh = func(in configgen.Input) ([]byte, error) {
+		config, err := stubMeshBuild(in)
+		return append(config, strings.Repeat(" ", len(in.Server.Mesh.ControlURL))...), err
+	}
+	svc := newServer(t, o)
+	ctx := context.Background()
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+		t.Fatal(err)
+	}
+	supervise(t, svc)
+	engineNow := func() *engine.Engine { svc.mu.Lock(); defer svc.mu.Unlock(); return svc.meshEng }
+	first := engineNow()
+	if first == nil {
+		t.Fatal("the private network does not run")
+	}
+	relay.set(func() { relay.body["revision"] = "2" })
+	if changed, err := svc.RefreshConfig(ctx); err != nil || !changed || engineNow() != first {
+		t.Errorf("a new revision alone: changed %v, %v, restarted %v", changed, err, engineNow() != first)
+	}
+	relay.set(func() {
+		relay.body["revision"] = "3"
+		relay.body["mesh"].(map[string]any)["control_url"] = "https://other-hs.example.com"
+	})
+	if _, err := svc.RefreshConfig(ctx); err != nil || engineNow() == first {
+		t.Errorf("another network: %v, still on the old one: %v", err, engineNow() == first)
+	}
+}
+
+// The relay keeps Latin letters and digits of a name and refuses one with
+// none; a desktop install whose private network was off has it on as a server.
+func TestAServerJoinsWhateverItWasBefore(t *testing.T) {
+	t.Parallel()
+	relay := newServerRelay(t)
+	o, _ := joinOptions(t)
+	o.DeviceName = "сервер"
+	o.Server = false
+	svc := newServer(t, o)
+	ctx := context.Background()
+	if err := svc.UpdateSettings(ctx, func() contract.LocalSettings {
+		l := svc.Settings()
+		l.Network = &contract.Network{Kind: contract.NetworkNone}
+		return l
+	}()); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+		t.Fatal(err)
+	}
+	if n := svc.Settings().Network; n != nil {
+		t.Errorf("the private network stays off: %+v", n)
+	}
+	supervise(t, svc)
+	if !svc.Status().MeshOnly {
+		t.Error("the private network did not start")
+	}
+	if err := svc.Enroll(ctx, EnrollRequest{Server: relay.URL, Code: serverKey}); err != nil {
+		t.Fatal(err)
+	}
+	if name := relay.names[1]; !strings.HasPrefix(name, "server-") || len(name) != len("server-")+6 {
+		t.Errorf("named %q", name)
+	}
 }
 
 // A file that is not one, and an ordinary install.
@@ -502,7 +953,7 @@ func TestTheKeyFileOnAServerThatFellOut(t *testing.T) {
 	look := func(state string, later time.Duration, stays bool, joins int) {
 		t.Helper()
 		forward(now, later)
-		svc.mesh.Store(&adapter.TailscaleEndpointStatus{BackendState: state})
+		svc.mesh.Store(&adapter.TailscaleEndpointStatus{BackendState: state, Self: &adapter.TailscalePeer{Online: state == "Running"}})
 		svc.joinWithFile(ctx)
 		if _, err := os.Stat(o.JoinFile); (err == nil) != stays || relay.asked()-asked != joins {
 			t.Errorf("%s: the file stays: %v, the relay was asked %d times", state, err == nil, relay.asked()-asked)

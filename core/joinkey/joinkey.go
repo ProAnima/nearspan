@@ -32,8 +32,13 @@ var (
 	serverKeyShape = regexp.MustCompile(`^nss_[A-Za-z0-9_-]{16,128}$`)
 )
 
-// ErrShape never quotes what was given: it may be a key.
-var ErrShape = errors.New("this is not a connection key: give the key from the relay's panel (ABCD-EFGH or nss_...), or its whole link")
+// The errors never quote what was given: any part of it may be a key put in
+// the wrong place, and they go to the log and the status.
+var (
+	ErrShape  = errors.New("this is not a connection key: give the key from the relay's panel (ABCD-EFGH or nss_...), or its whole link")
+	ErrServer = fmt.Errorf("%w: a host name or an IP address is expected after the @ or in server=, reached over https", panel.ErrInvalidBase)
+	ErrVia    = errors.New("an ingress address (via) is not host:port")
+)
 
 // Parse reads a connection key as the relay's panel gives it: the key,
 // "KEY@relay.example.com", nearspan://enroll?server=...&code=...&via=..., or
@@ -100,7 +105,7 @@ func (k Key) checked() (Key, error) {
 	if k.Server != "" {
 		base, err := panel.NormalizeBase(k.Server)
 		if err != nil {
-			return Key{}, err
+			return Key{}, ErrServer
 		}
 		k.Server = base
 	}
@@ -118,7 +123,7 @@ func CheckVia(list []string) ([]string, error) {
 	for _, v := range list {
 		a, ok := contract.NormalizeIngress(v)
 		if !ok {
-			return nil, fmt.Errorf("%q is not an ingress address (host:port)", v)
+			return nil, ErrVia
 		}
 		out = append(out, a)
 	}

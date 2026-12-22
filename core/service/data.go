@@ -97,7 +97,10 @@ func (s *Service) ExportData() DataExport {
 func (s *Service) EraseData(ctx context.Context) error {
 	var errs []error
 	errs = append(errs, s.Stop())
-	errs = append(errs, s.LeaveRelay(ctx))
+	s.enroll.applying.Lock()
+	defer s.enroll.applying.Unlock()
+	s.noteLeft()
+	errs = append(errs, s.leaveRelay(ctx))
 	errs = append(errs, s.editSettings(ctx, func(next *contract.LocalSettings) error {
 		*next = s.defaultSettings()
 		return nil

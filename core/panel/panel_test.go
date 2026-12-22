@@ -29,6 +29,7 @@ func TestEnrollAndFetchAgainstPanelShapes(t *testing.T) {
 		case "/client/v1/config":
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"detail":"Unknown or revoked device"}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"schema":"x","revision":"r2"}`))
@@ -74,11 +75,17 @@ func TestMirrorsAreTriedOnlyForOutages(t *testing.T) {
 		t.Fatalf("mirror fallback: calls=%d err=%v", calls, err)
 	}
 
-	revoked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
-	defer revoked.Close()
-	c = &Client{Bases: []string{revoked.URL, up.URL}, HTTP: http.DefaultClient}
-	if _, err := c.FetchConfig(context.Background(), "tok"); !errors.Is(err, ErrRevoked) || calls != 1 {
-		t.Fatalf("a definite answer must not fall through to a mirror: calls=%d err=%v", calls, err)
+	// The relay's own 401 is a revocation, a proxy's in front of it is not.
+	for body, want := range map[string]bool{`{"detail":"Unknown or revoked device"}`: true, "<h1>401 Authorization Required</h1>": false, "": false} {
+		revoked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(body))
+		}))
+		c = &Client{Bases: []string{revoked.URL, up.URL}, HTTP: http.DefaultClient}
+		if _, err := c.FetchConfig(context.Background(), "tok"); err == nil || errors.Is(err, ErrRevoked) != want || calls != 1 {
+			t.Errorf("%q: calls=%d err=%v, want a revocation: %v", body, calls, err, want)
+		}
+		revoked.Close()
 	}
 }
 
@@ -280,6 +287,7 @@ func TestServerKeyAnswers(t *testing.T) {
 		{410, `{"detail": "x", "code": "server_key_spent", "params": {}}`, ErrServerKeySpent},
 		{400, `{"detail": "x", "code": "server_mode_required"}`, ErrServerModeRequired},
 		{409, `{"detail": "x", "code": "mesh_rules_external"}`, ErrMeshRulesExternal},
+		{409, `{"detail": "x", "code": "server_name_shared"}`, ErrServerNameShared},
 		{409, `{"detail": "Device limit reached"}`, ErrDeviceLimit},
 		{404, `{"detail": "The server key is unknown"}`, ErrInvalidCode},
 		{404, `{"detail": "Enrollment code is invalid or expired"}`, ErrInvalidCode},
@@ -298,7 +306,7 @@ func TestRetryAfter(t *testing.T) {
 		want   time.Duration
 	}{
 		{503, "600", 10 * time.Minute}, {429, "900", 15 * time.Minute}, {503, "", 0}, {429, "soon", 0}, {503, "-5", 0},
-		{503, "99999999", 0},
+		{503, "172800", 24 * time.Hour}, {503, "99999999", 24 * time.Hour},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Retry-After", c.header)

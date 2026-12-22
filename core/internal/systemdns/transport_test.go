@@ -81,6 +81,43 @@ func system(t *testing.T, addr string, quiet bool) *net.Resolver {
 	}}
 }
 
+// silentAAAA answers about IPv4 and says nothing when asked about IPv6.
+func silentAAAA(t *testing.T, addr string) *net.Resolver {
+	t.Helper()
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &mDNS.Server{PacketConn: pc, Handler: mDNS.HandlerFunc(func(w mDNS.ResponseWriter, q *mDNS.Msg) {
+		if q.Question[0].Qtype != mDNS.TypeA {
+			return
+		}
+		_ = w.WriteMsg(dns.FixedResponse(q.Id, q.Question[0], []netip.Addr{netip.MustParseAddr(addr)}, 60))
+	})}
+	go func() { _ = server.ActivateAndServe() }()
+	t.Cleanup(func() { _ = server.Shutdown() })
+	return &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, "udp", pc.LocalAddr().String())
+	}}
+}
+
+// A resolver that keeps quiet about IPv6 leaves the name found, though the
+// other server is out of reach.
+func TestAResolverThatDropsIPv6Questions(t *testing.T) {
+	tr := transport(t, silentAAAA(t, "10.1.2.3"), &upstream{away: true})
+	for kind, want := range map[uint16]struct {
+		addrs string
+		took  time.Duration
+	}{mDNS.TypeA: {"[10.1.2.3]", time.Second}, mDNS.TypeAAAA: {"[]", silentFamily + 900*time.Millisecond}} {
+		started := time.Now()
+		got, err := ask(t, tr, kind)
+		if took := time.Since(started); err != nil || fmt.Sprint(got) != want.addrs || took > want.took {
+			t.Errorf("%s: %v %v after %s, want %s", mDNS.TypeToString[kind], got, err, took, want.addrs)
+		}
+	}
+}
+
 func transport(t *testing.T, own *net.Resolver, up *upstream) *Transport {
 	t.Helper()
 	ctx := service.ContextWith[adapter.DNSTransportManager](context.Background(), manager{up: up})
@@ -95,7 +132,7 @@ func transport(t *testing.T, own *net.Resolver, up *upstream) *Transport {
 
 func ask(t *testing.T, tr *Transport, kind uint16) ([]netip.Addr, error) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	q := new(mDNS.Msg)
 	q.SetQuestion(name, kind)
@@ -120,6 +157,8 @@ func ask(t *testing.T, tr *Transport, kind uint16) ([]netip.Addr, error) {
 func TestTheMachinesOwnDNSComesFirst(t *testing.T) {
 	up := &upstream{away: true}
 	tr := transport(t, system(t, "10.1.2.3", false), up)
+	// A busy computer must not make the machine's own DNS look quiet.
+	tr.dialer.HedgeAfter = 10 * time.Second
 	for kind, want := range map[uint16]string{mDNS.TypeA: "[10.1.2.3]", mDNS.TypeAAAA: "[]"} {
 		started := time.Now()
 		got, err := ask(t, tr, kind)

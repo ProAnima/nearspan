@@ -223,7 +223,12 @@ func onlyPrivateNetwork(config []byte) error {
 // and only its administrator removes it; the relay was not reached or is too
 // old to be told. A Headscale of the person's own always keeps its entry.
 func (s *Service) LeaveNetworks(ctx context.Context) (listed bool, err error) {
+	s.enroll.applying.Lock()
+	s.noteLeft()
+	s.enroll.applying.Unlock()
 	listed = s.tellRelayLeaving(ctx)
+	s.enroll.applying.Lock()
+	defer s.enroll.applying.Unlock()
 	return listed, s.leaveNetworks(ctx)
 }
 
@@ -253,9 +258,10 @@ func (s *Service) tellRelayLeaving(ctx context.Context) (listed bool) {
 	return true
 }
 
-// leaveNetworks is LeaveNetworks on this machine alone.
+// leaveNetworks is LeaveNetworks on this machine alone, for a caller that
+// holds enroll.applying.
 func (s *Service) leaveNetworks(ctx context.Context) error {
-	errs := []error{s.LeaveRelay(ctx)}
+	errs := []error{s.leaveRelay(ctx)}
 	errs = append(errs, s.editSettings(ctx, func(next *contract.LocalSettings) error {
 		if next.Network == nil {
 			return errUnchanged

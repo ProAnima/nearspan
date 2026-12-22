@@ -5,6 +5,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	cryptorand "crypto/rand"
 	"encoding/hex"
@@ -423,6 +424,9 @@ type Service struct {
 	routeErr     string
 	// meshKeyPath is the running private network's one-time key file.
 	meshKeyPath string
+	// meshConfig is what a server's running private network was started with,
+	// without the key.
+	meshConfig []byte
 	// relayRevoked mirrors enroll.revoked for code that holds s.mu: the
 	// relay that revoked this device gives it nothing any more.
 	relayRevoked atomic.Bool
@@ -631,21 +635,29 @@ func (s *Service) ImportServerConfig(data []byte, meshAuthKey string) error {
 			return err
 		}
 	}
-	if err := writeFile(s.path(serverFile), data); err != nil {
-		s.mu.Unlock()
-		return err
-	}
 	if meshAuthKey != "" {
 		if err := writeFile(s.path(meshKeyFile), []byte(meshAuthKey)); err != nil {
 			s.mu.Unlock()
 			return err
 		}
 	}
+	if err := writeFile(s.path(serverFile), data); err != nil {
+		s.mu.Unlock()
+		return err
+	}
 	s.server = cfg
 	connected := s.engine != nil
 	meshOnly := !connected && s.meshEng != nil
+	running := s.meshConfig
 	s.meshRetry = time.Time{}
 	s.mu.Unlock()
+	if meshOnly && meshAuthKey == "" && s.serverMode.Load() {
+		// A server stays connected to the devices it has a direct path to
+		// while the network's own server is away; a restart would end that.
+		if next, err := s.meshConfigNow(); err == nil && bytes.Equal(next, running) {
+			meshOnly = false
+		}
+	}
 	if meshOnly {
 		// Restart the private network with the new config.
 		s.opMu.Lock()
@@ -1537,19 +1549,13 @@ func (s *Service) startMeshOp() error {
 	meshDir, meshKey := s.meshPathsLocked(local)
 	s.meshKeyPath = meshKey
 	s.mu.Unlock()
-	// As for the VPN: an own route sing-box cannot build is left out, not
-	// allowed to keep the private network down.
-	local, _ = s.withoutBrokenRoutes(local, "")
-	if s.serverMode.Load() {
-		server = withoutBrokenRelayRoutes(server)
-	}
-	config, err := s.opts.BuildMesh(configgen.Input{
-		Server: server, Local: local, Platform: s.opts.Platform,
-		StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
-		SystemDNS: s.serverMode.Load(),
-	})
+	config, err := s.buildMesh(server, local, meshDir, readKey(meshKey))
 	if err == nil && s.serverMode.Load() {
 		err = onlyPrivateNetwork(config)
+	}
+	var plain []byte
+	if err == nil && s.serverMode.Load() {
+		plain, _ = s.buildMesh(server, local, meshDir, "")
 	}
 	if err == nil {
 		var eng *engine.Engine
@@ -1563,7 +1569,7 @@ func (s *Service) startMeshOp() error {
 				s.meshClient = mesh
 				s.watchMesh(ctx, mesh)
 			}
-			s.meshEng, s.meshStop = eng, cancel
+			s.meshEng, s.meshStop, s.meshConfig = eng, cancel, plain
 			s.mu.Unlock()
 			return nil
 		}
@@ -1572,6 +1578,31 @@ func (s *Service) startMeshOp() error {
 	s.meshError = err.Error()
 	s.mu.Unlock()
 	return err
+}
+
+// buildMesh makes the config of the private network alone.
+func (s *Service) buildMesh(server *contract.ServerConfig, local contract.LocalSettings, dir, key string) ([]byte, error) {
+	// As for the VPN: an own route sing-box cannot build is left out, not
+	// allowed to keep the private network down.
+	local, _ = s.withoutBrokenRoutes(local, "")
+	if s.serverMode.Load() {
+		server = withoutBrokenRelayRoutes(server)
+	}
+	return s.opts.BuildMesh(configgen.Input{
+		Server: server, Local: local, Platform: s.opts.Platform,
+		StateDir: dir, MeshAuthKey: key, LogPath: s.opts.LogPath,
+		SystemDNS: s.serverMode.Load(),
+	})
+}
+
+// meshConfigNow is the config the private network would start with now,
+// without the one-time key: comparable with meshConfig.
+func (s *Service) meshConfigNow() ([]byte, error) {
+	s.mu.Lock()
+	server, local := s.effLocked(), s.local
+	dir, _ := s.meshPathsLocked(local)
+	s.mu.Unlock()
+	return s.buildMesh(server, local, dir, "")
 }
 
 // watchMesh keeps s.mesh current until ctx ends. SubscribeTailscaleStatus

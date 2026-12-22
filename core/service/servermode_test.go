@@ -569,7 +569,11 @@ func TestServerTellsTheRelayItLeaves(t *testing.T) {
 				t.Errorf("leave without the device's token")
 			}
 			w.WriteHeader(int(leaveStatus.Load()))
-			_, _ = w.Write([]byte(`{"left": true}`))
+			if leaveStatus.Load() == http.StatusOK {
+				_, _ = w.Write([]byte(`{"left": true}`))
+			} else {
+				_, _ = w.Write([]byte(`{"detail": "Unknown or revoked device"}`))
+			}
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

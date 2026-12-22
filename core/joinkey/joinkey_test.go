@@ -40,6 +40,9 @@ func TestParse(t *testing.T) {
 		"https://relay.example.com/path?code=" + secret,
 		"https://relay.example.com/?code=" + secret + "%zz",
 		"nearspan://enroll?server=relay.example.com&code=" + strings.Repeat("A", MaxText),
+		// The key in the wrong place.
+		secret + "@relay.example.com via=" + secret, "relay.example.com@" + secret + " x",
+		"nearspan://enroll?server=" + secret + "&code=" + secret, "nearspan://enroll?server=relay.example.com&code=" + secret + "&via=" + secret,
 	} {
 		_, err := Parse(text)
 		if err == nil {

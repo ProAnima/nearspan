@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,6 +41,9 @@ const (
 	joinOut = 30 * time.Second
 	// joinLimit is how long one attempt may take.
 	joinLimit = 90 * time.Second
+	// joinSettles is how long a file has to be left alone to count as written.
+	joinSettles = 3 * time.Second
+	joinNever   = 24 * 365 * time.Hour
 )
 
 // joinRetries space the attempts while the relay cannot be reached.
@@ -71,6 +77,9 @@ type joinFile struct {
 	text  string
 	fails int
 	next  time.Time
+	// refused is a file that was refused and could not be deleted
+	// (refusedKey), read once from the state folder.
+	refused *refusedKey
 	// out is since when the network this server is in wants a new key
 	// (meshWantsKey).
 	out time.Time
@@ -131,6 +140,20 @@ func (s *Service) joinWithFile(ctx context.Context) {
 	if text != s.join.text {
 		// Another key: whatever the one before met is over.
 		s.join.text, s.join.fails, s.join.next = text, 0, time.Time{}
+		if text != "" && s.refusedBefore(text) {
+			s.join.next = now.Add(joinNever)
+			s.setJoinStatus(JoinRefused, s.join.refused.Why, time.Time{})
+			return
+		}
+		if !written(s.opts.JoinFile) {
+			// Somebody may be in the middle of writing it: half a key would be
+			// refused and deleted under their hands. The next look decides.
+			return
+		}
+	}
+	if text == "" {
+		s.setJoinStatus(JoinWaiting, "the file is empty: it holds the link from the relay's panel", time.Time{})
+		return
 	}
 	if now.Before(s.join.next) {
 		return
@@ -213,6 +236,10 @@ func joinAgain(err error, fails int) (wait time.Duration, again bool) {
 	switch {
 	case errors.Is(err, panel.ErrRateLimited), errors.Is(err, panel.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
 		return max(joinRetries[min(fails, len(joinRetries)-1)], min(panel.RetryAfter(err), joinHour)), true
+	case errors.Is(err, ErrLeft):
+		// The machine was taken out, and the key file with it, if whoever did
+		// it wanted that; if it is still there, it counts.
+		return joinRetries[0], true
 	case errors.As(err, &answer) && answer.Status == http.StatusBadRequest:
 		return 0, false
 	}
@@ -222,10 +249,11 @@ func joinAgain(err error, fails int) (wait time.Duration, again bool) {
 	return joinHour, true
 }
 
-// meshRunning: this machine is in the private network now.
+// meshRunning: this machine is in the private network now, by the word of
+// the network's server: the engine calls itself running without one too.
 func (s *Service) meshRunning() bool {
 	st := s.mesh.Load()
-	return st != nil && st.BackendState == "Running"
+	return st != nil && st.BackendState == "Running" && st.Self != nil && st.Self.Online
 }
 
 // memberOf is the private network this server is in, "" when a key is what
@@ -257,7 +285,8 @@ func (s *Service) dropJoinFile() {
 	if s.opts.JoinFile == "" {
 		return
 	}
-	for _, name := range []string{s.opts.JoinFile, s.opts.JoinFile + JoinRefusedSuffix} {
+	s.join.refused = nil
+	for _, name := range []string{s.opts.JoinFile, s.opts.JoinFile + JoinRefusedSuffix, s.path(refusedFile)} {
 		if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
 			log.Printf("service: %v; delete it, it may hold a key", err)
 		}
@@ -272,10 +301,58 @@ func (s *Service) refuseJoinFile(why error) {
 		log.Printf("service: %v", err)
 	}
 	if err := os.Remove(s.opts.JoinFile); err != nil {
-		// It stays: at least this run does not ask again.
-		log.Printf("service: %v", err)
-		s.join.next = s.opts.Now().Add(24 * 365 * time.Hour)
+		// It stays (a read-only /etc): neither this run nor the next asks with
+		// it again.
+		log.Printf("service: %v; delete it, it may hold a key", err)
+		s.join.next = s.opts.Now().Add(joinNever)
+		s.keepRefused(s.join.text, why)
 	}
+}
+
+// refusedFile remembers in the state folder a key file that was refused and
+// could not be deleted.
+const refusedFile = "join-refused.json"
+
+// refusedKey tells that file from another by a salted hash.
+type refusedKey struct {
+	Salt string `json:"salt"`
+	Hash string `json:"hash"`
+	Why  string `json:"why"`
+}
+
+func (s *Service) keepRefused(text string, why error) {
+	var salt [16]byte
+	if _, err := rand.Read(salt[:]); err != nil {
+		return
+	}
+	k := refusedKey{Salt: hex.EncodeToString(salt[:]), Why: why.Error()}
+	k.Hash = machineHash(k.Salt, "join", text)
+	s.join.refused = &k
+	data, err := json.Marshal(k)
+	if err == nil {
+		err = writeFile(s.path(refusedFile), data)
+	}
+	if err != nil {
+		log.Printf("service: %s: %v", refusedFile, err)
+	}
+}
+
+// refusedBefore: this very file was refused, by this run or an earlier one.
+func (s *Service) refusedBefore(text string) bool {
+	if s.join.refused == nil {
+		s.join.refused = &refusedKey{}
+		if data, err := os.ReadFile(s.path(refusedFile)); err == nil {
+			_ = json.Unmarshal(data, s.join.refused)
+		}
+	}
+	return s.join.refused.Hash != "" && s.join.refused.Hash == machineHash(s.join.refused.Salt, "join", text)
+}
+
+// written: nobody has touched the file for a moment. A time in the future
+// (a clock that is not set yet) says nothing; then the next look decides.
+func written(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && time.Since(info.ModTime()) > joinSettles
 }
 
 // readJoinFile reads the file, which is somebody else's text: a plain file,
