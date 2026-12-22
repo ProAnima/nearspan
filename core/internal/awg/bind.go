@@ -21,9 +21,10 @@ import (
 // the next change of network rebinds it. Here the socket that failed is
 // replaced by a new one and the reading goes on; only Close ends it.
 type bind struct {
-	ctx    context.Context
-	dialer N.Dialer
-	peer   netip.AddrPort
+	// via is the sing-box whose dialer opens the sockets, and its context.
+	// It changes when the one that carried the tunnel stops (tunnel.leave).
+	via  func() (context.Context, N.Dialer)
+	peer netip.AddrPort
 	// pause is how long a reader waits before it replaces a socket that
 	// failed, doubling up to 16 times that while it keeps failing; zero
 	// uses defaultPause.
@@ -43,7 +44,24 @@ const defaultPause = 250 * time.Millisecond
 var _ conn.Bind = (*bind)(nil)
 
 func (b *bind) listen() (net.PacketConn, error) {
-	return b.dialer.ListenPacket(b.ctx, M.SocksaddrFromNetIP(b.peer))
+	ctx, dialer := b.via()
+	return dialer.ListenPacket(ctx, M.SocksaddrFromNetIP(b.peer))
+}
+
+// move puts a socket of the present via in the place of the open one, which
+// belongs to a sing-box that stops. When none can be opened yet the old one
+// stays: once it fails, its reader replaces it. False: no socket is open.
+func (b *bind) move() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.pc == nil {
+		return false
+	}
+	if pc, err := b.listen(); err == nil {
+		_ = b.pc.Close()
+		b.pc = pc
+	}
+	return true
 }
 
 func (b *bind) Open(uint16) ([]conn.ReceiveFunc, uint16, error) {
@@ -91,24 +109,32 @@ func (b *bind) reader(gen uint64) net.PacketConn {
 	return b.pc
 }
 
-// replace puts a new socket in place of failed after a pause, unless the
-// bind was closed meanwhile (false: the reader ends). When no new socket can
-// be opened yet (the network is still coming up) the old one stays, and
-// the next read that fails tries again, a longer pause later.
+// replace puts a new socket in place of failed after a pause, unless one is
+// there already (move), or the bind was closed meanwhile (false: the reader
+// ends). When no new socket can be opened yet (the network is still coming
+// up) the old one stays, and the next read that fails tries again, a longer
+// pause later.
 func (b *bind) replace(gen uint64, done <-chan struct{}, failed net.PacketConn, failures int) bool {
 	pause := b.pause
 	if pause <= 0 {
 		pause = defaultPause
 	}
+	if pc := b.reader(gen); pc != nil && pc != failed {
+		return true
+	}
+	ctx, _ := b.via()
 	timer := time.NewTimer(pause << min(failures, 4))
 	select {
 	case <-timer.C:
 	case <-done:
 		timer.Stop()
 		return false
-	case <-b.ctx.Done():
+	case <-ctx.Done():
 		timer.Stop()
-		return false
+		if now, _ := b.via(); now.Err() != nil {
+			return false
+		}
+		// Another sing-box carries the tunnel now.
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()

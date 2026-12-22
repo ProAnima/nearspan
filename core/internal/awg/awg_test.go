@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -141,6 +142,12 @@ func freePort(t *testing.T) int {
 // startClient runs sing-box with an amneziawg outbound behind a local
 // HTTP proxy and returns the proxy's URL.
 func startClient(t *testing.T, client, server keyPair, serverPort uint16, h1 string) string {
+	proxy, _ := startEngine(t, client, server, serverPort, h1)
+	return proxy
+}
+
+// startEngine is startClient that also returns how to stop that sing-box.
+func startEngine(t *testing.T, client, server keyPair, serverPort uint16, h1 string) (string, func()) {
 	proxyPort := freePort(t)
 	config := fmt.Sprintf(`{
 	  "log": {"level": "error"},
@@ -167,8 +174,9 @@ func startClient(t *testing.T, client, server keyPair, serverPort uint16, h1 str
 	if err := instance.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = instance.Close() })
-	return fmt.Sprintf("http://127.0.0.1:%d", proxyPort)
+	stop := sync.OnceFunc(func() { _ = instance.Close(); cancel() })
+	t.Cleanup(stop)
+	return fmt.Sprintf("http://127.0.0.1:%d", proxyPort), stop
 }
 
 func get(proxy string, timeout time.Duration) (string, error) {

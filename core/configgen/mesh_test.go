@@ -1,6 +1,7 @@
 package configgen
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -152,6 +153,34 @@ func TestMeshOnlyWithoutHTTPLikeRoutesHasNoExtraResolver(t *testing.T) {
 	for _, server := range decode(t, data)["dns"].(map[string]any)["servers"].([]any) {
 		if server.(map[string]any)["tag"] == TagDNSOwn {
 			t.Fatal("no route needs dns-own here")
+		}
+	}
+}
+
+// On Windows and Linux the VPN and the private network run at once, each in
+// its own sing-box with the same routes. An AmneziaWG route must be the same
+// to the letter in both: internal/awg gives equal outbounds one tunnel, and
+// two tunnels with one key take the server's session from each other.
+func TestVPNAndMeshHaveTheSameAmneziaWGRoute(t *testing.T) {
+	for _, platform := range []Platform{Windows, Linux} {
+		in := input(t, platform)
+		in.Server.Routes = append(in.Server.Routes, contract.Route{
+			ID: "awg-main", Label: "AmneziaWG",
+			Outbound: []byte(`{"type":"amneziawg","server":"192.0.2.10","server_port":51820,
+				"address":["10.66.0.7/32"],"private_key":"yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=",
+				"peer_public_key":"xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=","persistent_keepalive_interval":25}`),
+		})
+		vpn, err := Build(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mesh, err := BuildMesh(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, b := outboundByTag(t, decode(t, vpn), "awg-main"), outboundByTag(t, decode(t, mesh), "awg-main")
+		if !reflect.DeepEqual(a, b) {
+			t.Fatalf("%s: the route differs between the two engines:\n%v\n%v", platform, a, b)
 		}
 	}
 }

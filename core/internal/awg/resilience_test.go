@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/amnezia-vpn/amneziawg-go/conn"
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/log"
 	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 )
 
 // flakyDialer hands out sockets: none while refusing (no network yet),
@@ -72,6 +74,10 @@ func (c *brokenConn) Close() error {
 	return c.PacketConn.Close()
 }
 
+func viaDialer(d *flakyDialer) func() (context.Context, N.Dialer) {
+	return func() (context.Context, N.Dialer) { return context.Background(), d }
+}
+
 // A read error that is not the bind's own Close never reaches amneziawg-go,
 // whose receive goroutine would end on it for good: the socket is replaced
 // and the next packet is read from the new one.
@@ -86,7 +92,7 @@ func TestBindReadsOnAfterASocketFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := &flakyDialer{next: []net.PacketConn{broken, second}}
-	b := &bind{ctx: context.Background(), dialer: d, peer: netip.MustParseAddrPort("127.0.0.1:9"), pause: time.Millisecond}
+	b := &bind{via: viaDialer(d), peer: netip.MustParseAddrPort("127.0.0.1:9"), pause: time.Millisecond}
 	recv, _, err := b.Open(0)
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +128,7 @@ func TestBindCloseEndsTheReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := &flakyDialer{next: []net.PacketConn{&brokenConn{PacketConn: first}}}
-	b := &bind{ctx: context.Background(), dialer: d, peer: netip.MustParseAddrPort("127.0.0.1:9"), pause: time.Hour}
+	b := &bind{via: viaDialer(d), peer: netip.MustParseAddrPort("127.0.0.1:9"), pause: time.Hour}
 	recv, _, err := b.Open(0)
 	if err != nil {
 		t.Fatal(err)
@@ -178,21 +184,37 @@ func newFakeClock() *fakeClock {
 }
 
 // failed is why the last start failed and how many failed in a row.
-func (o *Outbound) failed() (error, int) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return o.err, o.fails
+func (t *tunnel) failed() (error, int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.err, t.fails
 }
 
-func newTestOutbound(t *testing.T, d *flakyDialer, c *fakeClock) *Outbound {
+// newTestOutbound is an outbound of a sing-box instance of its own.
+func newTestOutbound(t *testing.T, opts Options, d *flakyDialer, c *fakeClock) *Outbound {
 	t.Helper()
-	opts := testOptions(t)
+	ctx, cancel := context.WithCancel(context.Background())
 	o := &Outbound{
-		ctx: context.Background(), logger: log.NewNOPFactory().Logger(), options: opts, dialer: d,
-		tunnelDNS: tunnelResolvers(opts), ready: make(chan struct{}), now: c.now,
+		ctx: ctx, logger: log.NewNOPFactory().Logger(), options: opts, dialer: d,
+		joined: make(chan struct{}), now: c.now,
 	}
-	t.Cleanup(func() { _ = o.Close() })
+	t.Cleanup(func() { _ = o.Close(); cancel() })
 	return o
+}
+
+// started runs the outbound's Start and waits for the first start of its
+// tunnel to end.
+func started(t *testing.T, o *Outbound) *tunnel {
+	t.Helper()
+	if err := o.Start(adapter.StartStatePostStart, adapter.NewScope(o.ctx, o.logger)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-o.tunnel.ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first start did not end")
+	}
+	return o.tunnel
 }
 
 // A tunnel that could not start (no network yet after a boot or a wake) is
@@ -202,9 +224,9 @@ func TestFailedStartIsRetried(t *testing.T) {
 	c := newFakeClock()
 	d := &flakyDialer{}
 	d.refusing.Store(true)
-	o := newTestOutbound(t, d, c)
-	o.up()
-	if err, fails := o.failed(); err == nil || fails != 1 {
+	o := newTestOutbound(t, testOptions(t), d, c)
+	tun := started(t, o)
+	if err, fails := tun.failed(); err == nil || fails != 1 {
 		t.Fatalf("the first start was set up to fail: err=%v fails=%d", err, fails)
 	}
 
@@ -225,7 +247,7 @@ func TestFailedStartIsRetried(t *testing.T) {
 	if _, err := o.net(ctx); err == nil {
 		t.Fatal("the second start was set up to fail")
 	}
-	if _, fails := o.failed(); fails != 2 {
+	if _, fails := tun.failed(); fails != 2 {
 		t.Fatalf("failed starts: %d, want 2", fails)
 	}
 	c.add(retryDelays[0])
@@ -239,7 +261,7 @@ func TestFailedStartIsRetried(t *testing.T) {
 	if err != nil || tnet == nil {
 		t.Fatalf("the third start should bring the tunnel up: %v", err)
 	}
-	if err, fails := o.failed(); err != nil || fails != 0 {
+	if err, fails := tun.failed(); err != nil || fails != 0 {
 		t.Fatalf("after a start that worked: err=%v fails=%d", err, fails)
 	}
 }
@@ -249,15 +271,15 @@ func TestNetworkChangeRetriesAFailedStart(t *testing.T) {
 	c := newFakeClock()
 	d := &flakyDialer{}
 	d.refusing.Store(true)
-	o := newTestOutbound(t, d, c)
-	o.up()
+	o := newTestOutbound(t, testOptions(t), d, c)
+	tun := started(t, o)
 	d.refusing.Store(false)
 	o.InterfaceUpdated(context.Background())
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		o.mu.Lock()
-		up := o.tnet != nil
-		o.mu.Unlock()
+		tun.mu.Lock()
+		up := tun.tnet != nil
+		tun.mu.Unlock()
 		if up {
 			return
 		}
