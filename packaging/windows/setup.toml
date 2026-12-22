@@ -14,6 +14,8 @@ dir_name = "Nearspan"
 languages = ["ru", "en", "de", "fr", "es", "pt-BR", "zh-Hans", "ja", "ko", "hi", "ar"]
 icon = "assets/nearspan.ico"
 tile = "assets/nearspan-512.png"
+# Two columns, every choice on one page (inst-window).
+layout = "detailed"
 # Next to the log of the core. Removed with the enrollment at uninstall.
 log = '{commonappdata}\Nearspan\install.log'
 
