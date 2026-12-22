@@ -101,6 +101,9 @@ func TestAFailedInstallIsReported(t *testing.T) {
 	if err := os.WriteFile(file, []byte("not a package"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// This test is no core: it would run itself.
+	defer func(own func() (string, error)) { ownCore = own }(ownCore)
+	ownCore = func() (string, error) { return "/bin/true", nil }
 	err := StartInstaller(file)
 	if err == nil || !strings.Contains(err.Error(), "package tool failed") {
 		t.Fatalf("StartInstaller = %v, want the package tool's failure", err)

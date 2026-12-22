@@ -40,7 +40,7 @@ func StartInstaller(file string) error {
 		return err
 	}
 	// Before the package replaces it: the file this core was started from.
-	core, err := os.Executable()
+	core, err := ownCore()
 	if err != nil {
 		return err
 	}
@@ -58,6 +58,9 @@ func StartInstaller(file string) error {
 	}
 	return checkCore(core, waitUnit(unit+".service", installLimit))
 }
+
+// ownCore is the installed core's file; tests name another.
+var ownCore = os.Executable
 
 // errDoesNotRun: the package leaves the old core running when the new one
 // does not start here. A restart is then what takes a server away from
