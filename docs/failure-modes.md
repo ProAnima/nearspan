@@ -152,7 +152,8 @@ A firewall lets nothing out but a few addresses, or the name of Headscale is kno
 ### A server is cut off from Headscale
 
 - **Detected:** the core asks its network engine every 20 seconds; the engine does not report it by itself (`TestServerNoticesItIsCutOff`).
-- **Recovery:** the engine connects again by itself; what is connected stays so meanwhile.
+- **Recovery:** the engine connects again by itself. Meanwhile only pairs with a direct path stay connected.
+- **Open:** a pair that goes through the DERP server inside Headscale loses the connection together with it and gets it back when Headscale returns.
 - **Shown:** `nearspan-core status`: "running, but the network's server does not answer"; `online` in its JSON.
 
 ### A server is removed in the relay's panel

@@ -207,7 +207,7 @@ Every command ends with one of these codes:
 
 | Code | Meaning |
 | --- | --- |
-| 0 | done; for `status`, the private network is up (also while its server does not answer: what is connected stays so) |
+| 0 | done; for `status`, the private network is up (also while its server does not answer: machines with a direct path stay connected) |
 | 1 | the command failed, standard error says why |
 | 2 | the command line is wrong, nothing was done |
 | 3 | not joined, or the network is not up yet |
@@ -406,8 +406,16 @@ its default route and its DNS, so these keep working:
 
 Keep at least one of them within reach before you rely on the private address.
 
-If the relay or Headscale goes away, machines that are connected keep talking to
-each other. One that restarts meanwhile joins when the relay is back, by itself.
+If the relay's panel goes away, machines that are connected stay so. If Headscale
+goes away, it depends on the path between two machines:
+
+- with a **direct** path they keep talking to each other;
+- a pair that cannot reach each other directly talks through a DERP server. When
+  that is the one inside Headscale, as with a Headscale that runs its own DERP
+  and lists no others, the pair loses the connection at once and gets it back
+  when Headscale returns.
+
+A machine that restarts meanwhile comes back by itself when Headscale does.
 
 If an administrator removes the machine in the relay's panel, it is out of the
 network at once. Within half a minute `status` says so; the service then stops
@@ -424,7 +432,7 @@ before the key is used.
 | starting, with an error | the error names the reason; the service keeps trying with the key it has, no new one is needed. "no such host", "server misbehaving": neither the machine's DNS nor the public one knows the name of Headscale. "i/o timeout", "connection refused": a firewall on the way, or Headscale is down |
 | waiting for a new key | Headscale refused the key (the error has its words) or no longer knows this machine: join with a new key |
 | starting, no error | the relay or Headscale does not answer: check the machine's own network, then the relay |
-| running, but the network's server does not answer | the same; what is connected stays so |
+| running, but the network's server does not answer | the same; meanwhile only machines with a direct path reach this one |
 | not joined: the key file waits, or was refused | [With a key file](#with-a-key-file-unattended) |
 | removed from the relay by its administrator | join with a new key |
 | held down: a copy | [Clones and backups](#clones-and-backups) |

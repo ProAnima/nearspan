@@ -333,8 +333,8 @@ type Report struct {
 	ServerMode bool   `json:"server_mode"`
 	// Joined: this machine is in a private network; Running: the network
 	// is up on it. Online: the network's server (the relay's Headscale)
-	// answers this machine; without it, what is connected stays so, and
-	// nothing new is learned of the other devices.
+	// answers this machine; without it only devices with a direct path stay
+	// connected, and nothing new is learned of the others.
 	Joined  bool `json:"joined"`
 	Running bool `json:"running"`
 	Online  bool `json:"online"`
