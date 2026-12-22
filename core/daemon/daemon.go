@@ -24,6 +24,7 @@ import (
 	"github.com/ProAnima/nearspan/core/crashreport"
 	"github.com/ProAnima/nearspan/core/internal/netroute"
 	"github.com/ProAnima/nearspan/core/killswitch"
+	"github.com/ProAnima/nearspan/core/machine"
 	"github.com/ProAnima/nearspan/core/service"
 	"github.com/ProAnima/nearspan/core/update"
 	"github.com/ProAnima/nearspan/core/version"
@@ -74,6 +75,8 @@ type Options struct {
 	Started func(*service.Service)
 	// OnHold: see service.Options.
 	OnHold func(hold bool)
+	// Server: the private network only, no VPN (service.Options.Server).
+	Server bool
 	// Small: the core runs in a process the system holds to a few tens of
 	// megabytes (the iOS packet tunnel, docs/apple.md). No update checks
 	// (the App Store updates the app) and no route reports run, and the
@@ -161,7 +164,9 @@ func Run(ctx context.Context, o Options) error {
 				log.Printf("stats: the new install id is not saved: %v", err)
 			}
 		},
-		InstallID: installID.Get,
+		InstallID:  installID.Get,
+		Server:     o.Server,
+		MachineIDs: machine.IDs,
 		OnErase: func() {
 			if stats != nil {
 				stats.Erase()

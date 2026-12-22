@@ -12,16 +12,19 @@ import (
 
 func TestALinuxPackageNamesItsFormat(t *testing.T) {
 	defer func(old string) { packageFormat = old }(packageFormat)
-	for _, format := range []string{"deb", "rpm"} {
+	for format, server := range map[string]bool{"deb": false, "rpm": false, "server-deb": true, "server-rpm": true} {
 		packageFormat = format
 		if got, want := PlatformName(), "linux-"+Arch()+"-"+format; got != want {
 			t.Errorf("PlatformName() = %q, want %q", got, want)
 		}
+		if ServerPackage() != server || (Unit() == "nearspan-server.service") != server {
+			t.Errorf("%s: server %v, unit %s", format, ServerPackage(), Unit())
+		}
 	}
 	// A build from no package finds no entry, so no update.
 	packageFormat = ""
-	if got := PlatformName(); got != "linux-"+Arch() {
-		t.Errorf("PlatformName() = %q", got)
+	if got := PlatformName(); got != "linux-"+Arch() || ServerPackage() || Unit() != "nearspan.service" {
+		t.Errorf("PlatformName() = %q, server %v, unit %s", got, ServerPackage(), Unit())
 	}
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -37,6 +38,34 @@ func TestOnlyLicenceFilesAreTaken(t *testing.T) {
 	} {
 		if got := licenceFile.MatchString(name) && !sourceFile.MatchString(name); got != want {
 			t.Errorf("%s: taken=%v, want %v", name, got, want)
+		}
+	}
+}
+
+// The server package's text names every component and holds every text it
+// refers to, once.
+func TestPlainTextHoldsEveryLicence(t *testing.T) {
+	data, err := json.Marshal(Notices{
+		Product: Entry{Name: "Nearspan", Files: []File{{Name: "LICENSE", Text: 0}}},
+		Modules: []Entry{
+			{Name: "example.com/a", Version: "v1.0.0", Files: []File{{Name: "LICENSE", Text: 1}}},
+			{Name: "example.com/b", Version: "v2.0.0", Vendored: true, Files: []File{{Name: "LICENSE", Text: 1}, {Name: "NOTICE", Text: 2}}},
+		},
+		Texts: []string{"the GPL\n", "the MIT text\n", "a notice\n"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := plainText(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, times := range map[string]int{
+		"example.com/a v1.0.0 [1]\n": 1, "example.com/b v2.0.0 (with changes": 1, "[1] [2]\n": 1,
+		"the MIT text": 1, "a notice": 1, "the GPL": 0,
+	} {
+		if n := bytes.Count(out, []byte(text)); n != times {
+			t.Errorf("%q is there %d times, want %d:\n%s", text, n, times, out)
 		}
 	}
 }

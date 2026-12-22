@@ -141,6 +141,7 @@ flowchart LR
 | macOS 12 и новее | в работе: собирается в CI, не выпущено ([docs/apple.md](docs/apple.md)) | |
 | iOS 15 и новее | в работе: собирается в CI, не выпущено ([docs/apple.md](docs/apple.md)) | |
 | Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 и новее) | в следующем выпуске ([docs/linux.md](docs/linux.md)) | `nearspan_<версия>_amd64.deb`, `nearspan-<версия>-1.x86_64.rpm` |
+| Серверы Linux без графики, Proxmox VE, виртуальные машины и контейнеры, x86_64 | в следующем выпуске: только частная сеть, без VPN ([docs/server.md](docs/server.md)) | `nearspan-server_<версия>_amd64.deb`, `nearspan-server-<версия>-1.x86_64.rpm` |
 
 <p align="center">
   <img src="docs/images/android-ru.png" alt="Главный экран Nearspan на Android" width="320">

@@ -187,7 +187,14 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
 	s.mu.Lock()
 	prev := s.server
 	s.mu.Unlock()
-	if prev != nil && strings.TrimRight(prev.Mesh.ControlURL, "/") != strings.TrimRight(next.Mesh.ControlURL, "/") {
+	switch {
+	case s.machineCopied.Load():
+		// A copied server: nothing of the machine it was copied from goes
+		// on, or both would keep one node of one network.
+		if err := s.forgetOriginal(ctx); err != nil {
+			return err
+		}
+	case prev != nil && strings.TrimRight(prev.Mesh.ControlURL, "/") != strings.TrimRight(next.Mesh.ControlURL, "/"):
 		s.forgetRelayMesh()
 	}
 	// The config that came with the enrollment names the panel's endpoints
@@ -214,6 +221,9 @@ func (s *Service) Enroll(ctx context.Context, req EnrollRequest) error {
 // RefreshConfig fetches the config and applies it when its revision changed.
 // A revoked device is disconnected.
 func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
+	if s.machineCopied.Load() {
+		return false, ErrMachineCopied
+	}
 	s.enroll.refreshing.Lock()
 	defer s.enroll.refreshing.Unlock()
 	s.enroll.mu.Lock()
@@ -286,6 +296,9 @@ func (s *Service) RefreshConfig(ctx context.Context) (bool, error) {
 // IssueCode returns a one-time connection key for adding another device,
 // with the server address and the link when the panel sends them.
 func (s *Service) IssueCode(ctx context.Context) (*panel.Code, error) {
+	if s.machineCopied.Load() {
+		return nil, ErrMachineCopied
+	}
 	s.enroll.mu.Lock()
 	device := s.enroll.device
 	s.enroll.mu.Unlock()
@@ -333,7 +346,7 @@ func (s *Service) RunRefresher(ctx context.Context) {
 		s.guard("refresh", func() {
 			rctx, cancel := context.WithTimeout(ctx, time.Minute)
 			defer cancel()
-			if enrolled && !revoked {
+			if enrolled && !revoked && !s.machineCopied.Load() {
 				_, err := s.RefreshConfig(rctx)
 				failed = err != nil && !errors.Is(err, panel.ErrRevoked)
 			}

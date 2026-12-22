@@ -58,6 +58,10 @@
 //	POST   /v1/subscriptions/remove  {"url": "..."}
 //	POST   /v1/subscriptions/refresh
 //	POST   /v1/relay/leave       forget the relay (own routes and network stay)
+//	POST   /v1/leave             forget the relay and a private network of the person's own, with this
+//	                             device's node in each  [admin]
+//	POST   /v1/machine/confirm   a server held down as a copy of another machine (status "machine_copied")
+//	                             is that machine after all  [admin]
 //	PUT    /v1/network           {"kind": "headscale", "control_url": "https://...", "auth_key": "..."}  [admin]
 //	GET    /v1/rule-sets         the user's own rule sets with their entries (the status lists them without)
 //	POST   /v1/rule-sets         {"name", "action", "domains": [...], "ips": [...]}: a new own set
@@ -78,6 +82,10 @@
 //	GET    /v1/data              a copy of the person's data: nearspan.data/v1 (service.DataExport), with the
 //	                             links and passwords of the own routes  [admin]
 //	POST   /v1/data/erase        delete the person's data, as on a fresh install  [admin]
+//
+// A server install (status "server_mode", docs/server.md) refuses what would
+// turn a VPN or the kill switch on: 409, code "server_mode". A copy of a
+// server refuses to act in the original's name: 409, "machine_copied".
 //
 // Errors are {"error": message, "code": machine_code}; the UI translates the code.
 package api
@@ -156,6 +164,8 @@ type Core interface {
 	CopyRuleSet(ctx context.Context, relayID string) (contract.OwnRuleSet, error)
 	ImportRuleSets(ctx context.Context, items []service.RuleSetImport, dryRun bool) (service.ImportReport, error)
 	LeaveRelay(ctx context.Context) error
+	LeaveNetworks(ctx context.Context) error
+	ConfirmMachine() error
 	UpdateStatus() update.Status
 	CheckUpdate()
 	InstallUpdate(pid int, show bool) error
@@ -424,6 +434,22 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, core.Status())
 	})
+	mux.HandleFunc("POST /v1/leave", admin(func(w http.ResponseWriter, r *http.Request) {
+		// Finished even if the caller goes: on a server it may have come
+		// through the private network this takes down.
+		if err := core.LeaveNetworks(context.WithoutCancel(r.Context())); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	}))
+	mux.HandleFunc("POST /v1/machine/confirm", admin(func(w http.ResponseWriter, r *http.Request) {
+		if err := core.ConfirmMachine(); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	}))
 	mux.HandleFunc("PUT /v1/network", admin(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Kind       string `json:"kind"`
@@ -1054,6 +1080,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 // writePanelError maps panel failures to statuses and stable codes.
 func writePanelError(w http.ResponseWriter, err error) {
+	if serverModeCode(err) != "" {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
 	status, code := http.StatusBadGateway, "panel_error"
 	switch {
 	case errors.Is(err, panel.ErrNoBase):
@@ -1098,5 +1128,21 @@ func writeRoutesError(w http.ResponseWriter, err error) {
 }
 
 func writeError(w http.ResponseWriter, status int, err error) {
+	if code := serverModeCode(err); code != "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": code})
+		return
+	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})
+}
+
+// serverModeCode is the code of a server install's refusals, "" for any
+// other error.
+func serverModeCode(err error) string {
+	switch {
+	case errors.Is(err, service.ErrServerMode):
+		return "server_mode"
+	case errors.Is(err, service.ErrMachineCopied):
+		return "machine_copied"
+	}
+	return ""
 }

@@ -11,8 +11,9 @@
      or $env:PROANIMA_SIGNING_DIR) and checks the signatures against the key
      built into the core.
   4. Writes latest.json and SHA256SUMS and creates a draft GitHub release
-     vX.Y.Z with the installer, the APK, the .deb, the .rpm, latest.json and
-     SHA256SUMS (as the ProAnima account); the notes repeat the sums.
+     vX.Y.Z with the installer, the APK, the .deb and the .rpm of the app
+     and of the server package, latest.json and SHA256SUMS (as the ProAnima
+     account); the notes repeat the sums.
 
   Then: publish the draft on GitHub, and promote the version to stable (or
   beta) in ProAnima Hub (https://hub.proanima.net). Installed copies pick it
@@ -69,7 +70,9 @@ $setup = Join-Path $out "Nearspan-Setup-$version.exe"
 $apk = Join-Path $out "Nearspan-$version.apk"
 $deb = Join-Path $out "linux\nearspan_${version}_amd64.deb"
 $rpm = Join-Path $out "linux\nearspan-$version-1.x86_64.rpm"
-$files = @($setup, $apk, $deb, $rpm)
+$serverDeb = Join-Path $out "linux\nearspan-server_${version}_amd64.deb"
+$serverRpm = Join-Path $out "linux\nearspan-server-$version-1.x86_64.rpm"
+$files = @($setup, $apk, $deb, $rpm, $serverDeb, $serverRpm)
 foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
 
 # The release tool (signing, verifying against the core's key, latest.json).
@@ -93,13 +96,17 @@ $setupName = Split-Path $setup -Leaf
 $apkName = Split-Path $apk -Leaf
 $debName = Split-Path $deb -Leaf
 $rpmName = Split-Path $rpm -Leaf
+$serverDebName = Split-Path $serverDeb -Leaf
+$serverRpmName = Split-Path $serverRpm -Leaf
 $latest = Join-Path $out 'latest.json'
 & $tool manifest -version $version -notes $notesFile -out $latest `
     "windows-x86_64=$base/$setupName=$setup" `
     "android-nearspan-aarch64=$base/$apkName=$apk" `
     "android-nearspan-armv7=$base/$apkName=$apk" `
     "linux-x86_64-deb=$base/$debName=$deb" `
-    "linux-x86_64-rpm=$base/$rpmName=$rpm"
+    "linux-x86_64-rpm=$base/$rpmName=$rpm" `
+    "linux-x86_64-server-deb=$base/$serverDebName=$serverDeb" `
+    "linux-x86_64-server-rpm=$base/$serverRpmName=$serverRpm"
 if ($LASTEXITCODE) { throw 'writing latest.json failed' }
 
 # SHA256SUMS beside the files (sec-upd-codesign: checksums next to the release),

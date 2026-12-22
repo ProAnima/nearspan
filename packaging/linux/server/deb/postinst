@@ -1,0 +1,44 @@
+#!/bin/sh
+# Installed: the service is enabled and started, and waits for a key.
+# Upgraded: a running service restarts with the new core; one the admin
+# disabled or stopped stays so. $2 is the version configured before, empty
+# on a first install.
+set -e
+unit=nearspan-server.service
+removed=/var/lib/nearspan-server/.removed
+case "$1" in
+    configure)
+        # A first install, or one after a removal (prerm disabled it).
+        if [ -z "$2" ] || [ -e "$removed" ]; then
+            first=1
+        else
+            first=
+        fi
+        rm -f "$removed"
+        # Enabled even where systemd is not running (an image being built, a
+        # chroot): enabling only makes links. Started only where it runs.
+        if [ -n "$first" ]; then
+            systemctl enable "$unit" >/dev/null 2>&1 || true
+        fi
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            if [ -n "$first" ]; then
+                systemctl restart "$unit" >/dev/null 2>&1 || true
+            else
+                systemctl try-restart "$unit" >/dev/null 2>&1 || true
+            fi
+        fi
+        if [ -z "$2" ]; then
+            echo "Nearspan is installed. Join the private network: nearspan-core join"
+        fi
+        ;;
+    abort-remove|abort-deconfigure)
+        # The removal failed after prerm stopped the service: back as it was.
+        rm -f "$removed"
+        systemctl enable "$unit" >/dev/null 2>&1 || true
+        if [ -d /run/systemd/system ]; then
+            systemctl start "$unit" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+exit 0

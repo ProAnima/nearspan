@@ -115,6 +115,26 @@ Windows may not have finished removing the previous adapter.
 - The update is installed only when its signature, its version and its file name match, and the version is newer than the one installed (0.6.0). On Linux a failed apt or dnf run leaves the old version running.
 - **Open:** not audited in depth in this pass. On Windows the installer stops the service and replaces the files; a failure in between relies on the installer's own rollback.
 
+## Servers
+
+A server install ([server.md](server.md)) has nobody in front of it, so a mistake there costs the access to the machine.
+
+### Something asks a server for a VPN
+
+- **Prevented:** the core refuses it in every state: a restart, a start without the option, settings or an intent left by a desktop install, a new relay config (`TestServerNeverHasAVPN`, `TestServerIgnoresAnotherInstallsFiles`, `TestServerModeMark`, `TestServerRunsOnlyThePrivateNetwork`, `TestAServerStaysAServer`).
+
+### A joined machine is cloned
+
+- **Detected:** the ids of the machine differ from those it joined with (`checkMachine`).
+- **Recovery:** the private network of the copy stays down until it joins with a key of its own; the original does not notice (`TestACopiedServerStaysOutUntilItJoins`).
+- **Shown:** `nearspan-core status`: "held down: this machine is a copy of another one".
+- **Open:** a backup restored next to its running original with the same ids cannot be told apart. The app on desktops and phones does not check at all.
+
+### The core of a server is killed
+
+- **Recovery:** systemd starts it again after three seconds, without end. The interface and its routes go with the process; the default route, the firewall and the DNS were never touched.
+- **Open:** when the relay's routes and port 80 of Headscale are all closed, the way to Headscale is found again only at a later check of the paths, a minute or more after the start.
+
 ## Tests that depended on timing
 
 - `TestSupervisorRetriesAFailedStart`, `TestKillSwitchHoldsTheInternetWhileTheVPNIsDown` and `TestPrivateNetworkCoversAFailedVPNStart` started the supervisor before the failed start they checked, so the supervisor's own retry could win the race (Windows CI run 50256871291). The supervisor now starts after the failed start is in place.

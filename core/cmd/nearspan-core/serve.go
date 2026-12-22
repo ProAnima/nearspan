@@ -18,6 +18,8 @@ type serveOptions struct {
 	systemShutdown func() bool
 	// readyFile: see daemon.Options.ReadyFile.
 	readyFile string
+	// server: see daemon.Options.Server.
+	server bool
 }
 
 // defaultListen is where the local API listens unless that port is taken
@@ -34,5 +36,6 @@ func serve(ctx context.Context, o serveOptions) error {
 		Access:         o.access,
 		SystemShutdown: o.systemShutdown,
 		ReadyFile:      o.readyFile,
+		Server:         o.server,
 	})
 }

@@ -29,7 +29,7 @@ func LaunchInSession(uint32, bool) error {
 // StartInstaller installs a verified package with the system's package
 // tool, by the file's extension, and waits for it. It runs in a transient
 // unit of its own (systemd-run), outside the service's cgroup: the
-// package's scripts restart nearspan.service, which would otherwise take
+// package's scripts restart the service (Unit), which would otherwise take
 // the install down with it halfway. A good install ends this process (the
 // restart); the call returns only when the install failed or the service
 // was not restarted, with what the package tool said in the core's log.
@@ -115,7 +115,7 @@ func waitUnit(unit string, limit time.Duration) error {
 					p["Result"], p["ExecMainStatus"])
 			case "inactive":
 				return errors.New("update: the package was installed, but the service did not restart; " +
-					"restart nearspan.service or the computer")
+					"restart " + Unit() + " or the computer")
 			}
 		}
 		if time.Now().After(deadline) {

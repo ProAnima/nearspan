@@ -1,6 +1,6 @@
 # nearspan-core
 
-The client's Go core on top of upstream sing-box 1.14.4. The same code runs on Windows (as a service) and on Android (through gomobile). Architecture: [docs/architecture.md](../docs/architecture.md); the contract with the server: [docs/contracts/client-config-v1.md](../docs/contracts/client-config-v1.md).
+The client's Go core on top of upstream sing-box 1.14.4. The same code runs on Windows and Linux (as a service), on servers without a desktop (the private network only) and on Android (through gomobile). Architecture: [docs/architecture.md](../docs/architecture.md); the contract with the server: [docs/contracts/client-config-v1.md](../docs/contracts/client-config-v1.md).
 
 | Package | What it does |
 | --- | --- |
@@ -19,8 +19,10 @@ The client's Go core on top of upstream sing-box 1.14.4. The same code runs on W
 | `rdp` | "Allow connections to this PC" on Windows: RDP with NLA and a mesh-only firewall rule |
 | `api` | The local API for the UI (JSON over HTTP with a token); what only administrators may do |
 | `access` | Access files: where the API listens and the caller's token; the Windows service's file per signed-in user |
+| `servercli` | The commands of a server install: `join`, `status`, `leave`, `update`, `prepare-template` ([docs/server.md](../docs/server.md)) |
+| `machine` | The ids that tell this machine from a copy of it |
 | `mobile` | The gomobile binding for Android (the VpnService bridge) |
-| `cmd/nearspan-core` | The binary: `run`, `import`, `service install/uninstall` |
+| `cmd/nearspan-core` | The binary: `run` (`--server`: the private network only), `import`, `service install/uninstall`, the commands of `servercli` |
 
 ## Build and tests
 

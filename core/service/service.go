@@ -129,6 +129,14 @@ type Options struct {
 	// daemon gives the install a new id and forgets the statistics not
 	// sent. nil: unused.
 	OnErase func()
+	// Server makes this state folder a server's for good: the private
+	// network only, no VPN and no kill switch (servermode.go). A folder
+	// that is one already stays one without it.
+	Server bool
+	// MachineIDs are the ids of this computer that a copy of it does not
+	// share (machine.IDs); a server compares them at its start (machine.go).
+	// nil: not checked.
+	MachineIDs func() map[string]string
 }
 
 // DefaultRetryBackoff: quick first retries (network still coming up after
@@ -254,6 +262,12 @@ type Status struct {
 	// started (StateSettings, StateRelayConfig, StateDevice): it started
 	// without them, and kept each beside it as <name>.damaged.
 	StateReset []string `json:"state_reset,omitempty"`
+	// ServerMode: this is a server install, the private network only: the
+	// VPN cannot be turned on (servermode.go).
+	ServerMode bool `json:"server_mode,omitempty"`
+	// MachineCopied: this server's state came with a copy of another
+	// machine, so the private network is held down (machine.go).
+	MachineCopied bool `json:"machine_copied,omitempty"`
 }
 
 // What Status.StateReset names.
@@ -447,6 +461,11 @@ type Service struct {
 
 	// stateReset is Status.StateReset; set in New only.
 	stateReset []string
+
+	// serverMode: the private network only (servermode.go); set in New only.
+	serverMode bool
+	// machineCopied: the state is another machine's (machine.go).
+	machineCopied atomic.Bool
 }
 
 // New loads saved state from opts.StateDir.
@@ -475,10 +494,21 @@ func New(opts Options) (*Service, error) {
 	if err := os.MkdirAll(filepath.Join(opts.StateDir, meshStateDir), 0o700); err != nil {
 		return nil, err
 	}
+	server, err := loadServerMode(opts.StateDir, opts.Server)
+	if err != nil {
+		return nil, err
+	}
+	if server {
+		if err := checkServerPlatform(opts.Platform); err != nil {
+			return nil, err
+		}
+		opts = serverOptions(opts)
+	}
 	if opts.TrafficLog <= 0 {
 		opts.TrafficLog = defaultTrafficLog
 	}
-	s := &Service{opts: opts, local: contract.DefaultLocalSettings(), traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
+	s := &Service{opts: opts, serverMode: server, traffic: traffic.New(opts.TrafficLog, 24*time.Hour, opts.Now)}
+	s.local = s.defaultSettings()
 	s.noteCrashReports()
 	s.enroll.kick = make(chan struct{}, 1)
 	s.wakeSup = make(chan struct{}, 1)
@@ -521,6 +551,14 @@ func New(opts Options) (*Service, error) {
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
+	}
+	if s.serverMode {
+		s.local = serverSettings(s.local)
+		// An intent to have the VPN on, from before this was a server.
+		if err := os.Remove(s.path(wantFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("service: %s: %v", wantFile, err)
+		}
+		s.checkMachine()
 	}
 	return s, nil
 }
@@ -630,6 +668,10 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 			return nil
 		}
 		return err
+	}
+	if s.serverMode && wantsVPN(next) {
+		s.mu.Unlock()
+		return ErrServerMode
 	}
 	// A group that was removed takes its name out of the choice and the
 	// rules; the order the groups give goes into RouteOrder too.
@@ -809,6 +851,9 @@ func (s *Service) connect(onlyIfWanted bool) error {
 
 // connectOp is connect for a caller that holds opMu.
 func (s *Service) connectOp(onlyIfWanted bool) error {
+	if s.serverMode {
+		return ErrServerMode
+	}
 	s.mu.Lock()
 	// Paused on a trusted Wi-Fi: wanted, but not started until the device
 	// leaves it (or the user presses Connect, which ends the pause).
@@ -858,6 +903,9 @@ func (s *Service) startVPNOp(server *contract.ServerConfig, local contract.Local
 // may move to the other adapter when this one is busy, and the slot it
 // started on is returned. Caller holds opMu.
 func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.LocalSettings, slot int, startRoute string, either bool) (*engine.Engine, *failover.Controller, int, error) {
+	if s.serverMode {
+		return nil, nil, slot, ErrServerMode
+	}
 	// An own route sing-box cannot build is left out, not allowed to fail
 	// the start.
 	pinned := local.PinnedRoute
@@ -1256,6 +1304,9 @@ func (s *Service) stopVPNOp() {
 // Start records that the user wants to be connected and tries right away;
 // if that fails the supervisor keeps retrying (see RunSupervisor).
 func (s *Service) Start(ctx context.Context) error {
+	if s.serverMode {
+		return ErrServerMode
+	}
 	s.mu.Lock()
 	ready := s.canConnectLocked()
 	s.mu.Unlock()
@@ -1458,6 +1509,9 @@ func (s *Service) startMeshOp() error {
 		Server: server, Local: local, Platform: s.opts.Platform,
 		StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
 	})
+	if err == nil && s.serverMode {
+		err = onlyPrivateNetwork(config)
+	}
 	if err == nil {
 		var eng *engine.Engine
 		eng, err = engine.StartMesh(s.opts.BaseContext, config)
@@ -1562,7 +1616,7 @@ func (s *Service) keepMeshOp() {
 // Windows also whenever the VPN is up or wanted (it lives in its own
 // engine there). Caller holds s.mu.
 func (s *Service) meshWantedLocked() bool {
-	if s.vpnRevoked {
+	if s.vpnRevoked || s.machineCopied.Load() {
 		return false
 	}
 	if s.local.MeshAlways {
@@ -2055,6 +2109,7 @@ func (s *Service) Status() Status {
 	st.Groups = s.groupStatesLocked()
 	st.SelectedGroup = s.local.SelectedGroup
 	st.StateReset = s.stateReset
+	st.ServerMode, st.MachineCopied = s.serverMode, s.machineCopied.Load()
 	st.CrashReports = int(s.crashReports.Load())
 	st.CrashReportNewest, _ = s.crashNewest.Load().(string)
 	return st

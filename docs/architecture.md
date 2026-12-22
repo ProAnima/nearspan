@@ -275,6 +275,14 @@ The principle: **the server builds the base config** (the ladder, the server rul
 - **A Windows service** (`nearspan-core`, Go) runs with administrator rights and holds the TUN, the T2 controller and the RDP setup. The Flutter interface is an ordinary user application and talks to the service over the local API on 127.0.0.1 with a bearer token: every signed-in user has their own token and port in `%ProgramData%\Nearspan\access\<SID>.json`, readable by that user only, and what changes the computer beyond the VPN or gives out a secret is for administrators only (`core/README.md`, `core/api/api.go`). The service performs only its own operations, not arbitrary commands.
 - The Tailscale state and the device token live in `%ProgramData%` with an ACL (secrets through DPAPI) and never reach the logs.
 
+### Servers
+
+- The package `nearspan-server` is the same core as a systemd service without the app: **the private network only** ([server.md](server.md)). A VPN there would cut off the administrator, a kill switch the virtual machines of a hypervisor.
+- The mode belongs to the state on disk (`core/service/servermode.go`), not to the command line: the mark is written once and read at every start, and an unreadable one counts as set. The core gets no kill switch, route or Wi-Fi hooks, builds only the private network's config and refuses to run one with an inbound, a service or a route for others (`onlyPrivateNetwork`).
+- A copy of a joined machine is recognised by the machine's ids and stays out of the network until it has a key of its own (`core/service/machine.go`).
+- The commands (`core/servercli`) are a client of the local API, which on a server answers root only.
+- An update is downloaded and checked, and installed only by `nearspan-core update`.
+
 ### Android
 
 - `VpnService` + `nearspan-core` through gomobile, as in the official SFA; Flutter talks to it over a platform channel.
