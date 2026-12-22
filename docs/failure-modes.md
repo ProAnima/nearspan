@@ -136,6 +136,15 @@ A server install ([server.md](server.md)) has nobody in front of it, so a mistak
 - **Prevented:** a key the relay refused is deleted and not repeated, after a restart either: the relay counts wrong keys by address, and one machine would lock out all the others behind the same NAT (`core/service/joinfile_test.go`).
 - **Shown:** `nearspan-core status`, and `join.refused` next to where the key was.
 
+### A server reaches the relay but not Headscale
+
+A firewall lets nothing out but a few addresses, or the name of Headscale is known only to the machine's own DNS.
+
+- **Prevented:** on a server the private network's engine asks the machine's own DNS first and the config's DNS over HTTPS when that fails or says nothing for a second (`internal/systemdns`, `TestMeshFindsItsServerByTheMachinesDNS`). It used to ask only the latter, so such a server joined the relay and stayed out of the network.
+- **Shown:** `nearspan-core status`: "starting" with the engine's reason, `sign_in_error` in the local API. "Waiting for a new key" is said only when Headscale refused the key, asks for a login or let this machine in before (`TestARefusedKeyIsToldFromAServerNotReached`); the engine has one state for all of it.
+- **Prevented:** a key file dropped meanwhile is not spent: it waits until the machine is in the network and is then deleted unused, or is used once Headscale refuses the old key (`TestTheKeyFileOnAServerThatFellOut`).
+- **Open:** ordinary clients ask the config's DNS alone, as before: their own DNS may be another VPN's.
+
 ### Tailscale runs on the same server
 
 - **Prevented:** `join` stops before the key is used, and the key file waits: Tailscale's firewall rules drop what comes from `100.64.0.0/10` through any other adapter (`core/preflight`). `--force` joins all the same.

@@ -319,7 +319,7 @@ func (s state) condition() string {
 		return "running, but the network's server does not answer"
 	case s.running():
 		return "running"
-	case s.mesh.State == "NeedsLogin":
+	case s.mesh.NeedsKey:
 		return "waiting for a new key"
 	case s.mesh.State == "NeedsMachineAuth":
 		return "waiting for the network's administrator to approve this machine"
@@ -407,6 +407,12 @@ func (s state) trouble() string {
 	}
 	if s.status.MeshError != "" {
 		return s.status.MeshError
+	}
+	if s.mesh.SignInError != "" {
+		if s.mesh.NeedsKey {
+			return "the private network's server refused this machine: " + s.mesh.SignInError
+		}
+		return "cannot sign in to the private network: " + s.mesh.SignInError
 	}
 	return s.enroll.RefreshError
 }

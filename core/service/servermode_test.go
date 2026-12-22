@@ -628,7 +628,7 @@ type lostServer struct {
 func (l *lostServer) SubscribeTailscaleStatus(ctx context.Context, fn func(*adapter.TailscaleEndpointStatus)) error {
 	state := "Running"
 	if l.out.Load() {
-		state = meshNeedsKey
+		state = meshNeedsLogin
 	}
 	fn(&adapter.TailscaleEndpointStatus{BackendState: state, Self: &adapter.TailscalePeer{Online: l.online.Load()}})
 	<-ctx.Done()

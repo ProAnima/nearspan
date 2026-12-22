@@ -42,6 +42,9 @@ import (
 // config does not link sing-box in; a test holds the two together).
 const publicDNSType = "public-only"
 
+// systemDNSType is internal/systemdns.Type, named here for the same reason.
+const systemDNSType = "system-first"
+
 // Platform selects platform-specific parts of the configuration.
 type Platform string
 
@@ -84,6 +87,9 @@ const (
 	// network (internal/publicdns).
 	TagDNSOwn  = "dns-own"
 	TagDNSMesh = "dns-mesh"
+	// TagDNSSystem asks the machine's own DNS first and dns-direct when that
+	// does not help (internal/systemdns): a server install's (Input.SystemDNS).
+	TagDNSSystem = "dns-system"
 	// TagMeshPath carries the private network's own traffic (sign-in, relay,
 	// peer packets): direct when the server is reachable, otherwise through
 	// whichever of our routes works.
@@ -126,6 +132,12 @@ type Input struct {
 	// LogPath is a file path on Windows and Linux; empty logs to stderr.
 	LogPath  string
 	LogLevel string
+	// SystemDNS: names are the machine's own DNS's to answer, before the
+	// config's direct one (BuildMesh only; a server install). A server may
+	// stand where that one is out of reach, or know its private network's
+	// server by a name of its own. Anywhere else the machine's DNS may be
+	// held by another VPN or the kill switch.
+	SystemDNS bool
 	// TunSlot picks the VPN adapter (0 or 1). On Windows a restart brings
 	// the new engine up on the other one before the old one stops; Linux
 	// uses slot 0 only.
@@ -369,7 +381,7 @@ func routeOutbounds(in Input, services bool) ([]any, error) {
 		}
 		ob["tag"] = r.ID
 		if _, ok := ob["domain_resolver"]; !ok {
-			ob["domain_resolver"] = TagDNSDirect
+			ob["domain_resolver"] = in.resolver()
 		}
 		out = append(out, ob)
 	}
@@ -383,7 +395,7 @@ func routeOutbounds(in Input, services bool) ([]any, error) {
 			ob[k] = v
 		}
 		ob["tag"] = r.ID
-		ob["domain_resolver"] = TagDNSDirect
+		ob["domain_resolver"] = in.resolver()
 		if links.HTTPLike(parsed.Outbound) != "" {
 			ob["domain_resolver"] = TagDNSOwn
 		}
@@ -606,7 +618,7 @@ func buildMesh(in Input) object {
 		"hostname":           in.Server.Device.Name,
 		// Spike finding: next to another VPN the system resolver may be
 		// unreachable; resolve the control plane through our direct DNS.
-		"domain_resolver": TagDNSDirect,
+		"domain_resolver": in.resolver(),
 		"detour":          TagMeshPath,
 	}
 	if in.MeshAuthKey != "" {
@@ -619,6 +631,15 @@ func buildMesh(in Input) object {
 	return mesh
 }
 
+// resolver is the DNS server that finds the private network's server and the
+// servers of the routes.
+func (in Input) resolver() string {
+	if in.SystemDNS {
+		return TagDNSSystem
+	}
+	return TagDNSDirect
+}
+
 // ownDNS is the resolver routeOutbounds gives own routes that open with an
 // HTTP request (dns-own), when any route needs it. Every config that carries
 // those outbounds must carry it: sing-box refuses an outbound whose resolver
@@ -626,7 +647,7 @@ func buildMesh(in Input) object {
 func ownDNS(in Input) (object, bool) {
 	for _, r := range in.Local.ExtraRoutes {
 		if parsed, err := r.Route(); err == nil && links.HTTPLike(parsed.Outbound) != "" {
-			return object{"type": publicDNSType, "tag": TagDNSOwn, "upstream": TagDNSDirect}, true
+			return object{"type": publicDNSType, "tag": TagDNSOwn, "upstream": in.resolver()}, true
 		}
 	}
 	return nil, false

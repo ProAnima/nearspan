@@ -34,7 +34,7 @@ const (
 	// the answer: a limit of the relay, its licence, a disabled user.
 	joinHour = time.Hour
 	// joinOut is how long a network this server is in wants a new key before
-	// the file is that key: one that is starting wants one for a moment too.
+	// the file is that key: its server may only be in trouble for a moment.
 	joinOut = 30 * time.Second
 	// joinLimit is how long one attempt may take.
 	joinLimit = 90 * time.Second
@@ -71,7 +71,8 @@ type joinFile struct {
 	text  string
 	fails int
 	next  time.Time
-	// out is since when the network this server is in wants a new key.
+	// out is since when the network this server is in wants a new key
+	// (meshWantsKey).
 	out time.Time
 }
 
@@ -145,7 +146,7 @@ func (s *Service) joinWithFile(ctx context.Context) {
 	s.enroll.joining.Lock()
 	defer s.enroll.joining.Unlock()
 	in := s.memberOf()
-	if st := s.mesh.Load(); in == "" || st == nil || st.BackendState != meshNeedsKey {
+	if wants, _ := s.meshWantsKey(); in == "" || !wants {
 		s.join.out = time.Time{}
 	} else if in == key.Server {
 		if s.join.out.IsZero() {
@@ -157,6 +158,11 @@ func (s *Service) joinWithFile(ctx context.Context) {
 		in = ""
 	}
 	switch {
+	case in == key.Server && !s.meshRunning():
+		// It has joined, but whether the network takes it in is not known
+		// yet: the key is neither used nor thrown away.
+		s.setJoinStatus(JoinWaiting, "", time.Time{})
+		return
 	case in == key.Server:
 		log.Printf("service: this server is in the private network of %s already; the key in %s was not used", in, s.opts.JoinFile)
 		s.dropJoinFile()
@@ -214,6 +220,12 @@ func joinAgain(err error, fails int) (wait time.Duration, again bool) {
 	// could not keep what the relay gave it, and every attempt uses the key
 	// up some more.
 	return joinHour, true
+}
+
+// meshRunning: this machine is in the private network now.
+func (s *Service) meshRunning() bool {
+	st := s.mesh.Load()
+	return st != nil && st.BackendState == "Running"
 }
 
 // memberOf is the private network this server is in, "" when a key is what

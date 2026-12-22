@@ -171,8 +171,14 @@ type MeshInfo struct {
 	// Online: the network's own server answers this device. On a server
 	// install it is asked for all the time (askMesh); elsewhere it is as of
 	// the network's last change.
-	Online  bool     `json:"online"`
-	Devices []Device `json:"devices"`
+	Online bool `json:"online"`
+	// NeedsKey and SignInError are a server install's: the network's own
+	// server knows this machine no longer or did not take its key, and its
+	// words for that or why it could not be asked. State alone does not tell
+	// a refused key from a server that was never reached.
+	NeedsKey    bool     `json:"needs_key,omitempty"`
+	SignInError string   `json:"sign_in_error,omitempty"`
+	Devices     []Device `json:"devices"`
 	// Network is its kind (relay, headscale, tailscale, none) and
 	// ControlURL its control server.
 	Network    string `json:"network"`
@@ -379,6 +385,10 @@ type Service struct {
 
 	mesh       atomic.Pointer[adapter.TailscaleEndpointStatus]
 	meshClient adapter.TailscaleEndpoint
+	// meshRan: this run of the private network's engine was in the network.
+	meshRan atomic.Bool
+	// meshSignIn is engine.MeshSignIn; tests give their own.
+	meshSignIn func(adapter.TailscaleEndpoint) engine.SignIn
 
 	// meshEng runs the private network alone while the VPN engine does not
 	// (the VPN engine carries the mesh itself). At most one runs at a time:
@@ -529,6 +539,7 @@ func New(opts Options) (*Service, error) {
 	s.local = s.defaultSettings()
 	s.noteCrashReports()
 	s.enroll.kick = make(chan struct{}, 1)
+	s.meshSignIn = engine.MeshSignIn
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)
 	if len(opts.RetryBackoff) == 0 {
@@ -1535,6 +1546,7 @@ func (s *Service) startMeshOp() error {
 	config, err := s.opts.BuildMesh(configgen.Input{
 		Server: server, Local: local, Platform: s.opts.Platform,
 		StateDir: meshDir, MeshAuthKey: readKey(meshKey), LogPath: s.opts.LogPath,
+		SystemDNS: s.serverMode.Load(),
 	})
 	if err == nil && s.serverMode.Load() {
 		err = onlyPrivateNetwork(config)
@@ -1546,6 +1558,7 @@ func (s *Service) startMeshOp() error {
 			ctx, cancel := context.WithCancel(context.Background())
 			s.mu.Lock()
 			s.meshError = ""
+			s.meshRan.Store(false)
 			if mesh := eng.Mesh(); mesh != nil {
 				s.meshClient = mesh
 				s.watchMesh(ctx, mesh)
@@ -1575,6 +1588,7 @@ func (s *Service) watchMesh(ctx context.Context, mesh adapter.TailscaleEndpoint)
 			}
 			s.mesh.Store(st)
 			if st != nil && st.BackendState == "Running" {
+				s.meshRan.Store(true)
 				s.mu.Lock()
 				key := s.meshKeyPath
 				s.mu.Unlock()
@@ -1594,9 +1608,35 @@ func (s *Service) watchMesh(ctx context.Context, mesh adapter.TailscaleEndpoint)
 // meshStatusEvery is how often a server asks for the network's state.
 const meshStatusEvery = 20 * time.Second
 
-// meshNeedsKey is the engine's state when the network does not know this
-// device, or no longer.
-const meshNeedsKey = "NeedsLogin"
+// meshNeedsLogin is the engine's state while it is not signed in: the
+// network does not know this device, or no longer, or was not asked yet.
+const meshNeedsLogin = "NeedsLogin"
+
+// meshWantsKey tells what a server's network waits for while it is not up:
+// a new key, when the network's own server has said so (it refused the key,
+// asks for a login, or let this machine in before and does no longer), and
+// why signing in did not work last. A server that was not reached yet says
+// nothing about the key.
+func (s *Service) meshWantsKey() (wants bool, why string) {
+	st := s.mesh.Load()
+	if st == nil || st.BackendState == "Running" || !s.serverMode.Load() {
+		return false, ""
+	}
+	s.mu.Lock()
+	client := s.meshClient
+	s.mu.Unlock()
+	var last engine.SignIn
+	if client != nil {
+		last = s.meshSignIn(client)
+	}
+	wants = st.BackendState == meshNeedsLogin &&
+		(last.Refused || st.AuthURL != "" || s.meshRan.Load() || (st.Self != nil && st.Self.Expired))
+	if wants && !last.Refused {
+		// The server asks for a login; what failed on the way to it is over.
+		return true, ""
+	}
+	return wants, last.Error
+}
 
 // askMesh keeps s.mesh current where nobody looks at it for hours: the
 // engine reports a change of the network, and losing the network's own
@@ -1628,7 +1668,7 @@ func (s *Service) askMesh(ctx context.Context, mesh adapter.TailscaleEndpoint, e
 		case st == nil:
 		case st.BackendState == "Running":
 			ran = true
-		case ran && st.BackendState == meshNeedsKey:
+		case ran && st.BackendState == meshNeedsLogin:
 			ran = false
 			s.requestRefresh()
 		}
@@ -2222,6 +2262,7 @@ func (s *Service) Mesh() MeshInfo {
 	}
 	info := base
 	info.State, info.AuthURL = st.BackendState, st.AuthURL
+	info.NeedsKey, info.SignInError = s.meshWantsKey()
 	info.Name = st.NetworkName
 	if info.Name == "" {
 		info.Name = strings.TrimSuffix(st.MagicDNSSuffix, ".")

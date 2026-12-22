@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/internal/systemdns"
 )
 
 func TestMeshOnlyWindowsHasNoVPNTunnel(t *testing.T) {
@@ -152,6 +153,46 @@ func TestMeshOnlyWithoutHTTPLikeRoutesHasNoExtraResolver(t *testing.T) {
 	for _, server := range decode(t, data)["dns"].(map[string]any)["servers"].([]any) {
 		if server.(map[string]any)["tag"] == TagDNSOwn {
 			t.Fatal("no route needs dns-own here")
+		}
+	}
+}
+
+// A server finds the private network's server and the servers of the routes
+// by the machine's own DNS first; every other computer by the config's
+// direct one alone.
+func TestMeshOnlyAsksTheMachinesDNSOnAServer(t *testing.T) {
+	if systemDNSType != systemdns.Type {
+		t.Fatalf("the config names the DNS server type %q, the engine registers %q", systemDNSType, systemdns.Type)
+	}
+	for _, server := range []bool{true, false} {
+		in := input(t, Linux)
+		in.SystemDNS = server
+		data, err := BuildMesh(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		singBoxAccepts(t, data)
+		want := TagDNSDirect
+		if server {
+			want = TagDNSSystem
+		}
+		cfg := decode(t, data)
+		if got := cfg["dns"].(map[string]any)["final"]; got != want {
+			t.Errorf("server %v: names end at %v", server, got)
+		}
+		if got := cfg["route"].(map[string]any)["default_domain_resolver"]; got != want {
+			t.Errorf("server %v: the default resolver is %v", server, got)
+		}
+		for _, list := range []string{"endpoints", "outbounds"} {
+			for _, o := range cfg[list].([]any) {
+				ob := o.(map[string]any)
+				if got, ok := ob["domain_resolver"]; ok && got != want {
+					t.Errorf("server %v: %v resolves through %v", server, ob["tag"], got)
+				}
+			}
+		}
+		if strings.Contains(string(data), systemDNSType) != server {
+			t.Errorf("server %v: the config's DNS servers: %v", server, cfg["dns"])
 		}
 	}
 }

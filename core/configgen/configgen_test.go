@@ -15,6 +15,7 @@ import (
 	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/internal/awg"
 	"github.com/ProAnima/nearspan/core/internal/publicdns"
+	"github.com/ProAnima/nearspan/core/internal/systemdns"
 )
 
 const serverJSON = `{
@@ -83,6 +84,7 @@ func singBoxAccepts(t *testing.T, data []byte) {
 	awg.Register(outs)
 	servers := include.DNSTransportRegistry()
 	publicdns.Register(servers)
+	systemdns.Register(servers)
 	ctx := box.Context(context.Background(), include.InboundRegistry(), outs, include.EndpointRegistry(),
 		servers, include.ServiceRegistry(), include.CertificateProviderRegistry())
 	opts, err := sjson.UnmarshalExtendedContext[option.Options](ctx, data)

@@ -21,6 +21,7 @@ import (
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
+	"github.com/ProAnima/nearspan/core/engine"
 	"github.com/ProAnima/nearspan/core/panel"
 	"github.com/ProAnima/nearspan/core/preflight"
 )
@@ -167,8 +168,15 @@ func TestServerJoinsWithTheKeyFile(t *testing.T) {
 	}
 	gone(t, o.JoinFile, "joined")
 
-	// The same link again (cloud-init ran once more): not used, not kept.
+	// The same link again (cloud-init ran once more): not used, and not kept
+	// once this machine is in the network.
 	writeKey(t, o.JoinFile, relay.link(serverKey))
+	svc.joinWithFile(ctx)
+	if _, err := os.Stat(o.JoinFile); err != nil {
+		t.Errorf("thrown away before the network took this machine in: %v", err)
+	}
+	svc.mesh.Store(&adapter.TailscaleEndpointStatus{BackendState: "Running"})
+	defer svc.mesh.Store(nil)
 	svc.joinWithFile(ctx)
 	gone(t, o.JoinFile, "joined already")
 	// Another relay's: the administrator decides.
@@ -473,8 +481,9 @@ func TestOnlyRevocationTakesAServerOut(t *testing.T) {
 }
 
 // A server the network no longer knows takes the new key it is given, though
-// the relay has not said yet that it was removed; one that is only starting
-// does not use the key up.
+// the relay has not said yet that it was removed. One that is only starting,
+// or has not reached the network's server, does not use the key up and keeps
+// it until it is in the network.
 func TestTheKeyFileOnAServerThatFellOut(t *testing.T) {
 	t.Parallel()
 	relay := newServerRelay(t)
@@ -485,6 +494,11 @@ func TestTheKeyFileOnAServerThatFellOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	asked := relay.asked()
+	svc.mu.Lock()
+	svc.meshClient = &lostServer{}
+	svc.mu.Unlock()
+	var last engine.SignIn
+	svc.meshSignIn = func(adapter.TailscaleEndpoint) engine.SignIn { return last }
 	look := func(state string, later time.Duration, stays bool, joins int) {
 		t.Helper()
 		forward(now, later)
@@ -495,13 +509,44 @@ func TestTheKeyFileOnAServerThatFellOut(t *testing.T) {
 		}
 	}
 	writeKey(t, o.JoinFile, relay.link(serverKey))
-	look(meshNeedsKey, 0, true, 0)
-	look(meshNeedsKey, joinOut/2, true, 0)
+	look("NoState", 0, true, 0)
+	last = engine.SignIn{Error: "fetch control key: no such host"}
+	for range 3 {
+		look(meshNeedsLogin, time.Hour, true, 0)
+		if info := svc.Mesh(); info.NeedsKey || info.SignInError != last.Error {
+			t.Errorf("not reached: %+v", info)
+		}
+	}
+	if st := svc.Enrollment().Join; st == nil || st.State != JoinWaiting || st.Error != "" {
+		t.Errorf("the kept key: %+v", st)
+	}
+	last = engine.SignIn{Error: "invalid pre auth key", Refused: true}
+	look(meshNeedsLogin, 0, true, 0)
+	if info := svc.Mesh(); !info.NeedsKey || info.SignInError != last.Error {
+		t.Errorf("refused: %+v", info)
+	}
+	look(meshNeedsLogin, joinOut/2, true, 0)
+	last = engine.SignIn{}
 	look("Running", joinOut, false, 0)
+	if info := svc.Mesh(); info.NeedsKey || info.SignInError != "" {
+		t.Errorf("in the network: %+v", info)
+	}
+	// It was in the network and is no longer.
+	svc.meshRan.Store(true)
 	writeKey(t, o.JoinFile, relay.link(serverKey))
-	look(meshNeedsKey, 0, true, 0)
-	look(meshNeedsKey, joinOut, false, 1)
+	look(meshNeedsLogin, 0, true, 0)
+	look(meshNeedsLogin, joinOut, false, 1)
+	// An error from before the server asked for a login is no refusal.
+	last = engine.SignIn{Error: "fetch control key: no such host"}
+	svc.meshRan.Store(false)
+	svc.mesh.Store(&adapter.TailscaleEndpointStatus{BackendState: meshNeedsLogin, AuthURL: "https://hs.example.com/register/1"})
+	if info := svc.Mesh(); !info.NeedsKey || info.SignInError != "" {
+		t.Errorf("asked for a login: %+v", info)
+	}
 	svc.mesh.Store(nil)
+	svc.mu.Lock()
+	svc.meshClient = nil
+	svc.mu.Unlock()
 }
 
 // A key is not spent on a machine that cannot keep what it gets for it.

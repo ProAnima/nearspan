@@ -12,6 +12,7 @@ The client's Go core on top of upstream sing-box 1.14.4. The same code runs on W
 | `service` | Ties it together: state on disk, connecting, the controller loop, seamless restarts, events |
 | `killswitch` | Windows: WFP filters that keep traffic from leaving outside the VPN while it is down |
 | `links` | Share links and configs to sing-box outbounds: VLESS, VMess, Trojan, Hysteria/Hysteria2, TUIC, AnyTLS, SS, SOCKS5, WireGuard/AmneziaWG (.conf, wireguard://, Amnezia vpn:// keys), other apps' configs (sing-box / Hiddify JSON, Xray JSON, Clash YAML) through a field whitelist (`Sanitize`), subscriptions of any of them (`Import`); `Format` writes a route back as a share link |
+| `internal/systemdns` | The `system-first` DNS server of a server install: the machine's own DNS, then the config's |
 | `internal/awg` | The `amneziawg` outbound: AmneziaWG (and WireGuard) on amneziawg-go with a userspace stack; vendored with a patch in `third_party/` |
 | `update` | Auto-update through ProAnima Hub (signature-checked) and anonymous statistics |
 | `panel` | The panel API client: enrollment with the server address the person gave and a connection key, config by device token, keys for other devices, route reports; the panel's mirrors and ingress forwarders come from its config (no built-in relay) |

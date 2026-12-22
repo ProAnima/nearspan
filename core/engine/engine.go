@@ -23,6 +23,7 @@ import (
 	"github.com/ProAnima/nearspan/core/internal/awg"
 	"github.com/ProAnima/nearspan/core/internal/publicdns"
 	"github.com/ProAnima/nearspan/core/internal/roots"
+	"github.com/ProAnima/nearspan/core/internal/systemdns"
 )
 
 // Engine is one running sing-box instance.
@@ -66,12 +67,14 @@ func StartMesh(parent context.Context, config []byte) (*Engine, error) {
 
 // Context is sing-box's own registries plus ours: the "amneziawg"
 // outbound (AmneziaWG, and plain WireGuard as its zero case) and the
-// "public-only" DNS server (internal/publicdns).
+// "public-only" (internal/publicdns) and "system-first" (internal/systemdns)
+// DNS servers.
 func Context(parent context.Context) context.Context {
 	outbounds := include.OutboundRegistry()
 	awg.Register(outbounds)
 	servers := include.DNSTransportRegistry()
 	publicdns.Register(servers)
+	systemdns.Register(servers)
 	return box.Context(parent, include.InboundRegistry(), outbounds, include.EndpointRegistry(),
 		servers, include.ServiceRegistry(), include.CertificateProviderRegistry())
 }

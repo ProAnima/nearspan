@@ -85,7 +85,7 @@ func (s state) member(address string) (bool, error) {
 	}
 	// The network wants a new key (the old one expired, or the machine was
 	// removed there): that is what the key is for.
-	return s.mesh.State != "NeedsLogin", nil
+	return !s.mesh.NeedsKey, nil
 }
 
 // checkMachine says what on this machine gets in the network's way before
@@ -223,6 +223,9 @@ func (c *command) waitNetwork(ctx context.Context, wait time.Duration, asJSON bo
 			if s.removed() && errors.As(err, &notUp) {
 				// The service had not heard of it when join looked.
 				return &notUpError{text: "the relay has removed this machine, and the key was not used: run join again"}
+			}
+			if s.mesh.NeedsKey && errors.As(err, &notUp) {
+				return &notUpError{text: "the private network's server did not take this machine in: run join again with a new key"}
 			}
 			if errors.As(err, &notUp) {
 				return &notUpError{text: "joined, but the private network is not up yet; the service keeps trying " +

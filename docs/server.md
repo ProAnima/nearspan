@@ -46,6 +46,13 @@ Two things follow from this:
   private network, as far as the policy of your Headscale allows. To narrow it,
   set rules for the interface `nearspan-mesh` in the server's own firewall.
 
+The names of the relay, of Headscale and of the relay's routes are asked of the
+machine's own DNS first (`/etc/hosts` counts too). When it fails or says nothing
+for a second, a public DNS server is asked as well: for Headscale and the routes
+the one the relay names, over HTTPS. So a name that only your own network knows
+works, also behind a firewall that lets nothing else out, and a public server
+sees a name only when the machine's DNS did not give it in time.
+
 ## What is supported
 
 x86_64 and arm64 with systemd: Debian 12 and later, Ubuntu 22.04 and later,
@@ -414,7 +421,8 @@ before the key is used.
 | `status` says | What to do |
 | --- | --- |
 | the service is not running | `systemctl status nearspan-server`, `journalctl -u nearspan-server` |
-| starting, with an error | the error names the reason; the service keeps trying |
+| starting, with an error | the error names the reason; the service keeps trying with the key it has, no new one is needed. "no such host", "server misbehaving": neither the machine's DNS nor the public one knows the name of Headscale. "i/o timeout", "connection refused": a firewall on the way, or Headscale is down |
+| waiting for a new key | Headscale refused the key (the error has its words) or no longer knows this machine: join with a new key |
 | starting, no error | the relay or Headscale does not answer: check the machine's own network, then the relay |
 | running, but the network's server does not answer | the same; what is connected stays so |
 | not joined: the key file waits, or was refused | [With a key file](#with-a-key-file-unattended) |

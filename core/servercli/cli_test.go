@@ -261,7 +261,7 @@ func TestJoinAgain(t *testing.T) {
 	// A network that wants a new key, a relay that removed the machine, and
 	// a copy take one.
 	for name, change := range map[string]func(){
-		"an expired node": func() { f.mesh.State = "NeedsLogin" },
+		"an expired node": func() { f.mesh.State, f.mesh.NeedsKey = "NeedsLogin", true },
 		"removed":         func() { f.enroll.Revoked = true },
 		"a copy":          func() { f.status.MachineCopied = true },
 	} {
@@ -274,6 +274,23 @@ func TestJoinAgain(t *testing.T) {
 			t.Errorf("%s: the key was not used: %v", name, f.calls)
 		}
 	}
+	// One whose server was not reached yet does not: its key is good.
+	f = newFake()
+	f.joined()
+	f.mesh.State, f.mesh.SignInError = "NeedsLogin", "fetch control key: no such host"
+	run(t, env(f), "join", "--server", "relay.example.com", "--wait", "1ms").
+		want(t, "not reached", ExitNotUp, "already", "starting", "no such host", "keeps trying")
+	if len(f.calls) != 0 {
+		t.Errorf("a good key was replaced: %v", f.calls)
+	}
+	// The network's server refused what the relay gave for the key.
+	f = newFake()
+	f.after = func(string) {
+		f.joined()
+		f.mesh.State, f.mesh.NeedsKey, f.mesh.SignInError = "NeedsLogin", true, "invalid pre auth key"
+	}
+	run(t, env(f), "join", "--server", "relay.example.com", "--wait", "1ms").
+		want(t, "refused", ExitNotUp, "waiting for a new key", "refused this machine: invalid pre auth key", "with a new key")
 }
 
 func TestJoinHeadscale(t *testing.T) {
