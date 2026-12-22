@@ -44,6 +44,10 @@ type Outbound struct {
 	options   Options
 	dialer    N.Dialer
 	dnsRouter adapter.DNSRouter
+	// bound: this sing-box binds its sockets to the physical network
+	// (route.auto_detect_interface). One of any other goes where the system's
+	// routes lead, into the VPN once it is on (tunnel.pick).
+	bound bool
 	// now is the clock of the retries (tests replace it).
 	now func() time.Time
 
@@ -73,6 +77,7 @@ func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, t
 	if err != nil {
 		return nil, err
 	}
+	network := service.FromContext[adapter.NetworkManager](ctx)
 	return &Outbound{
 		Adapter:   outbound.NewAdapterWithDialerOptions(Type, tag, []string{N.NetworkTCP, N.NetworkUDP}, options.DialerOptions),
 		ctx:       ctx,
@@ -80,6 +85,7 @@ func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, t
 		options:   options,
 		dialer:    outboundDialer,
 		dnsRouter: service.FromContext[adapter.DNSRouter](ctx),
+		bound:     network != nil && network.AutoDetectInterface(),
 		now:       time.Now,
 		joined:    make(chan struct{}),
 	}, nil

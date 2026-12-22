@@ -116,6 +116,60 @@ func TestFailedStartGoesToTheOtherEngine(t *testing.T) {
 	}
 }
 
+// The network is gone when the tunnel is told that it changed (a computer
+// that wakes up before its Wi-Fi does), and nothing tells it when it is back.
+func TestRebindWithoutANetworkComesBackByItself(t *testing.T) {
+	d := &flakyDialer{}
+	o := newTestOutbound(t, testOptions(t), d, newFakeClock())
+	tun := started(t, o)
+	first := tun.bind.socket()
+	d.refusing.Store(true)
+	_ = first.Close() // sing-box closes the sockets before it tells
+	o.InterfaceUpdated(context.Background())
+	if tun.bind.socket() != nil {
+		t.Fatal("no socket can be open without a network")
+	}
+	tun.dev.SendKeepalivesToPeersWithCurrentKeypair() // no crash without a socket
+	d.refusing.Store(false)
+	deadline := time.Now().Add(5 * time.Second)
+	for tun.bind.socket() == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("the tunnel has no socket though the network is back")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// The speed test (VPN off) has a sing-box whose sockets are not bound to the
+// physical network. The VPN turned on during it takes the tunnel's socket
+// over at once: left as it was, the tunnel would run into the VPN's own
+// interface.
+func TestTunnelRunsOnTheSocketOfABoundEngine(t *testing.T) {
+	opts, c := testOptions(t), newFakeClock()
+	probeNet, vpnNet := &flakyDialer{}, &flakyDialer{}
+	probe, vpn := newTestOutbound(t, opts, probeNet, c), newTestOutbound(t, opts, vpnNet, c)
+	vpn.bound = true
+	tun := started(t, probe)
+	started(t, vpn)
+	deadline := time.Now().Add(5 * time.Second)
+	for vpnNet.calls.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the tunnel stayed on the socket of the speed test")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if tun.host.Load() != vpn {
+		t.Fatal("the VPN must be the host")
+	}
+	// The speed test ends, or another begins: nothing changes for the VPN.
+	_ = probe.Close()
+	started(t, newTestOutbound(t, opts, probeNet, c))
+	if tun.host.Load() != vpn || vpnNet.calls.Load() != 1 || probeNet.calls.Load() != 1 {
+		t.Fatalf("the VPN lost the tunnel: %d sockets of its own, %d of the speed test",
+			vpnNet.calls.Load(), probeNet.calls.Load())
+	}
+}
+
 // Another server, or another key, is another tunnel, whatever else is equal.
 func TestTunnelsOfOtherRoutesAreApart(t *testing.T) {
 	opts, c := testOptions(t), newFakeClock()

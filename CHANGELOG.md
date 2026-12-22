@@ -5,6 +5,7 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 ## [Unreleased]
 
 - **AmneziaWG routes answer every check.** On Windows and Linux an AmneziaWG route that worked failed about every third check, and traffic through it could stall for some seconds, while the private network was on. The VPN and the private network each opened a tunnel with the route's one key, and the relay answers only the one that spoke last. They now use one tunnel together, which also stays up when either of them is turned off.
+- **AmneziaWG routes survive sleep and a change of network.** After the computer woke up, or moved to another network, an AmneziaWG route could stop answering until the network changed once more or Nearspan restarted. Its tunnel now always opens a new connection to the network, and waits for one that is not back yet.
 - **The Windows installer speaks all eleven languages of the app.** German, French, Portuguese (Brazil), Korean and Arabic join the six it had, and Arabic reads from right to left. The installer's window is light or dark as Windows is, like the app.
 - **SHA256SUMS next to each release.** The release has a SHA256SUMS file with the checksum of every file, so `sha256sum -c --ignore-missing SHA256SUMS` checks a download; the notes keep the same sums.
 - **Android notifications, the quick settings tile and the widget speak all eleven languages.** German, French, Portuguese (Brazil), Korean and Arabic used to get them in English, and Spanish, Hindi, Japanese and Chinese had one notification in English.

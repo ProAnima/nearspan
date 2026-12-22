@@ -39,7 +39,7 @@ type tunnel struct {
 	now       func() time.Time
 
 	// host is the outbound whose sing-box carries the tunnel's UDP,
-	// resolves the peer's name and keeps its log: the first of users.
+	// resolves the peer's name and keeps its log: one of users (pick).
 	host atomic.Pointer[Outbound]
 
 	mu    sync.Mutex
@@ -78,6 +78,27 @@ var tunnels = struct {
 	byID map[tunnelID]*tunnel
 }{byID: map[tunnelID]*tunnel{}}
 
+// pick makes the first user whose sockets are bound to the physical network
+// the host, or the first of all when there is none, and says whether that is
+// another one than before. The speed test's sing-box, which runs while the
+// VPN is off, binds none: a tunnel left on its socket would run into the VPN
+// when that is turned on meanwhile. Caller holds mu.
+func (t *tunnel) pick() bool {
+	host := t.users[0]
+	if i := slices.IndexFunc(t.users, func(o *Outbound) bool { return o.bound }); i >= 0 {
+		host = t.users[i]
+	}
+	return t.host.Swap(host) != host
+}
+
+// carry takes the running tunnel to a socket of the present host.
+func (t *tunnel) carry(dev *device.Device, b *bind) {
+	b.move()
+	// The server answers the address of the last packet it had: tell it the
+	// new one now, not at the next keepalive.
+	dev.SendKeepalivesToPeersWithCurrentKeypair()
+}
+
 // join gives the outbound its tunnel: the one that runs already, or a new
 // one, which starts in the background.
 func join(o *Outbound) *tunnel {
@@ -97,10 +118,13 @@ func join(o *Outbound) *tunnel {
 	}
 	t.mu.Lock()
 	t.users = append(t.users, o)
-	t.host.Store(t.users[0])
+	moved, dev, b := t.pick(), t.dev, t.bind
 	t.mu.Unlock()
-	if fresh {
+	switch {
+	case fresh:
 		go t.up()
+	case moved && dev != nil:
+		go t.carry(dev, b)
 	}
 	return t
 }
@@ -126,7 +150,7 @@ func (t *tunnel) leave(o *Outbound) {
 			delete(tunnels.byID, t.id)
 		}
 	} else {
-		moved = t.host.Swap(t.users[0]) == o
+		moved = t.pick()
 	}
 	t.mu.Unlock()
 	tunnels.Unlock()
@@ -135,12 +159,7 @@ func (t *tunnel) leave(o *Outbound) {
 	case last:
 		dev.Close()
 	case moved:
-		if !b.move() {
-			t.rebind(dev)
-		}
-		// The server answers the address of the last packet it had: tell it
-		// the new one now, not at the next keepalive.
-		dev.SendKeepalivesToPeersWithCurrentKeypair()
+		t.carry(dev, b)
 	}
 }
 
@@ -180,8 +199,11 @@ func (t *tunnel) try() {
 		if len(t.users) > 1 {
 			// The next start is made by another sing-box: what kept this
 			// one from the server (its DNS, say) may not be in its way.
-			t.users = append(t.users[1:], t.users[0])
-			t.host.Store(t.users[0])
+			host := t.host.Load()
+			if i := slices.Index(t.users, host); i >= 0 {
+				t.users = append(slices.Delete(t.users, i, i+1), host)
+			}
+			t.pick()
 		}
 	}
 	t.mu.Unlock()
@@ -226,6 +248,7 @@ func (t *tunnel) startGuarded() (err error) {
 }
 
 func (t *tunnel) start() error {
+	host := t.host.Load()
 	peer, err := t.resolvePeer()
 	if err != nil {
 		return err
@@ -268,10 +291,15 @@ func (t *tunnel) start() error {
 	if !closed {
 		t.dev, t.tnet, t.bind = dev, tnet, b
 	}
+	moved := t.host.Load() != host
 	t.mu.Unlock()
-	if closed {
+	switch {
+	case closed:
 		dev.Close()
 		return net.ErrClosed
+	case moved:
+		// The host changed during the start: the socket may be the old one's.
+		t.carry(dev, b)
 	}
 	return nil
 }

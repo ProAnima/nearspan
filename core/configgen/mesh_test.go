@@ -162,14 +162,18 @@ func TestMeshOnlyWithoutHTTPLikeRoutesHasNoExtraResolver(t *testing.T) {
 // to the letter in both: internal/awg gives equal outbounds one tunnel, and
 // two tunnels with one key take the server's session from each other.
 func TestVPNAndMeshHaveTheSameAmneziaWGRoute(t *testing.T) {
+	const priv, pub = "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=", "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
+	route := func(server string) []byte {
+		return []byte(`{"type":"amneziawg","server":"` + server + `","server_port":51820,"address":["10.66.0.7/32"],
+			"private_key":"` + priv + `","peer_public_key":"` + pub + `","persistent_keepalive_interval":25}`)
+	}
 	for _, platform := range []Platform{Windows, Linux} {
 		in := input(t, platform)
-		in.Server.Routes = append(in.Server.Routes, contract.Route{
-			ID: "awg-main", Label: "AmneziaWG",
-			Outbound: []byte(`{"type":"amneziawg","server":"192.0.2.10","server_port":51820,
-				"address":["10.66.0.7/32"],"private_key":"yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=",
-				"peer_public_key":"xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=","persistent_keepalive_interval":25}`),
-		})
+		in.Server.Routes = append(in.Server.Routes,
+			contract.Route{ID: "awg-main", Label: "AmneziaWG", Outbound: route("192.0.2.10")},
+			contract.Route{ID: "awg-name", Label: "AmneziaWG by name", Outbound: route("awg.example.com")})
+		in.Local.ExtraRoutes = []contract.ExtraRoute{{ID: "u-00000000a1", Label: "Own", Link: "[Interface]\nPrivateKey = " + priv +
+			"\nAddress = 10.8.1.2/32\n[Peer]\nPublicKey = " + pub + "\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0\n"}}
 		vpn, err := Build(in)
 		if err != nil {
 			t.Fatal(err)
@@ -178,9 +182,11 @@ func TestVPNAndMeshHaveTheSameAmneziaWGRoute(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, b := outboundByTag(t, decode(t, vpn), "awg-main"), outboundByTag(t, decode(t, mesh), "awg-main")
-		if !reflect.DeepEqual(a, b) {
-			t.Fatalf("%s: the route differs between the two engines:\n%v\n%v", platform, a, b)
+		for _, id := range []string{"awg-main", "awg-name", "u-00000000a1"} {
+			a, b := outboundByTag(t, decode(t, vpn), id), outboundByTag(t, decode(t, mesh), id)
+			if len(a) == 0 || !reflect.DeepEqual(a, b) {
+				t.Fatalf("%s: route %s differs between the two engines:\n%v\n%v", platform, id, a, b)
+			}
 		}
 	}
 }
