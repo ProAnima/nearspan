@@ -66,7 +66,11 @@ func startServerWith(t *testing.T, server, client keyPair, resolver bool) uint16
 		t.Cleanup(func() { _ = pc.Close() })
 		go answerEverythingWith(pc, [4]byte{10, 66, 0, 1})
 	}
-	dev := device.NewDevice(tunDev, conn.NewDefaultBind(), device.NewLogger(device.LogLevelError, "server: "))
+	// Not NewDefaultBind: on Windows that one takes the "port unreachable" of
+	// an answer to a socket the client has closed for a failed read, and the
+	// server receives nothing from then on. Go turns those reports off for its
+	// own sockets, and on Linux both binds are the same.
+	dev := device.NewDevice(tunDev, conn.NewStdNetBind(), device.NewLogger(device.LogLevelError, "server: "))
 	t.Cleanup(dev.Close)
 	conf := fmt.Sprintf("private_key=%s\nlisten_port=0\n%spublic_key=%s\nallowed_ip=10.66.0.2/32\n",
 		hex.EncodeToString(server.priv), obfuscation, hex.EncodeToString(client.pub))
