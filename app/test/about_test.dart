@@ -75,12 +75,12 @@ void main() {
 
   test('the product page is in the interface language where the site has it', () {
     expect(appSiteUrl('ru'), 'https://proanima.net/ru/products/nearspan/');
-    expect(appSiteUrl('ja'), 'https://proanima.net/en/products/nearspan/');
+    expect(appSiteUrl('ja'), 'https://proanima.net/ja/products/nearspan/');
   });
 
   test('privacy and the legal line are the studio\'s pages, in the interface language where it has them', () {
     expect(appPrivacyUrl('ru'), 'https://proanima.net/ru/privacy/');
-    expect(appPrivacyUrl('ja'), 'https://proanima.net/en/privacy/');
+    expect(appPrivacyUrl('ja'), 'https://proanima.net/ja/privacy/');
     expect(appLegalUrl('es'), 'https://proanima.net/es/privacy/#operator');
   });
 

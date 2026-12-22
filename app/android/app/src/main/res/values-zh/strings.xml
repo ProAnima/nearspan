@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="notification_running">保护和专用网络正在运行</string>
+    <string name="channel_ongoing">正在进行的任务</string>
     <string name="quick_on">已受保护</string>
     <string name="quick_off">已关闭</string>
     <string name="quick_connecting">正在连接…</string>

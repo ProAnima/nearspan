@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="notification_running">La protección y la red privada están activas</string>
+    <string name="channel_ongoing">Tareas en curso</string>
     <string name="quick_on">Protegido</string>
     <string name="quick_off">Desactivado</string>
     <string name="quick_connecting">Conectando…</string>

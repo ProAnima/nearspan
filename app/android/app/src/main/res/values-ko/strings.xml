@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_running">보호와 사설 네트워크가 실행 중입니다</string>
+    <string name="channel_ongoing">진행 중인 작업</string>
+    <string name="quick_on">보호됨</string>
+    <string name="quick_off">꺼짐</string>
+    <string name="quick_connecting">연결 중…</string>
+    <string name="quick_trusted">일시 중지: 신뢰하는 네트워크 %1$s</string>
+    <string name="quick_unknown">Nearspan 열기</string>
+    <string name="quick_turn_on">켜기</string>
+    <string name="quick_turn_off">끄기</string>
+    <string name="notification_trusted">신뢰하는 네트워크 %1$s에서 VPN이 일시 중지되었습니다</string>
+    <string name="quick_direct">모두 직접 연결: 보호되지 않음</string>
+    <string name="notification_direct">모두 직접 연결: VPN이 보호하지 않습니다</string>
+    <string name="widget_description">VPN 상태와 스위치</string>
+</resources>
