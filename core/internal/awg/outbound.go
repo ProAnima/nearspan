@@ -54,6 +54,7 @@ type Outbound struct {
 	// joined closes once the outbound has its tunnel (Start), or was closed
 	// without one.
 	joined chan struct{}
+	ending sync.Once
 
 	mu     sync.Mutex
 	tunnel *tunnel
@@ -123,6 +124,11 @@ func tunnelResolvers(o Options) []netip.Addr {
 // Start joins the tunnel, which comes up once the router runs (the peer's
 // name may need sing-box's DNS). sing-box closes only what is added to the
 // scope: it never calls Close by itself.
+//
+// The outbound leaves the tunnel as soon as its sing-box begins to close, not
+// when its turn comes: a component that hangs in its own Close would keep the
+// tunnel on the sockets of an engine that is gone (the service gives up on a
+// stuck engine after 15 s and starts another).
 func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	if stage != adapter.StartStatePostStart {
 		return nil
@@ -133,6 +139,7 @@ func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 		return nil
 	}
 	scope.Add(o.Close)
+	context.AfterFunc(scope.Context(), func() { _ = o.Close() })
 	o.tunnel = join(o)
 	close(o.joined)
 	return nil
@@ -334,13 +341,15 @@ func (o *Outbound) InterfaceUpdated(context.Context) {
 var _ adapter.InterfaceUpdateListener = (*Outbound)(nil)
 
 // Close ends the outbound's connections and leaves the tunnel, which goes
-// down with the last outbound that uses it.
+// down with the last outbound that uses it. A second caller waits for the
+// first: once sing-box has closed, the outbound is off the tunnel.
 func (o *Outbound) Close() error {
+	o.ending.Do(o.end)
+	return nil
+}
+
+func (o *Outbound) end() {
 	o.mu.Lock()
-	if o.closed {
-		o.mu.Unlock()
-		return nil
-	}
 	o.closed = true
 	t, conns := o.tunnel, o.conns
 	o.tunnel, o.conns = nil, nil
@@ -354,7 +363,6 @@ func (o *Outbound) Close() error {
 	if t != nil {
 		t.leave(o)
 	}
-	return nil
 }
 
 // check validates what a config must have.

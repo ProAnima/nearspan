@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sagernet/sing-box/adapter"
 	M "github.com/sagernet/sing/common/metadata"
 )
 
@@ -167,6 +168,37 @@ func TestTunnelRunsOnTheSocketOfABoundEngine(t *testing.T) {
 	if tun.host.Load() != vpn || vpnNet.calls.Load() != 1 || probeNet.calls.Load() != 1 {
 		t.Fatalf("the VPN lost the tunnel: %d sockets of its own, %d of the speed test",
 			vpnNet.calls.Load(), probeNet.calls.Load())
+	}
+}
+
+// An engine that hangs while it closes, in a component whose turn is before
+// the outbound's, does not keep the tunnel: the other engine carries it on.
+func TestEngineStuckInItsCloseGivesTheTunnelUp(t *testing.T) {
+	opts, c := testOptions(t), newFakeClock()
+	stuckNet, otherNet := &flakyDialer{}, &flakyDialer{}
+	stuck, other := newTestOutbound(t, opts, stuckNet, c), newTestOutbound(t, opts, otherNet, c)
+	scope := adapter.NewScope(stuck.ctx, stuck.logger)
+	if err := stuck.Start(adapter.StartStatePostStart, scope); err != nil {
+		t.Fatal(err)
+	}
+	<-stuck.tunnel.ready
+	tun := started(t, other)
+	if tun.host.Load() != stuck {
+		t.Fatal("the first engine carries the tunnel")
+	}
+	release, closed := make(chan struct{}), make(chan struct{})
+	scope.Add(func() error { <-release; return nil }) // closed before the outbound
+	go func() { _ = scope.Close(); close(closed) }()
+	defer func() { close(release); <-closed }()
+	deadline := time.Now().Add(5 * time.Second)
+	for otherNet.calls.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the tunnel stayed with the engine that hangs")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if tun.host.Load() != other {
+		t.Fatal("the other engine must be the host")
 	}
 }
 
