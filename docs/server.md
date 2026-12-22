@@ -126,7 +126,8 @@ Which key to use:
   Headscale is blocked where the machine stands, it has no way around.
 
 Running `join` again on a joined machine changes nothing and does not use the
-key.
+key. An answer lost on the way costs no second use of a server key either: the
+machine repeats the same join, and the relay knows it by that.
 
 `join` does not repeat a key that the relay refused: the relay counts wrong keys
 by address and locks the address out for a while, together with every machine
@@ -155,7 +156,8 @@ The service also joins by itself with a key it finds in
 `KEY@relay.example.com`, on one line. The folder is open to root only; give the
 file the mode 0600. It is looked for every five seconds, at the first start and
 at any time later, so whatever sets the machine up only has to leave it there
-([cloud-init](#templates-and-cloud-init)).
+([cloud-init](#templates-and-cloud-init)). An empty file, or one that is still
+being written, is left alone until it is complete.
 
 | What happens | What the service does |
 | --- | --- |
@@ -428,9 +430,11 @@ goes away, it depends on the path between two machines:
 A machine that restarts meanwhile comes back by itself when Headscale does.
 
 If an administrator removes the machine in the relay's panel, it is out of the
-network at once. Within half a minute `status` says so; the service then stops
-asking the relay and waits for a new key. A disabled user
-or an expired licence does not take a joined machine out.
+network at once. Within half a minute `status` says so, and the service waits for
+a new key. It asks the relay again once an hour: if the answer was a mistake (a
+panel restored from a backup, for example), the machine comes back by itself. A
+disabled user or an expired licence does not take a joined machine out, nor does
+a proxy that answers "401" in the relay's place.
 
 A full disk does not take the network down, nor does a restart with one. A new
 machine does not join while it cannot keep what the relay sends, and says so

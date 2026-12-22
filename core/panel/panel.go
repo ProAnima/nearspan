@@ -412,7 +412,7 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 		}
 		if resp.StatusCode >= 500 {
 			lastErr = &laterError{
-				fmt.Errorf("%w: HTTP %d %s", ErrUnavailable, resp.StatusCode, detailOf(data)), retryAfter(resp.Header),
+				fmt.Errorf("%w: %s", ErrUnavailable, httpStatus(resp.StatusCode, detailOf(data))), retryAfter(resp.Header),
 			}
 			if delivered() {
 				return lastErr
@@ -431,6 +431,11 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 }
 
 // detailOf is the panel's error text ("detail"), if any.
+// httpStatus words an answer; what is not the relay (a proxy) gives no detail.
+func httpStatus(status int, detail string) string {
+	return strings.TrimSpace(fmt.Sprintf("HTTP %d %s", status, detail))
+}
+
 func detailOf(data []byte) string {
 	var detail struct {
 		Detail string `json:"detail"`
@@ -480,5 +485,5 @@ func statusMeaning(status int, data []byte) error {
 	case http.StatusTooManyRequests:
 		return ErrRateLimited
 	}
-	return fmt.Errorf("panel: HTTP %d %s", status, detail.Detail)
+	return errors.New("panel: " + httpStatus(status, detail.Detail))
 }
