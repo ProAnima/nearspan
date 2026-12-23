@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"strings"
@@ -13,7 +14,7 @@ import (
 	"time"
 
 	"github.com/ProAnima/nearspan/core/internal/awg/netstack"
-	"github.com/amnezia-vpn/amneziawg-go/device"
+	"github.com/sagernet/gvisor/pkg/tcpip/adapters/gonet"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/outbound"
 	"github.com/sagernet/sing-box/common/dialer"
@@ -33,7 +34,9 @@ func Register(registry *outbound.Registry) {
 
 // Outbound tunnels connections through one AmneziaWG (or WireGuard) peer:
 // a userspace network stack behind amneziawg-go, whose UDP goes out through
-// sing-box's own dialer (so it never loops back into the VPN tunnel).
+// sing-box's own dialer (so it never loops back into the VPN tunnel). The
+// tunnel itself is shared with every other outbound of this process that has
+// the same options (see tunnel).
 type Outbound struct {
 	outbound.Adapter
 	ctx       context.Context
@@ -41,31 +44,25 @@ type Outbound struct {
 	options   Options
 	dialer    N.Dialer
 	dnsRouter adapter.DNSRouter
-
-	mu   sync.Mutex
-	dev  *device.Device
-	tnet *netstack.Net
-	bind *bind
-	// tunnelDNS are the resolvers asked through the tunnel (tunnelResolvers).
-	tunnelDNS []netip.Addr
-	// err is why the last start failed; fails counts the failed starts in a
-	// row, and retryAt is when the next may be made (see net).
-	err     error
-	fails   int
-	retryAt time.Time
-	// ready closes once the first start has ended; restart is the start
-	// under way after it, if any.
-	ready   chan struct{}
-	restart chan struct{}
-	closed  bool
+	// bound: this sing-box binds its sockets to the physical network
+	// (route.auto_detect_interface). One of any other goes where the system's
+	// routes lead, into the VPN once it is on (tunnel.pick).
+	bound bool
 	// now is the clock of the retries (tests replace it).
 	now func() time.Time
-}
 
-// retryDelays space the starts of a tunnel that failed to start: the
-// first comes back within a second (a network that is coming up after a
-// boot or a wake), then they thin out to one in half a minute.
-var retryDelays = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second}
+	// joined closes once the outbound has its tunnel (Start), or was closed
+	// without one.
+	joined chan struct{}
+	ending sync.Once
+
+	mu     sync.Mutex
+	tunnel *tunnel
+	closed bool
+	// conns are the open connections: they end with the outbound, also when
+	// the tunnel goes on for another one.
+	conns map[io.Closer]struct{}
+}
 
 // New builds the outbound; the tunnel comes up at Start.
 func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options Options) (adapter.Outbound, error) {
@@ -81,6 +78,7 @@ func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, t
 	if err != nil {
 		return nil, err
 	}
+	network := service.FromContext[adapter.NetworkManager](ctx)
 	return &Outbound{
 		Adapter:   outbound.NewAdapterWithDialerOptions(Type, tag, []string{N.NetworkTCP, N.NetworkUDP}, options.DialerOptions),
 		ctx:       ctx,
@@ -88,9 +86,9 @@ func New(ctx context.Context, router adapter.Router, logger log.ContextLogger, t
 		options:   options,
 		dialer:    outboundDialer,
 		dnsRouter: service.FromContext[adapter.DNSRouter](ctx),
-		tunnelDNS: tunnelResolvers(options),
-		ready:     make(chan struct{}),
+		bound:     network != nil && network.AutoDetectInterface(),
 		now:       time.Now,
+		joined:    make(chan struct{}),
 	}, nil
 }
 
@@ -123,171 +121,44 @@ func tunnelResolvers(o Options) []netip.Addr {
 	return out
 }
 
-// Start brings the tunnel up once the router runs (the peer's name may
-// need sing-box's DNS).
-func (o *Outbound) Start(stage adapter.StartStage, _ *adapter.Scope) error {
+// Start joins the tunnel, which comes up once the router runs (the peer's
+// name may need sing-box's DNS). sing-box closes only what is added to the
+// scope: it never calls Close by itself.
+//
+// The outbound leaves the tunnel as soon as its sing-box begins to close, not
+// when its turn comes: a component that hangs in its own Close would keep the
+// tunnel on the sockets of an engine that is gone (the service gives up on a
+// stuck engine after 15 s and starts another).
+func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	if stage != adapter.StartStatePostStart {
 		return nil
 	}
-	go o.up()
-	return nil
-}
-
-func (o *Outbound) up() {
-	o.try()
-	close(o.ready)
-}
-
-// try makes one start and keeps its outcome: a failure is retried, by the
-// first connection after retryAt (net) or by a change of network
-// (InterfaceUpdated). A start that failed once - no network yet right
-// after a boot or a wake, the server's name not resolving yet - used to
-// leave the route dead until the VPN restarted, probed and found down
-// every minute for hours.
-func (o *Outbound) try() {
-	err := o.startGuarded()
-	o.mu.Lock()
-	fails := o.fails
-	if err == nil {
-		o.err, o.fails, o.retryAt = nil, 0, time.Time{}
-	} else {
-		o.err = err
-		o.retryAt = o.now().Add(retryDelays[min(o.fails, len(retryDelays)-1)])
-		o.fails++
-	}
-	o.mu.Unlock()
-	switch {
-	case err != nil && fails == 0:
-		o.logger.Error("amneziawg: ", err)
-	case err != nil:
-		o.logger.Debug("amneziawg: start ", fails+1, ": ", err)
-	case fails > 0:
-		o.logger.Info("amneziawg: up after ", fails, " failed starts")
-	}
-}
-
-// retry starts the tunnel again in the background, unless a start is under
-// way already; it returns the channel that closes when that start ends.
-// Caller holds mu.
-func (o *Outbound) retry() chan struct{} {
-	if o.restart == nil {
-		done := make(chan struct{})
-		o.restart = done
-		go func() {
-			o.try()
-			o.mu.Lock()
-			o.restart = nil
-			o.mu.Unlock()
-			close(done)
-		}()
-	}
-	return o.restart
-}
-
-// startGuarded is start that cannot take the process down: it runs in a
-// goroutine of its own, and amneziawg-go has panicked on settings before
-// (its template parser). A panic is this route failing, nothing more.
-func (o *Outbound) startGuarded() (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("amneziawg: start failed: %v", r)
-		}
-	}()
-	return o.start()
-}
-
-func (o *Outbound) start() error {
-	peer, err := o.resolvePeer()
-	if err != nil {
-		return err
-	}
-	var locals []netip.Addr
-	for _, p := range o.options.Address {
-		locals = append(locals, p.Addr())
-	}
-	mtu := int(o.options.MTU)
-	if mtu == 0 {
-		mtu = 1420
-	}
-	tunDev, tnet, err := netstack.CreateNetTUN(locals, o.tunnelDNS, mtu)
-	if err != nil {
-		return fmt.Errorf("amneziawg: network stack: %w", err)
-	}
-	b := &bind{ctx: o.ctx, dialer: o.dialer, peer: peer}
-	logger := &device.Logger{
-		Verbosef: func(string, ...any) {},
-		Errorf: func(format string, args ...any) {
-			o.logger.Debug("amneziawg: " + strings.ToLower(fmt.Sprintf(format, args...)))
-		},
-	}
-	dev := device.NewDevice(tunDev, b, logger)
-	conf, err := o.options.uapi(peer)
-	if err != nil {
-		dev.Close()
-		return err
-	}
-	if err := dev.IpcSet(conf); err != nil {
-		dev.Close()
-		return fmt.Errorf("amneziawg: configure: %w", err)
-	}
-	if err := dev.Up(); err != nil {
-		dev.Close()
-		return fmt.Errorf("amneziawg: up: %w", err)
-	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.closed {
-		dev.Close()
-		return net.ErrClosed
+	if o.closed || o.tunnel != nil {
+		return nil
 	}
-	o.dev, o.tnet, o.bind = dev, tnet, b
+	scope.Add(o.Close)
+	context.AfterFunc(scope.Context(), func() { _ = o.Close() })
+	o.tunnel = join(o)
+	close(o.joined)
 	return nil
 }
 
-func (o *Outbound) resolvePeer() (netip.AddrPort, error) {
-	if addr := M.ParseAddr(o.options.Server); addr.IsValid() {
-		return netip.AddrPortFrom(addr, o.options.ServerPort), nil
-	}
-	if o.dnsRouter == nil {
-		return netip.AddrPort{}, errors.New("amneziawg: no DNS to resolve " + o.options.Server)
-	}
-	addrs, err := o.dnsRouter.Lookup(o.ctx, o.options.Server, adapter.DNSQueryOptions{})
-	if err != nil || len(addrs) == 0 {
-		return netip.AddrPort{}, fmt.Errorf("amneziawg: resolve %s: %v", o.options.Server, err)
-	}
-	return netip.AddrPortFrom(addrs[0], o.options.ServerPort), nil
-}
-
-// net waits for the tunnel. When the last start failed and its wait is over
-// (retryAt), the caller has it started again and waits for that start.
+// net waits for the tunnel (tunnel.net).
 func (o *Outbound) net(ctx context.Context) (*netstack.Net, error) {
 	select {
-	case <-o.ready:
+	case <-o.joined:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 	o.mu.Lock()
-	var restart chan struct{}
-	if o.tnet == nil && !o.closed && (o.restart != nil || !o.now().Before(o.retryAt)) {
-		restart = o.retry()
-	}
+	t, closed := o.tunnel, o.closed
 	o.mu.Unlock()
-	if restart != nil {
-		select {
-		case <-restart:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	switch {
-	case o.tnet != nil:
-		return o.tnet, nil
-	case o.closed || o.err == nil:
+	if closed || t == nil {
 		return nil, net.ErrClosed
 	}
-	return nil, o.err
+	return t.net(ctx)
 }
 
 // destination is where a connection goes. A name is resolved through the
@@ -299,7 +170,7 @@ func (o *Outbound) destination(ctx context.Context, tnet *netstack.Net, d M.Sock
 	if d.IsIP() {
 		return netip.AddrPortFrom(d.Addr.Unmap(), d.Port), nil
 	}
-	if len(o.tunnelDNS) > 0 {
+	if len(tunnelResolvers(o.options)) > 0 {
 		addr, err := lookupIn(ctx, tnet, d.Fqdn)
 		if err == nil {
 			return netip.AddrPortFrom(addr, d.Port), nil
@@ -371,13 +242,21 @@ func (o *Outbound) DialContext(ctx context.Context, network string, destination 
 		if err != nil {
 			return nil, err
 		}
-		return c, nil
+		kept := &tcpConn{c, o}
+		if !o.keep(kept) {
+			return nil, net.ErrClosed
+		}
+		return kept, nil
 	case N.NetworkUDP:
 		c, err := tnet.DialUDPAddrPort(netip.AddrPort{}, addr)
 		if err != nil {
 			return nil, err
 		}
-		return c, nil
+		kept := &udpConn{c, o}
+		if !o.keep(kept) {
+			return nil, net.ErrClosed
+		}
+		return kept, nil
 	default:
 		return nil, fmt.Errorf("amneziawg: network %s is not supported", network)
 	}
@@ -397,45 +276,93 @@ func (o *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 	if err != nil {
 		return nil, err
 	}
-	return c, nil
+	kept := &udpConn{c, o}
+	if !o.keep(kept) {
+		return nil, net.ErrClosed
+	}
+	return kept, nil
 }
 
-// InterfaceUpdated rebinds the tunnel's socket after the network changed
-// (Wi-Fi <-> cable, resume): the old socket is tied to the interface it
-// was opened on. A tunnel that failed to start is started again at once:
-// the new network may be what it lacked.
-func (o *Outbound) InterfaceUpdated(context.Context) {
+// tcpConn and udpConn are connections of one outbound through the tunnel.
+type tcpConn struct {
+	*gonet.TCPConn
+	o *Outbound
+}
+
+func (c *tcpConn) Close() error {
+	c.o.forget(c)
+	return c.TCPConn.Close()
+}
+
+type udpConn struct {
+	*gonet.UDPConn
+	o *Outbound
+}
+
+func (c *udpConn) Close() error {
+	c.o.forget(c)
+	return c.UDPConn.Close()
+}
+
+// keep remembers an open connection. When the outbound was closed while the
+// connection was being made, it closes it and says false.
+func (o *Outbound) keep(c io.Closer) bool {
 	o.mu.Lock()
-	dev := o.dev
-	select {
-	case <-o.ready:
-		if dev == nil && !o.closed {
-			o.retryAt = time.Time{}
-			o.retry()
+	closed := o.closed
+	if !closed {
+		if o.conns == nil {
+			o.conns = map[io.Closer]struct{}{}
 		}
-	default:
+		o.conns[c] = struct{}{}
 	}
 	o.mu.Unlock()
-	if dev != nil {
-		if err := dev.BindUpdate(); err != nil {
-			o.logger.Debug("amneziawg: rebind: ", err)
-		}
+	if closed {
+		_ = c.Close()
+	}
+	return !closed
+}
+
+func (o *Outbound) forget(c io.Closer) {
+	o.mu.Lock()
+	delete(o.conns, c)
+	o.mu.Unlock()
+}
+
+// InterfaceUpdated tells the tunnel that the network changed.
+func (o *Outbound) InterfaceUpdated(context.Context) {
+	o.mu.Lock()
+	t := o.tunnel
+	o.mu.Unlock()
+	if t != nil {
+		t.networkChanged()
 	}
 }
 
 var _ adapter.InterfaceUpdateListener = (*Outbound)(nil)
 
-// Close takes the tunnel down.
+// Close ends the outbound's connections and leaves the tunnel, which goes
+// down with the last outbound that uses it. A second caller waits for the
+// first: once sing-box has closed, the outbound is off the tunnel.
 func (o *Outbound) Close() error {
+	o.ending.Do(o.end)
+	return nil
+}
+
+func (o *Outbound) end() {
 	o.mu.Lock()
 	o.closed = true
-	dev := o.dev
-	o.dev, o.tnet = nil, nil
-	o.mu.Unlock()
-	if dev != nil {
-		dev.Close()
+	t, conns := o.tunnel, o.conns
+	o.tunnel, o.conns = nil, nil
+	if t == nil {
+		close(o.joined)
 	}
-	return nil
+	o.mu.Unlock()
+	for c := range conns {
+		_ = c.Close()
+	}
+	if t != nil {
+		t.leave(o)
+	}
 }
 
 // check validates what a config must have.

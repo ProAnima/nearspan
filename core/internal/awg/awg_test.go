@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -65,7 +66,11 @@ func startServerWith(t *testing.T, server, client keyPair, resolver bool) uint16
 		t.Cleanup(func() { _ = pc.Close() })
 		go answerEverythingWith(pc, [4]byte{10, 66, 0, 1})
 	}
-	dev := device.NewDevice(tunDev, conn.NewDefaultBind(), device.NewLogger(device.LogLevelError, "server: "))
+	// Not NewDefaultBind: on Windows that one takes the "port unreachable" of
+	// an answer to a socket the client has closed for a failed read, and the
+	// server receives nothing from then on. Go turns those reports off for its
+	// own sockets, and on Linux both binds are the same.
+	dev := device.NewDevice(tunDev, conn.NewStdNetBind(), device.NewLogger(device.LogLevelError, "server: "))
 	t.Cleanup(dev.Close)
 	conf := fmt.Sprintf("private_key=%s\nlisten_port=0\n%spublic_key=%s\nallowed_ip=10.66.0.2/32\n",
 		hex.EncodeToString(server.priv), obfuscation, hex.EncodeToString(client.pub))
@@ -141,6 +146,29 @@ func freePort(t *testing.T) int {
 // startClient runs sing-box with an amneziawg outbound behind a local
 // HTTP proxy and returns the proxy's URL.
 func startClient(t *testing.T, client, server keyPair, serverPort uint16, h1 string) string {
+	proxy, _ := startEngine(t, client, server, serverPort, h1)
+	return proxy
+}
+
+// startEngine is startClient that also returns how to stop that sing-box.
+func startEngine(t *testing.T, client, server keyPair, serverPort uint16, h1 string) (string, func()) {
+	s := startBox(t, client, server, serverPort, h1, "")
+	return s.proxy, s.stop
+}
+
+// singBox is a running sing-box with an amneziawg outbound "awg".
+type singBox struct {
+	*box.Box
+	proxy string
+	stop  func()
+}
+
+// networkChanged is what sing-box does when the network changes, and when the
+// computer goes to sleep and wakes up.
+func (s singBox) networkChanged() { s.Network().ResetNetwork(context.Background()) }
+
+// startBox runs one; route is added to the "route" of its config.
+func startBox(t *testing.T, client, server keyPair, serverPort uint16, h1, route string) singBox {
 	proxyPort := freePort(t)
 	config := fmt.Sprintf(`{
 	  "log": {"level": "error"},
@@ -152,8 +180,8 @@ func startClient(t *testing.T, client, server keyPair, serverPort uint16, h1 str
 	                 "h1": %q, "h2": "2345678", "h3": "3456789", "h4": "4567890"}},
 	    {"type": "direct", "tag": "direct"}
 	  ],
-	  "route": {"final": "awg"}
-	}`, proxyPort, serverPort, base64.StdEncoding.EncodeToString(client.priv), base64.StdEncoding.EncodeToString(server.pub), h1)
+	  "route": {"final": "awg"%s}
+	}`, proxyPort, serverPort, base64.StdEncoding.EncodeToString(client.priv), base64.StdEncoding.EncodeToString(server.pub), h1, route)
 	ctx, cancel := context.WithCancel(engine.Context(context.Background()))
 	t.Cleanup(cancel)
 	opts, err := sjson.UnmarshalExtendedContext[option.Options](ctx, []byte(config))
@@ -167,8 +195,9 @@ func startClient(t *testing.T, client, server keyPair, serverPort uint16, h1 str
 	if err := instance.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = instance.Close() })
-	return fmt.Sprintf("http://127.0.0.1:%d", proxyPort)
+	stop := sync.OnceFunc(func() { _ = instance.Close(); cancel() })
+	t.Cleanup(stop)
+	return singBox{Box: instance, proxy: fmt.Sprintf("http://127.0.0.1:%d", proxyPort), stop: stop}
 }
 
 func get(proxy string, timeout time.Duration) (string, error) {
