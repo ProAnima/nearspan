@@ -23,6 +23,7 @@ import 'package:nearspan/theme/tokens.dart';
 import 'package:nearspan/core/models.dart';
 
 import '../fixtures.dart';
+import '../platforms.dart';
 import '../real_fonts.dart';
 import '../rule_sets_test.dart' show SetCore, setsState, work;
 import '../screens_test.dart' show fakeState;
@@ -68,7 +69,7 @@ void screensShots() {
             matchesGoldenFile('../../build/screenshots/${name}_${lang}_${size.width.toInt()}.png'),
           );
         }
-      });
+      }, variant: variantAt(size.width));
     }
   }
 }
@@ -120,7 +121,7 @@ void statesShots() {
           await tester.tap(find.byType(OutlinedButton).last);
           await settle(tester);
         }
-      });
+      }, variant: variantAt(w));
 
       // The statistics question, last step of the first start.
       testWidgets('states consent $lang $w', (tester) async {
@@ -132,7 +133,7 @@ void statesShots() {
         );
         await settle(tester);
         await shot(tester, 'consent');
-      });
+      }, variant: variantAt(w));
 
       // The introduction tour: the welcome, the button, the routes, each
       // section and the end.
@@ -156,7 +157,7 @@ void statesShots() {
           await tester.tap(find.byKey(const Key('tour-next')));
         }
         await settle(tester);
-      });
+      }, variant: variantAt(w));
 
       testWidgets('states share $lang $w', (tester) async {
         await start(tester, fakeState);
@@ -167,12 +168,6 @@ void statesShots() {
         // menu on a phone.
         final share = find.byIcon(Icons.qr_code_2_rounded);
         final menus = find.byKey(const Key('route-row-menu'));
-        final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
-        final position = tester.state<ScrollableState>(page).position;
-        while (share.evaluate().isEmpty && menus.evaluate().length < 2 && position.pixels < position.maxScrollExtent) {
-          position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
-          await tester.pump();
-        }
         final viaMenu = share.evaluate().isEmpty;
         final buttons = viaMenu ? menus : share;
         for (final (button, name) in [(buttons.first, 'share_route'), (buttons.last, 'share_subscription')]) {
@@ -191,7 +186,7 @@ void statesShots() {
           await tester.tap(find.byKey(const Key('share-close')));
           await settle(tester);
         }
-      });
+      }, variant: variantAt(w));
 
       testWidgets('states network only $lang $w', (tester) async {
         await start(tester, () {
@@ -207,7 +202,7 @@ void statesShots() {
           return s;
         });
         await shot(tester, 'home_network_only');
-      });
+      }, variant: variantAt(w));
 
       testWidgets('states folders $lang $w', (tester) async {
         await start(tester, () {
@@ -231,7 +226,7 @@ void statesShots() {
         tester.view.physicalSize = Size(size.width, size.width >= 900 ? 1100 : 1750);
         await settle(tester);
         await shot(tester, 'devices_folders');
-      });
+      }, variant: variantAt(w));
 
       Future<void> openSets(WidgetTester tester) async {
         final target = size.width >= 900
@@ -248,7 +243,7 @@ void statesShots() {
         await start(tester, () => setsState(SetCore(relay: false)));
         await openSets(tester);
         await shot(tester, 'sets_empty');
-      });
+      }, variant: variantAt(w));
 
       testWidgets('states rule sets list $lang $w', (tester) async {
         await start(tester, () => setsState(SetCore(own: [work])));
@@ -269,7 +264,7 @@ void statesShots() {
         );
         await settle(tester);
         await shot(tester, 'sets_editor');
-      });
+      }, variant: variantAt(w));
     }
   }
 }
@@ -329,7 +324,7 @@ void themesShots() {
             find.byType(MaterialApp),
             matchesGoldenFile('../../build/screenshots/themes/licence_$palette-${mode}_$w$suffix.png'),
           );
-        });
+        }, variant: variantAt(w));
       }
     }
   }
@@ -480,7 +475,7 @@ void devicesShots() {
           await pick('reception');
           await pick('backup-01');
           await shot('devices_selected');
-        });
+        }, variant: variantAt(w));
       }
     }
   }

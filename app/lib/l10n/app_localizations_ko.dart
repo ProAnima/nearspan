@@ -803,7 +803,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      '저희 경로에 연결할 수 없으면(예: 화이트리스트 제한) Nearspan이 내 경로로 전환해요. 링크, 키, 설정 또는 구독 URL을 붙여넣으세요.';
+      '릴레이 경로에 연결할 수 없으면(예: 화이트리스트 제한) Nearspan이 내 경로로 전환해요. 링크, 키, 설정 또는 구독 URL을 붙여넣으세요.';
 
   @override
   String get customRoutesHint => 'vless://… 또는 https://…/sub';
@@ -814,7 +814,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get customRoutesEmpty => '내 경로가 없어요 — 저희 경로만 사용해요';
+  String get customRoutesEmpty => '내 경로가 없어요 — 릴레이 경로만 사용해요';
 
   @override
   String get routeCustomBadge => '내 경로';
@@ -997,11 +997,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get stateNoDns => '사이트가 열리지 않습니다';
+  String get stateNoDns => '사이트가 열리지 않아요';
 
   @override
   String stateNoDnsSub(String route) {
-    return '$route은(는) 응답하지만 사이트 이름을 확인할 수 없습니다';
+    return '$route은(는) 응답하지만 사이트 이름을 확인할 수 없어요';
   }
 
   @override
@@ -1995,7 +1995,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get groupSelected => '선택됨';
 
   @override
-  String get groupSelectHint => '트래픽이 이 그룹의 경로로만 갑니다';
+  String get groupSelectHint => '트래픽이 이 그룹의 경로로만 가요';
 
   @override
   String get groupSelect => '이 그룹만 사용';
@@ -2691,16 +2691,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String deviceMovedTo(String device, String folder) {
-    return '$device을(를) $folder 폴더로 옮겼습니다';
+    return '$device을(를) $folder 폴더로 옮겼어요';
   }
 
   @override
   String deviceMovedOut(String device) {
-    return '$device은(는) 이제 폴더에 없습니다';
+    return '$device은(는) 이제 폴더에 없어요';
   }
 
   @override
-  String get folderDropOut => '여기에 놓으면 기기를 폴더에서 뺍니다';
+  String get folderDropOut => '여기에 놓으면 기기를 폴더에서 빼요';
 
   @override
   String crashTitle(String product) {
@@ -2752,7 +2752,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dataBody =>
-      'Nearspan이 이 기기에 보관하는 모든 것의 사본을 JSON 파일로 저장합니다: 링크가 포함된 경로, 구독, 규칙 세트, 설정, 충돌 보고서. 삭제하면 새로 설치한 것처럼 모두 지워집니다.';
+      'Nearspan이 이 기기에 보관하는 모든 것의 사본을 JSON 파일로 저장해요: 링크가 포함된 경로, 구독, 규칙 세트, 설정, 충돌 보고서. 삭제하면 새로 설치한 것처럼 모두 지워져요.';
 
   @override
   String get dataExport => '사본 저장';
@@ -2765,26 +2765,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dataEraseBody =>
-      'VPN이 꺼지고 이 기기는 릴레이에서 나가며, 경로, 구독, 규칙 세트, 폴더, 신뢰할 수 있는 네트워크, 설정, 로그, 충돌 보고서가 삭제됩니다. 되돌릴 수 없습니다. 사본이 필요할 수 있다면 먼저 저장하세요.';
+      'VPN이 꺼지고 이 기기는 릴레이에서 나가며, 경로, 구독, 규칙 세트, 폴더, 신뢰할 수 있는 네트워크, 설정, 로그, 충돌 보고서가 삭제돼요. 되돌릴 수 없어요. 사본이 필요할 수 있다면 먼저 저장하세요.';
 
   @override
   String get dataEraseConfirm => '삭제';
 
   @override
   String dataSaved(String path) {
-    return '사본을 저장했습니다: $path';
+    return '사본을 저장했어요: $path';
   }
 
   @override
-  String get dataSavedHere => '사본을 저장했습니다';
+  String get dataSavedHere => '사본을 저장했어요';
 
   @override
   String dataSaveFailed(String reason) {
-    return '파일을 저장하지 못했습니다: $reason';
+    return '파일을 저장하지 못했어요: $reason';
   }
 
   @override
-  String get dataErased => '데이터가 삭제되었습니다';
+  String get dataErased => '데이터가 삭제되었어요';
 
   @override
   String get devicesSort => '정렬';
@@ -2821,7 +2821,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String deviceEditBody(String device) {
-    return '이름과 메모는 이 기기에서만 보입니다. 네트워크 이름: $device';
+    return '이름과 메모는 이 기기에서만 보여요. 네트워크 이름: $device';
   }
 
   @override
@@ -2847,7 +2847,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deviceGroupNew => '새 그룹';
 
   @override
-  String get deviceGroupExists => '같은 이름의 그룹이 이미 있습니다';
+  String get deviceGroupExists => '같은 이름의 그룹이 이미 있어요';
 
   @override
   String get deviceGroupsManage => '그룹 편집';
@@ -2860,11 +2860,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deviceGroupsBody =>
-      '그룹은 라벨입니다. 기기 하나가 여러 그룹에 속할 수 있습니다. 목록 위에서 그룹을 고르면 그 그룹의 기기만 보입니다.';
+      '그룹은 라벨이에요. 기기 하나가 여러 그룹에 속할 수 있어요. 목록 위에서 그룹을 고르면 그 그룹의 기기만 보여요.';
 
   @override
   String get deviceGroupsEmpty =>
-      '아직 그룹이 없습니다. 그룹은 라벨이라서 기기 하나가 \'사무실\'과 \'서버\'처럼 여러 그룹에 속할 수 있습니다.';
+      '아직 그룹이 없어요. 그룹은 라벨이라서 기기 하나가 \'사무실\'과 \'서버\'처럼 여러 그룹에 속할 수 있어요.';
 
   @override
   String get deviceGroupName => '그룹 이름';
@@ -2937,7 +2937,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get devicesNoFilterMatch => '이 필터에 맞는 기기가 없습니다';
+  String get devicesNoFilterMatch => '이 필터에 맞는 기기가 없어요';
 
   @override
   String get filtersReset => '필터 초기화';
@@ -2954,4 +2954,105 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => '고정한 경로가 응답하지 않아요';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route 경로가 고정되어 있어 VPN으로 아무것도 연결되지 않아요. 다른 경로를 쓰려면 자동으로 되돌리세요.';
+  }
+
+  @override
+  String get vpnStartFailed => 'VPN이 시작되지 않았어요.';
+
+  @override
+  String get errCoreTimeout => 'Nearspan 서비스가 제시간에 응답하지 않았어요. 다시 시도하세요.';
+
+  @override
+  String get errCoreLost => 'Nearspan 서비스와의 연결이 끊겼어요. 다시 시도하세요.';
+
+  @override
+  String get errServerModeRequired => '서버용 키예요. 릴레이 패널에서 이 기기용 일반 연결 키를 만드세요.';
+
+  @override
+  String get errServerKeySpent =>
+      '서버 키가 만료되었거나 취소되었거나 모두 사용되었어요. 릴레이 패널에서 새 키를 만드세요.';
+
+  @override
+  String get errMeshRulesExternal =>
+      '이 릴레이는 아직 서버를 받지 않아요. 패널이 사설 네트워크의 접근 규칙을 관리하지 않아요.';
+
+  @override
+  String get errServerNameShared =>
+      '릴레이의 다른 사용자가 사설 네트워크에서 같은 이름을 써요. 관리자가 둘 중 하나의 이름을 바꿔야 해요.';
+
+  @override
+  String get errServerMode =>
+      '이 컴퓨터에서는 Nearspan이 서버 모드로 실행돼요. VPN과 경로는 사용되지 않아요.';
+
+  @override
+  String get errMachineCopied => '이 컴퓨터는 다른 컴퓨터의 복사본이에요. 별도의 키로 릴레이에 다시 추가하세요.';
+
+  @override
+  String get consentLater => '계속하고 나중에 묻기';
+
+  @override
+  String get enrollWaiting => '연결하는 중이에요. 최대 1분 30초가 걸릴 수 있어요.';
+
+  @override
+  String get reasonNoConnection => '서버에 연결할 수 없어요';
+
+  @override
+  String reasonServerCode(String code) {
+    return '서버가 오류 $code을(를) 반환했어요';
+  }
+
+  @override
+  String get retry => '다시 시도';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return '세트는 저장했지만 경로는 설정하지 못했어요. $error';
+  }
+
+  @override
+  String get appsReadFailed => '앱 목록을 읽지 못했어요.';
+
+  @override
+  String get activityFilterEmpty => '이 필터에 해당하는 연결이 없어요.';
+
+  @override
+  String get activityShowAll => '모두 보기';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '새 기록 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return '최근 $count개만 표시해요';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return '트래픽이 가장 많은 앱 $count개만 표시해요';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return '$time까지 유효해요';
+  }
+
+  @override
+  String get keyExpired => '이 키는 만료되었어요. 창을 닫고 새 키를 만드세요.';
+
+  @override
+  String get ruleGroupGone => '그룹이 삭제됨';
 }

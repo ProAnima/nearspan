@@ -820,7 +820,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'If our routes are unreachable (for example, behind allow-lists), Nearspan switches to yours. Paste a link, key, config or subscription URL.';
+      'If the relay\'s routes are unreachable (for example, behind allow-lists), Nearspan switches to yours. Paste a link, key, config or subscription URL.';
 
   @override
   String get customRoutesHint => 'vless://… or https://…/sub';
@@ -831,7 +831,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get customRoutesEmpty => 'No routes of your own — only ours are used';
+  String get customRoutesEmpty =>
+      'No routes of your own — only the relay\'s are used';
 
   @override
   String get routeCustomBadge => 'yours';
@@ -1285,7 +1286,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverAdd => 'Add';
 
   @override
-  String get serverNothingFound => 'There is no server I can use in this text.';
+  String get serverNothingFound => 'This text has no server Nearspan can use.';
 
   @override
   String get errNoRoutes =>
@@ -3037,4 +3038,112 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'The pinned route does not answer';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route is pinned, so nothing gets through the VPN. Go back to auto to use another route.';
+  }
+
+  @override
+  String get vpnStartFailed => 'The VPN did not start.';
+
+  @override
+  String get errCoreTimeout =>
+      'The Nearspan service did not answer in time. Try again.';
+
+  @override
+  String get errCoreLost =>
+      'The connection to the Nearspan service was lost. Try again.';
+
+  @override
+  String get errServerModeRequired =>
+      'This key is for servers. Make an ordinary connection key for this device in the relay\'s panel.';
+
+  @override
+  String get errServerKeySpent =>
+      'The server key has expired, was revoked or is used up. Make a new one in the relay\'s panel.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'This relay takes no servers yet: its panel does not manage the access rules of the private network.';
+
+  @override
+  String get errServerNameShared =>
+      'Another user of the relay has the same name in the private network. The administrator has to rename one of them.';
+
+  @override
+  String get errServerMode =>
+      'Nearspan runs in server mode on this computer: the VPN and its routes are not used here.';
+
+  @override
+  String get errMachineCopied =>
+      'This computer is a copy of another one. Add it to the relay again with a key of its own.';
+
+  @override
+  String get consentLater => 'Continue and ask me later';
+
+  @override
+  String get enrollWaiting =>
+      'Connecting. This can take up to a minute and a half.';
+
+  @override
+  String get reasonNoConnection => 'no connection to the server';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'the server answered with error $code';
+  }
+
+  @override
+  String get retry => 'Try again';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'The set is saved, but its route is not set. $error';
+  }
+
+  @override
+  String get appsReadFailed => 'Could not read the list of apps.';
+
+  @override
+  String get activityFilterEmpty => 'No connections for this filter.';
+
+  @override
+  String get activityShowAll => 'Show all';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new entries',
+      one: '$count new entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'The latest $count entries are shown';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'The $count apps with the most traffic are shown';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'Valid until $time';
+  }
+
+  @override
+  String get keyExpired =>
+      'This key has expired. Close the window and make a new one.';
+
+  @override
+  String get ruleGroupGone => 'group removed';
 }

@@ -166,8 +166,8 @@ class AboutCard extends StatelessWidget {
           Text(l.aboutFree, style: TextStyle(color: Pa.text2, fontSize: 13, height: 1.35)),
           const SizedBox(height: 14),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: rowGap(context),
             children: [
               link(l.aboutSite, appSiteUrl(language)),
               link(l.aboutWhatsNew, appReleasesUrl),

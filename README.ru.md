@@ -19,7 +19,7 @@
 - **Исключения в одном поле:** вставьте сайт, ссылку, адрес или приложение и отправьте напрямую, через VPN или заблокируйте.
 - **Между вами и сетью нет нашего сервера:** трафик идёт через ваш релей или ваши VPN-серверы, журналы остаются на устройстве.
 
-Nearspan — бесплатный клиент для Windows и Android; Linux — в следующем выпуске, macOS и iOS — в работе. Он подключается к **Nearspan Relay** — серверному продукту, который вы ставите на свой сервер, а ещё работает с вашими собственными VPN-серверами, своим Headscale или Tailscale.
+Nearspan — бесплатный клиент для Windows, Android и Linux; macOS и iOS — в работе. Он подключается к **Nearspan Relay** — серверному продукту, который вы ставите на свой сервер, а ещё работает с вашими собственными VPN-серверами, своим Headscale или Tailscale.
 
 <p align="center">
   <img src="docs/images/home-ru.png" alt="Главный экран Nearspan в тёмной теме: кнопка подключения, состояние соединения и список маршрутов" width="880">
@@ -140,8 +140,8 @@ flowchart LR
 | Android 7.0 и новее | доступно | `Nearspan-<версия>.apk` |
 | macOS 12 и новее | в работе: собирается в CI, не выпущено ([docs/apple.md](docs/apple.md)) | |
 | iOS 15 и новее | в работе: собирается в CI, не выпущено ([docs/apple.md](docs/apple.md)) | |
-| Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 и новее) | в следующем выпуске ([docs/linux.md](docs/linux.md)) | `nearspan_<версия>_amd64.deb`, `nearspan-<версия>-1.x86_64.rpm` |
-| Серверы Linux без графики, Proxmox VE, виртуальные машины и контейнеры, x86_64 и arm64 | в следующем выпуске: только частная сеть, без VPN ([docs/server.md](docs/server.md)) | `nearspan-server_<версия>_amd64.deb`, `nearspan-server-<версия>-1.x86_64.rpm`; для arm64 `_arm64.deb`, `.aarch64.rpm` |
+| Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 и новее) | доступно с 1.0.0, без правил для программ и удалённого рабочего стола ([docs/linux.md](docs/linux.md)) | `nearspan_<версия>_amd64.deb`, `nearspan-<версия>-1.x86_64.rpm` |
+| Серверы Linux без графики, Proxmox VE, виртуальные машины и контейнеры, x86_64 и arm64 | доступно с 1.0.3: только частная сеть, без VPN ([docs/server.md](docs/server.md)) | `nearspan-server_<версия>_amd64.deb`, `nearspan-server-<версия>-1.x86_64.rpm`; для arm64 `_arm64.deb`, `.aarch64.rpm` |
 
 <p align="center">
   <img src="docs/images/android-ru.png" alt="Главный экран Nearspan на Android" width="320">

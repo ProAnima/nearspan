@@ -52,7 +52,11 @@ class RuleActionChoice extends StatelessWidget {
     final look = actionStyle(l, value);
     return LayoutBuilder(
       builder: (context, c) {
-        final style = Theme.of(context).textTheme.labelLarge ?? const TextStyle(fontSize: 14);
+        // The words as the button writes them (theme.dart).
+        final style = (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        );
         var widest = 0.0;
         for (final a in RuleAction.values) {
           final painter = TextPainter(
@@ -65,11 +69,17 @@ class RuleActionChoice extends StatelessWidget {
           painter.dispose();
         }
         // The segments share one width: the widest label and its padding.
-        final needed = RuleAction.values.length * (widest + 36) + 2;
-        final vertical = needed > c.maxWidth;
+        final needed = RuleAction.values.length * (widest + 26) + 2;
+        // A little short of room (a phone): slightly smaller words with less
+        // room around them, rather than three lines for three words.
+        final tight = needed > c.maxWidth;
+        final vertical = tight && RuleAction.values.length * (widest * 13 / 14 + 18) + 2 > c.maxWidth;
+        // On a phone the control is as wide as the field and the button.
+        final fill = !vertical && c.maxWidth.isFinite && layoutWidth(context, c.maxWidth) < 400;
         final button = SegmentedButton<RuleAction>(
           key: const Key('rule-action'),
           direction: vertical ? Axis.vertical : Axis.horizontal,
+          expandedInsets: fill ? EdgeInsets.zero : null,
           showSelectedIcon: false,
           style: SegmentedButton.styleFrom(
             backgroundColor: Pa.well,
@@ -77,6 +87,8 @@ class RuleActionChoice extends StatelessWidget {
             selectedBackgroundColor: look.bg,
             selectedForegroundColor: look.fg,
             side: BorderSide(color: Pa.lineStrong),
+            textStyle: tight && !vertical ? style.copyWith(fontSize: 13) : null,
+            padding: tight && !vertical ? const EdgeInsets.symmetric(horizontal: 8) : null,
             // One under another: a list's corners, the whole width.
             shape: vertical ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)) : null,
           ),
@@ -292,6 +304,7 @@ class _RuleSetsSectionState extends State<RuleSetsSection> {
       builder: (context) => AlertDialog(
         backgroundColor: Pa.card,
         title: Text(l.setDeleteTitle(s.label)),
+        scrollable: true,
         content: Text(l.setDeleteBody),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.back)),
@@ -489,10 +502,10 @@ class _SetCard extends StatelessWidget {
         ? RoutePicker(
             routes: routes,
             value: s.route,
-            onChanged: busy ? null : (v) => state.setRuleSetRoute(s.id, v),
+            onChanged: busy ? null : (v) => reported(context, state, () => state.setRuleSetRoute(s.id, v)),
             groups: groups,
             group: s.group,
-            onGroup: busy ? null : (g) => state.setRuleSetGroup(s.id, g),
+            onGroup: busy ? null : (g) => reported(context, state, () => state.setRuleSetGroup(s.id, g)),
           )
         : null;
     // The relay's card has a labelled button in its footer: the route goes
@@ -514,7 +527,7 @@ class _SetCard extends StatelessWidget {
     );
     final copyBelow = textScaleOf(context) > 1.3;
     return PaCard(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 10, 6),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       borderColor: on ? look.fg.withValues(alpha: 0.45) : Pa.line,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -561,8 +574,17 @@ class _SetCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Switch(value: on, onChanged: busy ? null : (v) => state.setRuleSet(s.id, v)),
+              const SizedBox(width: 12),
+              // Read out with the set's name: a bare "on" says nothing.
+              MergeSemantics(
+                child: Semantics(
+                  label: s.label,
+                  child: Switch(
+                    value: on,
+                    onChanged: busy ? null : (v) => reported(context, state, () => state.setRuleSet(s.id, v)),
+                  ),
+                ),
+              ),
             ],
           ),
           const Spacer(),
@@ -589,11 +611,11 @@ class _SetCard extends StatelessWidget {
                 action(Icons.edit_outlined, l.setEditTitle, onEdit),
                 action(Icons.delete_outline_rounded, l.setDelete, onDelete),
               ] else if (!copyBelow)
-                Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: copy)),
+                Flush(end: true, child: copy),
             ],
           ),
           // With a large font the button keeps its words on a line of its own.
-          if (!s.own && copyBelow) Align(alignment: AlignmentDirectional.centerStart, child: copy),
+          if (!s.own && copyBelow) Flush(child: copy),
         ],
       ),
     );
@@ -644,6 +666,14 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
   bool _tried = false;
   String? _error;
 
+  /// The set could not be read: its entries are not known, so there is
+  /// nothing to edit and nothing to save over them.
+  bool _unread = false;
+
+  /// The set's id once it is stored: a save that went half way (the set, not
+  /// its route) goes on with the same set.
+  late String _id = widget.set?.id ?? '';
+
   /// Lines the core refused (an entry it reads differently from the app).
   List<int> _refused = const [];
 
@@ -681,6 +711,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
     if (!mounted) return;
     setState(() {
       _loading = false;
+      _unread = set == null;
       if (set == null) {
         _error = setErrorText(AppLocalizations.of(context), widget.state.errorCode, message: widget.state.error);
       } else {
@@ -758,9 +789,10 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
     final state = widget.state;
     final saved = await state.saveRuleSet(
       OwnRuleSet(name: _name.text.trim(), action: _action, domains: lines.domains, ips: lines.ips, apps: lines.apps),
-      id: widget.set?.id ?? '',
+      id: _id,
     );
     if (!mounted) return;
+    if (saved != null) _id = saved.id;
     if (saved == null) {
       setState(() {
         if (state.errorEntry.isNotEmpty) {
@@ -782,7 +814,14 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
         await state.setRuleSetRoute(saved.id, route);
       }
     }
-    if (mounted) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    if (state.actionError != null) {
+      // Closing now would pass the set off as routed the way it was asked.
+      setState(() => _error = l.setSavedNoRoute(errorText(l, state.errorCode, state.actionError)));
+      _showProblem();
+      return;
+    }
+    closeWindow(context, true);
   }
 
   /// The wrong lines in words, each number a link to its line; for a line
@@ -914,6 +953,25 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                 padding: EdgeInsets.all(24),
                 child: Center(child: CircularProgressIndicator()),
               )
+            else if (_unread)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const Key('set-retry'),
+                  onPressed: busy
+                      ? null
+                      : () {
+                          setState(() {
+                            _loading = true;
+                            _unread = false;
+                            _error = null;
+                          });
+                          _load();
+                        },
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(l.retry),
+                ),
+              )
             else
               TextField(
                 key: const Key('set-entries'),
@@ -933,12 +991,14 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                   alignLabelWithHint: true,
                 ),
               ),
-            const SizedBox(height: 8),
-            Text(
-              l.setCount(lines.count),
-              key: const Key('set-count'),
-              style: TextStyle(color: Pa.text2, fontSize: 13),
-            ),
+            if (!_unread) ...[
+              const SizedBox(height: 8),
+              Text(
+                l.setCount(lines.count),
+                key: const Key('set-count'),
+                style: TextStyle(color: Pa.text2, fontSize: 13),
+              ),
+            ],
             KeyedSubtree(
               key: _problemKey,
               child: Column(
@@ -978,7 +1038,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                 if (!below)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: TextButton(key: const Key('set-save'), onPressed: busy ? null : _save, child: saveLabel),
+                    child: TextButton(key: const Key('set-save'), onPressed: busy || _loading || _unread ? null : _save, child: saveLabel),
                   ),
               ],
             ),
@@ -991,7 +1051,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
                         children: [
                           form,
                           const SizedBox(height: 16),
-                          FilledButton(key: const Key('set-save'), onPressed: busy ? null : _save, child: saveLabel),
+                          FilledButton(key: const Key('set-save'), onPressed: busy || _loading || _unread ? null : _save, child: saveLabel),
                         ],
                       )
                     : form,
@@ -999,15 +1059,18 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
             ),
           );
         }
+        final padding = FormPadding.of(context);
         return AlertDialog(
           backgroundColor: Pa.card,
           title: Text(title),
-          contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          titlePadding: padding.title,
+          contentPadding: padding.content,
+          actionsPadding: padding.actions,
           content: SizedBox(width: 520, child: SingleChildScrollView(child: form)),
           actions: [
             // Through the guard: typed entries are not thrown away unasked.
             TextButton(onPressed: () => Navigator.of(context).maybePop(), child: Text(l.close)),
-            FilledButton(key: const Key('set-save'), onPressed: busy ? null : _save, child: saveLabel),
+            FilledButton(key: const Key('set-save'), onPressed: busy || _loading || _unread ? null : _save, child: saveLabel),
           ],
         );
       },

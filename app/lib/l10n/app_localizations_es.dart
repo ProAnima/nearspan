@@ -619,7 +619,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return '$ms ms · vía servidor ($relay)';
+    return '$ms ms · vía relay ($relay)';
   }
 
   @override
@@ -824,7 +824,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'Si nuestras rutas no están disponibles (por ejemplo, con listas blancas), Nearspan cambia a las tuyas. Pega un enlace, una clave, una configuración o una URL de suscripción.';
+      'Si las rutas del relay no están disponibles (por ejemplo, con listas blancas), Nearspan cambia a las tuyas. Pega un enlace, una clave, una configuración o una URL de suscripción.';
 
   @override
   String get customRoutesHint => 'vless://… o https://…/sub';
@@ -836,7 +836,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get customRoutesEmpty =>
-      'No tienes rutas propias: solo se usan las nuestras';
+      'No tienes rutas propias: solo se usan las del relay';
 
   @override
   String get routeCustomBadge => 'tuya';
@@ -1103,11 +1103,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Cada 15 minutos el dispositivo informa al servidor Relay de qué rutas responden y con qué rapidez. No se envían las direcciones de los sitios, el volumen de tráfico ni las direcciones de tus propias rutas.';
 
   @override
-  String get consentTitle => '¿Quiere ayudar a mejorar Nearspan?';
+  String get consentTitle => '¿Quieres ayudar a mejorar Nearspan?';
 
   @override
   String get consentBody =>
-      'Nearspan puede enviar estadísticas anónimas al estudio: versión, sistema, inicios y duración de las sesiones. Nunca se envían archivos, nombres ni direcciones. Puede cambiarlo en Ajustes → Privacidad.';
+      'Nearspan puede enviar estadísticas anónimas al estudio: versión, sistema, inicios y duración de las sesiones. Nunca se envían archivos, nombres ni direcciones. Puedes cambiarlo en Ajustes → Privacidad.';
 
   @override
   String get consentUpdates =>
@@ -1320,7 +1320,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get leaveRelayBody =>
-      'Las rutas, listas y red privada del relay se quitarán de este dispositivo. Tus servidores y tu red se quedan. Una clave de conexión nueva lo vuelve a conectar.';
+      'Las rutas, los conjuntos de reglas y la red privada del relay se quitarán de este dispositivo. Tus servidores y tu red se quedan. Una clave de conexión nueva lo vuelve a conectar.';
 
   @override
   String get workWithoutRelay => 'Seguir sin el relay';
@@ -1431,7 +1431,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Es la única ruta para conectarse: no puede quedar solo para los servicios elegidos.';
 
   @override
-  String get errBusy => 'Espere: la acción anterior aún no ha terminado.';
+  String get errBusy => 'Espera: la acción anterior aún no ha terminado.';
 
   @override
   String get ruleRouteAuto => 'Ruta de la VPN (auto)';
@@ -1715,14 +1715,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get feedbackLogCleaned =>
-      'Antes se quitan del registro los nombres del equipo y del usuario, las direcciones y su carpeta de usuario.';
+      'Antes se quitan del registro los nombres del equipo y del usuario, las direcciones y tu carpeta de usuario.';
 
   @override
   String get feedbackEmailInvalid => 'Esto no parece una dirección de correo';
 
   @override
   String feedbackFallback(String email) {
-    return 'También puede escribir al estudio a $email.';
+    return 'También puedes escribir al estudio a $email.';
   }
 
   @override
@@ -1753,7 +1753,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String clipboardOfferEnroll(String host) {
-    return 'El portapapeles contiene un enlace para conectarse al relé $host.';
+    return 'El portapapeles contiene un enlace para conectarse al relay $host.';
   }
 
   @override
@@ -1766,15 +1766,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get scanQr => 'Escanear un código QR';
 
   @override
-  String get scanQrHint => 'Apunte la cámara al código QR';
+  String get scanQrHint => 'Apunta la cámara al código QR';
 
   @override
   String get scanQrDenied =>
-      'Nearspan necesita la cámara para leer el código. Permítala en los ajustes del sistema.';
+      'Nearspan necesita la cámara para leer el código. Permítela en los ajustes del sistema.';
 
   @override
   String get scanNotALink =>
-      'Este código no contiene un enlace de servidor, una suscripción ni un enlace de relé.';
+      'Este código no contiene un enlace de servidor, una suscripción ni un enlace de relay.';
 
   @override
   String get scanAlreadyAdded => 'Esto ya está añadido.';
@@ -1856,7 +1856,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get modeDirectBody =>
-      'Todo el tráfico va directo excepto la red privada: sus dispositivos siguen accesibles.';
+      'Todo el tráfico va directo excepto la red privada: tus dispositivos siguen accesibles.';
 
   @override
   String stateTrustedSub(String network) {
@@ -1875,7 +1875,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String trustedHere(String network) {
-    return '$network · está aquí';
+    return '$network · estás aquí';
   }
 
   @override
@@ -1888,11 +1888,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trustedLocationBody =>
-      'Android solo da el nombre de la red Wi-Fi a las apps con permiso de ubicación. Nearspan solo lee el nombre de la red para reconocer una de confianza y no averigua dónde está. Para que funcione también con la app cerrada, elija «Permitir todo el tiempo».';
+      'Android solo da el nombre de la red Wi-Fi a las apps con permiso de ubicación. Nearspan solo lee el nombre de la red para reconocer una de confianza y no averigua dónde estás. Para que funcione también con la app cerrada, elige «Permitir todo el tiempo».';
 
   @override
   String get trustedLocationDenied =>
-      'Sin el permiso de ubicación Android no da el nombre de la red y las redes de confianza no funcionan. Puede permitirlo en los ajustes del sistema.';
+      'Sin el permiso de ubicación Android no da el nombre de la red y las redes de confianza no funcionan. Puedes permitirlo en los ajustes del sistema.';
 
   @override
   String get trustedLocationForeground =>
@@ -1921,7 +1921,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String stateRouteTakenSub(String adapter) {
-    return 'Otro adaptador, $adapter, lleva el tráfico: seguramente otra VPN. Desactívela para que el tráfico pase por Nearspan';
+    return 'Otro adaptador, $adapter, lleva el tráfico: seguramente otra VPN. Desactívala para que el tráfico pase por Nearspan';
   }
 
   @override
@@ -2368,7 +2368,7 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(action, {
       'direct': 'directo',
       'proxy': 'por VPN',
-      'block': 'bloqueo',
+      'block': 'bloqueado',
       'other': '$action',
     });
     return '$_temp0';
@@ -3058,4 +3058,112 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'La ruta fijada no responde';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route está fijada, así que nada pasa por la VPN. Vuelve a auto para usar otra ruta.';
+  }
+
+  @override
+  String get vpnStartFailed => 'La VPN no se inició.';
+
+  @override
+  String get errCoreTimeout =>
+      'El servicio Nearspan no respondió a tiempo. Inténtalo de nuevo.';
+
+  @override
+  String get errCoreLost =>
+      'Se perdió la conexión con el servicio Nearspan. Inténtalo de nuevo.';
+
+  @override
+  String get errServerModeRequired =>
+      'Esta clave es para servidores. Crea en el panel del relay una clave de conexión normal para este dispositivo.';
+
+  @override
+  String get errServerKeySpent =>
+      'La clave de servidor ha caducado, se ha revocado o ya está agotada. Crea otra en el panel del relay.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'Este relay aún no admite servidores: su panel no gestiona las reglas de acceso de la red privada.';
+
+  @override
+  String get errServerNameShared =>
+      'Otro usuario del relay tiene el mismo nombre en la red privada. El administrador debe cambiar el nombre de uno de ellos.';
+
+  @override
+  String get errServerMode =>
+      'Nearspan funciona en modo servidor en este equipo: aquí no se usan la VPN ni sus rutas.';
+
+  @override
+  String get errMachineCopied =>
+      'Este equipo es una copia de otro. Añádelo de nuevo al relay con una clave propia.';
+
+  @override
+  String get consentLater => 'Continuar y preguntar más tarde';
+
+  @override
+  String get enrollWaiting =>
+      'Conectando. Puede tardar hasta un minuto y medio.';
+
+  @override
+  String get reasonNoConnection => 'no hay conexión con el servidor';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'el servidor respondió con el error $code';
+  }
+
+  @override
+  String get retry => 'Reintentar';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'El conjunto se guardó, pero no su ruta. $error';
+  }
+
+  @override
+  String get appsReadFailed => 'No se pudo leer la lista de aplicaciones.';
+
+  @override
+  String get activityFilterEmpty => 'No hay conexiones con este filtro.';
+
+  @override
+  String get activityShowAll => 'Mostrar todas';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entradas nuevas',
+      one: '$count entrada nueva',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'Se muestran las últimas $count entradas';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'Se muestran las $count aplicaciones con más tráfico';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'Válida hasta las $time';
+  }
+
+  @override
+  String get keyExpired =>
+      'Esta clave ha caducado. Cierra la ventana y crea otra.';
+
+  @override
+  String get ruleGroupGone => 'grupo eliminado';
 }

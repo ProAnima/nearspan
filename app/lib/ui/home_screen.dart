@@ -81,7 +81,7 @@ class HomeScreen extends StatelessWidget {
             notAnswering: state.coreNotAnswering,
             onReport: () => openFeedback(context, state, screen: 'home'),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Pa.gap),
         ],
         // The core found a saved file it could not read and started
         // without it: the person may have to set something up again.
@@ -101,7 +101,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Pa.gap),
         ],
         // The kill switch could not be set: the VPN works, but a drop would
         // let traffic out. Said at the top, not as a line under the button.
@@ -129,7 +129,7 @@ class HomeScreen extends StatelessWidget {
         ],
         if (state.update.ready) ...[_UpdateBanner(state: state), const SizedBox(height: Pa.gap)],
         if (state.clipboardOffer != null) ...[
-          _ClipboardBanner(state: state, locale: locale),
+          _ClipboardBanner(key: ValueKey(state.clipboardOffer), state: state, locale: locale),
           const SizedBox(height: Pa.gap),
         ],
         if (state.enrollment.revoked) ...[
@@ -168,7 +168,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: Pa.gap),
         ],
         // The rows rise in one after another when the screen opens; keys keep
         // them from rising again when a banner above comes or goes.
@@ -199,6 +199,20 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// How wide the card's column is, for what is inside it: the cards size by
+/// their content's height, so nothing in them can ask with a LayoutBuilder.
+class _ColumnWidth extends InheritedWidget {
+  const _ColumnWidth({required this.width, required super.child});
+  final double width;
+
+  /// The width measured in text (see [layoutWidth]).
+  static double of(BuildContext context) =>
+      layoutWidth(context, context.dependOnInheritedWidgetOfExactType<_ColumnWidth>()?.width);
+
+  @override
+  bool updateShouldNotify(_ColumnWidth old) => old.width != width;
+}
+
 /// Lays children out in columns that wrap on narrow windows.
 /// Cards in one row share the height of the tallest, so the grid stays even
 /// whatever each card holds.
@@ -223,11 +237,14 @@ Widget _wrap(List<Widget> children, {required double minWidth}) => LayoutBuilder
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (k, r) in rows.indexed) ...[if (k > 0) const SizedBox(height: Pa.gap), r],
-      ],
+    return _ColumnWidth(
+      width: (c.maxWidth - Pa.gap * (perRow - 1)) / perRow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (k, r) in rows.indexed) ...[if (k > 0) const SizedBox(height: Pa.gap), r],
+        ],
+      ),
     );
   },
 );
@@ -287,26 +304,33 @@ class _StatusCard extends StatelessWidget {
                   _connectButton(l, look, connected, coreDown),
                   const SizedBox(height: 14),
                 ],
+                // Only the state itself is read out as it changes, as a
+                // place of its own: the line under it counts seconds, and
+                // would be read every time.
                 Semantics(
+                  container: true,
                   liveRegion: true,
-                  child: AnimatedSwitcher(
-                    duration: Pa.motion,
-                    child: Column(
-                      key: ValueKey('${look.title}|${look.subtitle}'),
-                      children: [
-                        Text(
-                          look.title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: look.accent),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          look.subtitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Pa.text2, fontSize: 14),
-                        ),
-                      ],
+                  label: look.title,
+                  child: ExcludeSemantics(
+                    child: AnimatedSwitcher(
+                      duration: Pa.motion,
+                      child: Text(
+                        look.title,
+                        key: ValueKey(look.title),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: look.accent),
+                      ),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                AnimatedSwitcher(
+                  duration: Pa.motion,
+                  child: Text(
+                    look.subtitle,
+                    key: ValueKey(look.subtitle),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Pa.text2, fontSize: 14),
                   ),
                 ),
               ],
@@ -316,6 +340,16 @@ class _StatusCard extends StatelessWidget {
           if (state.status?.canConnect == true && state.status?.active == true && !coreDown) ...[
             const SizedBox(height: 10),
             _QuickMode(state: state),
+          ],
+          // Pinned to a route that does not answer: nothing changes by itself.
+          if (state.status?.connected == true && state.status!.failover.pinnedDown && !coreDown) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('home-unpin'),
+              onPressed: state.busy ? null : () => state.pin(null),
+              icon: const Icon(Icons.autorenew_rounded, size: 18),
+              label: Text(l.routeUnpin),
+            ),
           ],
           if (nothing) ...[
             const SizedBox(height: 14),
@@ -343,12 +377,8 @@ class _StatusCard extends StatelessWidget {
             ),
           ],
           if ((state.status?.lastError ?? '').isNotEmpty && !coreDown) ...[
-            const SizedBox(height: 12),
-            Text(
-              state.status!.lastError,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Pa.critical, fontSize: 13),
-            ),
+            const SizedBox(height: 8),
+            _StartError(state.status!.lastError),
           ],
           // What came of the last press of the button or on a route, when it
           // failed (no VPN permission, no route, a refused pin): the refresh
@@ -379,6 +409,47 @@ class _StatusCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The VPN did not start: said in plain words, with the core's own words
+/// (English, for support) one press away.
+class _StartError extends StatefulWidget {
+  const _StartError(this.error);
+  final String error;
+
+  @override
+  State<_StartError> createState() => _StartErrorState();
+}
+
+class _StartErrorState extends State<_StartError> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      children: [
+        Text(
+          l.vpnStartFailed,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Pa.critical, fontSize: 13),
+        ),
+        TextButton.icon(
+          key: const Key('home-start-error'),
+          onPressed: () => setState(() => _open = !_open),
+          icon: Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
+          label: Text(_open ? l.detailsHide : l.detailsShow),
+        ),
+        if (_open)
+          SelectableText(
+            widget.error,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Pa.muted, fontSize: 12.5),
+          ),
+      ],
     );
   }
 }
@@ -416,6 +487,9 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
   late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   bool _hover = false;
   bool _down = false;
+
+  /// Reached with the keyboard: the disc's edge is lit.
+  bool _focus = false;
 
   @override
   void didUpdateWidget(covariant _ConnectButton old) {
@@ -461,11 +535,27 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
     final scale = widget.enabled && _down ? 0.98 : 1.0;
     return Semantics(
       button: true,
+      enabled: widget.enabled,
       label: widget.label,
-      child: MouseRegion(
-        cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = _down = false),
+      onTap: widget.enabled ? widget.onPressed : null,
+      // The word on the disc is the label already.
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        enabled: widget.enabled,
+        mouseCursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onShowHoverHighlight: (v) => setState(() {
+          _hover = v;
+          if (!v) _down = false;
+        }),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onPressed();
+              return null;
+            },
+          ),
+        },
         child: GestureDetector(
           onTapDown: widget.enabled ? (_) => setState(() => _down = true) : null,
           onTapCancel: () => setState(() => _down = false),
@@ -521,7 +611,9 @@ class _ConnectButtonState extends State<_ConnectButton> with TickerProviderState
                             Color.alphaBlend(accent.withValues(alpha: on ? 0.08 : 0.0), Pa.well),
                           ],
                         ),
-                        border: Border.all(color: _hover && widget.enabled ? Pa.lineStrong : Pa.line),
+                        border: _focus
+                            ? Border.all(color: Pa.text, width: 2)
+                            : Border.all(color: _hover && widget.enabled ? Pa.lineStrong : Pa.line),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -604,8 +696,11 @@ class _RingPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = width + 1
         ..strokeCap = StrokeCap.round
+        // The colour is spent where the arc ends: the round cap at its start
+        // reaches back past the seam and would be a bright dot there.
         ..shader = SweepGradient(
-          colors: [colour.withValues(alpha: 0), colour],
+          colors: [colour.withValues(alpha: 0), colour, colour.withValues(alpha: 0), colour.withValues(alpha: 0)],
+          stops: const [0, 0.69, 0.71, 1],
           transform: GradientRotation(arc! * 2 * 3.141592653589793),
         ).createShader(r);
       canvas.drawArc(r, arc! * 2 * 3.141592653589793, 4.2, false, sweep);
@@ -663,7 +758,7 @@ class _RoutesCardState extends State<_RoutesCard> {
         ? l.routesGroupHint(groupName(selected, l))
         : l.routesAuto;
     return PaCard(
-      padding: const EdgeInsets.all(18),
+      padding: hasRoutes ? titleActionPadding(context) : const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -702,7 +797,7 @@ class _RoutesCardState extends State<_RoutesCard> {
                   ),
           ),
           if (state.speeds.isNotEmpty || state.speedError != null) _speedBar(context, l, st),
-          const SizedBox(height: 10),
+          SizedBox(height: touchTargets(context) && hasRoutes ? 2 : 10),
           if (!hasRoutes)
             // No relay and no own server yet.
             Padding(
@@ -745,6 +840,10 @@ class _RoutesCardState extends State<_RoutesCard> {
       ..showSnackBar(
         SnackBar(
           content: Text(l.speedPinned(label)),
+          // With an action a bar stays until pressed, and every later message
+          // would wait behind it unseen.
+          persist: false,
+          duration: const Duration(seconds: 6),
           action: SnackBarAction(label: l.routeUnpin, onPressed: () => state.pin(null)),
         ),
       );
@@ -787,29 +886,41 @@ class _RoutesCardState extends State<_RoutesCard> {
     final activeId = connected ? st.failover.active : '';
     final reconnecting = st.failover.mode == Mode.reconnecting;
     bool down(RouteInfo r) => connected && statuses[r.id]?.health == Health.down;
+    // The route in use is never dimmed: it is where the traffic is.
+    bool dimmed(RouteInfo r) => down(r) && r.id != activeId && !_stale;
 
     // A route's number dropped on another route of the same section takes
-    // that route's place: in its group, or among the routes in no group.
-    void drop(RouteGroup? g, List<RouteInfo> members, String id, RouteInfo target) {
-      final from = members.indexWhere((r) => r.id == id);
-      final to = members.indexOf(target);
-      if (from < 0 || to < 0 || from == to) return;
-      final moved = [for (final r in members) r.id];
-      moved.insert(to, moved.removeAt(from));
-      if (g == null) {
-        state.setRouteOrder([...placed, ...moved]);
-        return;
-      }
-      // Routes of the group that are gone for now keep their places at the end.
-      final gone = [for (final id in g.routes) if (!moved.contains(id)) id];
-      state.setRouteGroups([
-        for (final other in groups) other.id == g.id ? g.copyWith(routes: [...moved, ...gone]) : other,
-      ]);
+    // that route's place: in its group, or among the routes in no group. The
+    // order is taken when its turn comes: the move before may have changed it.
+    void move(RouteGroup? g, String id, {String? target, int step = 0}) {
+      if (id == target) return;
+      reported(context, state, () async {
+        final known = {for (final r in state.status?.routes ?? const <RouteInfo>[]) r.id};
+        final groups = state.settings.routeGroups;
+        if (g == null) {
+          final placed = {for (final g in groups) ...g.routes.where(known.contains)};
+          final rest = [for (final id in known) if (!placed.contains(id)) id];
+          await state.setRouteOrder([...placed, ..._moved(rest, id, target: target, step: step)]);
+          return;
+        }
+        await state.setRouteGroups([
+          for (final other in groups)
+            other.id != g.id
+                ? other
+                // Routes of the group that are gone for now keep their places at the end.
+                : other.copyWith(
+                    routes: [
+                      ..._moved([...other.routes.where(known.contains)], id, target: target, step: step),
+                      ...other.routes.where((id) => !known.contains(id)),
+                    ],
+                  ),
+        ]);
+      });
     }
 
     Widget row(RouteGroup? g, List<RouteInfo> members, RouteInfo r, int index, String? dragId) {
       final at = members.indexOf(r);
-      void moveBy(int step) => drop(g, members, r.id, members[at + step]);
+      void moveBy(int step) => move(g, r.id, step: step);
       return _RouteRow(
         index: index,
         label: r.label,
@@ -862,8 +973,10 @@ class _RoutesCardState extends State<_RoutesCard> {
           // A press on the line only opens or closes it: choosing a group
           // may move the tunnel to another country, so it has its own button.
           onToggle: () => setState(() => _groupOpen[key] = !open),
-          onSelect: g == null || isSelected || _stale ? null : () => state.selectGroup(g.id),
-          onAuto: isSelected ? () => state.selectGroup('') : null,
+          onSelect: g == null || isSelected || _stale
+              ? null
+              : () => reported(context, state, () => state.selectGroup(g.id)),
+          onAuto: isSelected ? () => reported(context, state, () => state.selectGroup('')) : null,
           onEdit: () => showRouteGroupsEditor(context, state),
         ),
       );
@@ -877,7 +990,7 @@ class _RoutesCardState extends State<_RoutesCard> {
           DragTarget<String>(
             key: ValueKey(r.id),
             onWillAcceptWithDetails: (d) => d.data != r.id && members.any((m) => m.id == d.data),
-            onAcceptWithDetails: (d) => drop(g, members, d.data, r),
+            onAcceptWithDetails: (d) => move(g, d.data, target: r.id),
             builder: (context, candidates, _) => AnimatedContainer(
               duration: Pa.motion,
               foregroundDecoration: BoxDecoration(
@@ -885,7 +998,7 @@ class _RoutesCardState extends State<_RoutesCard> {
                 border: Border.all(color: candidates.isEmpty ? Colors.transparent : Pa.accent, width: 1.5),
               ),
               child: Opacity(
-                opacity: down(r) && !_stale ? 0.6 : 1,
+                opacity: dimmed(r) ? 0.6 : 1,
                 child: row(g, members, r, j + 1, draggable ? r.id : null),
               ),
             ),
@@ -899,7 +1012,9 @@ class _RoutesCardState extends State<_RoutesCard> {
             key: ValueKey('group-more-$key'),
             onTap: () => setState(() => shownAll ? _groupAll.remove(key) : _groupAll.add(key)),
             borderRadius: BorderRadius.circular(8),
-            child: Padding(
+            child: Container(
+              constraints: BoxConstraints(minHeight: touchTargets(context) ? 44 : 0),
+              alignment: AlignmentDirectional.centerStart,
               padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
               child: Text(
                 shownAll ? l.routesShowFewer : l.routesShowAll(members.length),
@@ -992,7 +1107,10 @@ class _RoutesCardState extends State<_RoutesCard> {
     final routes = st?.routes ?? const <RouteInfo>[];
     final index = {for (final (i, r) in routes.indexed) r.id: i + 1};
     // With the service gone nothing is known to be down: nothing sinks.
-    bool down(RouteInfo r) => st?.connected == true && !_stale && statuses[r.id]?.health == Health.down;
+    // The route in use stays in its place, whatever its state: a pinned one
+    // that is down must not hide in the fold under the others.
+    bool down(RouteInfo r) =>
+        st?.connected == true && !_stale && r.id != st!.failover.active && statuses[r.id]?.health == Health.down;
     final up = [for (final r in routes) if (!down(r)) r];
     final sunk = [for (final r in routes) if (down(r)) r];
     // By the last speed test, fastest first, those without an answer last;
@@ -1009,13 +1127,16 @@ class _RoutesCardState extends State<_RoutesCard> {
     // Drop a route's number on another route: it takes that route's place.
     // (No ReorderableListView: the home cards size by their content, which
     // a scrollable list cannot report.)
-    void drop(String id, RouteInfo target) {
-      final from = up.indexWhere((r) => r.id == id);
-      final to = up.indexOf(target);
-      if (from < 0 || to < 0 || from == to) return;
-      final moved = [...up];
-      moved.insert(to, moved.removeAt(from));
-      state.setRouteOrder(_mergeOrder(routes, sunk, moved));
+    // The order is taken when its turn comes: the move before may have
+    // changed it.
+    void move(String id, {String? target, int step = 0}) {
+      if (id == target) return;
+      final down = {for (final r in sunk) r.id};
+      reported(context, state, () {
+        final now = [for (final r in state.status?.routes ?? const <RouteInfo>[]) r.id];
+        final up = [for (final id in now) if (!down.contains(id)) id];
+        return state.setRouteOrder(_mergeOrder(now, down, _moved(up, id, target: target, step: step)));
+      });
     }
 
     Widget row(RouteInfo r, {bool draggable = false}) {
@@ -1034,8 +1155,8 @@ class _RoutesCardState extends State<_RoutesCard> {
         onPin: () => _pin(context, l, r.id, r.label),
         onUnpin: pinned ? () => state.pin(null) : null,
         // The same moves as a drag, for those who cannot drag.
-        onMoveUp: !draggable || at <= 0 ? null : () => drop(r.id, up[at - 1]),
-        onMoveDown: !draggable || at < 0 || at >= up.length - 1 ? null : () => drop(r.id, up[at + 1]),
+        onMoveUp: !draggable || at <= 0 ? null : () => move(r.id, step: -1),
+        onMoveDown: !draggable || at < 0 || at >= up.length - 1 ? null : () => move(r.id, step: 1),
         dragId: draggable ? r.id : null,
         dragHint: l.routesDragHint,
       );
@@ -1050,7 +1171,8 @@ class _RoutesCardState extends State<_RoutesCard> {
       key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      child: Padding(
+      child: Container(
+        constraints: BoxConstraints(minHeight: touchTargets(context) ? 44 : 0),
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
         child: Row(
           children: [
@@ -1072,7 +1194,7 @@ class _RoutesCardState extends State<_RoutesCard> {
         DragTarget<String>(
           key: ValueKey(r.id),
           onWillAcceptWithDetails: (d) => d.data != r.id,
-          onAcceptWithDetails: (d) => drop(d.data, r),
+          onAcceptWithDetails: (d) => move(d.data, target: r.id),
           builder: (context, candidates, _) => AnimatedContainer(
             duration: Pa.motion,
             foregroundDecoration: BoxDecoration(
@@ -1109,13 +1231,22 @@ class _RoutesCardState extends State<_RoutesCard> {
 
 /// The new full order: the working routes in their new order, filling the
 /// places working routes had; routes that are down keep their places.
-List<String> _mergeOrder(List<RouteInfo> routes, List<RouteInfo> down, List<RouteInfo> newUp) {
-  final downIds = {for (final r in down) r.id};
+List<String> _mergeOrder(List<String> routes, Set<String> down, List<String> newUp) {
   final next = newUp.iterator;
   return [
-    for (final r in routes)
-      if (downIds.contains(r.id)) r.id else if (next.moveNext()) next.current.id,
+    for (final id in routes)
+      if (down.contains(id)) id else if (next.moveNext()) next.current,
   ];
+}
+
+/// [ids] with [id] in the place of [target], or [step] places further.
+List<String> _moved(List<String> ids, String id, {String? target, int step = 0}) {
+  final from = ids.indexOf(id);
+  final to = target == null ? from + step : ids.indexOf(target);
+  if (from < 0 || to < 0 || to >= ids.length) return ids;
+  return [...ids]
+    ..removeAt(from)
+    ..insert(to, id);
 }
 
 /// A group's line on the routes card: its name, how many routes it has and
@@ -1170,11 +1301,28 @@ class _GroupHeader extends StatelessWidget {
     final color = allDown ? Pa.critical : (hasActive ? Pa.success : Pa.off);
     final border = selected ? Pa.accent.withValues(alpha: 0.55) : Colors.transparent;
     // A phone gets whole tap targets; a desktop keeps the line compact.
-    final target = layoutWidth(context) < 600 ? const Size(48, 48) : const Size(32, 32);
-    final status = note.isNotEmpty
-        ? Text(note, style: TextStyle(color: Pa.warning, fontSize: 12))
+    final target = touchTargets(context) ? const Size(48, 48) : const Size(32, 32);
+    // In a narrow column the count goes to the second line, with what is
+    // wrong: beside the name it would be cut in two ("2" and "routes").
+    final narrow = _ColumnWidth.of(context) < 440;
+    // Narrower still, or with a large font, the line has no room for the
+    // name beside "Use" and the mark: "Use" is in the menu, the mark goes
+    // under the name.
+    final tight = _ColumnWidth.of(context) < 280 * textScaleOf(context);
+    final mark = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: Pa.accentSurface, borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        l.groupSelected,
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(color: Pa.accent, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+    final (String, Color)? status = note.isNotEmpty
+        ? (note, Pa.warning)
         : allDown
-        ? Text(l.groupNotAnswering, style: TextStyle(color: Pa.critical, fontSize: 12))
+        ? (l.groupNotAnswering, Pa.critical)
         : null;
     return Container(
       decoration: BoxDecoration(
@@ -1209,36 +1357,38 @@ class _GroupHeader extends StatelessWidget {
                                 text: name,
                                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                               ),
-                              TextSpan(
-                                text: '  ${l.groupRouteCount(count)}',
-                                style: TextStyle(color: Pa.muted, fontSize: 12),
-                              ),
+                              if (!narrow)
+                                TextSpan(
+                                  text: '  ${l.groupRouteCount(count)}',
+                                  style: TextStyle(color: Pa.muted, fontSize: 12),
+                                ),
                             ],
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        ?status,
+                        if (narrow || status != null)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                if (narrow) TextSpan(text: l.groupRouteCount(count)),
+                                if (narrow && status != null) const TextSpan(text: ' · '),
+                                if (status != null)
+                                  TextSpan(
+                                    text: status.$1,
+                                    style: TextStyle(color: status.$2),
+                                  ),
+                              ],
+                            ),
+                            style: TextStyle(color: Pa.muted, fontSize: 12),
+                          ),
+                        if (selected && tight) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: mark),
                       ],
                     ),
                   ),
                   // Chosen: a mark that is never cut, whatever the font size.
-                  if (selected)
-                    Container(
-                      margin: const EdgeInsetsDirectional.only(start: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Pa.accentSurface,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        l.groupSelected,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(color: Pa.accent, fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  if (onSelect != null)
+                  if (selected && !tight) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: mark),
+                  if (onSelect != null && !tight)
                     Tooltip(
                       message: l.groupSelectHint,
                       child: TextButton(
@@ -1348,10 +1498,10 @@ class _RouteRow extends StatelessWidget {
         ? (l.routeIdle, Pa.muted)
         : s == null || (reconnecting && s.health != Health.up)
         ? (l.routeChecking, Pa.info)
-        : s.active
-        ? (l.routeActive, Pa.success)
         : s.health == Health.down
         ? (l.routeDown, Pa.critical)
+        : s.active
+        ? (l.routeActive, Pa.success)
         : s.health == Health.up
         ? (l.routeReady, Pa.text2)
         : (l.routeChecking, Pa.info);
@@ -1366,10 +1516,11 @@ class _RouteRow extends StatelessWidget {
         : connected && s != null && s.health == Health.up && s.latencyMs > 0
         ? l.latencyMs(s.latencyMs)
         : '';
-    final active = s?.active == true && connected;
-    // Phones: the status joins the second line, so the route name keeps the
-    // whole width instead of being cut to "VLESS · N…".
-    final compact = layoutWidth(context) < 600;
+    final active = s?.active == true && connected && s?.health != Health.down;
+    // Phones, and two narrow columns side by side: the status joins the
+    // second line, so the route name keeps the whole width instead of being
+    // cut to "VLESS · N…".
+    final compact = _ColumnWidth.of(context) < 440;
     // A press on the row switches to this route: it is pinned, as "Pin" in
     // its menu does. Nothing to do on the route already in use, nor while
     // the VPN is off, for a route measured as down or one the core cannot
@@ -1469,7 +1620,7 @@ class _RouteRow extends StatelessWidget {
             color: Pa.popover,
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
-              minimumSize: compact ? const Size(48, 48) : const Size(34, 34),
+              minimumSize: touchTargets(context) ? const Size(48, 48) : const Size(34, 34),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             icon: Icon(Icons.more_vert_rounded, color: Pa.muted, size: 20),
@@ -1614,12 +1765,12 @@ class _QuickAdd extends StatefulWidget {
 }
 
 class _QuickAddState extends State<_QuickAdd> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = DraftController(widget.state, 'quick-add');
 
   /// What came of the last Add: its words and whether it worked. Typing
   /// again puts the live reading of the field in its place.
   (String, bool)? _result;
-  String _text = '';
+  late String _text = _ctrl.text;
 
   @override
   void initState() {
@@ -1643,23 +1794,24 @@ class _QuickAddState extends State<_QuickAdd> {
 
   Future<void> _add() async {
     final l = AppLocalizations.of(context);
-    if (_ctrl.text.trim().isEmpty) return;
-    final detected = detectRule(_ctrl.text, apps: appRulesWork);
+    final messenger = ScaffoldMessenger.of(context);
+    final typed = _ctrl.text;
+    if (typed.trim().isEmpty) return;
+    final detected = detectRule(typed, apps: appRulesWork);
     if (detected == null) {
       // Not silently: the line under the field says it in red.
       setState(() => _result = (_nothing(l), false));
       return;
     }
-    await widget.state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
-    if (!mounted) return;
     final state = widget.state;
-    final failed = state.actionError != null;
-    if (!failed) _ctrl.clear();
-    setState(() {
-      _result = failed
-          ? (errorText(l, state.errorCode, state.actionError), false)
-          : (l.ruleNowDirect(isolate(detected.value)), true);
-    });
+    await state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
+    final failed = state.actionError == null ? null : errorText(l, state.errorCode, state.actionError);
+    if (failed == null) _ctrl.done(typed);
+    if (!mounted) {
+      if (failed != null) showNote(messenger, failed, failed: true);
+      return;
+    }
+    setState(() => _result = failed != null ? (failed, false) : (l.ruleNowDirect(isolate(detected.value)), true));
   }
 
   String _nothing(AppLocalizations l) => appRulesWork ? l.detectedNothing : l.detectedNothingNoApps;
@@ -1745,17 +1897,21 @@ class _RecentEvents extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final events = state.events.take(3).toList();
     return PaCard(
+      padding: titleActionPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(
             l.recentEvents,
-            trailing: TextButton(
-              onPressed: openActivity,
-              child: Text(l.openActivity, style: TextStyle(color: Pa.text2, fontSize: 13)),
+            trailing: Flush(
+              end: true,
+              child: TextButton(
+                onPressed: openActivity,
+                child: Text(l.openActivity, style: TextStyle(color: Pa.text2, fontSize: 13)),
+              ),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: touchTargets(context) ? 0 : 6),
           if (events.isEmpty) Text(l.noEvents, style: TextStyle(color: Pa.muted)),
           for (final e in events)
             Padding(
@@ -1838,7 +1994,7 @@ class _UpdateBanner extends StatelessWidget {
         ),
         FilledButton(
           key: const Key('update-install'),
-          onPressed: state.busy || coreDown ? null : () => state.installUpdate(),
+          onPressed: state.busy || coreDown ? null : () => reported(context, state, state.installUpdate),
           child: Text(l.updateInstallButton),
         ),
       ],
@@ -2018,10 +2174,11 @@ class _UnpinHint extends StatelessWidget {
           minimumSize: layoutWidth(context) < 600 ? const Size(48, 48) : const Size(32, 32),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          textStyle: const TextStyle(fontSize: 12),
         ),
         icon: const Icon(Icons.push_pin_outlined, size: 15),
-        label: Text('${l.routesPinnedHint} · ${l.routeUnpin}'),
+        // The size on the text, not in the button's `textStyle`: that one
+        // replaces the theme's style together with its font.
+        label: Text('${l.routesPinnedHint} · ${l.routeUnpin}', style: const TextStyle(fontSize: 12)),
       ),
     );
   }
@@ -2051,10 +2208,20 @@ class _SpeedButton extends StatelessWidget {
 /// "Add from clipboard?": a link the app found on the clipboard when it came
 /// to the front. Nothing is added until the person taps Add; a relay's link
 /// opens the connect step instead.
-class _ClipboardBanner extends StatelessWidget {
-  const _ClipboardBanner({required this.state, required this.locale});
+class _ClipboardBanner extends StatefulWidget {
+  const _ClipboardBanner({super.key, required this.state, required this.locale});
   final AppState state;
   final LocaleController locale;
+
+  @override
+  State<_ClipboardBanner> createState() => _ClipboardBannerState();
+}
+
+class _ClipboardBannerState extends State<_ClipboardBanner> {
+  AppState get state => widget.state;
+
+  /// Why the last press of Add failed: the card stays, to try again.
+  String? _error;
 
   Future<void> _accept(BuildContext context) async {
     final l = AppLocalizations.of(context);
@@ -2062,21 +2229,18 @@ class _ClipboardBanner extends StatelessWidget {
     if (offer == null) return;
     if (offer.kind == OfferKind.enroll) {
       state.dismissClipboardOffer();
-      await openConnectStep(context, state, locale, offer);
+      await openConnectStep(context, state, widget.locale, offer);
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
+    setState(() => _error = null);
     final added = await state.acceptClipboardOffer();
+    if (added == null) {
+      if (mounted) setState(() => _error = errorText(l, state.errorCode, state.actionError));
+      return;
+    }
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          added == null
-              ? errorText(l, state.errorCode, state.actionError)
-              : state.lastAddedServices > 0
-              ? l.proxyAddedForServices
-              : l.customRoutesAdded(added),
-        ),
-      ),
+      SnackBar(content: Text(state.lastAddedServices > 0 ? l.proxyAddedForServices : l.customRoutesAdded(added))),
     );
   }
 
@@ -2107,6 +2271,14 @@ class _ClipboardBanner extends StatelessWidget {
                     Text(l.clipboardOfferTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(body, style: TextStyle(color: Pa.text2, fontSize: 13)),
+                    if (_error != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _error!,
+                        key: const Key('clipboard-offer-error'),
+                        style: TextStyle(color: Pa.critical, fontSize: 13),
+                      ),
+                    ],
                   ],
                 ),
               ),

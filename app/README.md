@@ -11,11 +11,13 @@ flutter test --exclude-tags screenshots   # the quick suite; a plain `flutter te
 flutter build windows --release
 ```
 
-Every screen and state at ten window widths (320 px to the default window), at 100, 130 and 200 % text and in every language of the app, with the real Windows fonts; it fails on any overflow. Each language is a file of its own in `test/layout_sweep/`, so the languages run side by side. CI leaves it out (tag `sweep`: on a runner it takes longer than the job may), so run it before every release:
+Every screen and state at ten window widths (320 px to the default window), at 100, 130 and 200 % text and in every language of the app, with the real Windows fonts; it fails on any overflow. Each language is a file of its own in `test/layout_sweep/`, so the languages run side by side; `windows_test.dart` there opens the app's windows (dialogs, menus, full-screen pages) the same way. CI leaves it out (tag `sweep`: on a runner it takes longer than the job may), so run it before every release:
 
 ```powershell
 flutter test test/layout_sweep
 ```
+
+Flutter's tests run as Android on every computer, and Windows sizes buttons and lists differently. A test that checks the layout of a computer window says so with `variant: variantAt(width)` (`test/platforms.dart`).
 
 Screenshots of every screen in all eleven languages with the real Windows fonts (for checking the layout by eye, C11):
 
@@ -35,4 +37,4 @@ The state folder and the port can be overridden with `NEARSPAN_STATE` and `NEARS
 
 ## Languages
 
-`lib/l10n/app_*.arb`: ru (template), en, es, zh, ja, hi. `flutter gen-l10n` writes untranslated strings to `build/untranslated_messages.json`; the file must be `{}`. A native speaker proofreads es/zh/ja/hi before a release.
+`lib/l10n/app_*.arb`: ru (template), en, de, fr, es, pt, zh, ja, ko, hi, ar. `flutter gen-l10n` writes untranslated strings to `build/untranslated_messages.json`; the file must be `{}`. A native speaker proofreads the languages other than ru and en before a release. Strings shared with the studio's other apps come from ProAnima Brand and are changed there first.

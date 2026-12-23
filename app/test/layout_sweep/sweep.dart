@@ -10,6 +10,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
@@ -20,6 +21,7 @@ import 'package:nearspan/main.dart';
 import 'package:nearspan/ui/qr_scan.dart';
 
 import '../fixtures.dart';
+import '../platforms.dart';
 import '../real_fonts.dart';
 import '../screens_test.dart' show fakeState;
 
@@ -180,6 +182,11 @@ AppState _withStatus(Map<String, dynamic> patch, {bool enrolled = true}) {
   return s;
 }
 
+/// Routes in groups, by country and by hand.
+AppState _grouped([Map<String, dynamic> patch = const {}]) =>
+    _withStatus({'route_groups': routeGroupsJson(), ...patch})
+      ..settings = LocalSettings.fromJson({...settingsJson(), 'route_groups': routeGroupsJson()});
+
 /// Home in each connection state (the status card is what changes).
 final _homeStates = <String, AppState Function()>{
   'off': () => _withStatus({'connected': false}),
@@ -202,6 +209,23 @@ final _homeStates = <String, AppState Function()>{
   'held after revoke': () => _withStatus({'connected': false, 'wanted': true, 'blocking': true, 'can_connect': false}),
   'primary': () => fakeState(mode: 'primary'),
   'pinned': () => fakeState(mode: 'pinned'),
+  'pinned route down': () {
+    final failover = statusJson(mode: 'pinned')['failover'] as Map<String, dynamic>;
+    return _withStatus({
+      'failover': {
+        ...failover,
+        'routes': [
+          for (final r in failover['routes'] as List) {...r as Map<String, dynamic>, if (r['active'] == true) 'health': 'down'},
+        ],
+      },
+    });
+  },
+  'groups of routes': () => _grouped(),
+  'the chosen group is down': () => _grouped({'selected_group': (routeGroupsJson().first as Map)['id']}),
+  'could not start': () => _withStatus({
+    'connected': false,
+    'last_error': 'engine: start: configure tun interface: The system cannot find the file specified.',
+  }),
   'reconnecting': () => fakeState(mode: 'reconnecting'),
   'fail open': () {
     final s = fakeState(mode: 'reconnecting');
@@ -274,6 +298,8 @@ class _Sweep {
 
   /// With [tour] the introduction tour opens over the app.
   Future<void> pump(AppState state, String lang, Size size, double scale, {bool tour = false}) async {
+    // Windows sizes its controls differently from a phone.
+    debugDefaultTargetPlatformOverride = platformAt(size.width);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -358,13 +384,6 @@ void sweepLanguage(String lang) {
             // font, an item of the row's menu.
             final share = find.byIcon(Icons.qr_code_2_rounded);
             final menus = find.byKey(const Key('route-row-menu'));
-            final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
-            final position = tester.state<ScrollableState>(page).position;
-            bool found() => share.evaluate().length + menus.evaluate().length >= 2;
-            for (var i = 0; i < 40 && !found() && position.pixels < position.maxScrollExtent; i++) {
-              position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
-              await tester.pump();
-            }
             final viaMenu = share.evaluate().isEmpty;
             final buttons = viaMenu ? menus : share;
             if (buttons.evaluate().length < 2) sweep.problems.add('$at settings: no share buttons');
@@ -407,6 +426,13 @@ void sweepLanguage(String lang) {
               await sweep.settle();
               await sweep.scrollThrough();
             }
+            // A filter with nothing behind it.
+            sweep.where = '$at activity filter empty';
+            final empty = fakeState()
+              ..connections = []
+              ..events = [];
+            await sweep.pump(empty, lang, size, scale);
+            await sweep.open(3, wide);
           }
         }
 
@@ -472,6 +498,7 @@ void sweepLanguage(String lang) {
       if (sweep.problems.isNotEmpty) {
         debugPrint('OVERFLOWS ${sweep.label}:\n  ${(sweep.problems.toList()..sort()).join('\n  ')}');
       }
+      debugDefaultTargetPlatformOverride = null;
       expect(sweep.problems, isEmpty);
     });
   }

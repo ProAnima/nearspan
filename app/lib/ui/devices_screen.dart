@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/models.dart';
 import '../core/enroll_input.dart';
 import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
@@ -167,6 +169,15 @@ class _MeshStopped extends StatelessWidget {
   const _MeshStopped({required this.state});
   final AppState state;
 
+  /// At once, not in turn with the other actions: the press is for the VPN
+  /// as it is now, and a second one waiting behind it would turn it off.
+  Future<void> _connect(BuildContext context, AppLocalizations l) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await state.toggleConnection();
+    final error = state.homeError;
+    if (error != null) showNote(messenger, errorText(l, state.homeErrorCode, error), failed: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -176,13 +187,13 @@ class _MeshStopped extends StatelessWidget {
       if (!state.settings.meshAlways)
         FilledButton(
           key: const Key('mesh-turn-on'),
-          onPressed: state.busy ? null : () => state.setMeshAlways(true),
+          onPressed: state.busy ? null : () => reported(context, state, () => state.setMeshAlways(true)),
           child: Text(l.meshTurnOn),
         ),
       if (st != null && st.canConnect && !st.active)
         OutlinedButton(
           key: const Key('mesh-connect-vpn'),
-          onPressed: state.toggling ? null : state.toggleConnection,
+          onPressed: state.toggling ? null : () => _connect(context, l),
           child: Text(l.connectVpn),
         ),
     ];
@@ -194,7 +205,7 @@ class _MeshStopped extends StatelessWidget {
           Text(mobile ? l.meshStoppedMobile : l.meshStopped, style: TextStyle(color: Pa.text2, fontSize: 14)),
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Wrap(spacing: 10, runSpacing: 10, children: actions),
+            Wrap(spacing: 8, runSpacing: rowGap(context), children: actions),
           ],
         ],
       ),
@@ -216,8 +227,12 @@ class _ThisPcState extends State<_ThisPc> {
   /// What came of the last press of "Set up" (done, or why it failed). It
   /// goes as soon as access changes: it would describe the old state.
   String? _message;
+  bool _messageFailed = false;
   late bool _allowed = state.rdp.allowed;
   late bool _complete = state.rdp.complete;
+
+  /// "Set up" is at work (not just any action).
+  bool _setting = false;
 
   /// The full checklist, with every item green (folded to one line then).
   bool _showChecks = false;
@@ -237,13 +252,18 @@ class _ThisPcState extends State<_ThisPc> {
 
   Future<void> _setup() async {
     final l = AppLocalizations.of(context);
-    setState(() => _message = null);
+    setState(() {
+      _message = null;
+      _setting = true;
+    });
     final ok = await state.setupRdp();
     if (!mounted) return;
     setState(() {
+      _setting = false;
       _allowed = state.rdp.allowed;
       _complete = state.rdp.complete;
-      _message = state.actionError != null ? errorText(l, state.errorCode, state.actionError) : (ok ? l.rdpDone : null);
+      _messageFailed = state.actionError != null;
+      _message = _messageFailed ? errorText(l, state.errorCode, state.actionError) : (ok ? l.rdpDone : null);
     });
   }
 
@@ -252,13 +272,60 @@ class _ThisPcState extends State<_ThisPc> {
     final l = AppLocalizations.of(context);
     final ok = await confirmAction(context, title: l.rdpTurnOffTitle, body: l.rdpTurnOffBody, confirm: l.rdpTurnOff);
     if (!ok || !mounted) return;
-    setState(() => _message = null);
-    await state.disableRdp();
+    await _change(state.disableRdp);
   }
 
-  Future<void> _closeBuiltin() async {
+  Future<void> _closeBuiltin() => _change(state.closeBuiltinRdp);
+
+  /// Closes a way in. When it could not, that is said here: silence would
+  /// read as done, with the computer still open.
+  Future<void> _change(Future<void> Function() action) async {
+    final l = AppLocalizations.of(context);
     setState(() => _message = null);
-    await state.closeBuiltinRdp();
+    final error = await attempt(l, state, action);
+    if (mounted && error != null) {
+      setState(() {
+        _message = error;
+        _messageFailed = true;
+      });
+    }
+  }
+
+  /// Set up or repair, the details, turn access off.
+  Widget _actions(AppLocalizations l, bool folded) {
+    final rdp = state.rdp;
+    final setup = rdp.complete
+        ? null
+        : FilledButton.icon(
+            onPressed: state.busy ? null : _setup,
+            icon: _setting
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.auto_fix_high_rounded, size: 20),
+            // Room for a label that wraps at a large font.
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8)),
+            label: Text(rdp.allowed ? l.rdpRepair : l.rdpSetup),
+          );
+    final details = TextButton.icon(
+      key: const Key('rdp-details'),
+      onPressed: () => setState(() => _showChecks = !_showChecks),
+      icon: Icon(folded ? Icons.expand_more_rounded : Icons.expand_less_rounded, size: 20),
+      label: Text(folded ? l.detailsShow : l.detailsHide),
+    );
+    final off = TextButton(
+      key: const Key('rdp-turn-off'),
+      onPressed: state.busy ? null : _turnOff,
+      child: Text(l.rdpTurnOff, style: TextStyle(color: Pa.text2)),
+    );
+    // On a phone the text button goes under the filled one, in line with it.
+    if (setup != null && rdp.allowed && layoutWidth(context) < 600) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [setup, Flush(child: off)]);
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: rowGap(context),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [?setup, if (rdp.complete) Flush(inline: true, child: details), if (rdp.allowed) off],
+    );
   }
 
   @override
@@ -275,10 +342,7 @@ class _ThisPcState extends State<_ThisPc> {
       if (rdp.user.isNotEmpty) (l.rdpCheckUser(rdp.user), rdp.userAllowed),
       (l.rdpCheckListening, rdp.listening),
     ];
-    final failed =
-        state.errorCode == 'needs_admin' ||
-        state.errorCode == 'admin_required' ||
-        (_message != null && state.actionError != null);
+    final failed = state.errorCode == 'needs_admin' || state.errorCode == 'admin_required' || _messageFailed;
     // On, but some item fails: not the green "On".
     final incomplete = rdp.allowed && !rdp.complete;
     final (String status, Color statusColor) = unsupported
@@ -290,7 +354,6 @@ class _ThisPcState extends State<_ThisPc> {
         : (l.rdpSetupBody, Pa.text2);
     final folded = rdp.complete && !_showChecks;
     return PaCard(
-      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -302,7 +365,7 @@ class _ThisPcState extends State<_ThisPc> {
           Text(
             // Windows Home takes no connections: no promise in the title.
             unsupported ? l.rdpUnsupportedTitle : l.allowRdp,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(status, key: const Key('rdp-status'), style: TextStyle(color: statusColor, fontSize: 14)),
@@ -355,37 +418,8 @@ class _ThisPcState extends State<_ThisPc> {
                   );
                 },
               ),
-            const SizedBox(height: 18),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (!rdp.complete)
-                  FilledButton.icon(
-                    onPressed: state.busy ? null : _setup,
-                    icon: state.busy
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.auto_fix_high_rounded, size: 20),
-                    // Room for a label that wraps at a large font.
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8)),
-                    label: Text(rdp.allowed ? l.rdpRepair : l.rdpSetup),
-                  ),
-                if (rdp.complete)
-                  TextButton.icon(
-                    key: const Key('rdp-details'),
-                    onPressed: () => setState(() => _showChecks = !_showChecks),
-                    icon: Icon(folded ? Icons.expand_more_rounded : Icons.expand_less_rounded, size: 20),
-                    label: Text(folded ? l.detailsShow : l.detailsHide),
-                  ),
-                if (rdp.allowed)
-                  TextButton(
-                    key: const Key('rdp-turn-off'),
-                    onPressed: state.busy ? null : _turnOff,
-                    child: Text(l.rdpTurnOff, style: TextStyle(color: Pa.text2)),
-                  ),
-              ],
-            ),
+            SizedBox(height: rdp.complete ? 6 : 14),
+            _actions(l, folded),
             if (_message != null) ...[
               const SizedBox(height: 10),
               Text(_message!, style: TextStyle(color: failed ? Pa.critical : Pa.success, fontSize: 14)),
@@ -426,38 +460,96 @@ class _ThisPcState extends State<_ThisPc> {
   }
 }
 
-// Asks the panel for a one-time connection key and shows the server
+/// Asks the panel for a one-time connection key and shows the server
 /// address and the key, large enough to read off the screen and type on the
-/// new device, each with its own copy button, and the link with both.
-Future<void> showAddDeviceDialog(BuildContext context, AppState state) async {
-  final l = AppLocalizations.of(context);
-  final code = await state.issueCode();
-  if (!context.mounted) return;
-  await showPaDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: Pa.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Pa.radiusCard)),
+/// new device, each with its own copy button, and the link with both. The
+/// window opens at once and says that it waits: a panel far away takes
+/// seconds.
+Future<void> showAddDeviceDialog(BuildContext context, AppState state) => showPaDialog<void>(
+  context: context,
+  builder: (_) => _AddDeviceWindow(state: state),
+);
+
+class _AddDeviceWindow extends StatefulWidget {
+  const _AddDeviceWindow({required this.state});
+  final AppState state;
+
+  @override
+  State<_AddDeviceWindow> createState() => _AddDeviceWindowState();
+}
+
+class _AddDeviceWindowState extends State<_AddDeviceWindow> {
+  EnrollCode? _code;
+
+  /// Why there is no key; null while it is asked for.
+  String? _error;
+  bool _asked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    // The state tells its listeners at once: not while this window is built.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
+  }
+
+  Future<void> _ask() async {
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    setState(() => _error = null);
+    EnrollCode? code;
+    final error = await attempt(l, widget.state, () async => code = await widget.state.issueCode());
+    if (!mounted) return;
+    setState(() {
+      _code = code;
+      _error = code == null ? error ?? l.errBusy : null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final code = _code;
+    final error = _error;
+    return AlertDialog(
       title: Text(l.addDeviceTitle),
+      scrollable: true,
       content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: const BoxConstraints(maxWidth: 420, minWidth: 280),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (code == null)
-              Text(errorText(l, state.errorCode, state.actionError), style: TextStyle(color: Pa.critical))
-            else ...[
-              Text(l.addDeviceBody, style: TextStyle(color: Pa.text2)),
+            if (code != null) ...[
+              Text(l.addDeviceBody),
               const SizedBox(height: 18),
-              _NewDeviceKey(share: newDeviceShare(code, state.enrollment.panelBase), expiresAt: code.expiresAt),
-            ],
+              _NewDeviceKey(share: newDeviceShare(code, widget.state.enrollment.panelBase), expiresAt: code.expiresAt),
+            ] else if (error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(error, key: const Key('add-device-error'), style: TextStyle(color: Pa.critical)),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    key: const Key('add-device-wait'),
+                    semanticsLabel: l.addDeviceTitle,
+                    color: Pa.accent,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close))],
-    ),
-  );
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close)),
+        if (error != null) FilledButton(key: const Key('add-device-retry'), onPressed: _ask, child: Text(l.retry)),
+      ],
+    );
+  }
 }
 
 /// The server address and the key, each with its copy button, when the key
@@ -474,6 +566,26 @@ class _NewDeviceKey extends StatefulWidget {
 class _NewDeviceKeyState extends State<_NewDeviceKey> {
   /// What was copied last: 'server', 'key' or 'link'.
   String _copied = '';
+
+  /// Tells when the key's time is over.
+  Timer? _end;
+  bool _expired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The key has just been made: when this computer's clock says that its
+    // time is over, it is the clock that is wrong. The relay gives ten
+    // minutes.
+    final left = widget.expiresAt.difference(DateTime.now());
+    _end = Timer(left > Duration.zero ? left : const Duration(minutes: 10), () => setState(() => _expired = true));
+  }
+
+  @override
+  void dispose() {
+    _end?.cancel();
+    super.dispose();
+  }
 
   Future<void> _copy(String what, String text) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -538,7 +650,12 @@ class _NewDeviceKeyState extends State<_NewDeviceKey> {
         ),
         const SizedBox(height: 6),
         Center(
-          child: Text(formatTime(context, widget.expiresAt), style: TextStyle(color: Pa.muted)),
+          child: Text(
+            _expired ? l.keyExpired : l.keyValidUntil(formatTime(context, widget.expiresAt)),
+            key: const Key('key-valid'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _expired ? Pa.critical : Pa.muted, fontSize: 13),
+          ),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(

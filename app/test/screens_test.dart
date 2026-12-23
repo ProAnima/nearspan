@@ -287,12 +287,6 @@ void main() {
       await settle(tester);
       // The card is the last one of a long page.
       final again = find.text('Show the introduction again');
-      final page = find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first;
-      final position = tester.state<ScrollableState>(page).position;
-      for (var i = 0; i < 40 && again.evaluate().isEmpty && position.pixels < position.maxScrollExtent; i++) {
-        position.jumpTo((position.pixels + position.viewportDimension * 0.8).clamp(0, position.maxScrollExtent));
-        await tester.pump();
-      }
       await tester.ensureVisible(again);
       await tester.pump();
       await tester.tap(again);
@@ -506,7 +500,7 @@ void main() {
     state.status = CoreStatus.fromJson(statusJson(connected: false, wanted: true));
     await pumpApp(tester, state, 'ru', desktop);
     expect(find.text('Нет связи'), findsOneWidget);
-    expect(find.textContaining('Повторю попытку через'), findsOneWidget);
+    expect(find.textContaining('Повтор через'), findsOneWidget);
     expect(find.text('Отключить'), findsOneWidget);
   });
 

@@ -49,16 +49,38 @@ class NetworkSetup extends StatefulWidget {
 }
 
 class _NetworkSetupState extends State<NetworkSetup> {
-  late String _kind = _current();
-  late final _url = TextEditingController(text: widget.state.mesh.network == 'headscale' ? widget.state.mesh.controlUrl : '');
-  final _key = TextEditingController();
+  /// The network chosen here; a choice not carried out yet outlives the page,
+  /// with the fields typed for it.
+  /// The pages offer different ones: a choice this page has not got, or no
+  /// longer has (the relay was left), is no choice here.
+  String get _kind {
+    final chosen = widget.state.drafts['network'];
+    return chosen != null && _offered.contains(chosen) ? chosen : _current();
+  }
+
+  late final _url = DraftController(
+    widget.state,
+    'headscale-url',
+    initial: () => widget.state.mesh.network == 'headscale' ? widget.state.mesh.controlUrl : '',
+  );
+  late final _key = DraftController(widget.state, 'headscale-key');
   String? _error;
+
+  /// Joining is on its way: the button shows it.
+  bool _joining = false;
 
   String _current() {
     final n = widget.state.status?.network ?? widget.state.mesh.network;
-    if (n.isNotEmpty && n != 'none') return n;
+    if (n != 'none' && _offered.contains(n)) return n;
     return widget.state.status?.enrolled == true ? 'relay' : 'tailscale';
   }
+
+  List<String> get _offered => [
+    if (widget.state.status?.enrolled == true) 'relay',
+    'headscale',
+    'tailscale',
+    if (widget.allowNone) 'none',
+  ];
 
   @override
   void dispose() {
@@ -71,10 +93,11 @@ class _NetworkSetupState extends State<NetworkSetup> {
   /// its devices off, RDP sessions into this device included: asked first.
   Future<void> _join(String active, String Function(String) label) async {
     final l = AppLocalizations.of(context);
-    final leaving = active.isNotEmpty && active != 'none' && active != _kind;
+    final kind = _kind;
+    final leaving = active.isNotEmpty && active != 'none' && active != kind;
     if (leaving) {
       final mobile = Platform.isAndroid || Platform.isIOS;
-      final ok = _kind == 'none'
+      final ok = kind == 'none'
           ? await confirmAction(
               context,
               title: l.networkOffTitle,
@@ -83,19 +106,31 @@ class _NetworkSetupState extends State<NetworkSetup> {
             )
           : await confirmAction(
               context,
-              title: l.networkSwitchTitle(label(_kind)),
+              title: l.networkSwitchTitle(label(kind)),
               body: l.networkSwitchBody(label(active)),
-              confirm: l.networkSwitchTo(label(_kind)),
+              confirm: l.networkSwitchTo(label(kind)),
             );
       if (!ok || !mounted) return;
     }
-    final ok = await widget.state.setNetwork(_kind, controlUrl: _url.text.trim(), authKey: _key.text.trim());
-    if (!mounted) return;
-    setState(() => _error = ok ? null : errorText(l, widget.state.errorCode, widget.state.error));
+    setState(() {
+      _joining = true;
+      _error = null;
+    });
+    final state = widget.state;
+    final ok = await state.setNetwork(kind, controlUrl: _url.text.trim(), authKey: _key.text.trim());
     if (ok) {
-      _key.clear();
-      widget.onJoined?.call();
+      // Joined: neither the choice nor the key is waiting any more, also
+      // when the page has gone (Devices shows the devices at once).
+      for (final field in ['network', 'headscale-url', 'headscale-key']) {
+        state.setDraft(field, null);
+      }
     }
+    if (!mounted) return;
+    setState(() {
+      _joining = false;
+      _error = ok ? null : errorText(l, widget.state.errorCode, widget.state.error);
+    });
+    if (ok) widget.onJoined?.call();
   }
 
   @override
@@ -144,12 +179,12 @@ class _NetworkSetupState extends State<NetworkSetup> {
       children: [
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: rowGap(context),
           children: [
             for (final (kind, text, icon) in kinds)
-              ChoiceChip(
+              ChoicePill(
                 key: Key('network-chip-$kind'),
-                avatar: Icon(icon, size: 18, color: _kind == kind ? Pa.accent : Pa.text2),
+                icon: icon,
                 // The network in use keeps its mark whichever chip is looked at.
                 label: kind == active
                     ? Row(
@@ -162,14 +197,13 @@ class _NetworkSetupState extends State<NetworkSetup> {
                       )
                     : Text(text),
                 selected: _kind == kind,
-                showCheckmark: false,
-                backgroundColor: Pa.well,
-                selectedColor: Pa.accentSurface,
-                side: BorderSide(color: _kind == kind ? Pa.accent : Pa.lineStrong),
-                labelStyle: TextStyle(color: _kind == kind ? Pa.text : Pa.text2, fontWeight: FontWeight.w600),
-                onSelected: (_) => setState(() {
-                  _kind = kind;
+                onSelected: () => setState(() {
                   _error = null;
+                  if (kind == _current()) {
+                    widget.state.drafts.remove('network');
+                  } else {
+                    widget.state.drafts['network'] = kind;
+                  }
                 }),
               ),
           ],
@@ -208,6 +242,7 @@ class _NetworkSetupState extends State<NetworkSetup> {
           TextField(
             controller: _key,
             obscureText: true,
+            onSubmitted: (_) => widget.state.busy || action == null ? null : _join(active, label),
             decoration: InputDecoration(labelText: l.headscaleKey, helperText: l.headscaleKeyHint),
           ),
         ],
@@ -226,7 +261,7 @@ class _NetworkSetupState extends State<NetworkSetup> {
                 FilledButton(
                   key: const Key('network-join'),
                   onPressed: widget.state.busy ? null : () => _join(active, label),
-                  child: Text(action),
+                  child: BusyLabel(action, busy: _joining),
                 ),
               if (signIn) ...[
                 OutlinedButton.icon(
@@ -238,6 +273,7 @@ class _NetworkSetupState extends State<NetworkSetup> {
               ],
             ],
           ),
+          if (_joining) const WaitingNote(),
         ],
       ],
     );
@@ -260,6 +296,7 @@ Future<bool> confirmAction(
           key: const Key('confirm-dialog'),
           backgroundColor: Pa.card,
           title: Text(title),
+          scrollable: true,
           content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(body)),
           actions: [
             TextButton(autofocus: true, onPressed: () => Navigator.of(context).pop(false), child: Text(l.cancel)),

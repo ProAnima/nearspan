@@ -48,6 +48,9 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
   List<RouteGroup> _draft = const [];
   final Map<String, TextEditingController> _labels = {};
 
+  /// The name fields' focus: Save goes to the first one that needs attention.
+  final Map<String, FocusNode> _names = {};
+
   /// The text each name field started with: a country's name the core gave
   /// in English is shown in the app's language, and saved as it was unless
   /// the person changes it.
@@ -95,6 +98,9 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
   void dispose() {
     for (final c in _labels.values) {
       c.dispose();
+    }
+    for (final n in _names.values) {
+      n.dispose();
     }
     super.dispose();
   }
@@ -185,14 +191,22 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
       _tried = true;
       _error = null;
     });
-    if (_draft.any((g) => _labelProblem(l, g.id) != null)) return;
+    final wrong = _draft.where((g) => _labelProblem(l, g.id) != null).firstOrNull;
+    if (wrong != null) {
+      // The name that needs attention may be far out of sight.
+      final focus = _names[wrong.id];
+      focus?.requestFocus();
+      final at = focus?.context;
+      if (at != null) await Scrollable.ensureVisible(at, duration: Pa.motion, alignment: 0.2);
+      return;
+    }
     await state.setRouteGroups(_current());
     if (!mounted) return;
     if (state.actionError != null) {
       setState(() => _error = errorText(l, state.errorCode, state.actionError));
       return;
     }
-    Navigator.of(context).pop();
+    closeWindow<void>(context);
   }
 
   @override
@@ -245,6 +259,7 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
                 key: ValueKey(g.id),
                 group: g,
                 label: _label(g, l),
+                focus: _names.putIfAbsent(g.id, FocusNode.new),
                 labelError: _tried ? _labelProblem(l, g.id) : null,
                 routes: [for (final id in g.routes) byId[id]].whereType<RouteInfo>().toList(),
                 missing: g.routes.where((id) => !byId.containsKey(id)).length,
@@ -301,10 +316,13 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
             ),
           );
         }
+        final padding = FormPadding.of(context);
         return AlertDialog(
           backgroundColor: Pa.card,
           title: Text(l.groupsTitle),
-          contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+          titlePadding: padding.title,
+          contentPadding: padding.content,
+          actionsPadding: padding.actions,
           content: SizedBox(width: 560, child: SingleChildScrollView(child: form)),
           actions: [
             // Close, not Cancel: it asks before typed changes are thrown away.
@@ -332,6 +350,7 @@ class _GroupCard extends StatelessWidget {
     required this.routes,
     required this.missing,
     required this.others,
+    required this.focus,
     required this.labelOf,
     required this.onUp,
     required this.onDown,
@@ -342,6 +361,7 @@ class _GroupCard extends StatelessWidget {
   });
   final RouteGroup group;
   final TextEditingController label;
+  final FocusNode focus;
   final String? labelError;
 
   /// The group's routes that are there now, in its order.
@@ -358,6 +378,12 @@ class _GroupCard extends StatelessWidget {
   final ValueChanged<WhenDown> onWhenDown;
   final ValueChanged<List<String>> onReorder;
   final void Function(String route, String group) onMove;
+
+  void _reorder(int from, int to) {
+    final ids = [for (final r in routes) r.id];
+    ids.insert(to, ids.removeAt(from));
+    onReorder(ids);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -389,6 +415,7 @@ class _GroupCard extends StatelessWidget {
                 child: TextField(
                   key: ValueKey('group-name-${group.id}'),
                   controller: label,
+                  focusNode: focus,
                   maxLength: maxGroupLabel,
                   decoration: InputDecoration(
                     labelText: l.groupName,
@@ -474,11 +501,7 @@ class _GroupCard extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               buildDefaultDragHandles: false,
-              onReorderItem: (from, to) {
-                final ids = [for (final r in routes) r.id];
-                ids.insert(to, ids.removeAt(from));
-                onReorder(ids);
-              },
+              onReorderItem: _reorder,
               children: [
                 for (final (i, r) in routes.indexed)
                   _RouteLine(
@@ -490,6 +513,8 @@ class _GroupCard extends StatelessWidget {
                     labelOf: labelOf,
                     onMove: onMove,
                     leave: true,
+                    onUp: i == 0 ? null : () => _reorder(i, i - 1),
+                    onDown: i == routes.length - 1 ? null : () => _reorder(i, i + 1),
                   ),
               ],
             ),
@@ -557,7 +582,14 @@ class _RouteLine extends StatelessWidget {
     required this.labelOf,
     required this.onMove,
     required this.leave,
+    this.onUp,
+    this.onDown,
   });
+
+  /// One place up or down in the group: what dragging does, for the keyboard
+  /// and a screen reader.
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
   final int index;
   final RouteInfo route;
   final bool draggable;
@@ -612,8 +644,16 @@ class _RouteLine extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               icon: Icon(Icons.drive_file_move_outline, size: 18, color: Pa.text2),
-              onSelected: (g) => onMove(route.id, g),
+              // Places in the group, which no group's id looks like.
+              onSelected: (g) => switch (g) {
+                '#up' => onUp?.call(),
+                '#down' => onDown?.call(),
+                _ => onMove(route.id, g),
+              },
               itemBuilder: (_) => [
+                if (onUp != null) PopupMenuItem(value: '#up', child: Text(l.routeMoveUp)),
+                if (onDown != null) PopupMenuItem(value: '#down', child: Text(l.routeMoveDown)),
+                if ((onUp != null || onDown != null) && targets.isNotEmpty) const PopupMenuDivider(),
                 for (final g in targets)
                   PopupMenuItem(
                     value: g.id,

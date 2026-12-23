@@ -33,7 +33,7 @@ Future<String> Function() requestLocation = AndroidBridge.requestLocation;
 bool? debugNeedsLocation;
 bool get _needsLocation => debugNeedsLocation ?? Platform.isAndroid;
 
-class _TrustedWifiCardState extends State<TrustedWifiCard> {
+class _TrustedWifiCardState extends State<TrustedWifiCard> with WidgetsBindingObserver {
   /// The location permission on Android ('always', 'granted', 'denied');
   /// null until asked, and elsewhere.
   String? _location;
@@ -41,16 +41,35 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
   /// The details under the short explanation are open.
   bool _more = false;
 
+  /// A name that could not be added: the window opens with it again.
+  String _failedName = '';
+
   AppState get state => widget.state;
 
   @override
   void initState() {
     super.initState();
-    if (_needsLocation) {
-      locationState().then((v) {
-        if (mounted) setState(() => _location = v);
-      }, onError: (Object _) {});
-    }
+    WidgetsBinding.instance.addObserver(this);
+    _readLocation();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from the system's settings, where the permission is given.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed) _readLocation();
+  }
+
+  void _readLocation() {
+    if (!_needsLocation) return;
+    locationState().then((v) {
+      if (mounted) setState(() => _location = v);
+    }, onError: (Object _) {});
   }
 
   /// Adds a network; on Android the first one comes with the reason for the
@@ -71,14 +90,16 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
         // The network is still added; the card says the name cannot be read.
       }
     }
-    await state.setTrustedWifi([...list, trimmed]);
+    if (!mounted) return;
+    final ok = await reported(context, state, () => state.setTrustedWifi([...state.settings.trustedWifi, trimmed]));
+    _failedName = ok ? '' : trimmed;
   }
 
   /// A network by its name, typed into a window of its own.
   Future<void> _addByName() async {
     final name = await showPaDialog<String>(
       context: context,
-      builder: (_) => _NameDialog(taken: state.settings.trustedWifi),
+      builder: (_) => _NameDialog(taken: state.settings.trustedWifi, name: _failedName),
     );
     if (name != null && mounted) await _add(name);
   }
@@ -106,11 +127,9 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
           SectionTitle(l.trustedTitle),
           const SizedBox(height: 6),
           Text(l.trustedBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
+          Flush(
             child: TextButton.icon(
               key: const Key('trusted-more'),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
               onPressed: () => setState(() => _more = !_more),
               icon: Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
               label: Text(_more ? l.detailsHide : l.detailsShow),
@@ -145,7 +164,13 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
                   IconButton(
                     tooltip: l.trustedRemove(name),
                     icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
-                    onPressed: state.busy ? null : () => state.setTrustedWifi([...list]..remove(name)),
+                    onPressed: state.busy
+                        ? null
+                        : () => reported(
+                            context,
+                            state,
+                            () => state.setTrustedWifi([...state.settings.trustedWifi]..remove(name)),
+                          ),
                   ),
                 ],
               ),
@@ -170,9 +195,8 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> {
               ),
             ),
           ],
-          if (above) const SizedBox(height: 10),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
+          if (above) const SizedBox(height: 6),
+          Flush(
             child: TextButton.icon(
               key: const Key('trusted-add'),
               onPressed: state.busy || list.length >= 32 ? null : _addByName,
@@ -216,15 +240,16 @@ int utf8Length(String s) {
 /// and not one of [taken] already. What was typed is kept when the window
 /// is closed by mistake.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.taken});
+  const _NameDialog({required this.taken, this.name = ''});
   final List<String> taken;
+  final String name;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
 }
 
 class _NameDialogState extends State<_NameDialog> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = TextEditingController(text: widget.name);
   bool _tooLong = false;
   bool _taken = false;
 
@@ -257,6 +282,7 @@ class _NameDialogState extends State<_NameDialog> {
         key: const Key('trusted-name-dialog'),
         backgroundColor: Pa.card,
         title: Text(l.trustedAddByName),
+        scrollable: true,
         content: TextField(
           key: const Key('trusted-name'),
           controller: _ctrl,
@@ -304,6 +330,7 @@ class _LocationReason extends StatelessWidget {
     return AlertDialog(
       key: const Key('location-reason'),
       title: Text(l.trustedLocationTitle),
+      scrollable: true,
       content: Text(l.trustedLocationBody),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.clipboardOfferDismiss)),

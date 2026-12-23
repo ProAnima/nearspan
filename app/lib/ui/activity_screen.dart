@@ -16,9 +16,9 @@ import 'home_screen.dart' show eventColor, eventText;
 enum _Filter { all, vpn, direct, mesh }
 
 /// The name of the route or the group of routes a rule sends traffic to.
-String _routeName(AppState state, String tag) {
+String _routeName(AppLocalizations l, AppState state, String tag) {
   for (final g in state.settings.routeGroups) {
-    if ('group-${g.id}' == tag) return groupName(g);
+    if ('group-${g.id}' == tag) return groupName(g, l);
   }
   return state.status?.labelFor(tag) ?? tag;
 }
@@ -37,7 +37,7 @@ String? ruleInWords(AppLocalizations l, AppState state, TrafficRecord rec) {
           'direct' => l.ruleWayDirect,
           'proxy' => l.ruleWayVpn,
           'mesh' => l.statMesh,
-          final tag => l.ruleWayRoute(_routeName(state, tag)),
+          final tag => l.ruleWayRoute(_routeName(l, state, tag)),
         };
   final what = s.values.join(', ') + (s.truncated ? ' …' : '');
   return s.ruleSet ? l.ruleExplainSet(what, way) : l.ruleExplain(what, way);
@@ -71,6 +71,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
   bool _byApp = false;
   int? _open;
 
+  /// While a row is open the list stands still, so its buttons do not move
+  /// away under the pointer: what came after this waits behind a button.
+  DateTime? _heldAt;
+
+  void _setOpen(int? id, [DateTime? newest]) {
+    _open = id;
+    _heldAt = id == null ? null : (_heldAt ?? newest);
+    _failure = null;
+  }
+
   /// Why the last quick rule failed; shown in the open row.
   String? _failure;
 
@@ -93,7 +103,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       setState(() => _failure = errorText(AppLocalizations.of(context), state.errorCode, failed));
       return;
     }
-    setState(() => _open = null);
+    setState(() => _setOpen(null));
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 4)));
@@ -124,6 +134,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
       if (_filter == _Filter.all)
         for (final e in state.events) (at: e.at, rec: null, ev: e),
     ]..sort((a, b) => b.at.compareTo(a.at));
+    final held = _heldAt;
+    final before = held == null ? timeline : [for (final t in timeline) if (!t.at.isAfter(held)) t];
+    // The log keeps only so much: once all of what stood here has gone from
+    // it, there is nothing to hold still.
+    final shown = before.isEmpty ? timeline : before;
+    final waiting = timeline.length - shown.length;
+    final hidden = _filter != _Filter.all && records.isEmpty && state.connections.isNotEmpty;
+    void showAll() => setState(() {
+      _filter = _Filter.all;
+      _setOpen(null);
+    });
 
     // New entries come only while the VPN runs and the service answers.
     final down = state.coreDown;
@@ -142,8 +163,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           _filter == f,
           () => setState(() {
             _filter = f;
-            _open = null;
-            _failure = null;
+            _setOpen(null);
           }),
         ),
     ];
@@ -156,7 +176,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           subtitle: l.activitySubtitle,
           trailing: Wrap(
             spacing: 8,
-            runSpacing: 8,
+            runSpacing: rowGap(context),
             children: [
               _chip(l.viewConnections, !_byApp, () => setState(() => _byApp = false), key: const Key('activity-list')),
               _chip(l.viewApps, _byApp, () => setState(() => _byApp = true), key: const Key('activity-by-app')),
@@ -193,22 +213,46 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           )
         else
-          Wrap(spacing: 8, runSpacing: 8, children: filters),
+          Wrap(spacing: 8, runSpacing: rowGap(context), children: filters),
         const SizedBox(height: 16),
-        if (_byApp)
+        if (hidden)
+          PaCard(
+            key: const Key('activity-filter-empty'),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l.activityFilterEmpty, style: TextStyle(color: Pa.text2)),
+                TextButton(key: const Key('activity-show-all'), onPressed: showAll, child: Text(l.activityShowAll)),
+              ],
+            ),
+          )
+        else if (_byApp)
           _ByApp(records: records)
-        else
+        else ...[
+          if (waiting > 0) ...[
+            Align(
+              child: OutlinedButton.icon(
+                key: const Key('activity-new'),
+                onPressed: () => setState(() => _setOpen(null)),
+                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                label: Text(l.activityNewEntries(waiting)),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           _Timeline(
-            timeline: timeline,
+            timeline: shown,
             state: state,
             open: _open,
             failure: _failure,
-            onToggle: (id) => setState(() {
-              _open = _open == id ? null : id;
-              _failure = null;
-            }),
+            onToggle: (id) => setState(
+              () => _setOpen(_open == id ? null : id, shown.isEmpty ? null : shown.first.at),
+            ),
             onRule: _rule,
           ),
+        ],
         const SizedBox(height: 14),
         Text(l.privacyNote, style: TextStyle(color: Pa.muted, fontSize: 13)),
       ],
@@ -232,6 +276,9 @@ class _Timeline extends StatelessWidget {
   final void Function(int id) onToggle;
   final Future<void> Function(LocalRule rule, String message) onRule;
 
+  /// How many entries are drawn at most.
+  static const limit = 300;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -245,11 +292,14 @@ class _Timeline extends StatelessWidget {
       clip: true,
       child: Column(
         children: [
-          for (final item in timeline.take(300))
+          for (final item in timeline.take(limit))
             if (item.ev != null)
               _EventRow(event: item.ev!, status: state.status)
             else
               _ConnectionRow(
+                // The row keeps its state and the keyboard's focus as newer
+                // ones come in above it.
+                key: ValueKey(item.rec!.id),
                 rec: item.rec!,
                 state: state,
                 expanded: open == item.rec!.id,
@@ -257,10 +307,27 @@ class _Timeline extends StatelessWidget {
                 onToggle: () => onToggle(item.rec!.id),
                 onRule: onRule,
               ),
+          if (timeline.length > limit) _Cut(l.activityCut(limit)),
         ],
       ),
     );
   }
+}
+
+/// The last line of a list that does not show everything.
+class _Cut extends StatelessWidget {
+  const _Cut(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(color: Pa.muted, fontSize: 13),
+    ),
+  );
 }
 
 class _EventRow extends StatelessWidget {
@@ -315,6 +382,7 @@ class _EventRow extends StatelessWidget {
 
 class _ConnectionRow extends StatelessWidget {
   const _ConnectionRow({
+    super.key,
     required this.rec,
     required this.state,
     required this.expanded,
@@ -592,6 +660,9 @@ class _ByApp extends StatelessWidget {
   const _ByApp({required this.records});
   final List<TrafficRecord> records;
 
+  /// How many apps are drawn at most.
+  static const limit = 50;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -620,10 +691,38 @@ class _ByApp extends StatelessWidget {
     // them, so a long name or a large font cannot push the total out.
     final stacked = layoutWidth(context) < 480;
     final scale = textScaleOf(context);
+    int sum(({int vpn, int direct, int mesh}) t) => t.vpn + t.direct + t.mesh;
+    final most = math.max(1, sum(rows.first.value));
+    List<(String, int, Color)> parts(({int vpn, int direct, int mesh}) t) => [
+      (l.statVpn, t.vpn, Pa.info),
+      (l.statDirect, t.direct, Pa.success),
+      (l.statMesh, t.mesh, Pa.mesh),
+    ];
     return PaCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final e in rows.take(50))
+          // What the colours of the bars mean.
+          Padding(
+            key: const Key('by-app-legend'),
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 4,
+              children: [
+                for (final (name, _, color) in parts((vpn: 0, direct: 0, mesh: 0)))
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Dot(color),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(name, style: TextStyle(color: Pa.text2, fontSize: 13))),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          for (final e in rows.take(limit))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Builder(
@@ -638,30 +737,37 @@ class _ByApp extends StatelessWidget {
                     textAlign: TextAlign.end,
                     style: TextStyle(color: Pa.text2, fontSize: 13),
                   );
-                  final bar = ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: SizedBox(
-                      height: 10,
-                      child: Row(
-                        children: [
-                          if (e.value.vpn > 0)
-                            Expanded(
-                              flex: e.value.vpn,
-                              child: Container(color: Pa.info),
+                  // As long as the app's share of the largest one, in the
+                  // colours of the ways its traffic took; in words for a
+                  // pointer and a screen reader.
+                  final said = [
+                    for (final (name, bytes, _) in parts(e.value))
+                      if (bytes > 0) '$name: ${formatBytes(l, bytes)}',
+                  ].join(' · ');
+                  final bar = Tooltip(
+                    message: said.isEmpty ? formatBytes(l, 0) : said,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        height: 10,
+                        color: Pa.well,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: LayoutBuilder(
+                          builder: (context, c) => SizedBox(
+                            // A dot at least: half of one looks cut off.
+                            width: sum(e.value) == 0 ? 0 : math.max(10, c.maxWidth * sum(e.value) / most),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: Row(
+                                children: [
+                                  for (final (_, bytes, color) in parts(e.value))
+                                    if (bytes > 0)
+                                      Expanded(flex: bytes, child: ColoredBox(color: color, child: const SizedBox.expand())),
+                                ],
+                              ),
                             ),
-                          if (e.value.direct > 0)
-                            Expanded(
-                              flex: e.value.direct,
-                              child: Container(color: Pa.success),
-                            ),
-                          if (e.value.mesh > 0)
-                            Expanded(
-                              flex: e.value.mesh,
-                              child: Container(color: Pa.mesh),
-                            ),
-                          if (e.value.vpn + e.value.direct + e.value.mesh == 0)
-                            Expanded(child: Container(color: Pa.well)),
-                        ],
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -691,6 +797,7 @@ class _ByApp extends StatelessWidget {
                 },
               ),
             ),
+          if (rows.length > limit) _Cut(l.activityAppsCut(limit)),
         ],
       ),
     );

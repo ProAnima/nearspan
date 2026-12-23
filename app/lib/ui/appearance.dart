@@ -34,24 +34,15 @@ class AppearanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: rowGap(context),
             children: [
               for (final MapEntry(key: mode, value: label) in modes.entries)
-                ChoiceChip(
-                  avatar: Icon(icons[mode], size: 18, color: locale.themeMode == mode ? Pa.accent : Pa.text2),
+                ChoicePill(
+                  icon: icons[mode],
                   label: Text(label),
                   selected: locale.themeMode == mode,
-                  showCheckmark: false,
-                  backgroundColor: Pa.well,
-                  selectedColor: Pa.accentSurface,
-                  side: BorderSide(color: locale.themeMode == mode ? Pa.accent : Pa.lineStrong),
-                  labelStyle: TextStyle(
-                    color: locale.themeMode == mode ? Pa.text : Pa.text2,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onSelected: (_) => locale.setThemeMode(mode),
+                  onSelected: () => locale.setThemeMode(mode),
                 ),
             ],
           ),
@@ -118,7 +109,9 @@ class _PaletteTile extends StatelessWidget {
           child: AnimatedContainer(
             duration: Pa.motion,
             width: width,
-            padding: const EdgeInsets.all(8),
+            // The chosen tile's wider edge takes its room from inside: the
+            // tile keeps its size.
+            padding: EdgeInsets.all(selected ? 7 : 8),
             decoration: BoxDecoration(
               color: Pa.well,
               borderRadius: BorderRadius.circular(Pa.radiusControl + 2),

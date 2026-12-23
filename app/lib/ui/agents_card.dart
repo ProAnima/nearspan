@@ -123,7 +123,7 @@ class _AgentsCardState extends State<AgentsCard> {
             label: l.agentsClient,
             child: Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: rowGap(context),
               children: [
                 _clientChip(AgentClient.any, l.agentsAnyClient),
                 _clientChip(AgentClient.claudeDesktop, 'Claude Desktop'),
@@ -180,20 +180,12 @@ class _AgentsCardState extends State<AgentsCard> {
     };
   }
 
-  Widget _clientChip(AgentClient client, String label) {
-    final selected = _client == client;
-    return ChoiceChip(
-      key: Key('agents-client-${client.name}'),
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      backgroundColor: Pa.well,
-      selectedColor: Pa.accentSurface,
-      side: BorderSide(color: selected ? Pa.accent : Pa.lineStrong),
-      labelStyle: TextStyle(color: selected ? Pa.text : Pa.text2, fontSize: 14, fontWeight: FontWeight.w600),
-      onSelected: (_) => setState(() => _client = client),
-    );
-  }
+  Widget _clientChip(AgentClient client, String label) => ChoicePill(
+    key: Key('agents-client-${client.name}'),
+    label: Text(label),
+    selected: _client == client,
+    onSelected: () => setState(() => _client = client),
+  );
 
   /// One answer of the choice, chosen like a radio button; [allow] is what
   /// it stands for. Its text wraps instead of shrinking.
@@ -268,7 +260,10 @@ class _Snippet extends StatelessWidget {
         Text(hint, style: TextStyle(color: Pa.text2, fontSize: 14)),
         const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+          // One line is as tall as its button.
+          padding: text.contains('\n')
+              ? const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10)
+              : const EdgeInsetsDirectional.fromSTEB(12, 2, 4, 2),
           decoration: BoxDecoration(
             color: Pa.well,
             borderRadius: BorderRadius.circular(Pa.radiusControl),

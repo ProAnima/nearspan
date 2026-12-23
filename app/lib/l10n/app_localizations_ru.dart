@@ -620,7 +620,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return '$ms мс · через сервер ($relay)';
+    return '$ms мс · через релей ($relay)';
   }
 
   @override
@@ -800,7 +800,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String stateRetryingSub(int seconds) {
-    return 'Повторю попытку через $seconds с';
+    return 'Повтор через $seconds с';
   }
 
   @override
@@ -822,7 +822,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'Если наши маршруты недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.';
+      'Если маршруты релея недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.';
 
   @override
   String get customRoutesHint => 'vless://… или https://…/sub';
@@ -834,7 +834,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get customRoutesEmpty =>
-      'Своих маршрутов нет — используются только наши';
+      'Своих маршрутов нет — используются только маршруты релея';
 
   @override
   String get routeCustomBadge => 'свой';
@@ -1035,11 +1035,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get updatesTitle => 'Обновления';
 
   @override
-  String get updateChecking => 'Проверяю обновления…';
+  String get updateChecking => 'Проверка обновлений…';
 
   @override
   String updateDownloading(String version, int percent) {
-    return 'Скачиваю версию $version · $percent%';
+    return 'Загрузка версии $version · $percent%';
   }
 
   @override
@@ -1171,7 +1171,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get networkTailscaleBody =>
-      'Официальный Tailscale: после «Подключить» войдите в свой аккаунт в браузере.';
+      'Официальный Tailscale: после «Присоединиться» войдите в свой аккаунт в браузере.';
 
   @override
   String get networkNoneBody =>
@@ -1209,7 +1209,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get networkUnnamed => 'Частная сеть работает';
 
   @override
-  String get networkConnecting => 'Подключаюсь к сети…';
+  String get networkConnecting => 'Подключение к сети…';
 
   @override
   String get meshNeedsSignIn =>
@@ -1292,7 +1292,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get serverNothingFound =>
-      'В этом тексте не нашлось сервера, который я умею использовать.';
+      'В этом тексте нет сервера, который можно использовать.';
 
   @override
   String get errNoRoutes =>
@@ -1317,7 +1317,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get leaveRelayBody =>
-      'Маршруты, исключения и частная сеть релея пропадут с этого устройства. Ваши серверы и своя частная сеть останутся. Вернуться можно по новому ключу подключения.';
+      'Маршруты, наборы правил и частная сеть релея пропадут с этого устройства. Ваши серверы и своя частная сеть останутся. Вернуться можно по новому ключу подключения.';
 
   @override
   String get workWithoutRelay => 'Работать без релея';
@@ -2840,7 +2840,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataEraseBody =>
-      'VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.';
+      'VPN выключится, устройство отключится от релея, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.';
 
   @override
   String get dataEraseConfirm => 'Удалить';
@@ -2925,7 +2925,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deviceGroupNew => 'Новая группа';
 
   @override
-  String get deviceGroupExists => 'Группа с таким именем уже есть';
+  String get deviceGroupExists => 'Группа с таким названием уже есть';
 
   @override
   String get deviceGroupsManage => 'Изменить группы';
@@ -3045,4 +3045,113 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'Закреплённый маршрут не отвечает';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return 'Закреплён маршрут $route, поэтому интернет через VPN не работает. Верните авто, чтобы перейти на другой.';
+  }
+
+  @override
+  String get vpnStartFailed => 'VPN не запустился.';
+
+  @override
+  String get errCoreTimeout =>
+      'Служба Nearspan не ответила вовремя. Попробуйте ещё раз.';
+
+  @override
+  String get errCoreLost =>
+      'Связь со службой Nearspan прервалась. Попробуйте ещё раз.';
+
+  @override
+  String get errServerModeRequired =>
+      'Это ключ для серверов. Для этого устройства создайте в панели релея обычный ключ подключения.';
+
+  @override
+  String get errServerKeySpent =>
+      'Ключ для серверов истёк, отозван или уже использован. Создайте новый в панели релея.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'Этот релей пока не принимает серверы: его панель не управляет правилами доступа частной сети.';
+
+  @override
+  String get errServerNameShared =>
+      'У другого пользователя релея такое же имя в частной сети. Администратору нужно переименовать одного из них.';
+
+  @override
+  String get errServerMode =>
+      'На этом компьютере Nearspan работает в серверном режиме: VPN и маршруты здесь не используются.';
+
+  @override
+  String get errMachineCopied =>
+      'Этот компьютер — копия другого. Подключите его к релею заново отдельным ключом.';
+
+  @override
+  String get consentLater => 'Продолжить, спросить позже';
+
+  @override
+  String get enrollWaiting =>
+      'Подключаемся. Это может занять до полутора минут.';
+
+  @override
+  String get reasonNoConnection => 'нет связи с сервером';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'сервер ответил ошибкой $code';
+  }
+
+  @override
+  String get retry => 'Повторить';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'Набор сохранён, но маршрут для него не задан. $error';
+  }
+
+  @override
+  String get appsReadFailed => 'Не удалось прочитать список приложений.';
+
+  @override
+  String get activityFilterEmpty => 'По этому фильтру соединений нет.';
+
+  @override
+  String get activityShowAll => 'Показать все';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count новых записи',
+      many: '$count новых записей',
+      few: '$count новые записи',
+      one: '$count новая запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'Показаны последние записи: $count';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'Показаны приложения с наибольшим трафиком: $count';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'Действует до $time';
+  }
+
+  @override
+  String get keyExpired => 'Срок ключа истёк. Закройте окно и создайте новый.';
+
+  @override
+  String get ruleGroupGone => 'группа удалена';
 }

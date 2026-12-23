@@ -503,7 +503,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     children: [
       OutlinedButton(onPressed: () => _back(false, null), child: Text(l.back)),
       const SizedBox(width: 10),
-      Expanded(child: FilledButton(onPressed: onAction, child: Text(action))),
+      Expanded(
+        child: FilledButton(
+          onPressed: onAction,
+          child: BusyLabel(action, busy: widget.state.busy),
+        ),
+      ),
     ],
   );
 
@@ -609,10 +614,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         OutlinedButton(onPressed: () => _back(false, null), child: Text(l.back)),
         const SizedBox(width: 10),
         Expanded(
-          child: FilledButton(onPressed: widget.state.busy ? null : _enroll, child: Text(l.enrollButton)),
+          child: FilledButton(
+            onPressed: widget.state.busy ? null : _enroll,
+            child: BusyLabel(l.enrollButton, busy: widget.state.busy),
+          ),
         ),
       ],
     ),
+    if (widget.state.busy) const WaitingNote(),
   ];
 
   List<Widget> _done(AppLocalizations l) => [

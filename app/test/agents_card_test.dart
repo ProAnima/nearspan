@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
 import 'package:nearspan/theme/theme.dart';
 import 'package:nearspan/ui/agents_card.dart';
+import 'package:nearspan/ui/common.dart' show ChoicePill;
 
 import 'screens_test.dart' show desktop, languages, phone, settle;
 
@@ -138,10 +139,11 @@ void main() {
 
   testWidgets('"Any client" comes first and is chosen; another client changes the snippet', (tester) async {
     await openAgents(tester, 'en', desktop);
-    bool chosen(String name) => tester.widget<ChoiceChip>(find.byKey(Key('agents-client-$name'))).selected;
+    bool chosen(String name) => tester.widget<ChoicePill>(find.byKey(Key('agents-client-$name'))).selected;
     final chips = find.byType(ChoiceChip);
     expect(chips, findsNWidgets(AgentClient.values.length));
-    expect(tester.widget<ChoiceChip>(chips.first).key, const Key('agents-client-any'));
+    expect(chosen('any'), isTrue);
+    expect(tester.widget<ChoiceChip>(chips.first).selected, isTrue, reason: 'it is the first one');
     expect(find.text('Any client'), findsOneWidget);
     expect(chosen('any'), isTrue);
     final command = mcpCommandLine(corePath, allowChanges: false);
