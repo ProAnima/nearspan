@@ -130,7 +130,9 @@ func TestRebindWithoutANetworkComesBackByItself(t *testing.T) {
 	if tun.bind.socket() != nil {
 		t.Fatal("no socket can be open without a network")
 	}
-	tun.dev.SendKeepalivesToPeersWithCurrentKeypair() // no crash without a socket
+	if err := tun.bind.Send([][]byte{{0}}, endpoint(tun.bind.server())); !errors.Is(err, errNoSocket) {
+		t.Fatalf("a packet without a socket to send it from: %v", err)
+	}
 	d.refusing.Store(false)
 	deadline := time.Now().Add(5 * time.Second)
 	for tun.bind.socket() == nil {

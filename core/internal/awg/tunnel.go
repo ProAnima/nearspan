@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -16,8 +15,6 @@ import (
 
 	"github.com/ProAnima/nearspan/core/internal/awg/netstack"
 	"github.com/amnezia-vpn/amneziawg-go/device"
-	"github.com/sagernet/sing-box/adapter"
-	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 )
 
@@ -53,10 +50,18 @@ type tunnel struct {
 	fails   int
 	retryAt time.Time
 	// ready closes once the first start has ended; restart is the start
-	// under way after it, if any.
+	// under way after it, if any. again: something changed meanwhile, and a
+	// start that fails is followed by another at once; abort ends its lookup
+	// of the server's name (see wake).
 	ready   chan struct{}
 	restart chan struct{}
+	again   bool
+	abort   context.CancelFunc
 	closed  bool
+	// The watch over a tunnel that runs, and the lock of those who look for
+	// its server (peer.go); taken before mu.
+	watch  watch
+	search sync.Mutex
 }
 
 // tunnelID tells tunnels apart by all of their options: the same key with
@@ -117,14 +122,28 @@ func join(o *Outbound) *tunnel {
 		}
 	}
 	t.mu.Lock()
-	t.users = append(t.users, o)
+	if !fresh && t.idle() {
+		// The others could not start it. This one has a way of its own, so
+		// it makes the next start, and does not sit out their wait.
+		t.users = slices.Insert(t.users, 0, o)
+	} else {
+		t.users = append(t.users, o)
+	}
 	moved, dev, b := t.pick(), t.dev, t.bind
+	if !fresh {
+		t.wake(false)
+	}
 	t.mu.Unlock()
 	switch {
 	case fresh:
 		go t.up()
-	case moved && dev != nil:
-		go t.carry(dev, b)
+	case dev != nil:
+		go func() {
+			if moved {
+				t.carry(dev, b)
+			}
+			t.follow(dev, b)
+		}()
 	}
 	return t
 }
@@ -149,17 +168,28 @@ func (t *tunnel) leave(o *Outbound) {
 		if tunnels.byID[t.id] == t {
 			delete(tunnels.byID, t.id)
 		}
-	} else {
-		moved = t.pick()
+	} else if moved = t.pick(); moved {
+		t.wake(true)
+	}
+	if last && t.abort != nil {
+		t.abort()
 	}
 	t.mu.Unlock()
 	tunnels.Unlock()
 	switch {
 	case dev == nil:
 	case last:
+		b.shut()
 		dev.Close()
 	case moved:
-		t.carry(dev, b)
+		// At once, but for a route that goes through the proxy: the end of
+		// this engine does not wait for the other one's connection to that.
+		carried := make(chan struct{})
+		go func() { t.carry(dev, b); close(carried) }()
+		select {
+		case <-carried:
+		case <-time.After(time.Second):
+		}
 	}
 }
 
@@ -169,9 +199,50 @@ func (t *tunnel) via() (context.Context, N.Dialer) {
 	return host.ctx, host.dialer
 }
 
-func (t *tunnel) up() {
-	t.try()
-	close(t.ready)
+func (t *tunnel) up() { t.starts(func() { close(t.ready) }) }
+
+// starts makes a start, and another one for as long as one fails after
+// something changed that may let the next succeed (wake). ended is called
+// with mu held.
+func (t *tunnel) starts(ended func()) {
+	for {
+		t.try()
+		t.mu.Lock()
+		if !t.again || t.dev != nil || t.closed {
+			ended()
+			t.mu.Unlock()
+			return
+		}
+		t.mu.Unlock()
+	}
+}
+
+// idle: the tunnel is down, and no start is under way. Caller holds mu.
+func (t *tunnel) idle() bool {
+	select {
+	case <-t.ready:
+		return t.dev == nil && t.restart == nil && !t.closed
+	default:
+		return false
+	}
+}
+
+// wake starts a tunnel that is down at once: another engine joined it, the
+// one that carried it left, or the network changed. A start under way is
+// followed by another if it fails; stale says that it can only fail now, and
+// ends its wait for the server's name. Caller holds mu.
+func (t *tunnel) wake(stale bool) {
+	if t.dev != nil || t.closed {
+		return
+	}
+	idle := t.idle()
+	t.again, t.fails = true, 0
+	if stale && t.abort != nil {
+		t.abort()
+	}
+	if idle {
+		t.retry()
+	}
 }
 
 // retryDelays space the starts of a tunnel that failed to start: the
@@ -186,29 +257,30 @@ var retryDelays = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second,
 // leave the route dead until the VPN restarted, probed and found down
 // every minute for hours.
 func (t *tunnel) try() {
-	logger := t.host.Load().logger
-	err := t.startGuarded()
 	t.mu.Lock()
-	fails := t.fails
+	t.again = false
+	starter := t.host.Load()
+	t.mu.Unlock()
+	logger := starter.logger
+	err := t.startGuarded(starter)
+	t.mu.Lock()
+	fails, quiet := t.fails, t.again || t.closed
 	if err == nil {
 		t.err, t.fails, t.retryAt = nil, 0, time.Time{}
 	} else {
 		t.err = err
 		t.retryAt = t.now().Add(retryDelays[min(t.fails, len(retryDelays)-1)])
 		t.fails++
-		if len(t.users) > 1 {
+		if i := slices.Index(t.users, starter); i >= 0 && len(t.users) > 1 {
 			// The next start is made by another sing-box: what kept this
 			// one from the server (its DNS, say) may not be in its way.
-			host := t.host.Load()
-			if i := slices.Index(t.users, host); i >= 0 {
-				t.users = append(slices.Delete(t.users, i, i+1), host)
-			}
+			t.users = append(slices.Delete(t.users, i, i+1), starter)
 			t.pick()
 		}
 	}
 	t.mu.Unlock()
 	switch {
-	case err != nil && fails == 0:
+	case err != nil && fails == 0 && !quiet:
 		logger.Error("amneziawg: ", err)
 	case err != nil:
 		logger.Debug("amneziawg: start ", fails+1, ": ", err)
@@ -224,13 +296,7 @@ func (t *tunnel) retry() chan struct{} {
 	if t.restart == nil {
 		done := make(chan struct{})
 		t.restart = done
-		go func() {
-			t.try()
-			t.mu.Lock()
-			t.restart = nil
-			t.mu.Unlock()
-			close(done)
-		}()
+		go t.starts(func() { t.restart = nil; close(done) })
 	}
 	return t.restart
 }
@@ -238,21 +304,32 @@ func (t *tunnel) retry() chan struct{} {
 // startGuarded is start that cannot take the process down: it runs in a
 // goroutine of its own, and amneziawg-go has panicked on settings before
 // (its template parser). A panic is this route failing, nothing more.
-func (t *tunnel) startGuarded() (err error) {
+func (t *tunnel) startGuarded(host *Outbound) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("amneziawg: start failed: %v", r)
 		}
 	}()
-	return t.start()
+	return t.start(host)
 }
 
-func (t *tunnel) start() error {
-	host := t.host.Load()
-	peer, err := t.resolvePeer()
+func (t *tunnel) start(host *Outbound) error {
+	ctx, cancel := context.WithCancel(host.ctx)
+	defer cancel()
+	t.mu.Lock()
+	if t.closed || t.again {
+		cancel()
+	}
+	t.abort = cancel
+	t.mu.Unlock()
+	peers, err := t.lookup(ctx, host)
+	t.mu.Lock()
+	t.abort = nil
+	t.mu.Unlock()
 	if err != nil {
 		return err
 	}
+	peer := peers[0]
 	var locals []netip.Addr
 	for _, p := range t.options.Address {
 		locals = append(locals, p.Addr())
@@ -304,21 +381,6 @@ func (t *tunnel) start() error {
 	return nil
 }
 
-func (t *tunnel) resolvePeer() (netip.AddrPort, error) {
-	if addr := M.ParseAddr(t.options.Server); addr.IsValid() {
-		return netip.AddrPortFrom(addr, t.options.ServerPort), nil
-	}
-	host := t.host.Load()
-	if host.dnsRouter == nil {
-		return netip.AddrPort{}, errors.New("amneziawg: no DNS to resolve " + t.options.Server)
-	}
-	addrs, err := host.dnsRouter.Lookup(host.ctx, t.options.Server, adapter.DNSQueryOptions{})
-	if err != nil || len(addrs) == 0 {
-		return netip.AddrPort{}, fmt.Errorf("amneziawg: resolve %s: %v", t.options.Server, err)
-	}
-	return netip.AddrPortFrom(addrs[0], t.options.ServerPort), nil
-}
-
 // net waits for the tunnel. When the last start failed and its wait is over
 // (retryAt), the caller has it started again and waits for that start.
 func (t *tunnel) net(ctx context.Context) (*netstack.Net, error) {
@@ -344,6 +406,7 @@ func (t *tunnel) net(ctx context.Context) (*netstack.Net, error) {
 	defer t.mu.Unlock()
 	switch {
 	case t.tnet != nil:
+		t.look()
 		return t.tnet, nil
 	case t.closed || t.err == nil:
 		return nil, net.ErrClosed
@@ -353,22 +416,16 @@ func (t *tunnel) net(ctx context.Context) (*netstack.Net, error) {
 
 // networkChanged rebinds the tunnel's socket after the network changed
 // (Wi-Fi <-> cable, resume): the old socket is tied to the interface it
-// was opened on. A tunnel that failed to start is started again at once:
-// the new network may be what it lacked.
+// was opened on. A tunnel that is down is started again at once: the new
+// network may be what it lacked.
 func (t *tunnel) networkChanged() {
 	t.mu.Lock()
-	dev := t.dev
-	select {
-	case <-t.ready:
-		if dev == nil && !t.closed {
-			t.retryAt = time.Time{}
-			t.retry()
-		}
-	default:
-	}
+	dev, b := t.dev, t.bind
+	t.wake(true)
 	t.mu.Unlock()
 	if dev != nil {
 		t.rebind(dev)
+		go t.follow(dev, b)
 	}
 }
 

@@ -31,24 +31,49 @@ import (
 // after that, hours later or never. So Close has no errors, and an Open
 // without a network leaves it to the reader to open the socket once there is
 // one.
+//
+// Opening a socket may take many seconds: a route that goes through the proxy
+// connects to that first. It is never done under mu, and it ends with the
+// bind, so the end of an engine does not wait for it.
 type bind struct {
 	// via is the sing-box whose dialer opens the sockets, and its context.
 	// It changes when the one that carried the tunnel stops (tunnel.leave).
-	via  func() (context.Context, N.Dialer)
-	peer netip.AddrPort
+	via func() (context.Context, N.Dialer)
 	// pause is how long a reader waits before it replaces a socket that
 	// failed, doubling up to 16 times that while it keeps failing; zero
 	// uses defaultPause.
 	pause time.Duration
 
-	mu   sync.Mutex
+	mu sync.Mutex
+	// peer is the server's address, which the sockets are opened for.
+	peer netip.AddrPort
 	open bool
 	// pc is nil while the bind is open but no socket could be opened yet.
 	pc net.PacketConn
-	// gen counts the Opens: the reader of an earlier one has ended. done
-	// closes with the current one.
-	gen  uint64
-	done chan struct{}
+	// gen counts the Opens: the reader of an earlier one has ended. life
+	// ends with the current one (end), moves counts the moves.
+	gen, moves uint64
+	life       context.Context
+	end        context.CancelFunc
+	// redial ends the reader's own attempt at a new socket (replace).
+	redial context.CancelFunc
+	// began: an Open had a socket, so the tunnel has started.
+	began bool
+	// over: the tunnel is going down, nothing is opened any more.
+	over bool
+}
+
+// socket is an open socket and the context it was opened with, which ends
+// when it is closed: what carries it may live by that context.
+type socket struct {
+	net.PacketConn
+	cancel context.CancelFunc
+}
+
+func (s *socket) Close() error {
+	err := s.PacketConn.Close()
+	s.cancel()
+	return err
 }
 
 // defaultPause: see bind.pause.
@@ -59,53 +84,113 @@ var _ conn.Bind = (*bind)(nil)
 // errNoSocket: the bind is open, and waits for a network to open a socket on.
 var errNoSocket = errors.New("amneziawg: no network to send on yet")
 
-func (b *bind) listen() (net.PacketConn, error) {
+// dial opens a socket of the present via for peer, unless life ends first.
+// Caller does not hold mu.
+func (b *bind) dial(life context.Context, peer netip.AddrPort) (net.PacketConn, error) {
 	ctx, dialer := b.via()
-	return dialer.ListenPacket(ctx, M.SocksaddrFromNetIP(b.peer))
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(life, cancel)
+	pc, err := dialer.ListenPacket(ctx, M.SocksaddrFromNetIP(peer))
+	if err != nil {
+		stop()
+		cancel()
+		return nil, err
+	}
+	return &socket{pc, func() { stop(); cancel() }}, nil
 }
 
-// renew puts a new socket of the present via in the place of the present
-// one, if any. When none can be opened yet that one stays: once it fails,
-// its reader tries again. Caller holds mu.
-func (b *bind) renew() {
-	pc, err := b.listen()
+// put makes pc the bind's socket if it is wanted still (asked under mu), and
+// closes the one that is not needed: the one before it, or pc itself.
+func (b *bind) put(pc net.PacketConn, wanted func() bool) {
+	b.mu.Lock()
+	unneeded := pc
+	if b.open && wanted() {
+		unneeded, b.pc = b.pc, pc
+	}
+	b.mu.Unlock()
+	if unneeded != nil {
+		_ = unneeded.Close()
+	}
+}
+
+// move takes the tunnel to a new socket, of the present via and for the
+// present peer. When none can be opened yet the open one stays: once it
+// fails, the reader replaces it.
+func (b *bind) move() {
+	b.mu.Lock()
+	if !b.open {
+		b.mu.Unlock()
+		return
+	}
+	b.moves++
+	gen, move, life, peer := b.gen, b.moves, b.life, b.peer
+	b.mu.Unlock()
+	pc, err := b.dial(life, peer)
 	if err != nil {
 		return
 	}
-	if b.pc != nil {
-		_ = b.pc.Close()
-	}
-	b.pc = pc
+	b.put(pc, func() bool {
+		if b.gen != gen || b.moves != move {
+			return false // a later one is on its way
+		}
+		if b.redial != nil {
+			b.redial() // the reader need not wait for a socket of its own
+		}
+		return true
+	})
 }
 
-// move takes the tunnel to a socket of the present via: the open one belongs
-// to another sing-box.
-func (b *bind) move() {
+// server is the address the sockets are opened for; toward changes it, for
+// the next one.
+func (b *bind) server() netip.AddrPort {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.open {
-		b.renew()
+	return b.peer
+}
+
+func (b *bind) toward(peer netip.AddrPort) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.peer = peer
+}
+
+// shut ends what is being opened, for good: the tunnel is about to close.
+func (b *bind) shut() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.over = true
+	if b.end != nil {
+		b.end()
 	}
 }
 
 func (b *bind) Open(uint16) ([]conn.ReceiveFunc, uint16, error) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.open {
-		return nil, 0, conn.ErrBindAlreadyOpen
-	}
-	pc, err := b.listen()
 	switch {
-	case err == nil:
-		b.pc = pc
-	case b.gen == 0:
-		// The tunnel's start tells why, and is made again (tunnel.try).
-		return nil, 0, err
+	case b.over:
+		b.mu.Unlock()
+		return nil, 0, net.ErrClosed
+	case b.open:
+		b.mu.Unlock()
+		return nil, 0, conn.ErrBindAlreadyOpen
 	}
 	b.open = true
 	b.gen++
-	b.done = make(chan struct{})
-	gen, done := b.gen, b.done
+	b.life, b.end = context.WithCancel(context.Background())
+	gen, life, peer, began := b.gen, b.life, b.peer, b.began
+	b.mu.Unlock()
+	pc, err := b.dial(life, peer)
+	switch {
+	case err == nil:
+		b.put(pc, func() bool {
+			b.began = true
+			return b.gen == gen && b.pc == nil
+		})
+	case !began:
+		// The tunnel's start tells why, and is made again (tunnel.try).
+		_ = b.Close()
+		return nil, 0, err
+	}
 	receive := func(packets [][]byte, sizes []int, eps []conn.Endpoint) (int, error) {
 		for failures := 0; ; failures++ {
 			pc, open := b.reader(gen)
@@ -120,7 +205,7 @@ func (b *bind) Open(uint16) ([]conn.ReceiveFunc, uint16, error) {
 					return 1, nil
 				}
 			}
-			if !b.replace(gen, done, pc, failures) {
+			if !b.replace(gen, life, pc, failures) {
 				return 0, net.ErrClosed
 			}
 		}
@@ -144,7 +229,7 @@ func (b *bind) reader(gen uint64) (net.PacketConn, bool) {
 // closed meanwhile (false: the reader ends). When no new socket can be opened
 // yet (the network is still coming up), the reader comes back here, a longer
 // pause later.
-func (b *bind) replace(gen uint64, done <-chan struct{}, failed net.PacketConn, failures int) bool {
+func (b *bind) replace(gen uint64, life context.Context, failed net.PacketConn, failures int) bool {
 	pause := b.pause
 	if pause <= 0 {
 		pause = defaultPause
@@ -156,31 +241,41 @@ func (b *bind) replace(gen uint64, done <-chan struct{}, failed net.PacketConn, 
 	defer timer.Stop()
 	select {
 	case <-timer.C:
-	case <-done:
+	case <-life.Done():
 		return false
 	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.gen != gen || !b.open {
-		return false
+	if b.gen != gen || !b.open || b.pc != failed {
+		open := b.gen == gen && b.open
+		b.mu.Unlock()
+		return open
 	}
-	if b.pc == failed {
-		b.renew()
+	if b.redial != nil {
+		b.redial() // the last one, whose socket has failed
+	}
+	attempt, cancel := context.WithCancel(life)
+	b.redial = cancel
+	peer := b.peer
+	b.mu.Unlock()
+	if pc, err := b.dial(attempt, peer); err == nil {
+		b.put(pc, func() bool { return b.gen == gen && b.pc == failed })
 	}
 	return true
 }
 
 func (b *bind) Close() error {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	if !b.open {
+		b.mu.Unlock()
 		return nil
 	}
 	b.open = false
-	close(b.done)
-	if b.pc != nil {
-		_ = b.pc.Close() // see bind: an error would end the tunnel
-		b.pc = nil
+	b.end()
+	pc := b.pc
+	b.pc, b.redial = nil, nil
+	b.mu.Unlock()
+	if pc != nil {
+		_ = pc.Close() // see bind: an error would end the tunnel
 	}
 	return nil
 }

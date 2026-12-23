@@ -424,7 +424,7 @@ type Service struct {
 	routeErr     string
 	// meshKeyPath is the running private network's one-time key file.
 	meshKeyPath string
-	// meshConfig is what a server's running private network was started with,
+	// meshConfig is what the running private network was started with,
 	// without the key.
 	meshConfig []byte
 	// relayRevoked mirrors enroll.revoked for code that holds s.mu: the
@@ -658,8 +658,10 @@ func (s *Service) ImportServerConfig(data []byte, meshAuthKey string) error {
 			meshOnly = false
 		}
 	}
-	if meshOnly {
-		// Restart the private network with the new config.
+	if meshOnly || (connected && s.meshRouteChanged()) {
+		// Restart the private network with the new config. Next to the VPN
+		// it is left alone, with the connections to this computer in it,
+		// unless it would take the VPN's sessions with the relay.
 		s.opMu.Lock()
 		s.stopMeshOp()
 		s.opMu.Unlock()
@@ -772,9 +774,9 @@ func (s *Service) editSettings(ctx context.Context, edit func(next *contract.Loc
 	if !slices.Equal(prev.TrustedWiFi, next.TrustedWiFi) {
 		defer s.trustedListChanged(prev.TrustedWiFi, next.TrustedWiFi)
 	}
-	if networkChanged {
-		// Another private network: the mesh-only engine restarts on it
-		// (the supervisor brings it back).
+	if networkChanged || s.meshRouteChanged() {
+		// Another private network, or a route it must not go on with as it
+		// was: the mesh-only engine restarts (the supervisor brings it back).
 		s.opMu.Lock()
 		s.stopMeshOp()
 		s.opMu.Unlock()
@@ -1554,7 +1556,7 @@ func (s *Service) startMeshOp() error {
 		err = onlyPrivateNetwork(config)
 	}
 	var plain []byte
-	if err == nil && s.serverMode.Load() {
+	if err == nil {
 		plain, _ = s.buildMesh(server, local, meshDir, "")
 	}
 	if err == nil {

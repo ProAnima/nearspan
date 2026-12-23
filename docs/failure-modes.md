@@ -63,7 +63,14 @@ Found on the same day: **a change of network killed the tunnel.** sing-box close
 
 The speed test, which runs while the VPN is off, has an engine whose sockets are not bound to the physical network. A shared tunnel is carried by an engine that binds them whenever there is one, so a VPN turned on during a speed test does not get its own tunnel routed into itself (`TestTunnelRunsOnTheSocketOfABoundEngine`). An engine gives a shared tunnel up when it begins to close, so one that hangs in its stop does not keep it (`TestEngineStuckInItsCloseGivesTheTunnelUp`).
 
-- **Open:** the private network's engine is not restarted when a new config arrives while the VPN is on. If a route then changes its server but keeps its key, the two engines have different routes with one key again, until the private network restarts. A changed key does no harm.
+A review of the shared tunnel on 23 December 2026 found what sharing it had brought along, all fixed before a release:
+
+- **A server that moved was not found again.** The server's name is looked up when a tunnel starts, and turning the VPN off and on no longer starts one while the private network keeps it up. The name is now looked up again when an engine joins the tunnel and when the network changes. A tunnel in use that gets no handshake for half a minute looks for its server by itself: at the next address of the name, from a new socket (`TestServerThatMovedIsFoundAgain`, `TestSilentServerIsLookedForInTurn`, `TestTunnelWorksAtTheServersNewAddress`).
+- **The VPN sat out the private network's wait.** After several failed starts the next one is up to 30 s away; an engine that joins such a tunnel now makes a start at once, its own way (`TestEngineThatJoinsADeadTunnelStartsItAtOnce`).
+- **A change during a start was lost.** A start that waited for the server's name on the old network, or for the DNS of an engine that had stopped, ran to its end and set a new wait. It is now cut short and made again (`TestNetworkChangeDuringAStart`, `TestEngineThatLeavesDuringItsStart`).
+- **Disconnect could wait for a proxy.** A route that goes through the VPN opens its socket through the proxy, which takes seconds when that does not answer, and closing the tunnel waited for it, up to the 15 s after which an engine is given up. Opening a socket now ends with the tunnel (`TestCloseDoesNotWaitForASocket`).
+- **The private network kept a route that had changed.** Its engine goes on through new settings and new configs, so that connections to this computer last. An AmneziaWG route that had got another server or another setting with the same keys was then two tunnels with one key again. The private network now restarts for such a change, and only for it (`TestPrivateNetworkDoesNotKeepAnAmneziaWGRouteThatChanged`).
+
 - **Open:** the same key in two routes with different servers, such as an own route imported twice through different relays, is still two tunnels.
 
 What may still belong to the relay or the network, for the relay's side to look at:
