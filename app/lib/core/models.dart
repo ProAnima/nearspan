@@ -156,6 +156,10 @@ class FailoverSnapshot {
       nextAttemptAt = _time(j['next_attempt_at']),
       routes = _list(j['routes']).map(RouteStatus.fromJson).toList();
 
+  /// The route in use was pinned by hand and does not answer: the core stays
+  /// on it, so nothing gets through.
+  bool get pinnedDown => mode == Mode.pinned && routes.any((r) => r.id == active && r.health == Health.down);
+
   const FailoverSnapshot.empty()
     : mode = Mode.off,
       active = '',

@@ -138,6 +138,30 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     _drag.addListener(_dragged);
     selection.actions = this;
     selection.addListener(_selectionChanged);
+    // Ctrl+A means the text while the search has the cursor.
+    _searchFocus.addListener(_selectionChanged);
+    HardwareKeyboard.instance.addHandler(_find);
+  }
+
+  /// Ctrl+F goes to the search from anywhere on the page, also right after
+  /// it opened, with the focus still in the navigation.
+  bool _find(KeyEvent e) {
+    final keys = HardwareKeyboard.instance;
+    if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.keyF) return false;
+    if (!(keys.isControlPressed || keys.isMetaPressed) || keys.isAltPressed || keys.isShiftPressed) return false;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return false;
+    _searchFocus.requestFocus();
+    return true;
+  }
+
+  /// Escape clears the search it is pressed in, then the selection.
+  void _escape() {
+    if (_searchFocus.hasFocus && _search.text.isNotEmpty) {
+      _search.clear();
+      setState(() => _query = '');
+      return;
+    }
+    selection.clear();
   }
 
   @override
@@ -160,6 +184,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     // The list leaves the page (the network stopped): nothing stays selected.
     final s = selection;
     WidgetsBinding.instance.addPostFrameCallback((_) => s.clear());
+    HardwareKeyboard.instance.removeHandler(_find);
     _search.dispose();
     _searchFocus.dispose();
     _drag.dispose();
@@ -181,18 +206,15 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
 
   Future<void> _newFolder() async {
     final l = AppLocalizations.of(context);
-    final name = await askName(
+    await askName(
       context,
       title: l.folderNew,
       label: l.folderName,
       taken: {for (final f in _ownFolders) f.name},
       exists: l.folderExists,
       confirm: l.folderCreate,
+      save: (name) => attempt(l, state, () => state.saveFolders([..._ownFolders, DeviceFolder(name)])),
     );
-    if (name == null) return;
-    final folders = _ownFolders;
-    if (folders.any((f) => f.name == name)) return;
-    await state.saveFolders([...folders, DeviceFolder(name)]);
   }
 
   Future<void> _renameFolder(DeviceFolder f) async {
@@ -205,34 +227,63 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
       exists: l.folderExists,
       confirm: l.save,
       initial: f.name,
+      save: (name) => attempt(
+        l,
+        state,
+        () => state.saveFolders([for (final x in _ownFolders) x.name == f.name ? DeviceFolder(name, x.devices) : x]),
+      ),
     );
     if (name == null || name == f.name) return;
-    final folders = _ownFolders;
-    if (folders.any((x) => x.name == name)) return;
     // Folding is kept by name: it follows the folder.
     if (_collapsed.contains('folder:${f.name}')) {
       await locale.setDeviceSectionCollapsed(_mode, 'folder:${f.name}', false);
       await locale.setDeviceSectionCollapsed(_mode, 'folder:$name', true);
+      if (mounted) setState(() {});
     }
-    await state.saveFolders([for (final x in folders) x.name == f.name ? DeviceFolder(name, x.devices) : x]);
   }
 
   /// Deletes at once and offers to bring the folder back.
   Future<void> _deleteFolder(DeviceFolder f) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final before = _ownFolders;
-    await state.saveFolders([
-      for (final x in before)
-        if (x.name != f.name) x,
-    ]);
-    if (state.actionError != null) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l.folderDeleted),
-        action: SnackBarAction(label: l.undo, onPressed: () => state.saveFolders(before)),
-      ),
+    var at = -1;
+    var gone = f;
+    final error = await attempt(l, state, () {
+      final before = _ownFolders;
+      at = before.indexWhere((x) => x.name == f.name);
+      if (at >= 0) gone = before.removeAt(at);
+      return state.saveFolders(before);
+    });
+    if (error != null) {
+      showNote(messenger, error, failed: true);
+      return;
+    }
+    if (at < 0) return;
+    showNote(
+      messenger,
+      l.folderDeleted,
+      action: SnackBarAction(label: l.undo, onPressed: () => _restoreFolder(messenger, l, gone, at)),
     );
+  }
+
+  /// Undo: the deleted folder comes back to its place, among the folders as
+  /// they are now; a device put elsewhere since then stays there.
+  Future<void> _restoreFolder(ScaffoldMessengerState messenger, AppLocalizations l, DeviceFolder f, int at) async {
+    final error = await attempt(l, state, () {
+      final folders = _ownFolders;
+      if (!folders.any((x) => x.name == f.name)) {
+        final placed = {for (final x in folders) ...x.devices};
+        folders.insert(
+          at.clamp(0, folders.length),
+          DeviceFolder(f.name, [
+            for (final d in f.devices)
+              if (!placed.contains(d)) d,
+          ]),
+        );
+      }
+      return state.saveFolders(folders);
+    });
+    if (error != null) showNote(messenger, error, failed: true);
   }
 
   /// A device dragged onto a folder; the list follows it to show "No
@@ -252,18 +303,15 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     if (names.isEmpty) return;
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    for (var i = 0; i < 100 && state.busy; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
+    await state.idle();
     if (!mounted) return;
     final from = names.length == 1 ? _folderOf(names.first) : null;
     final before = base ?? _ownFolders;
     final after = moveDevices(before, names, to);
     await state.saveFolders(after);
     if (!mounted) return;
-    messenger.removeCurrentSnackBar();
     if (state.actionError != null) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(l, state.errorCode, state.actionError))));
+      showNote(messenger, errorText(l, state.errorCode, state.actionError), failed: true);
       return;
     }
     setState(() {
@@ -275,16 +323,15 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     final text = names.length == 1
         ? (to == null ? l.deviceMovedOut(title) : l.deviceMovedTo(title, to))
         : (to == null ? l.devicesMovedOut(names.length) : l.devicesMovedTo(names.length, to));
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(text),
-        action: !undo
-            ? null
-            : SnackBarAction(
-                label: l.undo,
-                onPressed: () => names.length == 1 ? _undoOne(names.first, from, to) : _undoMany(before, after),
-              ),
-      ),
+    showNote(
+      messenger,
+      text,
+      action: !undo
+          ? null
+          : SnackBarAction(
+              label: l.undo,
+              onPressed: () => names.length == 1 ? _undoOne(names.first, from, to) : _undoMany(before, after),
+            ),
     );
   }
 
@@ -300,8 +347,8 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
   /// The folders as they were, only if nothing changed them since.
   void _undoMany(List<DeviceFolder> before, List<DeviceFolder> after) {
     String key(List<DeviceFolder> f) => [for (final x in f) '${x.name}:${x.devices.join(',')}'].join('|');
-    if (key(_ownFolders) != key(after)) return;
-    state.saveFolders(before);
+    if (!mounted || key(_ownFolders) != key(after)) return;
+    reported(context, state, () => state.saveFolders(before));
   }
 
   void _ringDone(String name) {
@@ -324,22 +371,29 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
 
   // Marks --------------------------------------------------------------------
 
-  Future<void> _saveMarks(Map<String, DeviceMark> marks, [List<String>? groups]) async {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    await state.saveDeviceMarks(marks, groups ?? _allGroups);
-    if (state.actionError != null) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(l, state.errorCode, state.actionError))));
-    }
-  }
+  /// Saves what [change] makes of the marks as they are once the save
+  /// before this one is done: two stars pressed in a row are both kept.
+  Future<void> _saveMarks(Map<String, DeviceMark> Function() change, [List<String>? groups]) =>
+      reported(context, state, () => state.saveDeviceMarks(change(), groups ?? _allGroups));
 
   Future<void> _setFavorite(Iterable<String> names, bool on) =>
-      _saveMarks({..._marks, for (final n in names) n: _mark(n).copyWith(favorite: on)});
+      _saveMarks(() => {..._marks, for (final n in names) n: _mark(n).copyWith(favorite: on)});
 
   Future<void> _editMark(MeshDevice d) async {
-    final saved = await showDeviceMarkDialog(context, device: d, mark: _mark(d.name));
-    if (saved == null) return;
-    await _saveMarks({..._marks, d.name: saved});
+    final l = AppLocalizations.of(context);
+    await showDeviceMarkDialog(
+      context,
+      device: d,
+      mark: _mark(d.name),
+      save: (label, note) => attempt(
+        l,
+        state,
+        () => state.saveDeviceMarks({
+          ..._marks,
+          d.name: _mark(d.name).copyWith(label: label, note: note),
+        }, _allGroups),
+      ),
+    );
   }
 
   Future<void> _editGroups(List<String> names) async {
@@ -355,7 +409,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
       },
     );
     if (out == null) return;
-    await _saveMarks(setGroups(_marks, names, out.change), out.groups);
+    await _saveMarks(() => setGroups(_marks, names, out.change), out.groups);
   }
 
   Future<void> _manageGroups() async {
@@ -545,10 +599,12 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
       sections.insert(from < 0 ? sections.length : from + 1, const DeviceSection(DeviceSectionKind.none, []));
     }
     final collapsed = _collapsed;
+    // What a search finds is shown, also inside a folded folder.
+    final searching = _query.trim().isNotEmpty;
     final seen = <String>{};
     _visible = [
       for (final s in sections)
-        if (!collapsed.contains(s.key))
+        if (searching || !collapsed.contains(s.key))
           for (final d in s.devices)
             if (seen.add(d.name)) d,
     ];
@@ -557,7 +613,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
 
     Widget section(DeviceSection s) {
       final folder = s.folder;
-      final folded = collapsed.contains(s.key);
+      final folded = !searching && collapsed.contains(s.key);
       final members = s.devices;
       final ownFolder = _local && folder != null;
       final header = switch (s.kind) {
@@ -625,7 +681,8 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
             for (final n in _carried(d))
               if (_folderOf(n) != target) n,
           ];
-          if (names.length > 1) selection.clear();
+          // A finger's long press selected the device to pick it up.
+          if (names.any(selection.contains)) selection.clear();
           _moveTo(names, target);
         },
         child: column,
@@ -639,8 +696,8 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _toolbar(l, narrow),
-          if (narrow) ...[const SizedBox(height: 10), _chips(l)],
-          const SizedBox(height: 6),
+          if (narrow) ...[SizedBox(height: rowGap(context, 10)), _chips(l)],
+          SizedBox(height: rowGap(context, 6) + 2),
           if (shown.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -678,11 +735,11 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     final dragging = _dragging != null;
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _searchFocus.requestFocus,
-        const SingleActivator(LogicalKeyboardKey.keyA, control: true): selectAll,
-        const SingleActivator(LogicalKeyboardKey.keyA, meta: true): selectAll,
-        const SingleActivator(LogicalKeyboardKey.escape): selection.clear,
+        if (!_searchFocus.hasFocus) ...{
+          const SingleActivator(LogicalKeyboardKey.keyA, control: true): selectAll,
+          const SingleActivator(LogicalKeyboardKey.keyA, meta: true): selectAll,
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): _escape,
       },
       child: FocusTraversalGroup(
         child: MouseRegion(
@@ -757,14 +814,17 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     return LayoutBuilder(
       builder: (context, c) => Wrap(
         spacing: 10,
-        runSpacing: 10,
+        runSpacing: rowGap(context, 10),
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          SizedBox(
+          Container(
             // The whole width on a phone; on a desktop room for the hint,
             // and the filters on the same line, so the page still opens
             // without a scrollbar in the default window.
             width: c.maxWidth < 480 ? c.maxWidth : 300,
+            // The lines under it bring the padding of their tap targets on a
+            // phone; a field has none.
+            padding: EdgeInsets.only(bottom: c.maxWidth < 480 ? 10 - rowGap(context, 10) : 0),
             child: Row(
               children: [
                 Expanded(
@@ -818,15 +878,18 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
                     ? null
                     : (v) {
                         selection.clear();
-                        state.setFolderSource(v.first);
+                        reported(context, state, () => state.setFolderSource(v.first));
                       },
               ),
             ),
           if (_local)
-            TextButton.icon(
-              onPressed: state.busy ? null : _newFolder,
-              icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-              label: Text(l.folderNew),
+            Flush(
+              inline: true,
+              child: TextButton.icon(
+                onPressed: state.busy ? null : _newFolder,
+                icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                label: Text(l.folderNew),
+              ),
             ),
           // On a desktop the filters follow on the same line (a phone has
           // them in a line of their own that scrolls sideways: _chips).
@@ -1021,7 +1084,9 @@ class DeviceBulkBar extends StatelessWidget {
 }
 
 /// Asks for a name (a folder's or a group's); a name that is taken is
-/// refused inside the window, which stays open. Null when cancelled.
+/// refused inside the window, which stays open. [save] keeps the name and
+/// returns why it could not, or null: said in the window too, with the name
+/// still in it. Null when cancelled.
 Future<String?> askName(
   BuildContext context, {
   required String title,
@@ -1031,109 +1096,216 @@ Future<String?> askName(
   required String confirm,
   String initial = '',
   int maxLength = 64,
-}) async {
-  final l = AppLocalizations.of(context);
-  final c = TextEditingController(text: initial);
-  final name = await showPaDialog<String>(
-    context: context,
-    builder: (context) => UnsavedGuard(
-      dirty: () => c.text != initial,
-      child: ValueListenableBuilder<TextEditingValue>(
-        valueListenable: c,
-        builder: (context, value, _) {
-          final text = value.text.trim();
-          final isTaken = taken.contains(text);
-          final ok = text.isNotEmpty && !isTaken;
-          // What the field holds when pressed, not when last drawn.
-          void submit() {
-            final now = c.text.trim();
-            if (now.isNotEmpty && !taken.contains(now)) Navigator.of(context).pop(now);
-          }
+  Future<String?> Function(String name)? save,
+}) => showPaDialog<String>(
+  context: context,
+  builder: (context) => _NameWindow(
+    title: title,
+    label: label,
+    taken: taken,
+    exists: exists,
+    confirm: confirm,
+    initial: initial,
+    maxLength: maxLength,
+    save: save,
+  ),
+);
 
-          return AlertDialog(
-            backgroundColor: Pa.card,
-            title: Text(title),
-            content: TextField(
-              key: const Key('folder-name'),
-              controller: c,
-              autofocus: true,
-              maxLength: maxLength,
-              decoration: InputDecoration(labelText: label, errorText: isTaken ? exists : null),
-              onSubmitted: (_) => submit(),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-              FilledButton(key: const Key('folder-save'), onPressed: ok ? submit : null, child: Text(confirm)),
-            ],
-          );
-        },
-      ),
-    ),
-  );
-  // After the closing animation, which still shows the field.
-  Future<void>.delayed(const Duration(seconds: 1), c.dispose);
-  return name?.trim();
+class _NameWindow extends StatefulWidget {
+  const _NameWindow({
+    required this.title,
+    required this.label,
+    required this.taken,
+    required this.exists,
+    required this.confirm,
+    required this.initial,
+    required this.maxLength,
+    required this.save,
+  });
+  final String title;
+  final String label;
+  final Set<String> taken;
+  final String exists;
+  final String confirm;
+  final String initial;
+  final int maxLength;
+  final Future<String?> Function(String name)? save;
+
+  @override
+  State<_NameWindow> createState() => _NameWindowState();
 }
 
-/// The person's own name for a device and a note. Null when cancelled.
-Future<DeviceMark?> showDeviceMarkDialog(
+class _NameWindowState extends State<_NameWindow> {
+  late final _name = TextEditingController(text: widget.initial);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  bool get _taken => widget.taken.contains(_name.text.trim());
+
+  Future<void> _submit() async {
+    final name = _name.text.trim();
+    if (_saving || name.isEmpty || _taken) return;
+    final save = widget.save;
+    if (save != null && name != widget.initial) {
+      setState(() {
+        _saving = true;
+        _error = null;
+      });
+      final error = await save(name);
+      if (!mounted) return;
+      if (error != null) {
+        setState(() {
+          _saving = false;
+          _error = error;
+        });
+        return;
+      }
+    }
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return UnsavedGuard(
+      dirty: () => !_saving && _name.text != widget.initial,
+      child: AlertDialog(
+        backgroundColor: Pa.card,
+        title: Text(widget.title),
+        scrollable: true,
+        content: TextField(
+          key: const Key('folder-name'),
+          controller: _name,
+          autofocus: true,
+          maxLength: widget.maxLength,
+          decoration: InputDecoration(
+            labelText: widget.label,
+            errorText: _taken ? widget.exists : _error,
+            errorMaxLines: 4,
+          ),
+          onChanged: (_) => setState(() => _error = null),
+          onSubmitted: (_) => _submit(),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+          FilledButton(
+            key: const Key('folder-save'),
+            onPressed: _saving || _name.text.trim().isEmpty || _taken ? null : _submit,
+            child: Text(widget.confirm),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The person's own name for a device and a note. [save] keeps them and
+/// returns why it could not, or null: the window stays with what was typed.
+Future<void> showDeviceMarkDialog(
   BuildContext context, {
   required MeshDevice device,
   required DeviceMark mark,
-}) async {
-  final l = AppLocalizations.of(context);
-  final label = TextEditingController(text: mark.label);
-  final note = TextEditingController(text: mark.note);
-  final out = await showPaDialog<DeviceMark>(
-    context: context,
-    builder: (context) {
-      void save() => Navigator.of(context).pop(mark.copyWith(label: label.text.trim(), note: note.text.trim()));
-      return UnsavedGuard(
-        dirty: () => label.text != mark.label || note.text != mark.note,
-        child: AlertDialog(
-          backgroundColor: Pa.card,
-          title: Text(l.deviceEdit),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(l.deviceEditBody(device.name), style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.35)),
-                const SizedBox(height: 14),
-                TextField(
-                  key: const Key('device-label'),
-                  controller: label,
-                  autofocus: true,
-                  maxLength: 64,
-                  decoration: InputDecoration(labelText: l.deviceLabel, hintText: device.name),
-                  onSubmitted: (_) => save(),
-                ),
+  required Future<String?> Function(String label, String note) save,
+}) => showPaDialog<void>(
+  context: context,
+  builder: (context) => _MarkWindow(device: device, mark: mark, save: save),
+);
+
+class _MarkWindow extends StatefulWidget {
+  const _MarkWindow({required this.device, required this.mark, required this.save});
+  final MeshDevice device;
+  final DeviceMark mark;
+  final Future<String?> Function(String label, String note) save;
+
+  @override
+  State<_MarkWindow> createState() => _MarkWindowState();
+}
+
+class _MarkWindowState extends State<_MarkWindow> {
+  late final _label = TextEditingController(text: widget.mark.label);
+  late final _note = TextEditingController(text: widget.mark.note);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.save(_label.text.trim(), _note.text.trim());
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return UnsavedGuard(
+      dirty: () => !_saving && (_label.text != widget.mark.label || _note.text != widget.mark.note),
+      child: AlertDialog(
+        backgroundColor: Pa.card,
+        title: Text(l.deviceEdit),
+        scrollable: true,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l.deviceEditBody(widget.device.name), style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.35)),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('device-label'),
+                controller: _label,
+                autofocus: true,
+                maxLength: 64,
+                decoration: InputDecoration(labelText: l.deviceLabel, hintText: widget.device.name),
+                onSubmitted: (_) => _save(),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                key: const Key('device-note'),
+                controller: _note,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 5,
+                decoration: InputDecoration(labelText: l.deviceNote, alignLabelWithHint: true),
+              ),
+              if (_error != null) ...[
                 const SizedBox(height: 6),
-                TextField(
-                  key: const Key('device-note'),
-                  controller: note,
-                  maxLength: 500,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: InputDecoration(labelText: l.deviceNote, alignLabelWithHint: true),
-                ),
+                Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
               ],
-            ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-            FilledButton(key: const Key('device-mark-save'), onPressed: save, child: Text(l.save)),
-          ],
         ),
-      );
-    },
-  );
-  Future<void>.delayed(const Duration(seconds: 1), () {
-    label.dispose();
-    note.dispose();
-  });
-  return out;
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+          FilledButton(key: const Key('device-mark-save'), onPressed: _saving ? null : _save, child: Text(l.save)),
+        ],
+      ),
+    );
+  }
 }
 
 /// The groups of [count] devices: each group on (all of them are in it),
@@ -1182,6 +1354,18 @@ class _GroupsDialogState extends State<_GroupsDialog> {
       _value[name] = true;
       _new.clear();
     });
+  }
+
+  /// A new group typed but not added yet is meant too.
+  void _save() {
+    _add();
+    Navigator.of(context).pop((
+      change: {
+        for (final e in _value.entries)
+          if (e.value != null && e.value != widget.initial[e.key]) e.key: e.value!,
+      },
+      groups: _groups,
+    ));
   }
 
   @override
@@ -1253,15 +1437,7 @@ class _GroupsDialogState extends State<_GroupsDialog> {
           TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
           FilledButton(
             key: const Key('groups-save'),
-            onPressed: () {
-              Navigator.of(context).pop((
-                change: {
-                  for (final e in _value.entries)
-                    if (e.value != null && e.value != widget.initial[e.key]) e.key: e.value!,
-                },
-                groups: _groups,
-              ));
-            },
+            onPressed: taken ? null : _save,
             child: Text(l.save),
           ),
         ],
@@ -1284,12 +1460,15 @@ class _ManageGroups extends StatefulWidget {
 class _ManageGroupsState extends State<_ManageGroups> {
   AppState get state => widget.state;
 
-  /// The group deleted last, and the marks and groups from before.
-  ({String name, Map<String, DeviceMark> marks, List<String> groups})? _deleted;
+  /// The group deleted last: its place and the devices that were in it.
+  ({String name, int at, Set<String> devices})? _deleted;
+
+  /// Why the last change could not be saved.
+  String? _error;
 
   Future<void> _create(BuildContext context) async {
     final l = AppLocalizations.of(context);
-    final name = await askName(
+    await askName(
       context,
       title: l.deviceGroupNew,
       label: l.deviceGroupName,
@@ -1297,48 +1476,78 @@ class _ManageGroupsState extends State<_ManageGroups> {
       exists: l.deviceGroupExists,
       confirm: l.add,
       maxLength: 32,
+      save: (name) => attempt(
+        l,
+        state,
+        () => state.saveDeviceMarks(state.settings.deviceMarks, [...state.settings.deviceGroups, name]),
+      ),
     );
-    if (name == null) return;
-    await state.saveDeviceMarks(state.settings.deviceMarks, [...state.settings.deviceGroups, name]);
   }
 
   Future<void> _rename(BuildContext context, String g) async {
     final l = AppLocalizations.of(context);
-    final groups = state.settings.deviceGroups;
-    final name = await askName(
+    await askName(
       context,
       title: l.deviceGroupRename,
       label: l.deviceGroupName,
-      taken: groups.toSet()..remove(g),
+      taken: state.settings.deviceGroups.toSet()..remove(g),
       exists: l.deviceGroupExists,
       confirm: l.save,
       initial: g,
       maxLength: 32,
+      save: (name) => attempt(
+        l,
+        state,
+        () => state.saveDeviceMarks(renameGroup(state.settings.deviceMarks, g, name), [
+          for (final x in state.settings.deviceGroups) x == g ? name : x,
+        ]),
+      ),
     );
-    if (name == null || name == g) return;
-    await state.saveDeviceMarks(renameGroup(state.settings.deviceMarks, g, name), [
-      for (final x in groups) x == g ? name : x,
-    ]);
   }
 
   Future<void> _delete(BuildContext context, String g) async {
     final marks = state.settings.deviceMarks;
     final groups = state.settings.deviceGroups;
-    await state.saveDeviceMarks(renameGroup(marks, g, null), [
-      for (final x in groups)
-        if (x != g) x,
-    ]);
-    if (state.actionError != null || !mounted) return;
-    setState(() => _deleted = (name: g, marks: marks, groups: groups));
+    final error = await attempt(
+      AppLocalizations.of(context),
+      state,
+      () => state.saveDeviceMarks(renameGroup(marks, g, null), [
+        for (final x in groups)
+          if (x != g) x,
+      ]),
+    );
+    if (!mounted) return;
+    setState(() {
+      _error = error;
+      if (error != null) return;
+      _deleted = (
+        name: g,
+        at: groups.indexOf(g),
+        devices: {
+          for (final e in marks.entries)
+            if (e.value.groups.contains(g)) e.key,
+        },
+      );
+    });
   }
 
+  /// The deleted group comes back with its devices, among the groups and
+  /// marks as they are now.
   Future<void> _undo() async {
     final d = _deleted;
     if (d == null) return;
     setState(() => _deleted = null);
+    final marks = state.settings.deviceMarks;
+    final groups = [...state.settings.deviceGroups];
     // Only if no group of that name was made meanwhile.
-    if (state.settings.deviceGroups.contains(d.name)) return;
-    await state.saveDeviceMarks(d.marks, d.groups);
+    if (groups.contains(d.name)) return;
+    groups.insert(d.at.clamp(0, groups.length), d.name);
+    final error = await attempt(
+      AppLocalizations.of(context),
+      state,
+      () => state.saveDeviceMarks(setGroups(marks, d.devices.toList(), {d.name: true}), groups),
+    );
+    if (mounted) setState(() => _error = error);
   }
 
   @override
@@ -1364,6 +1573,15 @@ class _ManageGroupsState extends State<_ManageGroups> {
                     style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.35),
                   ),
                   const SizedBox(height: 10),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _error!,
+                        key: const Key('groups-error'),
+                        style: TextStyle(color: Pa.critical, fontSize: 13),
+                      ),
+                    ),
                   if (_deleted case final d?)
                     Container(
                       key: const Key('group-deleted'),
@@ -1649,7 +1867,7 @@ class _DeviceRowState extends State<_DeviceRow> {
   Future<void> _copy(String text, String done) async {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: text));
-    messenger.showSnackBar(SnackBar(content: Text(done)));
+    showNote(messenger, done);
   }
 
   Future<void> _local(_Local a) async {
@@ -1658,9 +1876,9 @@ class _DeviceRowState extends State<_DeviceRow> {
       case _Local.connect:
         if (device.online && _canRdp && !state.peersAsked.contains(device.address)) await _connect();
       case _Local.copyAddress:
-        // No Remote Desktop client to start here (macOS, iOS, Linux): the
-        // address, to paste into one.
-        await _copy(device.address, device.isWindows && !_canRdp ? l.rdpAddressCopied : l.addressCopied);
+        // No Remote Desktop client to start here: the address, to paste into
+        // one (Windows App on macOS and iOS).
+        await _copy(device.address, device.isWindows && (Platform.isMacOS || Platform.isIOS) ? l.rdpAddressCopied : l.addressCopied);
       case _Local.copyName:
         await _copy(device.dnsName, l.nameCopied);
       case _Local.checkPath:
@@ -1730,7 +1948,8 @@ class _DeviceRowState extends State<_DeviceRow> {
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    // The row's own keys, not those of a button inside it.
+    if (!_focus.hasPrimaryFocus || e is! KeyDownEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
     if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
       _local(_Local.connect);
@@ -2044,6 +2263,9 @@ class _DeviceRowState extends State<_DeviceRow> {
                 avatar,
                 const SizedBox(width: 12),
                 Expanded(child: info),
+                // Nothing to connect with: the tools stand by the name, not
+                // alone on a line of their own.
+                if (rdp == null) ...tools,
               ],
             ),
             if (pathPill != null)
@@ -2051,14 +2273,17 @@ class _DeviceRowState extends State<_DeviceRow> {
                 padding: EdgeInsetsDirectional.only(top: 8, start: indent, end: 8),
                 child: Align(alignment: AlignmentDirectional.centerStart, child: pathPill),
               ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                SizedBox(width: indent),
-                if (rdp != null) Expanded(child: rdp) else const Spacer(),
-                ...tools,
-              ],
-            ),
+            if (rdp != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  SizedBox(width: indent),
+                  Expanded(child: rdp),
+                  ...tools,
+                ],
+              ),
+            ] else
+              const SizedBox(height: 4),
           ],
         ),
       );

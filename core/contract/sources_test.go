@@ -87,6 +87,24 @@ func TestLocalSettingsRejectBadNetworkAndFolders(t *testing.T) {
 	}
 }
 
+// The app's field takes 64 characters of any alphabet: 64 Cyrillic or
+// Chinese ones are more than 64 bytes.
+func TestFolderNamesInAnyAlphabet(t *testing.T) {
+	eff := Effective(nil, DefaultLocalSettings(), "x")
+	for _, name := range []string{strings.Repeat("Б", 64), strings.Repeat("网", 64), strings.Repeat("😀", 64)} {
+		l := DefaultLocalSettings()
+		l.Folders = []Folder{{Name: name}}
+		if err := l.Validate(eff); err != nil {
+			t.Errorf("64 characters refused: %v", err)
+		}
+	}
+	l := DefaultLocalSettings()
+	l.Folders = []Folder{{Name: strings.Repeat("n", MaxFolderName+1)}}
+	if err := l.Validate(eff); err == nil {
+		t.Error("a name without an end was taken")
+	}
+}
+
 func TestDeviceMarksAreKeptAndCloned(t *testing.T) {
 	eff := Effective(nil, DefaultLocalSettings(), "x")
 	l := DefaultLocalSettings()

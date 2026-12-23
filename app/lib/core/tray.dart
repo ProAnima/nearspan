@@ -70,7 +70,7 @@ TrayState trayStateFor(CoreStatus? st, {required bool coreDown}) {
   if (st.connected && st.routeTakenBy.isNotEmpty) return TrayState.blocked;
   if (st.connected) {
     if (st.failover.mode == Mode.reconnecting) return TrayState.connecting;
-    return st.dnsFailing ? TrayState.blocked : TrayState.on;
+    return st.dnsFailing || st.failover.pinnedDown ? TrayState.blocked : TrayState.on;
   }
   if (st.wanted) return st.blocking ? TrayState.blocked : TrayState.connecting;
   return TrayState.off;
@@ -122,7 +122,9 @@ class TrayController {
         await _channel.invokeMethod<void>('quit');
       case _idUpdate:
         // From the tray: the app comes back in the tray after the update.
-        await state.installUpdate(show: false);
+        await state.installUpdate(show: false, home: true);
+        // Refused: the tray has nowhere to say why, the home screen does.
+        if (state.homeError != null) await _channel.invokeMethod<void>('show');
     }
     return null;
   }

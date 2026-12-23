@@ -27,22 +27,114 @@ import 'share_dialog.dart';
 import 'trusted_wifi.dart';
 import 'your_data.dart';
 
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.state, required this.locale, this.startTour});
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, required this.state, required this.locale, this.startTour, this.addServer = false});
   final AppState state;
   final LocaleController locale;
 
   /// Shows the introduction tour again (ui/tour.dart).
   final VoidCallback? startTour;
 
+  /// Opened by "Add a server": the page starts at the own routes, with the
+  /// cursor in the field for the link.
+  final bool addServer;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  AppState get state => widget.state;
+  LocaleController get locale => widget.locale;
+  VoidCallback? get startTour => widget.startTour;
+
+  final _connection = GlobalKey();
+  final _network = GlobalKey();
+  final _routes = GlobalKey();
+  final _relay = GlobalKey();
+  final _updates = GlobalKey();
+  final _privacy = GlobalKey();
+  final _agents = GlobalKey();
+  final _about = GlobalKey();
+  final _routeField = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.addServer) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _routeField.requestFocus();
+        _show(_routes);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _routeField.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to a card.
+  void _show(GlobalKey card) {
+    final at = card.currentContext;
+    if (at == null) return;
+    final still = MediaQuery.disableAnimationsOf(context);
+    Scrollable.ensureVisible(at, duration: still ? Duration.zero : Pa.motion, curve: Curves.easeOutCubic);
+  }
+
+  /// The page is long: its main cards by name, one press away.
+  Widget _contents(AppLocalizations l) {
+    final cards = [
+      (l.settingsConnection, _connection),
+      (l.networkTitle, _network),
+      (l.customRoutesTitle, _routes),
+      ('Nearspan Relay', _relay),
+      (l.updatesTitle, _updates),
+      (l.settingsPrivacy, _privacy),
+      if (_desktop) (l.agentsTitle, _agents),
+      (l.aboutTitle, _about),
+    ];
+    final links = [
+      for (final (title, card) in cards)
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Pa.text2, padding: const EdgeInsets.symmetric(horizontal: 10)),
+          onPressed: () => _show(card),
+          child: Text(title),
+        ),
+    ];
+    // In line with the title above: the first word starts at the page's edge.
+    return Transform.translate(
+      offset: Offset(Directionality.of(context) == TextDirection.rtl ? 10 : -10, 0),
+      child: layoutWidth(context) < 600
+          ? SingleChildScrollView(
+              key: const Key('settings-contents'),
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(children: links),
+            )
+          : Wrap(key: const Key('settings-contents'), children: links),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return ListView(
+    // Every card is built, also those out of sight: the page is scrolled to
+    // them by name. Coming back to it finds it where it was left.
+    return SingleChildScrollView(
+      key: const PageStorageKey('settings'),
       padding: pagePadding(context),
-      children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _cards(l)),
+    );
+  }
+
+  List<Widget> _cards(AppLocalizations l) => [
         PageHeader(title: l.navSettings),
-        const SizedBox(height: Pa.headerGap),
+        SizedBox(height: touchTargets(context) ? 0 : 4),
+        _contents(l),
+        SizedBox(height: touchTargets(context) ? 2 : 8),
         PaCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,8 +147,8 @@ class SettingsScreen extends StatelessWidget {
                 SectionTitle(l.settingsLanguage),
                 const SizedBox(height: 12),
                 Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                  spacing: 8,
+                  runSpacing: rowGap(context),
                   children: [
                     _langChip(l.languageSystem, null),
                     for (final code in LocaleController.supported)
@@ -64,9 +156,9 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               // Guided tours (ProAnima Brand `tours`, section General).
-              _SwitchRow(
+              SwitchRow(
                 key: const Key('settings-tours'),
                 title: l.toursSetting,
                 body: l.toursSettingBody,
@@ -76,19 +168,18 @@ class SettingsScreen extends StatelessWidget {
               ),
               // The tour itself, at any time: under the switch that keeps it
               // from opening by itself.
-              if (startTour != null)
+              if (startTour != null) ...[
+                const SizedBox(height: 12),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: OutlinedButton.icon(
-                      key: const Key('settings-tour-again'),
-                      onPressed: startTour,
-                      icon: const Icon(Icons.explore_outlined, size: 18),
-                      label: Text(l.tourAgain),
-                    ),
+                  child: OutlinedButton.icon(
+                    key: const Key('settings-tour-again'),
+                    onPressed: startTour,
+                    icon: const Icon(Icons.explore_outlined, size: 18),
+                    label: Text(l.tourAgain),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -96,13 +187,13 @@ class SettingsScreen extends StatelessWidget {
         AppearanceCard(locale: locale),
         const SizedBox(height: Pa.gap),
         PaCard(
-          padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 6),
+          key: _connection,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SectionTitle(l.settingsConnection),
               const SizedBox(height: 4),
-              _SwitchRow(
+              SwitchRow(
                 title: l.autoConnect,
                 body: _mobile ? l.autoConnectBodyMobile : l.autoConnectBody,
                 value: state.settings.autoConnect,
@@ -111,7 +202,7 @@ class SettingsScreen extends StatelessWidget {
                 last: !_killSwitchHere,
               ),
               if (_killSwitchHere)
-                _SwitchRow(
+                SwitchRow(
                   title: l.killSwitch,
                   body: _mobile ? l.killSwitchBodyMobile : l.killSwitchBody,
                   value: state.settings.killSwitch,
@@ -121,7 +212,7 @@ class SettingsScreen extends StatelessWidget {
                   last: !_desktop && !Platform.isAndroid,
                 ),
               if (_desktop)
-                _SwitchRow(
+                SwitchRow(
                   title: l.launchAtLogin,
                   body: l.launchAtLoginBody,
                   value: state.launchAtLogin,
@@ -137,6 +228,7 @@ class SettingsScreen extends StatelessWidget {
         // Nothing reports the Wi-Fi name on Apple yet.
         if (_desktop || Platform.isAndroid) ...[TrustedWifiCard(state: state), const SizedBox(height: Pa.gap)],
         PaCard(
+          key: _network,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -150,12 +242,13 @@ class SettingsScreen extends StatelessWidget {
               if ((state.status?.network ?? state.mesh.network) != 'none') ...[
                 const SizedBox(height: 12),
                 Divider(height: 1, color: Pa.line),
-                _SwitchRow(
+                SwitchRow(
                   key: const Key('settings-mesh-always'),
                   title: l.meshAlways,
                   body: Platform.isAndroid || Platform.isIOS ? l.meshAlwaysBodyMobile : l.meshAlwaysBody,
                   value: state.settings.meshAlways,
                   onChanged: state.busy ? null : state.setMeshAlways,
+                  report: state,
                   last: true,
                 ),
               ],
@@ -163,15 +256,18 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Pa.gap),
-        _CustomRoutesCard(state: state, locale: locale),
+        _CustomRoutesCard(key: _routes, state: state, locale: locale, field: _routeField),
         const SizedBox(height: Pa.gap),
-        _EnrollmentCard(state: state, locale: locale),
+        _EnrollmentCard(key: _relay, state: state, locale: locale),
         const SizedBox(height: Pa.gap),
-        _UpdatesCard(state: state),
+        _UpdatesCard(key: _updates, state: state),
         const SizedBox(height: Pa.gap),
-        _PrivacyCard(state: state, locale: locale),
+        _PrivacyCard(key: _privacy, state: state, locale: locale),
         // MCP for AI agents runs on the computer (nearspan-core mcp).
-        if (_desktop) ...[const SizedBox(height: Pa.gap), AgentsCard(corePath: nearspanCorePath())],
+        if (_desktop) ...[
+          const SizedBox(height: Pa.gap),
+          AgentsCard(key: _agents, corePath: nearspanCorePath()),
+        ],
         const SizedBox(height: Pa.gap),
         PaCard(
           child: Column(
@@ -195,24 +291,11 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Pa.gap),
-        AboutCard(state: state),
-      ],
-    );
-  }
+        KeyedSubtree(key: _about, child: AboutCard(state: state)),
+      ];
 
-  Widget _langChip(String label, String? code) {
-    final selected = locale.code == code;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      backgroundColor: Pa.well,
-      selectedColor: Pa.accentSurface,
-      side: BorderSide(color: selected ? Pa.accent : Pa.lineStrong),
-      labelStyle: TextStyle(color: selected ? Pa.text : Pa.text2, fontSize: 15, fontWeight: FontWeight.w600),
-      onSelected: (_) => locale.set(code),
-    );
-  }
+  Widget _langChip(String label, String? code) =>
+      ChoicePill(label: Text(label), selected: locale.code == code, onSelected: () => locale.set(code));
 }
 
 /// [text] (an id, an address) kept left to right inside a sentence of any
@@ -285,20 +368,30 @@ class _LanguageRow extends StatelessWidget {
       onTap: () => _pick(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
+        // The value and its arrow stand at the end of the row, where the
+        // switches below have their edge.
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            Flexible(
               child: Text(l.settingsLanguage, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 12),
             Flexible(
-              child: Text(
-                current,
-                textAlign: TextAlign.end,
-                style: TextStyle(color: Pa.text2, fontSize: 15),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      current,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(color: Pa.text2, fontSize: 15),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: Pa.muted, size: 22),
+                ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: Pa.muted, size: 22),
           ],
         ),
       ),
@@ -307,7 +400,7 @@ class _LanguageRow extends StatelessWidget {
 }
 
 class _EnrollmentCard extends StatefulWidget {
-  const _EnrollmentCard({required this.state, required this.locale});
+  const _EnrollmentCard({super.key, required this.state, required this.locale});
   final AppState state;
   final LocaleController locale;
 
@@ -362,8 +455,8 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
           ],
           const SizedBox(height: 12),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: rowGap(context),
             children: [
               if (e.deviceId.isNotEmpty && !e.revoked)
                 OutlinedButton(onPressed: widget.state.busy ? null : _refresh, child: Text(l.refreshConfig)),
@@ -396,91 +489,22 @@ class _EnrollmentCardState extends State<_EnrollmentCard> {
   }
 }
 
-/// A setting with a switch, one row of the grouped card.
-class _SwitchRow extends StatefulWidget {
-  const _SwitchRow({
-    super.key,
-    required this.title,
-    this.body,
-    required this.value,
-    required this.onChanged,
-    this.report,
-    this.last = false,
-  });
-  final String title;
-  final String? body;
-  final bool value;
-  final FutureOr<void> Function(bool)? onChanged;
-
-  /// When set, the switch's action is an action of [report]: if it fails,
-  /// what went wrong is said under the row until the switch is used again.
-  final AppState? report;
-  final bool last;
-
-  @override
-  State<_SwitchRow> createState() => _SwitchRowState();
-}
-
-class _SwitchRowState extends State<_SwitchRow> {
-  String? _error;
-
-  Future<void> _changed(bool value) async {
-    final report = widget.report;
-    if (_error != null) setState(() => _error = null);
-    await widget.onChanged?.call(value);
-    if (report == null || !mounted) return;
-    final failed = report.actionError;
-    final l = AppLocalizations.of(context);
-    setState(() => _error = failed == null ? null : errorText(l, report.errorCode, failed));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final body = widget.body;
-    final error = _error;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: widget.last ? null : Border(bottom: BorderSide(color: Pa.line)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                if (body != null) ...[
-                  const SizedBox(height: 4),
-                  Text(body, style: TextStyle(color: Pa.text2, fontSize: 14)),
-                ],
-                if (error != null) ...[
-                  const SizedBox(height: 6),
-                  Text(error, style: TextStyle(color: Pa.critical, fontSize: 13)),
-                ],
-              ],
-            ),
-          ),
-          Switch(value: widget.value, onChanged: widget.onChanged == null ? null : _changed),
-        ],
-      ),
-    );
-  }
-}
-
 /// The user's own routes and subscriptions: tried after ours, for example
 /// when only whitelisted servers get through.
 class _CustomRoutesCard extends StatefulWidget {
-  const _CustomRoutesCard({required this.state, required this.locale});
+  const _CustomRoutesCard({super.key, required this.state, required this.locale, required this.field});
   final AppState state;
   final LocaleController locale;
+
+  /// The field for links has the cursor ("Add a server").
+  final FocusNode field;
 
   @override
   State<_CustomRoutesCard> createState() => _CustomRoutesCardState();
 }
 
 class _CustomRoutesCardState extends State<_CustomRoutesCard> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = DraftController(widget.state, 'own-routes');
   String? _message;
   bool _failed = false;
 
@@ -654,6 +678,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     final field = TextField(
       key: const Key('custom-routes-input'),
       controller: _ctrl,
+      focusNode: widget.field,
       minLines: 1,
       maxLines: 3,
       keyboardType: TextInputType.multiline,
@@ -661,7 +686,8 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     );
     final add = FilledButton(
       key: const Key('custom-routes-add'),
-      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+      // As tall as the field it stands beside.
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 48), visualDensity: VisualDensity.standard),
       onPressed: state.busy ? null : _add,
       child: Text(l.add),
     );
@@ -672,11 +698,9 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
           SectionTitle(l.customRoutesTitle),
           const SizedBox(height: 6),
           Text(l.customRoutesBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
+          Flush(
             child: TextButton.icon(
               key: const Key('custom-routes-formats'),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
               onPressed: () => setState(() => _formats = !_formats),
               icon: Icon(_formats ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
               label: Text(l.customRoutesFormatsTitle),
@@ -684,7 +708,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
           ),
           if (_formats)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4, bottom: 4),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Text(l.customRoutesFormats, style: TextStyle(color: Pa.text2, fontSize: 14, height: 1.45)),
             ),
           const SizedBox(height: 8),
@@ -707,8 +731,8 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Wrap(
-              spacing: 10,
-              runSpacing: 8,
+              spacing: 8,
+              runSpacing: rowGap(context),
               children: [
                 OutlinedButton.icon(
                   onPressed: state.busy ? null : _addProxy,
@@ -734,8 +758,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
             ),
           ],
           if (_forServices.isNotEmpty)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
+            Flush(
               child: TextButton(onPressed: state.busy ? null : _useForAll, child: Text(l.proxyUseForAll)),
             ),
           const SizedBox(height: 12),
@@ -755,6 +778,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
               onRemove: () => _removeRoute(r),
               removeLabel: l.routeRemove,
               compact: compact,
+              last: r == manual.last,
             ),
           if (s.subscriptions.isNotEmpty) ...[
             const SizedBox(height: 14),
@@ -766,11 +790,14 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
               spacing: 12,
               children: [
                 Text(l.subscriptionsTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
-                TextButton.icon(
-                  key: const Key('subscriptions-refresh'),
-                  onPressed: state.busy ? null : _refreshSubscriptions,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(l.refreshSubscriptions),
+                Flush(
+                  end: true,
+                  child: TextButton.icon(
+                    key: const Key('subscriptions-refresh'),
+                    onPressed: state.busy ? null : _refreshSubscriptions,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(l.refreshSubscriptions),
+                  ),
                 ),
               ],
             ),
@@ -785,8 +812,8 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     final count = widget.state.settings.extraRoutes.where((r) => r.source == sub.url).length;
     final host = Uri.tryParse(sub.url)?.host ?? sub.url;
     final detail = sub.error.isNotEmpty
-        ? l.subscriptionError(sub.error)
-        : l.subscriptionInfo(count, sub.updatedAt == null ? '—' : formatTime(context, sub.updatedAt!));
+        ? l.subscriptionError(plainReason(l, sub.error))
+        : l.subscriptionInfo(count, sub.updatedAt == null ? '—' : formatWhen(context, sub.updatedAt!));
     // A subscription is shared as its URL, not route by route.
     return _row(
       l,
@@ -799,6 +826,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       compact: _compact(context),
       failed: sub.error.isNotEmpty,
       extra: _usage(context, l, sub),
+      last: sub == widget.state.settings.subscriptions.last,
     );
   }
 
@@ -869,6 +897,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
     String? badge,
     bool failed = false,
     Widget? extra,
+    bool last = false,
   }) {
     final busy = widget.state.busy;
     final text = Column(
@@ -946,12 +975,12 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       ];
     }
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.only(top: 6, bottom: last ? 0 : 6),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Pa.line)),
+        // A line parts a row from the next one: none after the last.
+        border: last ? null : Border(bottom: BorderSide(color: Pa.line)),
       ),
       child: Row(
-        crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           Expanded(child: text),
           ...actions,
@@ -982,6 +1011,7 @@ Future<bool> _confirmRemove(
           key: key,
           backgroundColor: Pa.card,
           title: Text(title),
+          scrollable: true,
           content: Text(body),
           actions: [
             TextButton(
@@ -1026,13 +1056,15 @@ class _RouteUseDialog extends StatelessWidget {
         final exit = state.exits[routeId];
         final exitError = state.exitErrors[routeId];
         final asking = state.exitsAsked.contains(routeId);
-        final failed = state.actionError != null && state.errorCode == 'last_route';
         // The address sites see can only be asked through the tunnel.
         final vpnOn = st?.connected ?? false;
-        final narrow = layoutWidth(context) < 600;
+        final padding = FormPadding.of(context);
         return AlertDialog(
           backgroundColor: Pa.card,
-          insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 40, vertical: 24),
+          insetPadding: padding.inset,
+          titlePadding: padding.title,
+          contentPadding: padding.content,
+          actionsPadding: padding.actions,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1041,7 +1073,6 @@ class _RouteUseDialog extends StatelessWidget {
               Text(l.routeUse, style: TextStyle(color: Pa.text2, fontSize: 14, fontWeight: FontWeight.w400)),
             ],
           ),
-          contentPadding: EdgeInsets.fromLTRB(narrow ? 16 : 24, 8, narrow ? 16 : 24, 0),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -1049,27 +1080,26 @@ class _RouteUseDialog extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SwitchRow(
+                  SwitchRow(
                     title: l.routeServicesOnly,
                     body: l.routeServicesOnlyBody,
                     value: services,
                     onChanged: state.busy
                         ? null
                         : (v) => state.setRouteUse(routeId, services: v, direct: info != null && !info.throughVpn),
+                    report: state,
+                    last: info == null && sets.isEmpty,
                   ),
-                  if (failed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(l.errLastRoute, style: TextStyle(color: Pa.critical, fontSize: 13)),
-                    ),
                   if (info != null)
-                    _SwitchRow(
+                    SwitchRow(
                       title: l.routeThroughVpn,
                       body: info.local ? l.routeThroughVpnLocal : l.routeThroughVpnBody,
                       value: info.throughVpn,
                       onChanged: state.busy || info.local
                           ? null
                           : (v) => state.setRouteUse(routeId, services: true, direct: !v),
+                      report: state,
+                      last: sets.isEmpty,
                     ),
                   if (sets.isNotEmpty)
                     Padding(
@@ -1080,10 +1110,11 @@ class _RouteUseDialog extends StatelessWidget {
                       ),
                     ),
                   for (final s in sets)
-                    _SwitchRow(
+                    SwitchRow(
                       title: s.label,
                       value: s.enabled && s.route == routeId,
                       onChanged: state.busy ? null : (v) => state.setRuleSetRoute(s.id, v ? routeId : ''),
+                      report: state,
                       last: s == sets.last,
                     ),
                   if (route != null && route.tcpOnly)
@@ -1094,7 +1125,7 @@ class _RouteUseDialog extends StatelessWidget {
                         style: TextStyle(color: Pa.warning, fontSize: 13),
                       ),
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
                   Wrap(
                     spacing: 12,
                     runSpacing: 8,
@@ -1240,7 +1271,7 @@ class _LogPageState extends State<_LogPage> {
 /// Updates through ProAnima Hub: the state, check / install, the channel
 /// and the anonymous statistics; and the route reports to the relay.
 class _UpdatesCard extends StatefulWidget {
-  const _UpdatesCard({required this.state});
+  const _UpdatesCard({super.key, required this.state});
   final AppState state;
 
   @override
@@ -1309,72 +1340,68 @@ class _UpdatesCardState extends State<_UpdatesCard> {
       case 'installing':
         line = l.updateInstalling(u.latest);
       case 'error':
-        line = u.offline ? l.updateOffline : l.updateFailed(u.error);
+        line = u.offline ? l.updateOffline : l.updateFailed(plainReason(l, u.error));
       default:
         line = u.enabled ? l.updateUpToDate : l.updateDevBuild;
     }
     return PaCard(
-      padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(l.updatesTitle),
           const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 6),
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final status = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          LayoutBuilder(
+            builder: (context, c) {
+              final status = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    line,
+                    key: const Key('update-line'),
+                    style: TextStyle(color: u.state == 'error' ? Pa.critical : Pa.text2, fontSize: 14),
+                  ),
+                  if (u.enabled) ...[
+                    const SizedBox(height: 2),
                     Text(
-                      line,
-                      key: const Key('update-line'),
-                      style: TextStyle(color: u.state == 'error' ? Pa.critical : Pa.text2, fontSize: 14),
+                      _installed(context, l, u),
+                      key: const Key('update-installed'),
+                      style: TextStyle(color: Pa.muted, fontSize: 13),
                     ),
-                    if (u.enabled) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        _installed(context, l, u),
-                        key: const Key('update-installed'),
-                        style: TextStyle(color: Pa.muted, fontSize: 13),
-                      ),
-                    ],
                   ],
+                ],
+              );
+              final Widget button = u.ready
+                  ? FilledButton.icon(
+                      onPressed: state.busy ? null : () => _act(state.installUpdate),
+                      icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                      label: Text(l.updateInstall),
+                    )
+                  : OutlinedButton(
+                      onPressed: !u.enabled || state.busy || u.state == 'checking' || u.state == 'downloading'
+                          ? null
+                          : () => _act(state.checkUpdate),
+                      child: Text(l.updateCheck),
+                    );
+              // A narrow card or a large font: the button under the text,
+              // never a column of letters beside it.
+              if (c.maxWidth < 480 || textScaleOf(context) >= 1.3) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [status, const SizedBox(height: 10), button],
                 );
-                final Widget button = u.ready
-                    ? FilledButton.icon(
-                        onPressed: state.busy ? null : () => _act(state.installUpdate),
-                        icon: const Icon(Icons.system_update_alt_rounded, size: 18),
-                        label: Text(l.updateInstall),
-                      )
-                    : OutlinedButton(
-                        onPressed: !u.enabled || state.busy || u.state == 'checking' || u.state == 'downloading'
-                            ? null
-                            : () => _act(state.checkUpdate),
-                        child: Text(l.updateCheck),
-                      );
-                // A narrow card or a large font: the button under the text,
-                // never a column of letters beside it.
-                if (c.maxWidth < 480 || textScaleOf(context) >= 1.3) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [status, const SizedBox(height: 10), button],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: status),
-                    const SizedBox(width: 12),
-                    button,
-                  ],
-                );
-              },
-            ),
+              }
+              return Row(
+                children: [
+                  Expanded(child: status),
+                  const SizedBox(width: 12),
+                  button,
+                ],
+              );
+            },
           ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsetsDirectional.only(top: 8, end: 6),
+              padding: const EdgeInsets.only(top: 8),
               child: Text(_error!, style: TextStyle(color: Pa.critical, fontSize: 13)),
             ),
           if (u.ready && u.notes.isNotEmpty) ...[
@@ -1400,11 +1427,12 @@ class _UpdatesCardState extends State<_UpdatesCard> {
                       if (long)
                         Directionality(
                           textDirection: Directionality.of(this.context),
-                          child: TextButton(
-                            key: const Key('update-notes-more'),
-                            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                            onPressed: () => setState(() => _allNotes = !_allNotes),
-                            child: Text(_allNotes ? l.updateNotesLess : l.updateNotesMore),
+                          child: Flush(
+                            child: TextButton(
+                              key: const Key('update-notes-more'),
+                              onPressed: () => setState(() => _allNotes = !_allNotes),
+                              child: Text(_allNotes ? l.updateNotesLess : l.updateNotesMore),
+                            ),
                           ),
                         ),
                     ],
@@ -1413,8 +1441,8 @@ class _UpdatesCardState extends State<_UpdatesCard> {
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          _SwitchRow(
+          const SizedBox(height: 4),
+          SwitchRow(
             title: l.updateBeta,
             body: l.updateBetaBody,
             value: state.settings.updateChannel == 'beta',
@@ -1432,7 +1460,7 @@ class _UpdatesCardState extends State<_UpdatesCard> {
 /// the studio and route reports to the relay, each with its switch, and a
 /// word on update checks, which are not statistics (stat-updates).
 class _PrivacyCard extends StatelessWidget {
-  const _PrivacyCard({required this.state, required this.locale});
+  const _PrivacyCard({super.key, required this.state, required this.locale});
   final AppState state;
   final LocaleController locale;
 
@@ -1440,20 +1468,19 @@ class _PrivacyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return PaCard(
-      padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 12, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(l.settingsPrivacy),
           const SizedBox(height: 4),
-          _SwitchRow(
+          SwitchRow(
             title: l.shareStats,
             body: l.shareStatsBody,
             value: state.settings.statsOn,
             onChanged: state.busy ? null : state.setShareStats,
             report: state,
           ),
-          _SwitchRow(
+          SwitchRow(
             title: l.serverReports,
             body: l.serverReportsBody,
             value: state.settings.serverReports,
@@ -1462,62 +1489,51 @@ class _PrivacyCard extends StatelessWidget {
           ),
           // Crash reports (ProAnima Brand `stat-crash`): ask, always, never.
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 0),
+            padding: const EdgeInsets.only(top: 12),
             child: Text(
               l.crashReportsLabel,
               style: TextStyle(color: Pa.text, fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 6, 8),
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
             child: Text(l.crashReportsBody, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
           ListenableBuilder(
             listenable: locale,
             builder: (context, _) => Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: rowGap(context),
               children: [
                 for (final MapEntry(key: mode, value: label) in {
                   'ask': l.crashAsk,
                   'always': l.crashAlways,
                   'never': l.crashNever,
                 }.entries)
-                  ChoiceChip(
+                  ChoicePill(
                     key: Key('crash-reports-$mode'),
                     label: Text(label),
                     selected: locale.crashReports == mode,
-                    showCheckmark: false,
-                    backgroundColor: Pa.well,
-                    selectedColor: Pa.accentSurface,
-                    side: BorderSide(color: locale.crashReports == mode ? Pa.accent : Pa.lineStrong),
-                    labelStyle: TextStyle(
-                      color: locale.crashReports == mode ? Pa.text : Pa.text2,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    onSelected: (_) => locale.setCrashReports(mode),
+                    onSelected: () => locale.setCrashReports(mode),
                   ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 6, 4),
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
             child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
           YourDataBlock(state: state, locale: locale),
           // What is sent and kept, in full (ProAnima Brand `about-links`).
-          Align(
-            alignment: AlignmentDirectional.centerStart,
+          const SizedBox(height: 4),
+          Flush(
             child: TextButton.icon(
               key: const Key('privacy-policy'),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
               onPressed: () => openInBrowser(appPrivacyUrl(Localizations.localeOf(context).languageCode)),
               icon: const Icon(Icons.open_in_new_rounded, size: 16),
               label: Text(l.privacyPolicyLink),
             ),
           ),
-          const SizedBox(height: 6),
         ],
       ),
     );

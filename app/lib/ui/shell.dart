@@ -38,6 +38,13 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _index = 0;
 
+  /// Settings were opened by "Add a server": they start at the own routes.
+  bool _addServer = false;
+
+  /// The statistics question could not be saved and was put off: it is not
+  /// asked again in this run.
+  bool _statsLater = false;
+
   // The introduction tour (ui/tour.dart). It is owed after the first start's
   // setup, or when the previous run closed in the middle of it; Settings can
   // ask for it again.
@@ -198,6 +205,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           builder: (context) => AlertDialog(
             key: const Key('link-enrolled'),
             title: Text(l.linkEnrolledTitle),
+            scrollable: true,
             content: Text(l.linkEnrolledBody(server)),
             actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.close))],
           ),
@@ -256,10 +264,21 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (st != null &&
         widget.state.settingsLoaded &&
         !widget.state.settings.statsAsked &&
+        // The answer could not be kept: asked once the service is back, or
+        // at the next start.
+        !widget.state.coreDown &&
+        !_statsLater &&
         !_tourOpen &&
         !_tourStarting) {
       return Scaffold(
-        body: NetworkBackdrop(child: SafeArea(child: StatsConsent(state: widget.state))),
+        body: NetworkBackdrop(
+          child: SafeArea(
+            child: StatsConsent(
+              state: widget.state,
+              onLater: () => setState(() => _statsLater = true),
+            ),
+          ),
+        ),
       );
     }
 
@@ -275,14 +294,22 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         state: widget.state,
         locale: widget.locale,
         openActivity: () => setState(() => _index = 3),
-        openSettings: () => setState(() => _index = 4),
+        openSettings: () => setState(() {
+          _index = 4;
+          _addServer = true;
+        }),
         openDevices: () => setState(() => _index = 1),
         anchors: _anchors,
       ),
       1 => DevicesScreen(state: widget.state, locale: widget.locale),
       2 => ExceptionsScreen(state: widget.state),
       3 => ActivityScreen(state: widget.state),
-      _ => SettingsScreen(state: widget.state, locale: widget.locale, startTour: _startTour),
+      _ => SettingsScreen(
+        state: widget.state,
+        locale: widget.locale,
+        startTour: _startTour,
+        addServer: _addServer,
+      ),
     };
 
     final app = LayoutBuilder(
@@ -313,7 +340,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                     ),
                   ),
                   selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() => _index = i),
+                  onDestinationSelected: _open,
                   destinations: [
                     for (final (icon, label) in destinations)
                       NavigationDestination(
@@ -334,7 +361,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 items: destinations,
                 index: _index,
                 deviceName: st?.deviceName ?? '',
-                onSelect: (i) => setState(() => _index = i),
+                onSelect: _open,
                 anchors: _anchors,
               ),
               Expanded(
@@ -359,8 +386,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           excluding: _tourOpen,
           child: CallbackShortcuts(
             bindings: {
-              const SingleActivator(LogicalKeyboardKey.comma, control: true): () => setState(() => _index = 4),
-              const SingleActivator(LogicalKeyboardKey.comma, meta: true): () => setState(() => _index = 4),
+              const SingleActivator(LogicalKeyboardKey.comma, control: true): () => _open(4),
+              const SingleActivator(LogicalKeyboardKey.comma, meta: true): () => _open(4),
             },
             child: Focus(autofocus: true, child: app),
           ),
@@ -369,6 +396,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       ],
     );
   }
+
+  /// Opens a section from the navigation.
+  void _open(int index) => setState(() {
+    _index = index;
+    _addServer = false;
+  });
 
   /// Opens the tour on the home screen, where its first place is.
   void _startTour() {

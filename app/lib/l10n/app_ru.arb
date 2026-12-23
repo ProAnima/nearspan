@@ -440,7 +440,7 @@
       }
     }
   },
-  "pathRelayMs": "{ms} мс · через сервер ({relay})",
+  "pathRelayMs": "{ms} мс · через релей ({relay})",
   "@pathRelayMs": {
     "placeholders": {
       "relay": {
@@ -568,7 +568,7 @@
     }
   },
   "stateRetrying": "Нет связи",
-  "stateRetryingSub": "Повторю попытку через {seconds} с",
+  "stateRetryingSub": "Повтор через {seconds} с",
   "@stateRetryingSub": {
     "placeholders": {
       "seconds": {
@@ -581,7 +581,7 @@
   "launchAtLogin": "Запускать в трее при входе в систему",
   "launchAtLoginBody": "Nearspan запустится свёрнутым в значок в трее, когда вы входите в систему.",
   "customRoutesTitle": "Свои маршруты",
-  "customRoutesBody": "Если наши маршруты недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.",
+  "customRoutesBody": "Если маршруты релея недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.",
   "customRoutesHint": "vless://… или https://…/sub",
   "customRoutesAdded": "Добавлено маршрутов: {count}",
   "@customRoutesAdded": {
@@ -591,7 +591,7 @@
       }
     }
   },
-  "customRoutesEmpty": "Своих маршрутов нет — используются только наши",
+  "customRoutesEmpty": "Своих маршрутов нет — используются только маршруты релея",
   "routeCustomBadge": "свой",
   "subscriptionsTitle": "Подписки",
   "subscriptionInfo": "Маршрутов: {count} · обновлено {time}",
@@ -740,8 +740,8 @@
     }
   },
   "updatesTitle": "Обновления",
-  "updateChecking": "Проверяю обновления…",
-  "updateDownloading": "Скачиваю версию {version} · {percent}%",
+  "updateChecking": "Проверка обновлений…",
+  "updateDownloading": "Загрузка версии {version} · {percent}%",
   "@updateDownloading": {
     "placeholders": {
       "version": {
@@ -826,7 +826,7 @@
   "networkNone": "Без частной сети",
   "networkRelayBody": "Сеть вашего релея: в неё попадают все устройства, подключённые по ключу подключения, с папками из панели.",
   "networkHeadscaleBody": "Ваш сервер Headscale: укажите его адрес и ключ (preauth key) для этого устройства.",
-  "networkTailscaleBody": "Официальный Tailscale: после «Подключить» войдите в свой аккаунт в браузере.",
+  "networkTailscaleBody": "Официальный Tailscale: после «Присоединиться» войдите в свой аккаунт в браузере.",
   "networkNoneBody": "Только VPN: другие устройства не смогут подключиться к этому по RDP.",
   "headscaleUrl": "Адрес Headscale",
   "headscaleKey": "Ключ устройства (preauth key)",
@@ -844,7 +844,7 @@
     }
   },
   "networkUnnamed": "Частная сеть работает",
-  "networkConnecting": "Подключаюсь к сети…",
+  "networkConnecting": "Подключение к сети…",
   "meshNeedsSignIn": "Сеть просит войти заново или ввести новый ключ.",
   "devicesSearch": "Поиск устройств",
   "foldersRelay": "Папки релея",
@@ -869,14 +869,14 @@
   "serverBody": "Вставьте ссылку (vless://, hy2://, trojan://, vmess://, tuic://, ss://…), ключ Amnezia (vpn://), конфиг WireGuard или AmneziaWG, конфиг sing-box, Hiddify, Xray или Clash, или адрес подписки.",
   "serverField": "Ссылка, ключ или конфиг",
   "serverAdd": "Добавить",
-  "serverNothingFound": "В этом тексте не нашлось сервера, который я умею использовать.",
+  "serverNothingFound": "В этом тексте нет сервера, который можно использовать.",
   "errNoRoutes": "Сначала добавьте сервер: релей по ключу подключения или свою ссылку.",
   "noRoutesHint": "Чтобы включить VPN, добавьте сервер: свою ссылку или релей по ключу подключения.",
   "addServer": "Добавить сервер",
   "routesEmpty": "Пока нет ни одного маршрута. Добавьте свой сервер или подключите Nearspan Relay по ключу подключения.",
   "leaveRelay": "Отключить релей",
   "leaveRelayTitle": "Отключить Nearspan Relay?",
-  "leaveRelayBody": "Маршруты, исключения и частная сеть релея пропадут с этого устройства. Ваши серверы и своя частная сеть останутся. Вернуться можно по новому ключу подключения.",
+  "leaveRelayBody": "Маршруты, наборы правил и частная сеть релея пропадут с этого устройства. Ваши серверы и своя частная сеть останутся. Вернуться можно по новому ключу подключения.",
   "workWithoutRelay": "Работать без релея",
   "networkTurnOff": "Выключить частную сеть",
   "networkIsOff": "Частная сеть выключена",
@@ -1566,7 +1566,7 @@
   "@dataErase": {"description": "Privacy: button that deletes the person's data (asks first)"},
   "dataEraseTitle": "Удалить ваши данные?",
   "@dataEraseTitle": {"description": "Title of the question before deleting the person's data"},
-  "dataEraseBody": "VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.",
+  "dataEraseBody": "VPN выключится, устройство отключится от релея, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.",
   "@dataEraseBody": {"description": "Body of the question before deleting the person's data: what goes, that it cannot be undone"},
   "dataEraseConfirm": "Удалить",
   "@dataEraseConfirm": {"description": "The button in that question that deletes (critical colour)"},
@@ -1612,7 +1612,7 @@
   "@deviceGroupsFor": {"description": "Title of the groups window for several selected devices", "placeholders": {"count": {"type": "int"}}},
   "deviceGroupNew": "Новая группа",
   "@deviceGroupNew": {"description": "Field, button and window title: a new device group"},
-  "deviceGroupExists": "Группа с таким именем уже есть",
+  "deviceGroupExists": "Группа с таким названием уже есть",
   "@deviceGroupExists": {"description": "A device group of this name is already there"},
   "deviceGroupsManage": "Изменить группы",
   "@deviceGroupsManage": {"description": "Button after the group chips: rename, delete or add device groups"},
@@ -1661,5 +1661,57 @@
   "folderEmptyHint": "Перетащите сюда устройство или выберите «Переместить в папку» в его меню",
   "@folderEmptyHint": {"description": "Under an empty own folder: how to put a device in it"},
   "moveDevicesTitle": "{count, plural, one{Переместить {count} устройство} few{Переместить {count} устройства} many{Переместить {count} устройств} other{Переместить {count} устройства}}",
-  "@moveDevicesTitle": {"description": "Title of the folder picker for several selected devices", "placeholders": {"count": {"type": "int"}}}
+  "@moveDevicesTitle": {"description": "Title of the folder picker for several selected devices", "placeholders": {"count": {"type": "int"}}},
+  "statePinnedDown": "Закреплённый маршрут не отвечает",
+  "@statePinnedDown": {"description": "Home status title: the route pinned by hand does not answer, nothing gets through"},
+  "statePinnedDownSub": "Закреплён маршрут {route}, поэтому интернет через VPN не работает. Верните авто, чтобы перейти на другой.",
+  "@statePinnedDownSub": {"description": "Under statePinnedDown; the button \"Back to auto\" follows", "placeholders": {"route": {"type": "String"}}},
+  "vpnStartFailed": "VPN не запустился.",
+  "@vpnStartFailed": {"description": "Home: the VPN could not start; \"Details\" shows the technical reason"},
+  "errCoreTimeout": "Служба Nearspan не ответила вовремя. Попробуйте ещё раз.",
+  "@errCoreTimeout": {"description": "The background service did not answer an action in time"},
+  "errCoreLost": "Связь со службой Nearspan прервалась. Попробуйте ещё раз.",
+  "@errCoreLost": {"description": "The connection to the background service broke during an action"},
+  "errServerModeRequired": "Это ключ для серверов. Для этого устройства создайте в панели релея обычный ключ подключения.",
+  "@errServerModeRequired": {"description": "A key for servers was entered in the ordinary app"},
+  "errServerKeySpent": "Ключ для серверов истёк, отозван или уже использован. Создайте новый в панели релея.",
+  "@errServerKeySpent": {"description": "A key for servers no longer works"},
+  "errMeshRulesExternal": "Этот релей пока не принимает серверы: его панель не управляет правилами доступа частной сети.",
+  "@errMeshRulesExternal": {"description": "The relay does not take servers yet"},
+  "errServerNameShared": "У другого пользователя релея такое же имя в частной сети. Администратору нужно переименовать одного из них.",
+  "@errServerNameShared": {"description": "Two users of the relay have the same name in the private network"},
+  "errServerMode": "На этом компьютере Nearspan работает в серверном режиме: VPN и маршруты здесь не используются.",
+  "@errServerMode": {"description": "Refused: this computer runs Nearspan in server mode"},
+  "errMachineCopied": "Этот компьютер — копия другого. Подключите его к релею заново отдельным ключом.",
+  "@errMachineCopied": {"description": "Refused: this machine is a copy of a server already in the private network"},
+  "consentLater": "Продолжить, спросить позже",
+  "@consentLater": {"description": "Consent screen, after saving the answer failed: go on to the app and be asked again another time"},
+  "enrollWaiting": "Подключаемся. Это может занять до полутора минут.",
+  "@enrollWaiting": {"description": "Under the buttons while the device is being added"},
+  "reasonNoConnection": "нет связи с сервером",
+  "@reasonNoConnection": {"description": "Completes \"Could not update: {error}\""},
+  "reasonServerCode": "сервер ответил ошибкой {code}",
+  "@reasonServerCode": {"description": "Completes \"Could not update: {error}\"; code is an HTTP status such as 404", "placeholders": {"code": {"type": "String"}}},
+  "retry": "Повторить",
+  "@retry": {"description": "Button after something could not be read"},
+  "setSavedNoRoute": "Набор сохранён, но маршрут для него не задан. {error}",
+  "@setSavedNoRoute": {"description": "Rule set editor: the set itself was saved, its route or group was not", "placeholders": {"error": {"type": "String"}}},
+  "appsReadFailed": "Не удалось прочитать список приложений.",
+  "@appsReadFailed": {"description": "Android app picker: the list of installed apps could not be read"},
+  "activityFilterEmpty": "По этому фильтру соединений нет.",
+  "@activityFilterEmpty": {"description": "Activity: there are connections, but none for the chosen filter"},
+  "activityShowAll": "Показать все",
+  "@activityShowAll": {"description": "Button under activityFilterEmpty"},
+  "activityNewEntries": "{count, plural, one{{count} новая запись} few{{count} новые записи} many{{count} новых записей} other{{count} новых записи}}",
+  "@activityNewEntries": {"description": "Activity: entries that came while a row is open; a press shows them", "placeholders": {"count": {"type": "int"}}},
+  "activityCut": "Показаны последние записи: {count}",
+  "@activityCut": {"description": "Activity: under the list, when older entries are not shown", "placeholders": {"count": {"type": "int"}}},
+  "activityAppsCut": "Показаны приложения с наибольшим трафиком: {count}",
+  "@activityAppsCut": {"description": "Activity, by app: under the list, when there are more apps", "placeholders": {"count": {"type": "int"}}},
+  "keyValidUntil": "Действует до {time}",
+  "@keyValidUntil": {"description": "Under a new connection key", "placeholders": {"time": {"type": "String"}}},
+  "keyExpired": "Срок ключа истёк. Закройте окно и создайте новый.",
+  "@keyExpired": {"description": "Under a connection key whose time is over"},
+  "ruleGroupGone": "группа удалена",
+  "@ruleGroupGone": {"description": "A rule names a group of routes that is gone"}
 }

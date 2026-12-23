@@ -15,6 +15,7 @@ import 'package:nearspan/core/models.dart';
 import 'package:nearspan/main.dart';
 
 import 'fixtures.dart';
+import 'platforms.dart';
 import 'real_fonts.dart';
 import 'screens_test.dart' show fakeState;
 
@@ -55,7 +56,7 @@ void main() {
           if (extent > 0 && (name == 'home' || size.height >= 800)) over.add('$name +${extent.round()}px');
         }
         expect(over, isEmpty);
-      });
+      }, variant: variantAt(size.width));
     }
     // With groups of routes: one group open, the others one line each.
     testWidgets('home with groups fits $lang 1334x680', (tester) async {
@@ -72,6 +73,6 @@ void main() {
       // ignore: avoid_print
       print('$lang 1334x680 home with groups: ${extent.round()} px over');
       expect(extent, lessThanOrEqualTo(0));
-    });
+    }, variant: variantAt(_sizes.last.width));
   }
 }

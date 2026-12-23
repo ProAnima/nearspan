@@ -182,7 +182,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get stateResetNotice =>
-      'Une partie des données enregistrées était endommagée et n’a pas pu être lue. Nearspan a démarré sans elle et en a gardé une copie pour le support. Vérifiez vos réglages et vos itinéraires.';
+      'Une partie des données enregistrées était endommagée et n’a pas pu être lue. Nearspan a démarré sans elle et en a gardé une copie pour le support. Vérifiez vos paramètres et vos routes.';
 
   @override
   String get exceptionsSubtitle =>
@@ -828,7 +828,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'Si nos routes sont injoignables (par exemple, avec des listes blanches), Nearspan passe aux vôtres. Collez un lien, une clé, une config ou une URL d’abonnement.';
+      'Si les routes du relais sont injoignables (par exemple, avec des listes blanches), Nearspan passe aux vôtres. Collez un lien, une clé, une config ou une URL d’abonnement.';
 
   @override
   String get customRoutesHint => 'vless://… ou https://…/sub';
@@ -840,7 +840,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get customRoutesEmpty =>
-      'Aucune route à vous — seules les nôtres sont utilisées';
+      'Aucune route à vous — seules celles du relais sont utilisées';
 
   @override
   String get routeCustomBadge => 'à vous';
@@ -2805,12 +2805,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String deviceMovedOut(String device) {
-    return '$device n\'est plus dans un dossier';
+    return '$device n’est plus dans un dossier';
   }
 
   @override
   String get folderDropOut =>
-      'Déposez ici pour sortir l\'appareil de son dossier';
+      'Déposez ici pour sortir l’appareil de son dossier';
 
   @override
   String crashTitle(String product) {
@@ -2863,7 +2863,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dataBody =>
-      'Une copie de tout ce que Nearspan garde sur cet appareil, dans un fichier JSON : routes avec leurs liens, abonnements, jeux de règles, réglages et rapports de plantage. La suppression efface tout cela, comme après une nouvelle installation.';
+      'Une copie de tout ce que Nearspan garde sur cet appareil, dans un fichier JSON : routes avec leurs liens, abonnements, ensembles de règles, paramètres et rapports de plantage. La suppression efface tout cela, comme après une nouvelle installation.';
 
   @override
   String get dataExport => 'Enregistrer une copie';
@@ -2876,7 +2876,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dataEraseBody =>
-      'Le VPN s’éteint, cet appareil quitte le relais, et vos routes, abonnements, jeux de règles, dossiers, réseaux de confiance, réglages, journaux et rapports de plantage sont supprimés. C’est irréversible. Si vous risquez d’avoir besoin d’une copie, enregistrez-la d’abord.';
+      'Le VPN s’éteint, cet appareil quitte le relais, et vos routes, abonnements, ensembles de règles, dossiers, réseaux de confiance, paramètres, journaux et rapports de plantage sont supprimés. C’est irréversible. Si vous risquez d’avoir besoin d’une copie, enregistrez-la d’abord.';
 
   @override
   String get dataEraseConfirm => 'Supprimer';
@@ -3072,4 +3072,112 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'La route épinglée ne répond pas';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route est épinglée : rien ne passe par le VPN. Revenez en auto pour utiliser une autre route.';
+  }
+
+  @override
+  String get vpnStartFailed => 'Le VPN n’a pas démarré.';
+
+  @override
+  String get errCoreTimeout =>
+      'Le service Nearspan n’a pas répondu à temps. Réessayez.';
+
+  @override
+  String get errCoreLost =>
+      'La connexion au service Nearspan a été interrompue. Réessayez.';
+
+  @override
+  String get errServerModeRequired =>
+      'Cette clé est réservée aux serveurs. Créez une clé de connexion ordinaire pour cet appareil dans le panneau du relais.';
+
+  @override
+  String get errServerKeySpent =>
+      'La clé de serveur a expiré, a été révoquée ou est épuisée. Créez-en une nouvelle dans le panneau du relais.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'Ce relais n’accepte pas encore de serveurs : son panneau ne gère pas les règles d’accès du réseau privé.';
+
+  @override
+  String get errServerNameShared =>
+      'Un autre utilisateur du relais porte le même nom dans le réseau privé. L’administrateur doit renommer l’un des deux.';
+
+  @override
+  String get errServerMode =>
+      'Nearspan fonctionne en mode serveur sur cet ordinateur : le VPN et ses routes n’y sont pas utilisés.';
+
+  @override
+  String get errMachineCopied =>
+      'Cet ordinateur est une copie d’un autre. Ajoutez-le à nouveau au relais avec sa propre clé.';
+
+  @override
+  String get consentLater => 'Continuer, me demander plus tard';
+
+  @override
+  String get enrollWaiting =>
+      'Connexion en cours. Cela peut prendre jusqu’à une minute et demie.';
+
+  @override
+  String get reasonNoConnection => 'pas de connexion au serveur';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'le serveur a répondu avec l’erreur $code';
+  }
+
+  @override
+  String get retry => 'Réessayer';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'L’ensemble est enregistré, mais pas sa route. $error';
+  }
+
+  @override
+  String get appsReadFailed => 'Impossible de lire la liste des applications.';
+
+  @override
+  String get activityFilterEmpty => 'Aucune connexion pour ce filtre.';
+
+  @override
+  String get activityShowAll => 'Tout afficher';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nouvelles entrées',
+      one: '$count nouvelle entrée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'Les $count dernières entrées sont affichées';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'Les $count applications avec le plus de trafic sont affichées';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'Valable jusqu’à $time';
+  }
+
+  @override
+  String get keyExpired =>
+      'Cette clé a expiré. Fermez la fenêtre et créez-en une nouvelle.';
+
+  @override
+  String get ruleGroupGone => 'groupe supprimé';
 }

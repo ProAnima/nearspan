@@ -10,9 +10,31 @@ import 'common.dart';
 /// update checks are separate; the two answers weigh the same. Nothing goes
 /// to the studio before the answer, and the switch in Settings → Privacy
 /// changes it later.
-class StatsConsent extends StatelessWidget {
-  const StatsConsent({super.key, required this.state});
+class StatsConsent extends StatefulWidget {
+  const StatsConsent({super.key, required this.state, this.onLater});
   final AppState state;
+
+  /// Goes on to the app without an answer: offered once saving one failed,
+  /// so the question never stands in the way for good.
+  final VoidCallback? onLater;
+
+  @override
+  State<StatsConsent> createState() => _StatsConsentState();
+}
+
+class _StatsConsentState extends State<StatsConsent> {
+  AppState get state => widget.state;
+
+  /// Why the answer could not be saved.
+  String? _error;
+
+  Future<void> _answer(bool share) async {
+    final l = AppLocalizations.of(context);
+    setState(() => _error = null);
+    await state.setShareStats(share);
+    if (!mounted || state.actionError == null) return;
+    setState(() => _error = errorText(l, state.errorCode, state.actionError));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,12 +102,12 @@ class StatsConsent extends StatelessWidget {
                 builder: (context, c) {
                   final no = OutlinedButton(
                     key: const Key('consent-no'),
-                    onPressed: busy ? null : () => state.setShareStats(false),
+                    onPressed: busy ? null : () => _answer(false),
                     child: Text(l.consentNo),
                   );
                   final yes = OutlinedButton(
                     key: const Key('consent-yes'),
-                    onPressed: busy ? null : () => state.setShareStats(true),
+                    onPressed: busy ? null : () => _answer(true),
                     child: Text(l.consentYes),
                   );
                   if (_fitSideBySide(context, [l.consentNo, l.consentYes], c.maxWidth)) {
@@ -100,6 +122,18 @@ class StatsConsent extends StatelessWidget {
                   );
                 },
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  _error!,
+                  key: const Key('consent-error'),
+                  style: TextStyle(color: Pa.critical, fontSize: 13),
+                ),
+                if (widget.onLater != null)
+                  Flush(
+                    child: TextButton(key: const Key('consent-later'), onPressed: widget.onLater, child: Text(l.consentLater)),
+                  ),
+              ],
             ],
           ),
         ),

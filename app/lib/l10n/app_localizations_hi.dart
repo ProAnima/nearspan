@@ -278,7 +278,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get setCopy => 'मेरे सेट में कॉपी करें';
 
   @override
-  String get setEditTitle => 'सेट बदलें';
+  String get setEditTitle => 'सेट संपादित करें';
 
   @override
   String get setDelete => 'सेट हटाएँ';
@@ -379,14 +379,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get errSetFileJson => 'फ़ाइल खराब है या सेट नहीं है';
 
   @override
-  String get setImportConfirmTitle => 'सेट बदलें?';
+  String get setImportConfirmTitle => 'मौजूदा सेट की जगह नया रखें?';
 
   @override
   String get setImportConfirmBody =>
       'ये सेट इस डिवाइस पर पहले से हैं। फ़ाइलें इन्हें बदल देंगी:';
 
   @override
-  String get setImportReplace => 'सेट बदलें';
+  String get setImportReplace => 'मौजूदा सेट की जगह रखें';
 
   @override
   String setImportSummary(int added, int updated, int skipped) {
@@ -496,7 +496,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get allowRdp => 'इस पीसी से कनेक्शन की अनुमति दें';
+  String get allowRdp => 'इस पीसी पर कनेक्शन की अनुमति दें';
 
   @override
   String get allowRdpBody =>
@@ -643,7 +643,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get rdpPeerNotReady =>
-      'यह पीसी कनेक्शन स्वीकार नहीं करता। उस पर: Nearspan → डिवाइस → “इस पीसी से कनेक्शन की अनुमति दें”।';
+      'यह पीसी कनेक्शन स्वीकार नहीं करता। उस पर: Nearspan → डिवाइस → “इस पीसी पर कनेक्शन की अनुमति दें”।';
 
   @override
   String rdpPeerNoPassword(String user) {
@@ -817,7 +817,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'अगर हमारे रूट उपलब्ध न हों (जैसे व्हाइटलिस्ट में), Nearspan आपके रूट पर चला जाएगा। लिंक, कुंजी, कॉन्फ़िग या सदस्यता URL चिपकाएँ।';
+      'अगर रिले के रूट उपलब्ध न हों (जैसे व्हाइटलिस्ट में), Nearspan आपके रूट पर चला जाएगा। लिंक, कुंजी, कॉन्फ़िग या सदस्यता URL चिपकाएँ।';
 
   @override
   String get customRoutesHint => 'vless://… या https://…/sub';
@@ -829,13 +829,13 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get customRoutesEmpty =>
-      'आपका कोई रूट नहीं — सिर्फ़ हमारे रूट इस्तेमाल होते हैं';
+      'आपका कोई रूट नहीं — सिर्फ़ रिले के रूट इस्तेमाल होते हैं';
 
   @override
   String get routeCustomBadge => 'आपका';
 
   @override
-  String get subscriptionsTitle => 'सब्सक्रिप्शन';
+  String get subscriptionsTitle => 'सदस्यताएँ';
 
   @override
   String subscriptionInfo(int count, String time) {
@@ -1002,7 +1002,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String killSwitchFailed(String error) {
-    return 'Kill switch चालू नहीं हो सका: $error';
+    return 'किल स्विच चालू नहीं हो सका: $error';
   }
 
   @override
@@ -1013,7 +1013,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String stateFailOpenSub(int seconds) {
-    return 'ट्रैफ़िक सीधे जा रहा है (kill switch बंद) · $seconds सेकंड में फिर जाँच';
+    return 'ट्रैफ़िक सीधे जा रहा है (किल स्विच बंद) · $seconds सेकंड में फिर जाँच';
   }
 
   @override
@@ -1309,7 +1309,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get leaveRelayBody =>
-      'रिले के रूट, नियम और निजी नेटवर्क इस डिवाइस से हट जाएँगे। आपके सर्वर और नेटवर्क बने रहेंगे। नई कनेक्शन कुंजी से फिर जोड़ सकते हैं।';
+      'रिले के रूट, नियम सेट और निजी नेटवर्क इस डिवाइस से हट जाएँगे। आपके सर्वर और नेटवर्क बने रहेंगे। नई कनेक्शन कुंजी से फिर जोड़ सकते हैं।';
 
   @override
   String get workWithoutRelay => 'रिले के बिना जारी रखें';
@@ -1985,7 +1985,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get groupWhenDownWaitHint =>
-      'ट्रैफ़िक इस समूह के रूटों का इंतज़ार करता है; kill switch चालू हो तो इंटरनेट भी इंतज़ार करता है।';
+      'ट्रैफ़िक इस समूह के रूटों का इंतज़ार करता है; किल स्विच चालू हो तो इंटरनेट भी इंतज़ार करता है।';
 
   @override
   String get groupEmpty =>
@@ -2150,7 +2150,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get rdpNotReadyBody =>
-      'उस पीसी पर Nearspan → डिवाइस → “इस पीसी से कनेक्शन की अनुमति दें” खोलें।';
+      'उस पीसी पर Nearspan → डिवाइस → “इस पीसी पर कनेक्शन की अनुमति दें” खोलें।';
 
   @override
   String get rdpConnectAnyway => 'फिर भी कनेक्ट करें';
@@ -2227,7 +2227,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get folderCreate => 'फ़ोल्डर बनाएँ';
 
   @override
-  String get rdpUnsupportedTitle => 'इस पीसी से कनेक्शन';
+  String get rdpUnsupportedTitle => 'इस पीसी पर कनेक्शन';
 
   @override
   String get copyAddress => 'पता कॉपी करें';
@@ -3041,4 +3041,111 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'पिन किया रूट जवाब नहीं दे रहा';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route पिन है, इसलिए VPN से कुछ नहीं गुज़र रहा। दूसरा रूट इस्तेमाल करने के लिए ऑटो पर लौटें।';
+  }
+
+  @override
+  String get vpnStartFailed => 'VPN शुरू नहीं हुआ।';
+
+  @override
+  String get errCoreTimeout =>
+      'Nearspan सेवा ने समय पर जवाब नहीं दिया। फिर कोशिश करें।';
+
+  @override
+  String get errCoreLost => 'Nearspan सेवा से कनेक्शन टूट गया। फिर कोशिश करें।';
+
+  @override
+  String get errServerModeRequired =>
+      'यह कुंजी सर्वरों के लिए है। इस डिवाइस के लिए रिले पैनल में सामान्य कनेक्शन कुंजी बनाएँ।';
+
+  @override
+  String get errServerKeySpent =>
+      'सर्वर कुंजी की अवधि खत्म हो गई, उसे रद्द किया गया या वह इस्तेमाल हो चुकी है। रिले पैनल में नई कुंजी बनाएँ।';
+
+  @override
+  String get errMeshRulesExternal =>
+      'यह रिले अभी सर्वर नहीं लेता: इसका पैनल निजी नेटवर्क के एक्सेस नियम नहीं सँभालता।';
+
+  @override
+  String get errServerNameShared =>
+      'रिले के किसी दूसरे उपयोगकर्ता का निजी नेटवर्क में यही नाम है। व्यवस्थापक को किसी एक का नाम बदलना होगा।';
+
+  @override
+  String get errServerMode =>
+      'इस कंप्यूटर पर Nearspan सर्वर मोड में चल रहा है: VPN और उसके रूट यहाँ इस्तेमाल नहीं होते।';
+
+  @override
+  String get errMachineCopied =>
+      'यह कंप्यूटर किसी दूसरे की नकल है। इसे इसकी अपनी कुंजी से रिले में फिर जोड़ें।';
+
+  @override
+  String get consentLater => 'आगे बढ़ें, बाद में पूछें';
+
+  @override
+  String get enrollWaiting =>
+      'कनेक्ट हो रहा है। इसमें डेढ़ मिनट तक लग सकता है।';
+
+  @override
+  String get reasonNoConnection => 'सर्वर से कनेक्शन नहीं है';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'सर्वर ने त्रुटि $code दी';
+  }
+
+  @override
+  String get retry => 'फिर कोशिश करें';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'सेट सहेजा गया, पर उसका रूट सेट नहीं हुआ। $error';
+  }
+
+  @override
+  String get appsReadFailed => 'ऐप्स की सूची पढ़ी नहीं जा सकी।';
+
+  @override
+  String get activityFilterEmpty => 'इस फ़िल्टर के लिए कोई कनेक्शन नहीं।';
+
+  @override
+  String get activityShowAll => 'सभी दिखाएँ';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count नई प्रविष्टियाँ',
+      one: '$count नई प्रविष्टि',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'आखिरी $count प्रविष्टियाँ दिखाई गई हैं';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'सबसे ज़्यादा ट्रैफ़िक वाले $count ऐप्स दिखाए गए हैं';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return '$time तक मान्य';
+  }
+
+  @override
+  String get keyExpired =>
+      'इस कुंजी की अवधि खत्म हो गई। विंडो बंद करें और नई कुंजी बनाएँ।';
+
+  @override
+  String get ruleGroupGone => 'समूह हटा दिया गया';
 }

@@ -823,7 +823,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'Sind unsere Routen nicht erreichbar (etwa bei Whitelists), wechselt Nearspan zu Ihren. Fügen Sie einen Link, Schlüssel, eine Konfiguration oder Abo-URL ein.';
+      'Sind die Routen des Relays nicht erreichbar (etwa bei Whitelists), wechselt Nearspan zu Ihren. Fügen Sie einen Link, Schlüssel, eine Konfiguration oder Abo-URL ein.';
 
   @override
   String get customRoutesHint => 'vless://… oder https://…/sub';
@@ -835,7 +835,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get customRoutesEmpty =>
-      'Keine eigenen Routen – es werden nur unsere genutzt';
+      'Keine eigenen Routen – es werden nur die des Relays genutzt';
 
   @override
   String get routeCustomBadge => 'Ihre';
@@ -2325,7 +2325,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String updateBanner(String version) {
-    return 'Nearspan $version ist bereit zur Installation · das VPN unterbricht für ein paar Sekunden';
+    return 'Nearspan $version ist bereit zur Installation · das VPN wird für ein paar Sekunden unterbrochen';
   }
 
   @override
@@ -2854,7 +2854,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataBody =>
-      'Eine Kopie von allem, was Nearspan auf diesem Gerät speichert, als JSON-Datei: Routen mit ihren Links, Abonnements, Regelsätze, Einstellungen und Absturzberichte. Löschen entfernt all das wie bei einer Neuinstallation.';
+      'Eine Kopie von allem, was Nearspan auf diesem Gerät speichert, als JSON-Datei: Routen mit ihren Links, Abos, Regelsets, Einstellungen und Absturzberichte. Löschen entfernt all das wie bei einer Neuinstallation.';
 
   @override
   String get dataExport => 'Kopie speichern';
@@ -2867,7 +2867,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dataEraseBody =>
-      'Das VPN wird ausgeschaltet, dieses Gerät verlässt das Relay, und Ihre Routen, Abonnements, Regelsätze, Ordner, vertrauenswürdigen Netzwerke, Einstellungen, Protokolle und Absturzberichte werden gelöscht. Das lässt sich nicht rückgängig machen. Wenn Sie eine Kopie brauchen könnten, speichern Sie sie zuerst.';
+      'Das VPN wird ausgeschaltet, dieses Gerät verlässt das Relay, und Ihre Routen, Abos, Regelsets, Ordner, vertrauenswürdigen Netzwerke, Einstellungen, Protokolle und Absturzberichte werden gelöscht. Das lässt sich nicht rückgängig machen. Wenn Sie eine Kopie brauchen könnten, speichern Sie sie zuerst.';
 
   @override
   String get dataEraseConfirm => 'Löschen';
@@ -3062,4 +3062,113 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'Fixierte Route antwortet nicht';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route ist fixiert, deshalb geht nichts durch das VPN. Zurück zu Auto, um eine andere Route zu nutzen.';
+  }
+
+  @override
+  String get vpnStartFailed => 'Das VPN wurde nicht gestartet.';
+
+  @override
+  String get errCoreTimeout =>
+      'Der Nearspan-Dienst hat nicht rechtzeitig geantwortet. Versuchen Sie es noch einmal.';
+
+  @override
+  String get errCoreLost =>
+      'Die Verbindung zum Nearspan-Dienst ist abgebrochen. Versuchen Sie es noch einmal.';
+
+  @override
+  String get errServerModeRequired =>
+      'Dieser Schlüssel ist für Server. Erstellen Sie im Panel des Relays einen normalen Verbindungsschlüssel für dieses Gerät.';
+
+  @override
+  String get errServerKeySpent =>
+      'Der Serverschlüssel ist abgelaufen, widerrufen oder aufgebraucht. Erstellen Sie im Panel des Relays einen neuen.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'Dieses Relay nimmt noch keine Server auf: Sein Panel verwaltet die Zugriffsregeln des privaten Netzes nicht.';
+
+  @override
+  String get errServerNameShared =>
+      'Ein anderer Nutzer des Relays hat denselben Namen im privaten Netz. Die Administration muss einen der beiden umbenennen.';
+
+  @override
+  String get errServerMode =>
+      'Nearspan läuft auf diesem Computer im Servermodus: Das VPN und seine Routen werden hier nicht verwendet.';
+
+  @override
+  String get errMachineCopied =>
+      'Dieser Computer ist eine Kopie eines anderen. Fügen Sie ihn dem Relay mit einem eigenen Schlüssel neu hinzu.';
+
+  @override
+  String get consentLater => 'Weiter, später fragen';
+
+  @override
+  String get enrollWaiting =>
+      'Verbindung wird hergestellt. Das kann bis zu anderthalb Minuten dauern.';
+
+  @override
+  String get reasonNoConnection => 'keine Verbindung zum Server';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'der Server antwortete mit Fehler $code';
+  }
+
+  @override
+  String get retry => 'Erneut versuchen';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'Das Set ist gespeichert, aber seine Route wurde nicht gesetzt. $error';
+  }
+
+  @override
+  String get appsReadFailed =>
+      'Die Liste der Apps konnte nicht gelesen werden.';
+
+  @override
+  String get activityFilterEmpty => 'Keine Verbindungen für diesen Filter.';
+
+  @override
+  String get activityShowAll => 'Alle anzeigen';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count neue Einträge',
+      one: '$count neuer Eintrag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'Angezeigt werden die letzten $count Einträge';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'Angezeigt werden die $count Apps mit dem meisten Datenverkehr';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'Gültig bis $time';
+  }
+
+  @override
+  String get keyExpired =>
+      'Dieser Schlüssel ist abgelaufen. Schließen Sie das Fenster und erstellen Sie einen neuen.';
+
+  @override
+  String get ruleGroupGone => 'Gruppe entfernt';
 }

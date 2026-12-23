@@ -154,7 +154,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String eventSwitched(String from, String to) {
-    return 'تم التبديل: $from → $to';
+    return 'تم التبديل: $from ‏←‏ $to';
   }
 
   @override
@@ -618,7 +618,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return '$ms ملي ث · عبر خادم الترحيل ($relay)';
+    return '$ms ملي ث · عبر المرحّل ($relay)';
   }
 
   @override
@@ -646,7 +646,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rdpPeerNotReady =>
-      'هذا الكمبيوتر لا يقبل الاتصالات. عليه: Nearspan → الأجهزة → «السماح بالاتصال بهذا الكمبيوتر».';
+      'هذا الكمبيوتر لا يقبل الاتصالات. عليه: Nearspan ← الأجهزة ← «السماح بالاتصال بهذا الكمبيوتر».';
 
   @override
   String rdpPeerNoPassword(String user) {
@@ -820,7 +820,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'إذا تعذّر الوصول إلى مساراتنا (مثلًا مع القوائم البيضاء)، ينتقل Nearspan إلى مساراتك. الصق رابطًا أو مفتاحًا أو ملف إعدادات أو رابط اشتراك.';
+      'إذا تعذّر الوصول إلى مسارات المرحّل (مثلًا مع القوائم البيضاء)، ينتقل Nearspan إلى مساراتك. الصق رابطًا أو مفتاحًا أو ملف إعدادات أو رابط اشتراك.';
 
   @override
   String get customRoutesHint => 'vless://… أو https://…/sub';
@@ -831,7 +831,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get customRoutesEmpty => 'لا مسارات خاصة بك — تُستخدم مساراتنا فقط';
+  String get customRoutesEmpty =>
+      'لا مسارات خاصة بك — تُستخدم مسارات المرحّل فقط';
 
   @override
   String get routeCustomBadge => 'خاص بك';
@@ -1098,7 +1099,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get consentBody =>
-      'يمكن لـ Nearspan إرسال إحصاءات مجهولة الهوية إلى الاستوديو: الإصدار والنظام ومرات التشغيل ومدة الجلسات. لا تُرسَل الملفات والأسماء والعناوين أبدًا. يمكن تغيير ذلك من الإعدادات → الخصوصية.';
+      'يمكن لـ Nearspan إرسال إحصاءات مجهولة الهوية إلى الاستوديو: الإصدار والنظام ومرات التشغيل ومدة الجلسات. لا تُرسَل الملفات والأسماء والعناوين أبدًا. يمكن تغيير ذلك من الإعدادات ← الخصوصية.';
 
   @override
   String get consentUpdates =>
@@ -2155,7 +2156,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rdpNotReadyBody =>
-      'على ذلك الكمبيوتر افتح Nearspan → الأجهزة → «السماح بالاتصال بهذا الكمبيوتر».';
+      'على ذلك الكمبيوتر افتح Nearspan ← الأجهزة ← «السماح بالاتصال بهذا الكمبيوتر».';
 
   @override
   String get rdpConnectAnyway => 'الاتصال على أي حال';
@@ -2245,7 +2246,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rdpPhoneStepsShort =>
-      'سيُنسخ العنوان. في Windows App اضغط «+» → «إضافة كمبيوتر» والصقه. مرة واحدة فقط: بعدها يبقى الكمبيوتر في القائمة.';
+      'سيُنسخ العنوان. في Windows App اضغط «+» ← «إضافة كمبيوتر» والصقه. مرة واحدة فقط: بعدها يبقى الكمبيوتر في القائمة.';
 
   @override
   String get rdpPhoneInstall => 'ثبّت Windows App، ثم اضغط «اتصال» مجددًا';
@@ -2591,19 +2592,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String ruleExplain(String what, String way) {
-    return 'استثناء: $what → $way';
+    return 'استثناء: $what ← $way';
   }
 
   @override
   String ruleExplainSet(String what, String way) {
-    return 'قائمة القواعد $what → $way';
+    return 'قائمة القواعد $what ← $way';
   }
 
   @override
-  String get ruleExplainMesh => 'عنوان في الشبكة الخاصة → بين الأجهزة';
+  String get ruleExplainMesh => 'عنوان في الشبكة الخاصة ← بين الأجهزة';
 
   @override
-  String get ruleExplainLocal => 'عنوان محلي → مباشرة';
+  String get ruleExplainLocal => 'عنوان محلي ← مباشرة';
 
   @override
   String get ruleWayDirect => 'مباشرة';
@@ -2865,7 +2866,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dataBody =>
-      'نسخة من كل ما يحفظه Nearspan على هذا الجهاز في ملف JSON: المسارات مع روابطها والاشتراكات ومجموعات القواعد والإعدادات وتقارير الأعطال. الحذف يمسح كل ذلك كما بعد تثبيت جديد.';
+      'نسخة من كل ما يحفظه Nearspan على هذا الجهاز في ملف JSON: المسارات مع روابطها والاشتراكات وقوائم القواعد والإعدادات وتقارير الأعطال. الحذف يمسح كل ذلك كما بعد تثبيت جديد.';
 
   @override
   String get dataExport => 'حفظ نسخة';
@@ -2878,7 +2879,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dataEraseBody =>
-      'سيتوقف VPN، وسيغادر هذا الجهاز المرحّل، وستُحذف مساراتك واشتراكاتك ومجموعات القواعد والمجلدات والشبكات الموثوقة والإعدادات والسجلات وتقارير الأعطال. لا يمكن التراجع عن ذلك. إذا كنت قد تحتاج إلى نسخة، فاحفظها أولًا.';
+      'سيتوقف VPN، وسيغادر هذا الجهاز المرحّل، وستُحذف مساراتك واشتراكاتك وقوائم القواعد والمجلدات والشبكات الموثوقة والإعدادات والسجلات وتقارير الأعطال. لا يمكن التراجع عن ذلك. إذا كنت قد تحتاج إلى نسخة، فاحفظها أولًا.';
 
   @override
   String get dataEraseConfirm => 'حذف';
@@ -3093,4 +3094,114 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'المسار المثبَّت لا يستجيب';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return 'المسار $route مثبَّت، لذلك لا يمرّ شيء عبر VPN. عُد إلى التلقائي لاستخدام مسار آخر.';
+  }
+
+  @override
+  String get vpnStartFailed => 'لم يبدأ تشغيل VPN.';
+
+  @override
+  String get errCoreTimeout =>
+      'لم تستجب خدمة Nearspan في الوقت المناسب. حاول مرة أخرى.';
+
+  @override
+  String get errCoreLost => 'انقطع الاتصال بخدمة Nearspan. حاول مرة أخرى.';
+
+  @override
+  String get errServerModeRequired =>
+      'هذا المفتاح مخصَّص للخوادم. أنشئ مفتاح اتصال عاديًا لهذا الجهاز في لوحة المرحّل.';
+
+  @override
+  String get errServerKeySpent =>
+      'انتهت صلاحية مفتاح الخوادم أو أُلغي أو استُنفد. أنشئ مفتاحًا جديدًا في لوحة المرحّل.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'لا يقبل هذا المرحّل الخوادم بعد: لوحته لا تدير قواعد الوصول إلى الشبكة الخاصة.';
+
+  @override
+  String get errServerNameShared =>
+      'لدى مستخدم آخر على المرحّل الاسم نفسه في الشبكة الخاصة. على المسؤول تغيير اسم أحدهما.';
+
+  @override
+  String get errServerMode =>
+      'يعمل Nearspan على هذا الحاسوب في وضع الخادم: لا يُستخدم VPN ومساراته هنا.';
+
+  @override
+  String get errMachineCopied =>
+      'هذا الحاسوب نسخة من حاسوب آخر. أضِفه إلى المرحّل من جديد بمفتاح خاص به.';
+
+  @override
+  String get consentLater => 'المتابعة والسؤال لاحقًا';
+
+  @override
+  String get enrollWaiting => 'جارٍ الاتصال. قد يستغرق ذلك دقيقة ونصفًا.';
+
+  @override
+  String get reasonNoConnection => 'لا يوجد اتصال بالخادم';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'ردّ الخادم بالخطأ $code';
+  }
+
+  @override
+  String get retry => 'إعادة المحاولة';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'حُفظت القائمة، لكن لم يُضبط مسارها. $error';
+  }
+
+  @override
+  String get appsReadFailed => 'تعذّرت قراءة قائمة التطبيقات.';
+
+  @override
+  String get activityFilterEmpty => 'لا توجد اتصالات لهذا المرشِّح.';
+
+  @override
+  String get activityShowAll => 'إظهار الكل';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count إدخال جديد',
+      many: '$count إدخالًا جديدًا',
+      few: '$count إدخالات جديدة',
+      two: 'إدخالان جديدان',
+      one: 'إدخال جديد واحد',
+      zero: 'لا إدخالات جديدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'تُعرض آخر الإدخالات: $count';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'تُعرض التطبيقات الأكثر استهلاكًا للبيانات: $count';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'صالح حتى $time';
+  }
+
+  @override
+  String get keyExpired =>
+      'انتهت صلاحية هذا المفتاح. أغلق النافذة وأنشئ مفتاحًا جديدًا.';
+
+  @override
+  String get ruleGroupGone => 'أُزيلت المجموعة';
 }

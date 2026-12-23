@@ -28,7 +28,7 @@ class ExceptionsScreen extends StatefulWidget {
 }
 
 class _ExceptionsScreenState extends State<ExceptionsScreen> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = DraftController(widget.state, 'exceptions');
   RuleAction _action = RuleAction.direct;
 
   /// With "through the VPN": the route the new rules name ('' for the
@@ -42,7 +42,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
 
   /// After adding: the pieces that were not recognised and stay in the field.
   String? _leftover;
-  String _fedText = '';
+  late String _fedText = _ctrl.text;
 
   @override
   void initState() {
@@ -73,7 +73,10 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   }
 
   String _detectedText(AppLocalizations l, DetectedRules found) {
-    if (_ctrl.text.trim().isEmpty) return l.detectedEmpty;
+    if (_ctrl.text.trim().isEmpty) {
+      // An app is a kind only where the VPN can tell apps apart.
+      return [if (appRulesWork || _android) l.detectedEmpty, l.smartFieldBulkHint].join('\n');
+    }
     if (found.rules.isEmpty) {
       if (_android) return l.detectedNothingAndroid(l.appBypassTitle);
       return appRulesWork ? l.detectedNothing : l.detectedNothingNoApps;
@@ -102,6 +105,13 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
       for (final d in found.rules)
         LocalRule(kind: d.kind, value: d.value, action: _action, route: route, group: group),
     ];
+    // The field is free for the next site at once: what is typed while the
+    // rules are being saved stays. What was not recognised stays in it too,
+    // one piece a line, to be fixed or deleted; nothing typed is thrown
+    // away in silence.
+    final typed = _ctrl.text;
+    _fedText = found.unknown.join('\n');
+    final left = _ctrl.text = _fedText;
     await widget.state.addRules(rules);
     if (!mounted) return;
     final err = widget.state.actionError;
@@ -111,10 +121,9 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
         : group.isNotEmpty
         ? l.ruleAddedWhereVia(l.groupPickItem(groupName(pickedGroup!, l)))
         : l.ruleAddedWhere(_action.name);
-    if (err == null) {
-      // What was not recognised stays in the field, one piece a line, to be
-      // fixed or deleted; nothing typed is thrown away in silence.
-      _fedText = found.unknown.join('\n');
+    if (err != null) {
+      // Not saved: the text comes back, with what was typed since under it.
+      _fedText = _ctrl.text == left ? typed : '$typed\n${_ctrl.text}';
       _ctrl.text = _fedText;
     }
     setState(() {
@@ -134,19 +143,22 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     final state = widget.state;
     final messenger = ScaffoldMessenger.of(context);
     final index = state.settings.rules.indexWhere((r) => r.kind == rule.kind && r.value == rule.value);
-    await state.removeRule(rule);
-    if (!mounted || state.actionError != null) return;
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l.ruleRemoved),
-        persist: false,
-        duration: const Duration(seconds: 6),
-        action: SnackBarAction(
-          key: const Key('rule-undo'),
-          label: l.ruleRemovedUndo,
-          onPressed: () => state.insertRule(rule, index),
-        ),
+    final error = await attempt(l, state, () => state.removeRule(rule));
+    if (error != null) {
+      showNote(messenger, error, failed: true);
+      return;
+    }
+    if (!mounted) return;
+    showNote(
+      messenger,
+      l.ruleRemoved,
+      action: SnackBarAction(
+        key: const Key('rule-undo'),
+        label: l.ruleRemovedUndo,
+        onPressed: () async {
+          final error = await attempt(l, state, () => state.insertRule(rule, index));
+          if (error != null) showNote(messenger, error, failed: true);
+        },
       ),
     );
   }
@@ -178,7 +190,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
       if (r.group.isNotEmpty) {
         final g = groups.where((g) => g.id == r.group).firstOrNull;
         if (g != null) return (text: l.ruleVia(groupName(g, l)), gone: false);
-        return (text: '${look.label} · ${l.ruleRouteGone}', gone: true);
+        return (text: '${look.label} · ${l.ruleGroupGone}', gone: true);
       }
       return (text: look.label, gone: false);
     }
@@ -205,7 +217,7 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
               text: l.exceptionsModeOff(mode == 'global' ? l.modeGlobal : l.modeDirect),
               action: OutlinedButton(
                 key: const Key('exceptions-mode-rules'),
-                onPressed: state.busy ? null : () => state.setQuickMode('rules'),
+                onPressed: state.busy ? null : () => reported(context, state, () => state.setQuickMode('rules')),
                 child: Text(l.exceptionsModeBack(l.modeRules)),
               ),
             ),
@@ -234,40 +246,34 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
                         ? l.smartFieldHintAndroid
                         : (appRulesWork ? l.smartFieldHint : l.smartFieldHintNoApps),
                     hintMaxLines: 2,
-                    helperText: l.smartFieldBulkHint,
-                    helperMaxLines: 3,
                   ),
                 ),
               ),
+              const SizedBox(height: 8),
+              // What can be typed, or what the typed text was read as.
+              Text(
+                _detectedText(l, detected),
+                key: const Key('exceptions-detected'),
+                style: TextStyle(color: unknownShown ? Pa.critical : Pa.muted, fontSize: 13, height: 1.4),
+              ),
               const SizedBox(height: 14),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              _RuleControls(
                 children: [
-                  Text(
-                    _detectedText(l, detected),
-                    key: const Key('exceptions-detected'),
-                    style: TextStyle(color: unknownShown ? Pa.critical : Pa.text2, fontSize: 14),
-                  ),
                   RuleActionChoice(value: _action, onChanged: (a) => setState(() => _action = a)),
                   if (_action == RuleAction.proxy && pickable)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 240),
-                      child: RoutePicker(
-                        routes: candidates,
-                        value: _route,
-                        onChanged: (v) => setState(() {
-                          _route = v;
-                          _group = '';
-                        }),
-                        groups: groups,
-                        group: _group,
-                        onGroup: (g) => setState(() {
-                          _route = '';
-                          _group = g;
-                        }),
-                      ),
+                    RoutePicker(
+                      routes: candidates,
+                      value: _route,
+                      onChanged: (v) => setState(() {
+                        _route = v;
+                        _group = '';
+                      }),
+                      groups: groups,
+                      group: _group,
+                      onGroup: (g) => setState(() {
+                        _route = '';
+                        _group = g;
+                      }),
                     ),
                   FilledButton(
                     key: const Key('exceptions-add'),
@@ -306,7 +312,12 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
               const SizedBox(height: 8),
               if (rules.isEmpty) Text(l.noRules, style: TextStyle(color: Pa.muted)),
               for (final r in rules)
-                _RuleRow(rule: r, pill: pill(r), onRemove: state.busy ? null : () => _remove(r)),
+                _RuleRow(
+                  rule: r,
+                  pill: pill(r),
+                  onRemove: state.busy ? null : () => _remove(r),
+                  last: r == rules.last,
+                ),
             ],
           ),
         ),
@@ -318,11 +329,43 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   }
 }
 
+/// What to do with what was typed, and Add: side by side while there is
+/// room; on a phone one under another, each as wide as the field above.
+class _RuleControls extends StatelessWidget {
+  const _RuleControls({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      if (layoutWidth(context, c.maxWidth) < 480) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, child) in children.indexed) ...[if (i > 0) SizedBox(height: rowGap(context, 10) + 4), child],
+          ],
+        );
+      }
+      return Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final child in children) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: child),
+        ],
+      );
+    },
+  );
+}
+
 /// One of the user's rules: a table row when there is room; on a phone the
 /// value keeps the whole width and its kind and action go under it.
 class _RuleRow extends StatelessWidget {
-  const _RuleRow({required this.rule, required this.pill, required this.onRemove});
+  const _RuleRow({required this.rule, required this.pill, required this.onRemove, required this.last});
   final LocalRule rule;
+
+  /// No line under the last rule: there is nothing to part it from.
+  final bool last;
   final VoidCallback? onRemove;
 
   /// The action, or the route or group the rule names (or that it is gone).
@@ -355,7 +398,7 @@ class _RuleRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Pa.line)),
+        border: last ? null : Border(bottom: BorderSide(color: Pa.line)),
       ),
       child: LayoutBuilder(
         builder: (context, c) {
@@ -462,6 +505,12 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
   List<({String package, String label})>? _apps;
   String _query = '';
 
+  /// The list of apps could not be read.
+  bool _unread = false;
+
+  /// Why the last switch could not be turned.
+  String? _error;
+
   /// The apps outside the VPN when the window opened: they stay on top, so
   /// a switch does not jump away under the finger.
   Set<String> _firstOut = const {};
@@ -474,17 +523,32 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
   @override
   void initState() {
     super.initState();
-    installedApps().then((apps) {
-      if (!mounted) return;
-      setState(() {
-        _apps = apps;
-        _firstOut = {
-          for (final a in apps)
-            if (_directRule(a.package) != null || _setOf(a.package) != null) a.package,
-        };
-      });
-    });
+    _read();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadSets());
+  }
+
+  Future<void> _read() async {
+    final List<({String package, String label})> apps;
+    try {
+      apps = await installedApps();
+    } on Object {
+      if (mounted) setState(() => _unread = true);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _apps = apps;
+      _firstOut = {
+        for (final a in apps)
+          if (_directRule(a.package) != null || _setOf(a.package) != null) a.package,
+      };
+    });
+  }
+
+  /// Turns a switch and says in the window why it could not.
+  Future<void> _change(Future<void> Function() action) async {
+    final error = await attempt(AppLocalizations.of(context), widget.state, action);
+    if (mounted) setState(() => _error = error);
   }
 
   Future<void> _loadSets() async {
@@ -534,6 +598,7 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
           key: const Key('app-bypass-replace'),
           backgroundColor: Pa.card,
           title: Text(l.appBypassReplaceTitle(app.label)),
+          scrollable: true,
           content: Text(l.appBypassReplaceBody(actionStyle(l, other.action).label)),
           actions: [
             TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l.back)),
@@ -547,7 +612,7 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
       );
       if (ok != true || !mounted) return;
     }
-    await state.addRule(LocalRule(kind: RuleKind.app, value: app.package, action: RuleAction.direct));
+    await _change(() => state.addRule(LocalRule(kind: RuleKind.app, value: app.package, action: RuleAction.direct)));
   }
 
   @override
@@ -566,10 +631,14 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
                 final out = (_firstOut.contains(a.package) ? 0 : 1) - (_firstOut.contains(b.package) ? 0 : 1);
                 return out != 0 ? out : a.label.toLowerCase().compareTo(b.label.toLowerCase());
               });
+        final padding = FormPadding.of(context);
         return AlertDialog(
           backgroundColor: Pa.card,
           title: Text(l.appBypassPick),
-          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          insetPadding: padding.inset,
+          titlePadding: padding.title,
+          contentPadding: padding.content,
+          actionsPadding: padding.actions,
           content: SizedBox(
             width: 420,
             height: 460,
@@ -584,8 +653,34 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
                 ),
                 const SizedBox(height: 8),
                 Expanded(
-                  child: _apps == null
+                  child: _unread
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(l.appsReadFailed, textAlign: TextAlign.center, style: TextStyle(color: Pa.critical)),
+                              const SizedBox(height: 12),
+                              OutlinedButton(
+                                key: const Key('app-bypass-retry'),
+                                onPressed: () {
+                                  setState(() => _unread = false);
+                                  _read();
+                                },
+                                child: Text(l.retry),
+                              ),
+                            ],
+                          ),
+                        )
+                      : _apps == null
                       ? const Center(child: CircularProgressIndicator())
+                      : apps.isEmpty && q.isNotEmpty
+                      ? Center(
+                          child: Text(
+                            l.devicesNoMatch(_query.trim()),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Pa.text2),
+                          ),
+                        )
                       : ListView.builder(
                           itemCount: apps.length,
                           itemBuilder: (context, i) {
@@ -606,11 +701,20 @@ class _AppBypassPickerState extends State<AppBypassPicker> {
                               value: rule != null || set != null,
                               onChanged: state.busy || (set != null && rule == null)
                                   ? null
-                                  : (v) => v ? _turnOn(a) : state.removeRule(rule!),
+                                  : (v) => v ? _turnOn(a) : _change(() => state.removeRule(rule!)),
                             );
                           },
                         ),
                 ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _error!,
+                      key: const Key('app-bypass-error'),
+                      style: TextStyle(color: Pa.critical, fontSize: 13),
+                    ),
+                  ),
               ],
             ),
           ),

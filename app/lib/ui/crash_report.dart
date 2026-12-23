@@ -122,6 +122,7 @@ class CrashReportFlow {
         return AlertDialog(
           key: const Key('crash-report'),
           title: Text(l.crashTitle(appName)),
+          scrollable: true,
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: Column(

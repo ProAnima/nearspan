@@ -1145,7 +1145,7 @@ abstract class AppLocalizations {
   /// No description provided for @pathRelayMs.
   ///
   /// In ru, this message translates to:
-  /// **'{ms} мс · через сервер ({relay})'**
+  /// **'{ms} мс · через релей ({relay})'**
   String pathRelayMs(String relay, int ms);
 
   /// No description provided for @pathFailed.
@@ -1439,7 +1439,7 @@ abstract class AppLocalizations {
   /// No description provided for @stateRetryingSub.
   ///
   /// In ru, this message translates to:
-  /// **'Повторю попытку через {seconds} с'**
+  /// **'Повтор через {seconds} с'**
   String stateRetryingSub(int seconds);
 
   /// No description provided for @autoConnect.
@@ -1475,7 +1475,7 @@ abstract class AppLocalizations {
   /// No description provided for @customRoutesBody.
   ///
   /// In ru, this message translates to:
-  /// **'Если наши маршруты недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.'**
+  /// **'Если маршруты релея недоступны (например, при «белых списках»), Nearspan перейдёт на ваши. Вставьте ссылку, ключ, конфиг или адрес подписки.'**
   String get customRoutesBody;
 
   /// No description provided for @customRoutesHint.
@@ -1493,7 +1493,7 @@ abstract class AppLocalizations {
   /// No description provided for @customRoutesEmpty.
   ///
   /// In ru, this message translates to:
-  /// **'Своих маршрутов нет — используются только наши'**
+  /// **'Своих маршрутов нет — используются только маршруты релея'**
   String get customRoutesEmpty;
 
   /// No description provided for @routeCustomBadge.
@@ -1823,13 +1823,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateChecking.
   ///
   /// In ru, this message translates to:
-  /// **'Проверяю обновления…'**
+  /// **'Проверка обновлений…'**
   String get updateChecking;
 
   /// No description provided for @updateDownloading.
   ///
   /// In ru, this message translates to:
-  /// **'Скачиваю версию {version} · {percent}%'**
+  /// **'Загрузка версии {version} · {percent}%'**
   String updateDownloading(String version, int percent);
 
   /// No description provided for @updateReady.
@@ -2045,7 +2045,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkTailscaleBody.
   ///
   /// In ru, this message translates to:
-  /// **'Официальный Tailscale: после «Подключить» войдите в свой аккаунт в браузере.'**
+  /// **'Официальный Tailscale: после «Присоединиться» войдите в свой аккаунт в браузере.'**
   String get networkTailscaleBody;
 
   /// No description provided for @networkNoneBody.
@@ -2111,7 +2111,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkConnecting.
   ///
   /// In ru, this message translates to:
-  /// **'Подключаюсь к сети…'**
+  /// **'Подключение к сети…'**
   String get networkConnecting;
 
   /// No description provided for @meshNeedsSignIn.
@@ -2261,7 +2261,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverNothingFound.
   ///
   /// In ru, this message translates to:
-  /// **'В этом тексте не нашлось сервера, который я умею использовать.'**
+  /// **'В этом тексте нет сервера, который можно использовать.'**
   String get serverNothingFound;
 
   /// No description provided for @errNoRoutes.
@@ -2303,7 +2303,7 @@ abstract class AppLocalizations {
   /// No description provided for @leaveRelayBody.
   ///
   /// In ru, this message translates to:
-  /// **'Маршруты, исключения и частная сеть релея пропадут с этого устройства. Ваши серверы и своя частная сеть останутся. Вернуться можно по новому ключу подключения.'**
+  /// **'Маршруты, наборы правил и частная сеть релея пропадут с этого устройства. Ваши серверы и своя частная сеть останутся. Вернуться можно по новому ключу подключения.'**
   String get leaveRelayBody;
 
   /// No description provided for @workWithoutRelay.
@@ -4697,7 +4697,7 @@ abstract class AppLocalizations {
   /// Body of the question before deleting the person's data: what goes, that it cannot be undone
   ///
   /// In ru, this message translates to:
-  /// **'VPN выключится, устройство отключится от Relay, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.'**
+  /// **'VPN выключится, устройство отключится от релея, а ваши маршруты, подписки, наборы правил, папки, доверенные сети, настройки, журналы и отчёты об ошибках будут удалены. Отменить это нельзя. Если копия может понадобиться, сначала сохраните её.'**
   String get dataEraseBody;
 
   /// The button in that question that deletes (critical colour)
@@ -4835,7 +4835,7 @@ abstract class AppLocalizations {
   /// A device group of this name is already there
   ///
   /// In ru, this message translates to:
-  /// **'Группа с таким именем уже есть'**
+  /// **'Группа с таким названием уже есть'**
   String get deviceGroupExists;
 
   /// Button after the group chips: rename, delete or add device groups
@@ -4981,6 +4981,162 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{count, plural, one{Переместить {count} устройство} few{Переместить {count} устройства} many{Переместить {count} устройств} other{Переместить {count} устройства}}'**
   String moveDevicesTitle(int count);
+
+  /// Home status title: the route pinned by hand does not answer, nothing gets through
+  ///
+  /// In ru, this message translates to:
+  /// **'Закреплённый маршрут не отвечает'**
+  String get statePinnedDown;
+
+  /// Under statePinnedDown; the button "Back to auto" follows
+  ///
+  /// In ru, this message translates to:
+  /// **'Закреплён маршрут {route}, поэтому интернет через VPN не работает. Верните авто, чтобы перейти на другой.'**
+  String statePinnedDownSub(String route);
+
+  /// Home: the VPN could not start; "Details" shows the technical reason
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN не запустился.'**
+  String get vpnStartFailed;
+
+  /// The background service did not answer an action in time
+  ///
+  /// In ru, this message translates to:
+  /// **'Служба Nearspan не ответила вовремя. Попробуйте ещё раз.'**
+  String get errCoreTimeout;
+
+  /// The connection to the background service broke during an action
+  ///
+  /// In ru, this message translates to:
+  /// **'Связь со службой Nearspan прервалась. Попробуйте ещё раз.'**
+  String get errCoreLost;
+
+  /// A key for servers was entered in the ordinary app
+  ///
+  /// In ru, this message translates to:
+  /// **'Это ключ для серверов. Для этого устройства создайте в панели релея обычный ключ подключения.'**
+  String get errServerModeRequired;
+
+  /// A key for servers no longer works
+  ///
+  /// In ru, this message translates to:
+  /// **'Ключ для серверов истёк, отозван или уже использован. Создайте новый в панели релея.'**
+  String get errServerKeySpent;
+
+  /// The relay does not take servers yet
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот релей пока не принимает серверы: его панель не управляет правилами доступа частной сети.'**
+  String get errMeshRulesExternal;
+
+  /// Two users of the relay have the same name in the private network
+  ///
+  /// In ru, this message translates to:
+  /// **'У другого пользователя релея такое же имя в частной сети. Администратору нужно переименовать одного из них.'**
+  String get errServerNameShared;
+
+  /// Refused: this computer runs Nearspan in server mode
+  ///
+  /// In ru, this message translates to:
+  /// **'На этом компьютере Nearspan работает в серверном режиме: VPN и маршруты здесь не используются.'**
+  String get errServerMode;
+
+  /// Refused: this machine is a copy of a server already in the private network
+  ///
+  /// In ru, this message translates to:
+  /// **'Этот компьютер — копия другого. Подключите его к релею заново отдельным ключом.'**
+  String get errMachineCopied;
+
+  /// Consent screen, after saving the answer failed: go on to the app and be asked again another time
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить, спросить позже'**
+  String get consentLater;
+
+  /// Under the buttons while the device is being added
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключаемся. Это может занять до полутора минут.'**
+  String get enrollWaiting;
+
+  /// Completes "Could not update: {error}"
+  ///
+  /// In ru, this message translates to:
+  /// **'нет связи с сервером'**
+  String get reasonNoConnection;
+
+  /// Completes "Could not update: {error}"; code is an HTTP status such as 404
+  ///
+  /// In ru, this message translates to:
+  /// **'сервер ответил ошибкой {code}'**
+  String reasonServerCode(String code);
+
+  /// Button after something could not be read
+  ///
+  /// In ru, this message translates to:
+  /// **'Повторить'**
+  String get retry;
+
+  /// Rule set editor: the set itself was saved, its route or group was not
+  ///
+  /// In ru, this message translates to:
+  /// **'Набор сохранён, но маршрут для него не задан. {error}'**
+  String setSavedNoRoute(String error);
+
+  /// Android app picker: the list of installed apps could not be read
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать список приложений.'**
+  String get appsReadFailed;
+
+  /// Activity: there are connections, but none for the chosen filter
+  ///
+  /// In ru, this message translates to:
+  /// **'По этому фильтру соединений нет.'**
+  String get activityFilterEmpty;
+
+  /// Button under activityFilterEmpty
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать все'**
+  String get activityShowAll;
+
+  /// Activity: entries that came while a row is open; a press shows them
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} новая запись} few{{count} новые записи} many{{count} новых записей} other{{count} новых записи}}'**
+  String activityNewEntries(int count);
+
+  /// Activity: under the list, when older entries are not shown
+  ///
+  /// In ru, this message translates to:
+  /// **'Показаны последние записи: {count}'**
+  String activityCut(int count);
+
+  /// Activity, by app: under the list, when there are more apps
+  ///
+  /// In ru, this message translates to:
+  /// **'Показаны приложения с наибольшим трафиком: {count}'**
+  String activityAppsCut(int count);
+
+  /// Under a new connection key
+  ///
+  /// In ru, this message translates to:
+  /// **'Действует до {time}'**
+  String keyValidUntil(String time);
+
+  /// Under a connection key whose time is over
+  ///
+  /// In ru, this message translates to:
+  /// **'Срок ключа истёк. Закройте окно и создайте новый.'**
+  String get keyExpired;
+
+  /// A rule names a group of routes that is gone
+  ///
+  /// In ru, this message translates to:
+  /// **'группа удалена'**
+  String get ruleGroupGone;
 }
 
 class _AppLocalizationsDelegate

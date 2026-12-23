@@ -213,24 +213,15 @@ class _NotificationSwitchState extends State<NotificationSwitch> with WidgetsBin
     final l = AppLocalizations.of(context);
     return Container(
       key: const Key('settings-notification'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Pa.line)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.notifySetting, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                const SizedBox(height: 4),
-                Text(l.notifySettingBody, style: TextStyle(color: Pa.text2, fontSize: 14)),
-              ],
-            ),
-          ),
-          Switch(value: state == 'granted', onChanged: _changed),
-        ],
+      child: SwitchRow(
+        title: l.notifySetting,
+        body: l.notifySettingBody,
+        value: state == 'granted',
+        onChanged: _changed,
+        last: true,
       ),
     );
   }

@@ -822,7 +822,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      'Se nossas rotas estiverem inacessíveis (por exemplo, sob listas de permissão), o Nearspan muda para as suas. Cole um link, chave, configuração ou URL de assinatura.';
+      'Se as rotas do relay estiverem inacessíveis (por exemplo, sob listas de permissão), o Nearspan muda para as suas. Cole um link, chave, configuração ou URL de assinatura.';
 
   @override
   String get customRoutesHint => 'vless://… ou https://…/sub';
@@ -833,7 +833,8 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get customRoutesEmpty => 'Nenhuma rota sua — só as nossas são usadas';
+  String get customRoutesEmpty =>
+      'Nenhuma rota sua — só as do relay são usadas';
 
   @override
   String get routeCustomBadge => 'sua';
@@ -1171,7 +1172,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get networkTailscaleBody =>
-      'O Tailscale oficial: depois de Entrar, faça login na sua conta pelo navegador.';
+      'O Tailscale oficial: depois de “Entrar na rede”, faça login na sua conta pelo navegador.';
 
   @override
   String get networkNoneBody =>
@@ -1188,7 +1189,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'No servidor: headscale preauthkeys create --user <name>';
 
   @override
-  String get networkJoin => 'Entrar';
+  String get networkJoin => 'Entrar na rede';
 
   @override
   String get networkJoined => 'Conectado';
@@ -1292,7 +1293,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get serverNothingFound =>
-      'Não há nenhum servidor que eu possa usar neste texto.';
+      'Este texto não contém nenhum servidor que o Nearspan possa usar.';
 
   @override
   String get errNoRoutes =>
@@ -3054,4 +3055,111 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => 'A rota fixada não responde';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route está fixada, por isso nada passa pela VPN. Volte ao auto para usar outra rota.';
+  }
+
+  @override
+  String get vpnStartFailed => 'A VPN não iniciou.';
+
+  @override
+  String get errCoreTimeout =>
+      'O serviço Nearspan não respondeu a tempo. Tente novamente.';
+
+  @override
+  String get errCoreLost =>
+      'A conexão com o serviço Nearspan foi perdida. Tente novamente.';
+
+  @override
+  String get errServerModeRequired =>
+      'Esta chave é para servidores. Crie no painel do relay uma chave de conexão comum para este dispositivo.';
+
+  @override
+  String get errServerKeySpent =>
+      'A chave de servidor expirou, foi revogada ou já se esgotou. Crie outra no painel do relay.';
+
+  @override
+  String get errMeshRulesExternal =>
+      'Este relay ainda não aceita servidores: o painel dele não gerencia as regras de acesso da rede privada.';
+
+  @override
+  String get errServerNameShared =>
+      'Outro usuário do relay tem o mesmo nome na rede privada. O administrador precisa renomear um deles.';
+
+  @override
+  String get errServerMode =>
+      'O Nearspan funciona em modo servidor neste computador: a VPN e as rotas dela não são usadas aqui.';
+
+  @override
+  String get errMachineCopied =>
+      'Este computador é uma cópia de outro. Adicione-o de novo ao relay com uma chave própria.';
+
+  @override
+  String get consentLater => 'Continuar e perguntar mais tarde';
+
+  @override
+  String get enrollWaiting =>
+      'Conectando. Isso pode levar até um minuto e meio.';
+
+  @override
+  String get reasonNoConnection => 'sem conexão com o servidor';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'o servidor respondeu com o erro $code';
+  }
+
+  @override
+  String get retry => 'Tentar de novo';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'O conjunto foi salvo, mas a rota dele não. $error';
+  }
+
+  @override
+  String get appsReadFailed => 'Não foi possível ler a lista de apps.';
+
+  @override
+  String get activityFilterEmpty => 'Nenhuma conexão com este filtro.';
+
+  @override
+  String get activityShowAll => 'Mostrar todas';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entradas novas',
+      one: '$count entrada nova',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return 'São mostradas as últimas $count entradas';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return 'São mostrados os $count apps com mais tráfego';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return 'Válida até $time';
+  }
+
+  @override
+  String get keyExpired => 'Esta chave expirou. Feche a janela e crie outra.';
+
+  @override
+  String get ruleGroupGone => 'grupo removido';
 }

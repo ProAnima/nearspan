@@ -245,12 +245,14 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
       builder: (context, _) {
         final busy = widget.state.busy;
         // A phone: the window takes nearly the whole width, so the labels fit.
-        final narrow = layoutWidth(context) < 600;
+        final padding = FormPadding.of(context);
         return AlertDialog(
           backgroundColor: Pa.card,
-          insetPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 40, vertical: 24),
           title: Text(_editing ? l.proxyEdit : l.proxyAdd),
-          contentPadding: EdgeInsets.fromLTRB(narrow ? 16 : 24, 12, narrow ? 16 : 24, 0),
+          insetPadding: padding.inset,
+          titlePadding: padding.title,
+          contentPadding: padding.content,
+          actionsPadding: padding.actions,
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -331,6 +333,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                     controller: _password,
                     focusNode: _passwordFocus,
                     obscureText: !_show,
+                    onSubmitted: (_) => busy ? null : _submit(),
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: InputDecoration(
@@ -355,6 +358,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
                   TextField(
                     key: const ValueKey('proxy-name'),
                     controller: _name,
+                    onSubmitted: (_) => busy ? null : _submit(),
                     decoration: InputDecoration(labelText: l.proxyName),
                   ),
                   if (!_editing) ...[

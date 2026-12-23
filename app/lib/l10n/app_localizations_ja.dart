@@ -68,7 +68,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get stateOff => '切断中';
+  String get stateOff => '未接続';
 
   @override
   String get stateOffSub => '「接続」を押すと VPN がオンになります';
@@ -608,7 +608,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String pathRelayMs(String relay, int ms) {
-    return '$ms ミリ秒 · サーバー経由（$relay）';
+    return '$ms ミリ秒 · リレー経由（$relay）';
   }
 
   @override
@@ -805,7 +805,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get customRoutesBody =>
-      '当社のルートが使えない場合（ホワイトリスト規制など）、Nearspan はあなたのルートに切り替えます。リンク、キー、設定、または購読 URL を貼り付けてください。';
+      'リレーのルートが使えない場合（ホワイトリスト規制など）、Nearspan はあなたのルートに切り替えます。リンク、キー、設定、またはサブスクリプション URL を貼り付けてください。';
 
   @override
   String get customRoutesHint => 'vless://… または https://…/sub';
@@ -816,13 +816,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get customRoutesEmpty => '自分のルートはありません。当社のルートのみ使用します';
+  String get customRoutesEmpty => '自分のルートはありません。リレーのルートのみ使用します';
 
   @override
   String get routeCustomBadge => '自分';
 
   @override
-  String get subscriptionsTitle => '購読';
+  String get subscriptionsTitle => 'サブスクリプション';
 
   @override
   String subscriptionInfo(int count, String time) {
@@ -835,7 +835,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get refreshSubscriptions => '購読を更新';
+  String get refreshSubscriptions => 'サブスクリプションを更新';
 
   @override
   String get remove => '削除';
@@ -962,7 +962,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentsBody =>
-      'エージェントは VPN の状態、ルート、接続ログ、デバイス、例外を見ることができ、変更を許可するとルートの固定や例外・ルール セットの管理もできます。このコンピューターでプログラムを実行できるエージェントはコアに直接アクセスできるため、信頼できるエージェントだけを接続してください。';
+      'エージェントは VPN の状態、ルート、接続ログ、デバイス、例外を見ることができ、変更を許可するとルートの固定や例外・ルールセットの管理もできます。このコンピューターでプログラムを実行できるエージェントはコアに直接アクセスできるため、信頼できるエージェントだけを接続してください。';
 
   @override
   String get agentsDesktopHint =>
@@ -984,7 +984,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String killSwitchFailed(String error) {
-    return 'Kill switch を有効にできません: $error';
+    return 'キルスイッチ を有効にできません: $error';
   }
 
   @override
@@ -995,7 +995,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String stateFailOpenSub(int seconds) {
-    return '通信は直接接続中（Kill switch オフ）· $seconds 秒後に再確認';
+    return '通信は直接接続中（キルスイッチ オフ）· $seconds 秒後に再確認';
   }
 
   @override
@@ -1249,7 +1249,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get serverBody =>
-      'リンク（vless://、hy2://、trojan://、vmess://、tuic://、ss://…）、Amnezia のキー（vpn://）、WireGuard または AmneziaWG の設定、sing-box・Hiddify・Xray・Clash の設定、または購読 URL を貼り付けてください。';
+      'リンク（vless://、hy2://、trojan://、vmess://、tuic://、ss://…）、Amnezia のキー（vpn://）、WireGuard または AmneziaWG の設定、sing-box・Hiddify・Xray・Clash の設定、またはサブスクリプション URL を貼り付けてください。';
 
   @override
   String get serverField => 'リンク、キー、または設定';
@@ -1281,7 +1281,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get leaveRelayBody =>
-      'リレーのルート、ルール セット、プライベート ネットワークはこのデバイスから外れます。自分のサーバーとネットワークは残ります。新しい接続キーで戻せます。';
+      'リレーのルート、ルールセット、プライベート ネットワークはこのデバイスから外れます。自分のサーバーとネットワークは残ります。新しい接続キーで戻せます。';
 
   @override
   String get workWithoutRelay => 'リレーなしで続ける';
@@ -1297,7 +1297,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get errRoutesUnrecognized =>
-      'ルートが見つかりませんでした。使えるもの：リンク（vless://、vmess://、trojan://、hy2://、ss://、tuic://…）、sing-box・Hiddify・Xray・Clash の設定、WireGuard または AmneziaWG の設定、購読 URL、プロキシ（socks5://、http://、https://、または ホスト:ポート:ユーザー名:パスワード の形式）。';
+      'ルートが見つかりませんでした。使えるもの：リンク（vless://、vmess://、trojan://、hy2://、ss://、tuic://…）、sing-box・Hiddify・Xray・Clash の設定、WireGuard または AmneziaWG の設定、サブスクリプション URL、プロキシ（socks5://、http://、https://、または ホスト:ポート:ユーザー名:パスワード の形式）。';
 
   @override
   String errRouteInvalid(String detail) {
@@ -1314,7 +1314,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareRouteTitle => 'ルートを共有';
 
   @override
-  String get shareSubscriptionTitle => '購読を共有';
+  String get shareSubscriptionTitle => 'サブスクリプションを共有';
 
   @override
   String get shareSecretWarning =>
@@ -1452,7 +1452,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tourExceptionsPoints =>
-      'サイト、IP、アプリを貼り付けると種類は自動で判別\n3 つの動作：直接、VPN 経由、ブロック\nルール セットは自分のものもリレーのものもスイッチ 1 つでオン';
+      'サイト、IP、アプリを貼り付けると種類は自動で判別\n3 つの動作：直接、VPN 経由、ブロック\nルールセットは自分のものもリレーのものもスイッチ 1 つでオン';
 
   @override
   String get tourActivityBody =>
@@ -1932,7 +1932,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get groupWhenDownWaitHint =>
-      '通信はこのグループのルートを待ちます。kill switch がオンのときはインターネットも待ちます。';
+      '通信はこのグループのルートを待ちます。キルスイッチ がオンのときはインターネットも待ちます。';
 
   @override
   String get groupEmpty => 'ルートはまだありません。ルートの横のメニューから追加してください。';
@@ -2493,7 +2493,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String ruleExplainSet(String what, String way) {
-    return 'ルール セット $what → $way';
+    return 'ルールセット $what → $way';
   }
 
   @override
@@ -2535,7 +2535,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String subscriptionRemoveTitle(String host) {
-    return '購読 $host を削除しますか？';
+    return 'サブスクリプション $host を削除しますか？';
   }
 
   @override
@@ -2550,7 +2550,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get subscriptionRemove => '購読を削除';
+  String get subscriptionRemove => 'サブスクリプションを削除';
 
   @override
   String get moreActions => 'その他の操作';
@@ -2662,7 +2662,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get customRoutesFormats =>
-      '• VLESS、Hysteria、Trojan、VMess、TUIC、SS のリンク\n• Amnezia のキー（vpn://）\n• WireGuard または AmneziaWG の設定\n• sing-box、Hiddify、Xray、Clash の設定\n• 購読 URL\n• 購入したプロキシ：socks5:// や http:// のリンク、ホスト:ポート:ユーザー名:パスワード の形式の行、または「プロキシを追加」ボタン';
+      '• VLESS、Hysteria、Trojan、VMess、TUIC、SS のリンク\n• Amnezia のキー（vpn://）\n• WireGuard または AmneziaWG の設定\n• sing-box、Hiddify、Xray、Clash の設定\n• サブスクリプション URL\n• 購入したプロキシ：socks5:// や http:// のリンク、ホスト:ポート:ユーザー名:パスワード の形式の行、または「プロキシを追加」ボタン';
 
   @override
   String get routeSetsTitle => 'このルートを通るサイトのセット';
@@ -2679,7 +2679,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String shareSubscriptionFailing(String error) {
-    return '購読は現在更新できていません（$error）。リンクがもう使えない可能性があります。';
+    return 'サブスクリプションは現在更新できていません（$error）。リンクがもう使えない可能性があります。';
   }
 
   @override
@@ -2954,4 +2954,107 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get statePinnedDown => '固定したルートが応答しません';
+
+  @override
+  String statePinnedDownSub(String route) {
+    return '$route を固定しているため、VPN の通信が通りません。別のルートを使うには自動に戻してください。';
+  }
+
+  @override
+  String get vpnStartFailed => 'VPN を開始できませんでした。';
+
+  @override
+  String get errCoreTimeout => 'Nearspan サービスが時間内に応答しませんでした。もう一度お試しください。';
+
+  @override
+  String get errCoreLost => 'Nearspan サービスとの接続が切れました。もう一度お試しください。';
+
+  @override
+  String get errServerModeRequired =>
+      'これはサーバー用のキーです。リレーのパネルで、このデバイス用に通常の接続キーを作成してください。';
+
+  @override
+  String get errServerKeySpent =>
+      'サーバー用のキーは期限切れ、取り消し済み、または使用済みです。リレーのパネルで新しいキーを作成してください。';
+
+  @override
+  String get errMeshRulesExternal =>
+      'このリレーはまだサーバーを受け付けていません。パネルがプライベートネットワークのアクセス規則を管理していないためです。';
+
+  @override
+  String get errServerNameShared =>
+      'リレーの別のユーザーが、プライベートネットワークで同じ名前を使っています。管理者がどちらかの名前を変更する必要があります。';
+
+  @override
+  String get errServerMode =>
+      'このコンピューターでは Nearspan がサーバーモードで動作しています。VPN とルートは使用されません。';
+
+  @override
+  String get errMachineCopied =>
+      'このコンピューターは別のコンピューターのコピーです。専用のキーで リレーに追加し直してください。';
+
+  @override
+  String get consentLater => '続行してあとで確認する';
+
+  @override
+  String get enrollWaiting => '接続しています。最大で 1 分半ほどかかることがあります。';
+
+  @override
+  String get reasonNoConnection => 'サーバーに接続できません';
+
+  @override
+  String reasonServerCode(String code) {
+    return 'サーバーがエラー $code を返しました';
+  }
+
+  @override
+  String get retry => '再試行';
+
+  @override
+  String setSavedNoRoute(String error) {
+    return 'セットは保存しましたが、ルートは設定できませんでした。$error';
+  }
+
+  @override
+  String get appsReadFailed => 'アプリの一覧を読み取れませんでした。';
+
+  @override
+  String get activityFilterEmpty => 'このフィルターに該当する接続はありません。';
+
+  @override
+  String get activityShowAll => 'すべて表示';
+
+  @override
+  String activityNewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '新しい記録 $count 件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityCut(int count) {
+    return '最新の $count 件を表示しています';
+  }
+
+  @override
+  String activityAppsCut(int count) {
+    return '通信量の多い $count 個のアプリを表示しています';
+  }
+
+  @override
+  String keyValidUntil(String time) {
+    return '$time まで有効';
+  }
+
+  @override
+  String get keyExpired => 'このキーは期限切れです。ウィンドウを閉じて新しいキーを作成してください。';
+
+  @override
+  String get ruleGroupGone => 'グループは削除済み';
 }

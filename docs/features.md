@@ -45,7 +45,7 @@ A relay sends its routes as a ladder ordered by priority: VLESS (with REALITY), 
 - **Flapping.** If a route fails again within 5 minutes of a return, Nearspan waits twice as long before the next return (2, 4, 8 minutes and so on, up to 30). An hour of stable work resets this.
 - **Everything down.** "Reconnecting…" cycles through all routes with growing pauses (5, 10, 20, 40, 60 seconds, then every 60), for as long as it takes, and asks the relay for fresh settings every few rounds.
 - **Network changes.** A change of Wi-Fi or mobile network starts the checks again from the top. Waking from sleep is not treated as a network change: the active route is checked two seconds later and nothing is reselected.
-- **Manual choice.** "Pin" keeps one route; automatic switching stays off until "Back to auto". Drag a route's number to change its priority. Routes that do not answer move below the others and return to their place once they answer.
+- **Manual choice.** "Pin" keeps one route; automatic switching stays off until "Back to auto". When the pinned route stops answering, Home and the tray say so: nothing goes through the VPN until it answers or you go back to auto. Drag a route's number to change its priority. Routes that do not answer move below the others and return to their place once they answer.
 - **Groups of routes.** Routes can be gathered into groups, a country say: "By country" makes them from the route names, and the folder button on the routes card renames, reorders and fills them. A press on a group keeps the VPN to it: if the Polish route stops answering, the VPN moves to the next route of Poland first. When the whole group is down it goes on to the next group and comes back once the group works again, or, if the group is set to "Wait for this group", waits for it (with the kill switch on, so does the internet). Choosing a group does not reconnect the tunnel. A rule or a rule set can also be sent to a group: its traffic gets a failover of its own inside the group, whatever group the VPN is on. Details in [docs/route-groups.md](route-groups.md).
 - **Home screen.** The state reads at a glance: "Protected", "Protected · backup" with how long the primary has been down, "Reconnecting…" with the attempt and the next try. "Recent events" lists each switch and why it happened.
 
@@ -96,7 +96,7 @@ Reach your Windows computers from your other devices over RDP, through the priva
 
 "Activity" shows which app goes where, by which path and why.
 
-- Each connection with its app, destination, path ("Direct", "Between devices" or "VPN" with the route), the reason ("Default rule" or the rule that matched), and how much went each way. View by connection or by app; the list updates live.
+- Each connection with its app, destination, path ("Direct", "Between devices" or "VPN" with the route), the reason ("Default rule" or the rule that matched), and how much went each way. View by connection or by app (each app's share of the traffic, in the colours of its paths); the list updates live, and waits while a row is open.
 - "Send … direct" or "Send … via VPN" on an entry adds an exception in one tap.
 - The home screen sums up the last 24 hours: through the VPN, direct and between devices.
 - The log stays on the device only, for 24 hours.

@@ -429,7 +429,9 @@ void main() {
       await gesture.up();
       await tester.pump(const Duration(milliseconds: 500));
       expect(core.saved, isNull, reason: 'not while the other save runs');
-      state.busy = false;
+      state
+        ..busy = false
+        ..notifyListeners();
       await tester.pump(const Duration(milliseconds: 200));
       await afterAction(tester);
       expect(savedFolders(core), {

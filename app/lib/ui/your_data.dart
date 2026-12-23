@@ -35,19 +35,19 @@ class YourDataBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(0, 14, 6, 0),
+          padding: const EdgeInsets.only(top: 14),
           child: Text(
             l.dataTitle,
             style: TextStyle(color: Pa.text, fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ),
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(0, 2, 6, 8),
+          padding: const EdgeInsets.only(top: 2, bottom: 8),
           child: Text(l.dataBody, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
         ),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: rowGap(context),
           children: [
             OutlinedButton.icon(
               key: const Key('data-export'),
@@ -99,6 +99,7 @@ class YourDataBlock extends StatelessWidget {
         key: const Key('data-erase-dialog'),
         backgroundColor: Pa.card,
         title: Text(l.dataEraseTitle),
+        scrollable: true,
         content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Text(l.dataEraseBody)),
         // The safe answer has the focus; the one that deletes is in the
         // critical colour, not the accent.
@@ -121,7 +122,10 @@ class YourDataBlock extends StatelessWidget {
     if (ok != true) return;
     await state.eraseData();
     final error = state.actionError;
-    if (error != null && state.errorCode == 'admin_required') {
+    // Nothing was erased (not allowed, the service away or busy): the app's
+    // own choices stay too.
+    const refused = {'core-not-running', 'busy'};
+    if (error != null && (state.errorCode == 'admin_required' || refused.contains(error))) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, state.errorCode, error))));
       return;
     }

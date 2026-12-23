@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/android_bridge.dart';
 import '../core/app_state.dart';
+import '../core/core_client.dart' show CoreException;
+import '../core/enroll_input.dart' show serverHost;
 import '../core/link_offer.dart';
 import '../core/locale_controller.dart';
 import '../l10n/app_localizations.dart';
+import 'common.dart' show errorText;
 import 'onboarding_screen.dart';
 
 /// Whether this device reads QR codes with its camera: Android (the
@@ -74,12 +77,20 @@ Future<String?> handleScanned(
   final LinkOffer? offer;
   try {
     offer = await state.readLink(text);
+  } on CoreException catch (e) {
+    // The service could not say what the code is: not the code's fault.
+    return errorText(l, e.code, e.message);
   } on Object {
     return l.scanNotALink;
   }
   if (!context.mounted) return null;
   if (offer == null) {
-    return enrollOffer(text) != null || looksLikeLinks(text) ? l.scanAlreadyAdded : l.scanNotALink;
+    // A relay's link on a device that has a relay already: maybe another
+    // one's, so not "added already".
+    if (enrollOffer(text) != null) {
+      return '${l.linkEnrolledTitle}. ${l.linkEnrolledBody(serverHost(state.enrollment.panelBase))}';
+    }
+    return looksLikeLinks(text) ? l.scanAlreadyAdded : l.scanNotALink;
   }
   if (offer.kind == OfferKind.enroll) {
     await openConnectStep(context, state, locale, offer);

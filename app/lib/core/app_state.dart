@@ -111,6 +111,10 @@ class AppState extends ChangeNotifier {
   /// [status] says is old news then.
   bool get coreDown => error == 'core-not-running' || coreNotAnswering;
 
+  /// What is typed in the pages' fields, by field: a page is gone when
+  /// another section opens. In memory only: a draft may hold a key.
+  final drafts = <String, String>{};
+
   /// Hides [homeError] (its close button on the home screen).
   void dismissHomeError() {
     homeError = null;
@@ -254,6 +258,25 @@ class AppState extends ChangeNotifier {
       error = statusError = '$e';
     }
     _notify();
+  }
+
+  /// Waits for the action under way, if any, for up to ten seconds: two quick
+  /// presses are then done one after the other, where [_run] would refuse
+  /// the second. What the next action saves is to be read after this.
+  Future<void> idle() async {
+    if (!busy) return;
+    final done = Completer<void>();
+    void check() {
+      if (!busy && !done.isCompleted) done.complete();
+    }
+
+    addListener(check);
+    final limit = Timer(const Duration(seconds: 10), () {
+      if (!done.isCompleted) done.complete();
+    });
+    await done.future;
+    limit.cancel();
+    removeListener(check);
   }
 
   Future<void> _run(Future<void> Function() action, {bool toggle = false, bool home = false}) async {
@@ -598,7 +621,8 @@ class AppState extends ChangeNotifier {
   /// Installs the waiting update. Windows: the core runs the installer and
   /// reopens the app afterwards, so the app closes itself now. Android: the
   /// system installer asks the user.
-  Future<void> installUpdate({bool show = true}) => _run(() async {
+  /// [home]: a failure is said on the home screen (asked for in the tray).
+  Future<void> installUpdate({bool show = true, bool home = false}) => _run(home: home, () async {
     if (Platform.isAndroid) {
       final r = await AndroidBridge.installUpdate(update.file);
       if (r == 'permission') throw CoreException('install-permission', code: 'install_permission');
@@ -999,8 +1023,14 @@ class AppState extends ChangeNotifier {
   Future<int?> acceptClipboardOffer() async {
     final offer = clipboardOffer;
     if (offer == null || offer.kind == OfferKind.enroll) return null;
-    clipboardOffer = null;
-    return addRoutes(offer.text);
+    // The offer stays until it worked: the same text is never offered again
+    // (offers.markSeen), so a network that is down must not use it up.
+    final added = await addRoutes(offer.text);
+    if (added != null && identical(clipboardOffer, offer)) {
+      clipboardOffer = null;
+      _notify();
+    }
+    return added;
   }
 
   /// Links the system opened the app with, waiting for a screen.

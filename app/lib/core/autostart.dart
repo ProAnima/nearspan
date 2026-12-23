@@ -28,7 +28,18 @@ class WindowsAutostart implements Autostart {
 
   static const _key = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
   static const _value = 'Nearspan';
+
+  /// Where Windows keeps what Task Manager's and Settings' lists of startup
+  /// apps say of an entry of [_key]: no value while it was never touched.
+  static const _approvedKey = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   final String exe;
+
+  /// Whether that value ([out]: what `reg query` prints) says "disabled": the
+  /// first byte is odd (03, 07); 02 and 06 are enabled.
+  static bool disabledByWindows(String out) {
+    final first = RegExp(r'REG_BINARY\s+([0-9A-Fa-f]{2})').firstMatch(out)?.group(1);
+    return first != null && int.parse(first, radix: 16).isOdd;
+  }
 
   /// The Run value: the app, started hidden in the tray.
   String get command => '"$exe" --tray';
@@ -38,6 +49,9 @@ class WindowsAutostart implements Autostart {
     final r = await Process.run('reg', ['query', _key, '/v', _value]);
     final out = '${r.stdout}'.toLowerCase();
     if (r.exitCode != 0 || !out.contains(exe.toLowerCase())) return false;
+    // Switched off in Task Manager: the entry is there, but does not run.
+    final approved = await Process.run('reg', ['query', _approvedKey, '/v', _value]);
+    if (approved.exitCode == 0 && disabledByWindows('${approved.stdout}')) return false;
     // Older versions opened the window at sign-in: start in the tray now.
     if (!out.contains('--tray')) await set(true);
     return true;
@@ -51,6 +65,9 @@ class WindowsAutostart implements Autostart {
     if (r.exitCode != 0 && on) {
       throw Exception('reg: ${'${r.stderr}'.trim()}');
     }
+    // Turned on here: Windows' own "disabled" goes, or the entry would not
+    // run. There is none to delete on most computers, which is fine.
+    if (on) await Process.run('reg', ['delete', _approvedKey, '/v', _value, '/f']);
   }
 }
 

@@ -287,6 +287,7 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
   }
 
   Widget _layers(AppLocalizations l, TourStep step) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return BlockSemantics(
       child: FadeTransition(
         opacity: _fade,
@@ -316,8 +317,9 @@ class _TourOverlayState extends State<TourOverlay> with TickerProviderStateMixin
             CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
-                const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1),
-                const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
+                // Forward is where the text goes: to the left in Arabic.
+                const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(rtl ? -1 : 1),
+                const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(rtl ? 1 : -1),
               },
               child: FocusScope(
                 node: _scope,

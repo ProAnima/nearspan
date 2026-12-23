@@ -555,6 +555,9 @@ const (
 	MaxDeviceLabel     = 256
 	MaxDeviceNote      = 2000
 	MaxDeviceGroupName = 128
+	// MaxFolderName is 64 characters of any alphabet, as the app's field
+	// takes them.
+	MaxFolderName = 256
 	maxDeviceName      = 255
 )
 
@@ -1028,7 +1031,7 @@ func (l *LocalSettings) Validate(server *ServerConfig) error {
 		errs = append(errs, errors.New("folders: at most 64"))
 	}
 	for i, f := range l.Folders {
-		if strings.TrimSpace(f.Name) == "" || len(f.Name) > 64 || len(f.Devices) > 512 {
+		if strings.TrimSpace(f.Name) == "" || len(f.Name) > MaxFolderName || len(f.Devices) > 512 {
 			errs = append(errs, fmt.Errorf("folders[%d]: invalid folder %q", i, f.Name))
 		}
 	}

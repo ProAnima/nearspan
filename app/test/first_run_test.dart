@@ -89,14 +89,20 @@ void main() {
     await _toKeyStep(tester);
     await _addToRelay(tester);
     // The core reports the device set up before the person has seen it.
-    state.status = CoreStatus.fromJson(statusJson());
-    state.notifyListeners();
+    state
+      ..status = CoreStatus.fromJson(statusJson())
+      ..error = null
+      ..notifyListeners();
     await settle(tester);
     expect(find.text('All set'), findsOneWidget);
     expect(find.text('Welcome to Nearspan'), findsNothing);
 
     await tester.tap(find.byKey(const Key('onboarding-finish')));
     await afterAction(tester);
+    // The fake core answers no refresh; a real one does.
+    state
+      ..error = null
+      ..notifyListeners();
     await _tourFrames(tester);
     expect(find.text('Welcome to Nearspan'), findsOneWidget);
     expect(_consent, findsNothing, reason: 'the question waits for the tour');
@@ -113,11 +119,17 @@ void main() {
     await _pump(tester, state, tours: false);
     await _toKeyStep(tester);
     await _addToRelay(tester);
-    state.status = CoreStatus.fromJson(statusJson());
-    state.notifyListeners();
+    state
+      ..status = CoreStatus.fromJson(statusJson())
+      ..error = null
+      ..notifyListeners();
     await settle(tester);
     await tester.tap(find.byKey(const Key('onboarding-finish')));
     await afterAction(tester);
+    // The fake core answers no refresh; a real one does.
+    state
+      ..error = null
+      ..notifyListeners();
     await _tourFrames(tester);
     expect(find.byKey(const Key('tour-next')), findsNothing);
     expect(_consent, findsOneWidget);

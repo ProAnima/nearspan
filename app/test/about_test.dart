@@ -9,7 +9,6 @@ import 'package:nearspan/core/app_info.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
 import 'package:nearspan/theme/theme.dart';
 import 'package:nearspan/ui/about.dart';
-import 'package:nearspan/ui/settings_screen.dart';
 
 import 'screens_test.dart' show desktop, fakeState, languages, phone, pumpApp, settle;
 
@@ -140,15 +139,14 @@ void main() {
     await pumpApp(tester, fakeState(), 'ru', desktop);
     await tester.tap(find.byIcon(Icons.tune_rounded).first);
     await settle(tester);
-    // The page builds its cards as they come into view: go to its end.
-    final page = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
-    for (var i = 0; i < 8 && find.byType(AboutCard).evaluate().isEmpty; i++) {
-      final position = tester.state<ScrollableState>(page).position;
-      position.jumpTo(position.maxScrollExtent);
-      await tester.pump();
-    }
     expect(find.byType(AboutCard), findsOneWidget);
-    expect(find.text('О программе'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AboutCard), matching: find.text('О программе')), findsOneWidget);
+    // Its name in the page's contents brings it into view.
+    final link = find.descendant(of: find.byKey(const Key('settings-contents')), matching: find.text('О программе'));
+    expect(tester.getTopLeft(find.byType(AboutCard)).dy, greaterThan(desktop.height));
+    await tester.tap(link);
+    await settle(tester);
+    expect(tester.getTopLeft(find.byType(AboutCard)).dy, lessThan(desktop.height));
     expect(tester.takeException(), isNull);
   });
 

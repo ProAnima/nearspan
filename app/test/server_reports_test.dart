@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nearspan/core/app_state.dart';
 import 'package:nearspan/core/autostart.dart';
 import 'package:nearspan/core/models.dart';
+import 'package:nearspan/ui/common.dart' show PaCard;
 import 'package:nearspan/ui/settings_screen.dart';
 
 import 'fixtures.dart';
@@ -44,7 +45,8 @@ void main() {
       tester.getTopLeft(find.text('Отправлять статистику использования')).dy,
       lessThan(tester.getTopLeft(find.text(label)).dy),
     );
-    expect(tester.getTopLeft(find.text('Конфиденциальность')).dy, lessThan(tester.getTopLeft(find.text(label)).dy));
+    final card = find.ancestor(of: find.text(label), matching: find.byType(PaCard)).first;
+    expect(find.descendant(of: card, matching: find.text('Конфиденциальность')), findsOneWidget);
 
     final row = find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
     final toggle = find.descendant(of: row, matching: find.byType(Switch));

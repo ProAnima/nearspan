@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
+import 'common.dart' show layoutWidth;
 
 /// Shows a window over the screen the way the brand asks (rules `dlg-*`):
 /// a click or a tap outside it does nothing, so nothing typed into it is
@@ -80,6 +81,7 @@ Future<bool> confirmDiscard(BuildContext context) async {
           key: const Key('unsaved-dialog'),
           backgroundColor: Pa.card,
           title: Text(l.dialogUnsavedTitle),
+          scrollable: true,
           content: Text(l.dialogUnsavedBody),
           actions: [
             TextButton(
@@ -97,4 +99,20 @@ Future<bool> confirmDiscard(BuildContext context) async {
         ),
       ) ??
       false;
+}
+
+/// The paddings of a window with a form or a list. On a phone it takes
+/// nearly the whole width; heading, fields and buttons keep one edge, and
+/// what scrolls stops short of the buttons.
+class FormPadding {
+  FormPadding.of(BuildContext context) : _narrow = layoutWidth(context) < 600;
+  final bool _narrow;
+
+  double get _side => _narrow ? 16 : 24;
+
+  /// From the window to the screen's edge.
+  EdgeInsets get inset => EdgeInsets.symmetric(horizontal: _narrow ? 12 : 40, vertical: 24);
+  EdgeInsets get title => EdgeInsets.fromLTRB(_side, _narrow ? 18 : 22, _side, 0);
+  EdgeInsets get content => EdgeInsets.fromLTRB(_side, 14, _side, 0);
+  EdgeInsets get actions => EdgeInsets.fromLTRB(_side, 14, _side, _narrow ? 14 : 20);
 }
