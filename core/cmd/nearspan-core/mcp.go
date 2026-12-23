@@ -64,7 +64,7 @@ func runMCP(args []string) error {
 
 // tokenFiles is where the core's access file (its port and token) is
 // looked for, in order: the flags, NEARSPAN_STATE (as the app reads it),
-// then the file the installed Windows service gives the user this runs as,
+// then the file the installed service gives the user this runs as,
 // and a development core's (`nearspan-core run`), like the app. A state
 // folder of a core up to 0.5 holds api.token.
 func tokenFiles(file, state string) []string {
@@ -78,7 +78,7 @@ func tokenFiles(file, state string) []string {
 		return []string{filepath.Join(state, access.FileName), filepath.Join(state, access.LegacyTokenFile)}
 	}
 	var files []string
-	if own := access.OwnServiceFile(); own != "" {
+	if own := ownAccessFile(); own != "" {
 		files = append(files, own)
 	}
 	dev := os.Getenv("LOCALAPPDATA")

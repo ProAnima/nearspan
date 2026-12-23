@@ -29,7 +29,9 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/contract"
 )
@@ -47,6 +49,15 @@ var (
 	ErrDeviceLimit  = errors.New("device limit reached")
 	ErrUnavailable  = errors.New("the panel is unavailable")
 	ErrInvalidReply = errors.New("the panel returned an invalid answer")
+
+	// The answers to a server key (nearspan-relay, docs/client-api.md,
+	// Servers).
+	ErrServerKeySpent     = errors.New("the server key has expired, was revoked or is used up")
+	ErrServerModeRequired = errors.New("this key is for servers: join with Nearspan in server mode")
+	ErrMeshRulesExternal  = errors.New("the relay does not manage the access rules of its private network, so servers cannot be added")
+	// ErrServerNameShared: two accounts of the relay are one user of its
+	// private network, and one of them has servers.
+	ErrServerNameShared = errors.New("another account of the relay has the same name in its private network: its administrator has to rename one of them")
 )
 
 // Enrollment is the panel's answer to a successful enrollment.
@@ -85,6 +96,14 @@ type Endpoints struct {
 type Client struct {
 	Bases []string
 	HTTP  *http.Client
+	// Server: this device is a server install, the private network only. The
+	// panel lets it in with a server key and says so in its config.
+	Server bool
+	// Request, when set, goes with an enrollment and stays the same while one
+	// machine repeats it: a relay that knows it takes no second use of the key
+	// when only its answer was lost. It never goes to disk: copies of the
+	// machine would take the place of one another.
+	Request string
 	// dialer is the ingress-aware dialer behind HTTP (nil when the client
 	// was put together by hand).
 	dialer *ingressDialer
@@ -205,6 +224,9 @@ func ValidateBase(base string) error {
 // Enroll registers this device with a one-time code.
 func (c *Client) Enroll(ctx context.Context, code, name, platform string) (*Enrollment, error) {
 	body := map[string]string{"code": code, "name": name, "platform": platform}
+	if c.Request != "" {
+		body["request"] = c.Request
+	}
 	var reply struct {
 		Device struct {
 			ID   string `json:"id"`
@@ -247,6 +269,16 @@ func (c *Client) IssueCode(ctx context.Context, token string) (*Code, error) {
 	return &code, nil
 }
 
+// Leave tells the panel that this device leaves: the panel then does what it
+// does when its administrator removes the device. A panel that does not know
+// the call answers 404.
+func (c *Client) Leave(ctx context.Context, token string) error {
+	var reply struct {
+		Left bool `json:"left"`
+	}
+	return c.do(ctx, http.MethodPost, "/client/v1/leave", token, map[string]string{}, &reply)
+}
+
 // SendRouteReports posts a route report body (nearspan-relay,
 // docs/route-reports.md) with the device token. An answer of 400 and up
 // comes back as a *StatusError (with the sentinel errors above inside), so
@@ -263,11 +295,46 @@ func (c *Client) SendRouteReports(ctx context.Context, token string, body []byte
 type StatusError struct {
 	Status int
 	Err    error
+	// After is how long the panel asks to wait (Retry-After), 0 when it
+	// does not say.
+	After time.Duration
 }
 
 func (e *StatusError) Error() string   { return e.Err.Error() }
 func (e *StatusError) Unwrap() error   { return e.Err }
 func (e *StatusError) HTTPStatus() int { return e.Status }
+
+// laterError is an answer of 500 and up that says when to come back.
+type laterError struct {
+	error
+	after time.Duration
+}
+
+func (e *laterError) Unwrap() error { return e.error }
+
+// RetryAfter is how long the panel asked to wait before the next try, 0
+// when err says nothing about it.
+func RetryAfter(err error) time.Duration {
+	var answer *StatusError
+	if errors.As(err, &answer) {
+		return answer.After
+	}
+	var later *laterError
+	if errors.As(err, &later) {
+		return later.after
+	}
+	return 0
+}
+
+// retryAfter reads the header, in seconds (the panel sends no dates); a day
+// is the longest wait.
+func retryAfter(h http.Header) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return time.Duration(min(n, 24*60*60)) * time.Second
+}
 
 // OutboundsHeader tells the panel which route types this client supports.
 const OutboundsHeader = "X-ProAnima-Outbounds"
@@ -282,6 +349,17 @@ const FeaturesHeader = "X-Nearspan-Features"
 // mirrors and ingress addresses ("panel" in the config), and apps in the
 // relay's rule sets ("apps" in rule_sets).
 const Features = "route-reports,panel-endpoints,rule-set-apps"
+
+// ServerFeature is added to Features by a server install: it takes a server
+// key, and "kind" in the config's device.
+const ServerFeature = "server-mode"
+
+func (c *Client) features() string {
+	if c.Server {
+		return Features + "," + ServerFeature
+	}
+	return Features
+}
 
 func (c *Client) do(ctx context.Context, method, path, token string, body, out any) error {
 	var payload []byte
@@ -300,7 +378,7 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 		req.Header.Set("Accept", "application/json")
 		// The route types this client can run; the panel offers only those.
 		req.Header.Set(OutboundsHeader, strings.Join(contract.OutboundTypes, ","))
-		req.Header.Set(FeaturesHeader, Features)
+		req.Header.Set(FeaturesHeader, c.features())
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -333,14 +411,16 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 			continue
 		}
 		if resp.StatusCode >= 500 {
-			lastErr = fmt.Errorf("%w: HTTP %d %s", ErrUnavailable, resp.StatusCode, detailOf(data))
+			lastErr = &laterError{
+				fmt.Errorf("%w: %s", ErrUnavailable, httpStatus(resp.StatusCode, detailOf(data))), retryAfter(resp.Header),
+			}
 			if delivered() {
 				return lastErr
 			}
 			continue
 		}
 		if resp.StatusCode >= 400 {
-			return statusError(resp.StatusCode, data)
+			return statusError(resp.StatusCode, retryAfter(resp.Header), data)
 		}
 		if err := json.Unmarshal(data, out); err != nil {
 			return ErrInvalidReply
@@ -351,6 +431,11 @@ func (c *Client) do(ctx context.Context, method, path, token string, body, out a
 }
 
 // detailOf is the panel's error text ("detail"), if any.
+// httpStatus words an answer; what is not the relay (a proxy) gives no detail.
+func httpStatus(status int, detail string) string {
+	return strings.TrimSpace(fmt.Sprintf("HTTP %d %s", status, detail))
+}
+
 func detailOf(data []byte) string {
 	var detail struct {
 		Detail string `json:"detail"`
@@ -359,23 +444,40 @@ func detailOf(data []byte) string {
 	return detail.Detail
 }
 
-func statusError(status int, data []byte) error {
-	return &StatusError{Status: status, Err: statusMeaning(status, data)}
+func statusError(status int, after time.Duration, data []byte) error {
+	return &StatusError{Status: status, After: after, Err: statusMeaning(status, data)}
 }
 
 func statusMeaning(status int, data []byte) error {
 	var detail struct {
 		Detail string `json:"detail"`
+		Code   string `json:"code"`
 	}
 	_ = json.Unmarshal(data, &detail)
+	switch detail.Code {
+	case "server_key_spent":
+		return ErrServerKeySpent
+	case "server_mode_required":
+		return ErrServerModeRequired
+	case "mesh_rules_external":
+		return ErrMeshRulesExternal
+	case "server_name_shared":
+		return ErrServerNameShared
+	}
 	switch status {
 	case http.StatusBadRequest, http.StatusNotFound:
-		if strings.Contains(strings.ToLower(detail.Detail), "code") {
+		if text := strings.ToLower(detail.Detail); strings.Contains(text, "code") || strings.Contains(text, "server key") {
 			return ErrInvalidCode
 		}
-		return fmt.Errorf("panel: %s", detail.Detail)
+		if detail.Detail != "" {
+			return fmt.Errorf("panel: %s", detail.Detail)
+		}
 	case http.StatusUnauthorized:
-		return ErrRevoked
+		// The relay says why; a proxy or a hotel's sign-in page in front of it
+		// answers 401 as well, and takes no device out of the network.
+		if detail.Detail != "" {
+			return ErrRevoked
+		}
 	case http.StatusForbidden:
 		return ErrInactive
 	case http.StatusConflict:
@@ -383,5 +485,5 @@ func statusMeaning(status int, data []byte) error {
 	case http.StatusTooManyRequests:
 		return ErrRateLimited
 	}
-	return fmt.Errorf("panel: HTTP %d %s", status, detail.Detail)
+	return errors.New("panel: " + httpStatus(status, detail.Detail))
 }

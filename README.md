@@ -142,6 +142,7 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 | macOS 12 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
 | iOS 15 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
 | Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and later) | available since 1.0.0, without app rules and Remote Desktop ([docs/linux.md](docs/linux.md)) | `nearspan_<version>_amd64.deb`, `nearspan-<version>-1.x86_64.rpm` |
+| Linux servers without a desktop, Proxmox VE, virtual machines and containers, x86_64 and arm64 | in the next release: the private network only, never a VPN ([docs/server.md](docs/server.md)) | `nearspan-server_<version>_amd64.deb`, `nearspan-server-<version>-1.x86_64.rpm`; for arm64 `_arm64.deb`, `.aarch64.rpm` |
 
 <p align="center">
   <img src="docs/images/android.png" alt="The Nearspan home screen on Android" width="320">
@@ -173,7 +174,8 @@ You need Go (the version in `core/go.mod`) and Flutter (stable, the version in `
 ```
 
 ```powershell
-.\packaging\linux\build.ps1     # the core and, in Docker, build\linux\nearspan_<version>_amd64.deb and the .rpm
+.\packaging\linux\build.ps1     # the core and, in Docker, build\linux\nearspan_<version>_amd64.deb, the .rpm
+                                # and the server packages (-ServerOnly: only those)
 ```
 
 iOS and macOS build on a Mac: [docs/apple.md](docs/apple.md#building).

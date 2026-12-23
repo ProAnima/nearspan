@@ -28,15 +28,18 @@ func BuildMesh(in Input) ([]byte, error) {
 	}
 
 	servers := []any{object{"type": "https", "tag": TagDNSDirect, "server": in.Server.DNS.Direct}}
+	if in.SystemDNS {
+		servers = append(servers, object{"type": systemDNSType, "tag": TagDNSSystem, "upstream": TagDNSDirect})
+	}
 	// The routes below are the VPN's, with their resolvers.
 	if own, ok := ownDNS(in); ok {
 		servers = append(servers, own)
 	}
-	dns := object{"servers": servers, "final": TagDNSDirect}
+	dns := object{"servers": servers, "final": in.resolver()}
 	route := object{
 		"final":                   TagDirect,
 		"auto_detect_interface":   true,
-		"default_domain_resolver": TagDNSDirect,
+		"default_domain_resolver": in.resolver(),
 	}
 	if err := in.Local.Validate(in.Server); err != nil {
 		return nil, err

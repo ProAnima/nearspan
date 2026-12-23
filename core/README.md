@@ -1,6 +1,6 @@
 # nearspan-core
 
-The client's Go core on top of upstream sing-box 1.14.4. The same code runs on Windows (as a service) and on Android (through gomobile). Architecture: [docs/architecture.md](../docs/architecture.md); the contract with the server: [docs/contracts/client-config-v1.md](../docs/contracts/client-config-v1.md).
+The client's Go core on top of upstream sing-box 1.14.4. The same code runs on Windows and Linux (as a service), on servers without a desktop (the private network only) and on Android (through gomobile). Architecture: [docs/architecture.md](../docs/architecture.md); the contract with the server: [docs/contracts/client-config-v1.md](../docs/contracts/client-config-v1.md).
 
 | Package | What it does |
 | --- | --- |
@@ -12,6 +12,7 @@ The client's Go core on top of upstream sing-box 1.14.4. The same code runs on W
 | `service` | Ties it together: state on disk, connecting, the controller loop, seamless restarts, events |
 | `killswitch` | Windows: WFP filters that keep traffic from leaving outside the VPN while it is down |
 | `links` | Share links and configs to sing-box outbounds: VLESS, VMess, Trojan, Hysteria/Hysteria2, TUIC, AnyTLS, SS, SOCKS5, WireGuard/AmneziaWG (.conf, wireguard://, Amnezia vpn:// keys), other apps' configs (sing-box / Hiddify JSON, Xray JSON, Clash YAML) through a field whitelist (`Sanitize`), subscriptions of any of them (`Import`); `Format` writes a route back as a share link |
+| `internal/systemdns` | The `system-first` DNS server of a server install: the machine's own DNS, then the config's |
 | `internal/awg` | The `amneziawg` outbound: AmneziaWG (and WireGuard) on amneziawg-go with a userspace stack; vendored with a patch in `third_party/` |
 | `update` | Auto-update through ProAnima Hub (signature-checked) and anonymous statistics |
 | `panel` | The panel API client: enrollment with the server address the person gave and a connection key, config by device token, keys for other devices, route reports; the panel's mirrors and ingress forwarders come from its config (no built-in relay) |
@@ -19,8 +20,12 @@ The client's Go core on top of upstream sing-box 1.14.4. The same code runs on W
 | `rdp` | "Allow connections to this PC" on Windows: RDP with NLA and a mesh-only firewall rule |
 | `api` | The local API for the UI (JSON over HTTP with a token); what only administrators may do |
 | `access` | Access files: where the API listens and the caller's token; the Windows service's file per signed-in user |
+| `servercli` | The commands of a server install: `join`, `status`, `leave`, `update`, `prepare-template` ([docs/server.md](../docs/server.md)) |
+| `joinkey` | Reads a connection key as it is given: the link from the panel, `KEY@relay` or the bare key |
+| `preflight` | What on a server gets in the private network's way: Tailscale, addresses of the same range, a small MTU |
+| `machine` | The ids that tell this machine from a copy of it |
 | `mobile` | The gomobile binding for Android (the VpnService bridge) |
-| `cmd/nearspan-core` | The binary: `run`, `import`, `service install/uninstall` |
+| `cmd/nearspan-core` | The binary: `run` (`--server`: the private network only), `import`, `service install/uninstall`, the commands of `servercli` |
 
 ## Build and tests
 

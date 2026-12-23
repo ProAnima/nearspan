@@ -5,6 +5,10 @@ Nearspan for Linux is the same app and core as on Windows: the Flutter app
 `nearspan-core` runs as a system service that keeps the VPN, the private
 network and the kill switch up for every user of the computer.
 
+For a server, a hypervisor or a virtual machine without a desktop there is a
+package of its own, `nearspan-server`, for x86_64 and arm64: the private network
+only, never a VPN ([server.md](server.md)).
+
 ## What is supported
 
 - **x86_64**, glibc 2.35 or newer: Ubuntu 22.04 and later, Debian 12 and
@@ -103,7 +107,8 @@ disabled or stopped stays so.
 ## Building
 
 `packaging/linux/build.ps1` (Windows, Docker Desktop) builds the core for
-Linux here, then the app and both packages in the image of
-`packaging/linux/Dockerfile`; the packages land in `build/linux/`.
+Linux here, the server packages (`-ServerOnly` stops there), then the app and
+both packages in the image of `packaging/linux/Dockerfile`; the packages land in
+`build/linux/`.
 `packaging/release.ps1` runs it, signs the packages and adds them to
 `latest.json`.

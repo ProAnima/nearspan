@@ -11,8 +11,9 @@
      or $env:PROANIMA_SIGNING_DIR) and checks the signatures against the key
      built into the core.
   4. Writes latest.json and SHA256SUMS and creates a draft GitHub release
-     vX.Y.Z with the installer, the APK, the .deb, the .rpm, latest.json and
-     SHA256SUMS (as the ProAnima account); the notes repeat the sums.
+     vX.Y.Z with the installer, the APK, the .deb and the .rpm of the app
+     and of the server package, latest.json and SHA256SUMS (as the ProAnima
+     account); the notes repeat the sums.
 
   Then: publish the draft on GitHub, and promote the version to stable (or
   beta) in ProAnima Hub (https://hub.proanima.net). Installed copies pick it
@@ -69,8 +70,20 @@ $setup = Join-Path $out "Nearspan-Setup-$version.exe"
 $apk = Join-Path $out "Nearspan-$version.apk"
 $deb = Join-Path $out "linux\nearspan_${version}_amd64.deb"
 $rpm = Join-Path $out "linux\nearspan-$version-1.x86_64.rpm"
-$files = @($setup, $apk, $deb, $rpm)
+$serverDeb = Join-Path $out "linux\nearspan-server_${version}_amd64.deb"
+$serverRpm = Join-Path $out "linux\nearspan-server-$version-1.x86_64.rpm"
+$serverDebArm = Join-Path $out "linux\nearspan-server_${version}_arm64.deb"
+$serverRpmArm = Join-Path $out "linux\nearspan-server-$version-1.aarch64.rpm"
+$files = @($setup, $apk, $deb, $rpm, $serverDeb, $serverRpm, $serverDebArm, $serverRpmArm)
 foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
+# linux\build.ps1 -ServerOnly leaves the app's packages of an earlier build.
+$from = foreach ($g in 'server', 'desktop') {
+    $note = Join-Path $out "linux\built-from-$g.txt"
+    if (Test-Path $note) { [IO.File]::ReadAllText($note) } else { "unknown ($g)" }
+}
+if ($from[0] -ne $from[1]) {
+    throw "the Linux packages are of different builds ($($from -join ' and ')): run packaging\linux\build.ps1 without -ServerOnly"
+}
 
 # The release tool (signing, verifying against the core's key, latest.json).
 $go = if ($env:GO) { $env:GO } elseif (Test-Path 'D:\Tools\go\bin\go.exe') { 'D:\Tools\go\bin\go.exe' } else { 'go' }
@@ -93,13 +106,21 @@ $setupName = Split-Path $setup -Leaf
 $apkName = Split-Path $apk -Leaf
 $debName = Split-Path $deb -Leaf
 $rpmName = Split-Path $rpm -Leaf
+$serverDebName = Split-Path $serverDeb -Leaf
+$serverRpmName = Split-Path $serverRpm -Leaf
+$serverDebArmName = Split-Path $serverDebArm -Leaf
+$serverRpmArmName = Split-Path $serverRpmArm -Leaf
 $latest = Join-Path $out 'latest.json'
 & $tool manifest -version $version -notes $notesFile -out $latest `
     "windows-x86_64=$base/$setupName=$setup" `
     "android-nearspan-aarch64=$base/$apkName=$apk" `
     "android-nearspan-armv7=$base/$apkName=$apk" `
     "linux-x86_64-deb=$base/$debName=$deb" `
-    "linux-x86_64-rpm=$base/$rpmName=$rpm"
+    "linux-x86_64-rpm=$base/$rpmName=$rpm" `
+    "linux-x86_64-server-deb=$base/$serverDebName=$serverDeb" `
+    "linux-x86_64-server-rpm=$base/$serverRpmName=$serverRpm" `
+    "linux-aarch64-server-deb=$base/$serverDebArmName=$serverDebArm" `
+    "linux-aarch64-server-rpm=$base/$serverRpmArmName=$serverRpmArm"
 if ($LASTEXITCODE) { throw 'writing latest.json failed' }
 
 # SHA256SUMS beside the files (sec-upd-codesign: checksums next to the release),

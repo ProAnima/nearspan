@@ -1,0 +1,51 @@
+#!/bin/sh
+# Installed: the service is enabled and started, and waits for a key.
+# Upgraded: a running service restarts with the new core; one the admin
+# disabled or stopped stays so. $2 is the version configured before, empty
+# on a first install.
+set -e
+unit=nearspan-server.service
+mark=/var/lib/nearspan-server/.first
+case "$1" in
+    configure)
+        # A first install, or one after a removal (preinst).
+        if [ -z "$2" ] || [ -e "$mark" ]; then
+            first=1
+        else
+            first=
+        fi
+        rm -f "$mark"
+        # Enabled even where systemd is not running (an image being built, a
+        # chroot): enabling only makes links. Started only where it runs.
+        if [ -n "$first" ]; then
+            systemctl enable "$unit" >/dev/null 2>&1 || true
+        fi
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            if [ -n "$first" ]; then
+                # Not waited for: the unit starts after cloud-init, which
+                # may be what installs this.
+                systemctl --no-block restart "$unit" >/dev/null 2>&1 || true
+            elif /opt/nearspan-server/nearspan-core version >/dev/null 2>&1; then
+                systemctl try-restart "$unit" >/dev/null 2>&1 || true
+            else
+                # The old core still runs, and the session that installs
+                # this may have come through it: it is not stopped for one
+                # that does not run here.
+                echo "nearspan-server: the new version does not run on this machine; the old one runs until the service restarts. Install the old version again." >&2
+                exit 1
+            fi
+        fi
+        if [ -n "$first" ]; then
+            echo "Nearspan is installed. Join the private network: nearspan-core join"
+        fi
+        ;;
+    abort-remove|abort-deconfigure)
+        # The removal failed after prerm stopped the service: back as it was.
+        systemctl enable "$unit" >/dev/null 2>&1 || true
+        if [ -d /run/systemd/system ]; then
+            systemctl start "$unit" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+exit 0

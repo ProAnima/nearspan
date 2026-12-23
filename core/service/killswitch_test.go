@@ -262,6 +262,7 @@ func TestRevokedRelayKeepsTheInternetHeld(t *testing.T) {
 	spy := &blockerSpy{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"detail":"Unknown or revoked device"}`))
 	}))
 	t.Cleanup(srv.Close)
 	r := newLiveRigWith(t, nil, func(o *Options) {
@@ -306,6 +307,7 @@ func TestLeavingTheRelayWhileHeldForgetsTheIntent(t *testing.T) {
 	spy := &blockerSpy{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"detail":"Unknown or revoked device"}`))
 	}))
 	t.Cleanup(srv.Close)
 	r := newLiveRigWith(t, nil, func(o *Options) {

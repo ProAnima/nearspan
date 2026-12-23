@@ -115,6 +115,71 @@ Windows may not have finished removing the previous adapter.
 - The update is installed only when its signature, its version and its file name match, and the version is newer than the one installed (0.6.0). On Linux a failed apt or dnf run leaves the old version running.
 - **Open:** not audited in depth in this pass. On Windows the installer stops the service and replaces the files; a failure in between relies on the installer's own rollback.
 
+## Servers
+
+A server install ([server.md](server.md)) has nobody in front of it, so a mistake there costs the access to the machine.
+
+### Something asks a server for a VPN
+
+- **Prevented:** the core refuses it in every state: a restart, a start without the option, settings or an intent left by a desktop install, a new relay config (`TestServerNeverHasAVPN`, `TestServerIgnoresAnotherInstallsFiles`, `TestServerModeMark`, `TestServerRunsOnlyThePrivateNetwork`, `TestAServerStaysAServer`).
+
+### A joined machine is cloned
+
+- **Detected:** the ids of the machine differ from those it joined with (`checkMachine`).
+- **Recovery:** the private network of the copy stays down until it joins with a key of its own; the original does not notice (`TestACopiedServerStaysOutUntilItJoins`).
+- **Shown:** `nearspan-core status`: "held down: this machine is a copy of another one".
+- **Open:** a backup restored next to its running original with the same ids cannot be told apart. The app on desktops and phones does not check at all.
+
+### The key of an unattended server does not work, or the network is not there yet
+
+- **Recovery:** without a network or an answer the service tries again, from 15 seconds to 10 minutes apart, and keeps to the relay's `Retry-After`; a limit, a licence or a disabled user is asked about once an hour.
+- **Prevented:** a key the relay refused is deleted and not repeated, after a restart either: the relay counts wrong keys by address, and one machine would lock out all the others behind the same NAT (`core/service/joinfile_test.go`).
+- **Shown:** `nearspan-core status`, and `join.refused` next to where the key was.
+
+### A server reaches the relay but not Headscale
+
+A firewall lets nothing out but a few addresses, or the name of Headscale is known only to the machine's own DNS.
+
+- **Prevented:** on a server the private network's engine asks the machine's own DNS first and the config's DNS over HTTPS when that fails or says nothing for a second (`internal/systemdns`, `TestMeshFindsItsServerByTheMachinesDNS`). It used to ask only the latter, so such a server joined the relay and stayed out of the network.
+- **Shown:** `nearspan-core status`: "starting" with the engine's reason, `sign_in_error` in the local API. "Waiting for a new key" is said only when Headscale refused the key, asks for a login or let this machine in before (`TestARefusedKeyIsToldFromAServerNotReached`); the engine has one state for all of it.
+- **Prevented:** a key file dropped meanwhile is not spent: it waits until the machine is in the network and is then deleted unused, or is used once Headscale refuses the old key (`TestTheKeyFileOnAServerThatFellOut`).
+- **Open:** ordinary clients ask the config's DNS alone, as before: their own DNS may be another VPN's.
+
+### Tailscale runs on the same server
+
+- **Prevented:** `join` stops before the key is used, and the key file waits: Tailscale's firewall rules drop what comes from `100.64.0.0/10` through any other adapter (`core/preflight`). `--force` joins all the same.
+
+### A server is cut off from Headscale
+
+- **Detected:** the core asks its network engine every 20 seconds; the engine does not report it by itself (`TestServerNoticesItIsCutOff`).
+- **Recovery:** the engine connects again by itself. Meanwhile only pairs with a direct path stay connected.
+- **Open:** a pair that goes through the DERP server inside Headscale loses the connection together with it and gets it back when Headscale returns.
+- **Shown:** `nearspan-core status`: "running, but the network's server does not answer"; `online` in its JSON.
+
+### A server is removed in the relay's panel
+
+- **Detected:** the network wants a new key, and the core asks the relay why at once instead of at the next hourly refresh.
+- **Recovery:** on the relay's 401 the core takes the private network down, stops asking and waits for a new key. A 403 (a disabled user) leaves the network as it is.
+
+### One of the relay's routes is broken
+
+- **Recovery:** a server leaves out a route that sing-box does not accept and says so in the log; the others still carry the private network's own traffic.
+- **Open:** on an ordinary client such a route still keeps the private network down while the VPN is off.
+
+### The disk of a server is full
+
+- **Recovery:** the private network stays up and comes back after a restart; the settings and the log are not written until there is room.
+- **Prevented:** a new machine checks that it can keep what the relay sends before it uses its key.
+
+### A new version does not run on the server
+
+- **Prevented:** the package restarts the service only after the new core has run once; otherwise the installation fails and the old core keeps the network up until the next restart.
+
+### The core of a server is killed
+
+- **Recovery:** systemd starts it again after three seconds, without end. The interface and its routes go with the process; the default route, the firewall and the DNS were never touched.
+- **Open:** when the relay's routes and port 80 of Headscale are all closed, the way to Headscale is found again only at a later check of the paths, a minute or more after the start.
+
 ## Tests that depended on timing
 
 - `TestSupervisorRetriesAFailedStart`, `TestKillSwitchHoldsTheInternetWhileTheVPNIsDown` and `TestPrivateNetworkCoversAFailedVPNStart` started the supervisor before the failed start they checked, so the supervisor's own retry could win the race (Windows CI run 50256871291). The supervisor now starts after the failed start is in place.

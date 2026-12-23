@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnrollAndFetchAgainstPanelShapes(t *testing.T) {
@@ -28,6 +29,7 @@ func TestEnrollAndFetchAgainstPanelShapes(t *testing.T) {
 		case "/client/v1/config":
 			if r.Header.Get("Authorization") != "Bearer tok" {
 				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"detail":"Unknown or revoked device"}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"schema":"x","revision":"r2"}`))
@@ -73,11 +75,17 @@ func TestMirrorsAreTriedOnlyForOutages(t *testing.T) {
 		t.Fatalf("mirror fallback: calls=%d err=%v", calls, err)
 	}
 
-	revoked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
-	defer revoked.Close()
-	c = &Client{Bases: []string{revoked.URL, up.URL}, HTTP: http.DefaultClient}
-	if _, err := c.FetchConfig(context.Background(), "tok"); !errors.Is(err, ErrRevoked) || calls != 1 {
-		t.Fatalf("a definite answer must not fall through to a mirror: calls=%d err=%v", calls, err)
+	// The relay's own 401 is a revocation, a proxy's in front of it is not.
+	for body, want := range map[string]bool{`{"detail":"Unknown or revoked device"}`: true, "<h1>401 Authorization Required</h1>": false, "": false} {
+		revoked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(body))
+		}))
+		c = &Client{Bases: []string{revoked.URL, up.URL}, HTTP: http.DefaultClient}
+		if _, err := c.FetchConfig(context.Background(), "tok"); err == nil || errors.Is(err, ErrRevoked) != want || calls != 1 {
+			t.Errorf("%q: calls=%d err=%v, want a revocation: %v", body, calls, err, want)
+		}
+		revoked.Close()
 	}
 }
 
@@ -248,6 +256,74 @@ func TestRequestsCarryTheConfigFeatures(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != "route-reports,panel-endpoints,rule-set-apps" {
 		t.Fatalf("features header = %q, want route-reports,panel-endpoints,rule-set-apps", got)
+	}
+}
+
+// A server install names itself, and only it: a server key would make an
+// ordinary device a server, or the other way round.
+func TestAServerNamesItself(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path+" "+r.Header.Get(FeaturesHeader))
+		_, _ = w.Write([]byte(`{"left": true}`))
+	}))
+	defer srv.Close()
+	c := &Client{Bases: []string{srv.URL}, HTTP: srv.Client(), Server: true}
+	if err := c.Leave(context.Background(), "tok"); err != nil {
+		t.Fatal(err)
+	}
+	if want := "POST /client/v1/leave route-reports,panel-endpoints,rule-set-apps,server-mode"; len(got) != 1 || got[0] != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// The panel's answers to a server key are told apart by their code.
+func TestServerKeyAnswers(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		body   string
+		want   error
+	}{
+		{410, `{"detail": "x", "code": "server_key_spent", "params": {}}`, ErrServerKeySpent},
+		{400, `{"detail": "x", "code": "server_mode_required"}`, ErrServerModeRequired},
+		{409, `{"detail": "x", "code": "mesh_rules_external"}`, ErrMeshRulesExternal},
+		{409, `{"detail": "x", "code": "server_name_shared"}`, ErrServerNameShared},
+		{409, `{"detail": "Device limit reached"}`, ErrDeviceLimit},
+		{404, `{"detail": "The server key is unknown"}`, ErrInvalidCode},
+		{404, `{"detail": "Enrollment code is invalid or expired"}`, ErrInvalidCode},
+	} {
+		if err := statusError(c.status, 0, []byte(c.body)); !errors.Is(err, c.want) {
+			t.Errorf("%d %s: %v, want %v", c.status, c.body, err, c.want)
+		}
+	}
+}
+
+// The panel says how long to wait before the next try.
+func TestRetryAfter(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		header string
+		want   time.Duration
+	}{
+		{503, "600", 10 * time.Minute}, {429, "900", 15 * time.Minute}, {503, "", 0}, {429, "soon", 0}, {503, "-5", 0},
+		{503, "172800", 24 * time.Hour}, {503, "99999999", 24 * time.Hour},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", c.header)
+			w.WriteHeader(c.status)
+		}))
+		client := &Client{Bases: []string{srv.URL}, HTTP: srv.Client()}
+		_, err := client.Enroll(context.Background(), "ABCD-EFGH", "pc", "linux")
+		srv.Close()
+		if got := RetryAfter(err); err == nil || got != c.want {
+			t.Errorf("%d %q: %s, want %s (%v)", c.status, c.header, got, c.want, err)
+		}
+		if want := map[int]error{503: ErrUnavailable, 429: ErrRateLimited}[c.status]; !errors.Is(err, want) {
+			t.Errorf("%d is %v", c.status, err)
+		}
+	}
+	if RetryAfter(nil) != 0 || RetryAfter(ErrUnavailable) != 0 {
+		t.Error("a wait nobody asked for")
 	}
 }
 

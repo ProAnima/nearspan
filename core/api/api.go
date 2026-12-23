@@ -58,6 +58,11 @@
 //	POST   /v1/subscriptions/remove  {"url": "..."}
 //	POST   /v1/subscriptions/refresh
 //	POST   /v1/relay/leave       forget the relay (own routes and network stay)
+//	POST   /v1/leave             forget the relay and a private network of the person's own, with this
+//	                             device's node in each; "still_listed": the relay was not told and
+//	                             still lists this device  [admin]
+//	POST   /v1/machine/confirm   a server held down as a copy of another machine (status "machine_copied")
+//	                             is that machine after all  [admin]
 //	PUT    /v1/network           {"kind": "headscale", "control_url": "https://...", "auth_key": "..."}  [admin]
 //	GET    /v1/rule-sets         the user's own rule sets with their entries (the status lists them without)
 //	POST   /v1/rule-sets         {"name", "action", "domains": [...], "ips": [...]}: a new own set
@@ -78,6 +83,11 @@
 //	GET    /v1/data              a copy of the person's data: nearspan.data/v1 (service.DataExport), with the
 //	                             links and passwords of the own routes  [admin]
 //	POST   /v1/data/erase        delete the person's data, as on a fresh install  [admin]
+//
+// A server install (status "server_mode", docs/server.md) refuses every change
+// about a VPN - turning it or the kill switch on, its routes, rules, mode and
+// settings - and to add devices: 409, code "server_mode". A copy of a
+// server refuses to act in the original's name: 409, "machine_copied".
 //
 // Errors are {"error": message, "code": machine_code}; the UI translates the code.
 package api
@@ -156,6 +166,8 @@ type Core interface {
 	CopyRuleSet(ctx context.Context, relayID string) (contract.OwnRuleSet, error)
 	ImportRuleSets(ctx context.Context, items []service.RuleSetImport, dryRun bool) (service.ImportReport, error)
 	LeaveRelay(ctx context.Context) error
+	LeaveNetworks(ctx context.Context) (listed bool, err error)
+	ConfirmMachine() error
 	UpdateStatus() update.Status
 	CheckUpdate()
 	InstallUpdate(pid int, show bool) error
@@ -424,6 +436,23 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, core.Status())
 	})
+	mux.HandleFunc("POST /v1/leave", admin(func(w http.ResponseWriter, r *http.Request) {
+		// Finished even if the caller goes: on a server it may have come
+		// through the private network this takes down.
+		listed, err := core.LeaveNetworks(context.WithoutCancel(r.Context()))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"still_listed": listed})
+	}))
+	mux.HandleFunc("POST /v1/machine/confirm", admin(func(w http.ResponseWriter, r *http.Request) {
+		if err := core.ConfirmMachine(); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, core.Status())
+	}))
 	mux.HandleFunc("PUT /v1/network", admin(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Kind       string `json:"kind"`
@@ -917,7 +946,31 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		core.NetworkChanged()
 		w.WriteHeader(http.StatusNoContent)
 	})
-	return withAuth(mux, auth)
+	return withAuth(serverOnly(mux, core), auth)
+}
+
+// serverCalls are the calls that change something on a server install. Each
+// other one is about a VPN - its routes, rules, mode, networks - or about
+// Remote Desktop: a server has none of it and refuses them all, a call added
+// later too (sec-auth-object).
+var serverCalls = map[string]bool{
+	"POST /v1/disconnect": true, "PUT /v1/settings": true, "POST /v1/import": true, "PUT /v1/network": true,
+	"POST /v1/relay/leave": true, "POST /v1/leave": true, "POST /v1/machine/confirm": true, "POST /v1/devices/ping": true,
+	"POST /v1/enroll": true, "POST /v1/enroll-codes": true, "POST /v1/config/refresh": true,
+	"POST /v1/update/check": true, "POST /v1/update/install": true, "DELETE /v1/crash-reports/{id}": true,
+	"POST /v1/data/erase": true, "POST /v1/network-changed": true,
+}
+
+func serverOnly(mux *http.ServeMux, core Core) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if _, call := mux.Handler(r); call != "" && !serverCalls[call] && core.Status().ServerMode {
+				writeError(w, http.StatusConflict, service.ErrServerMode)
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 type callerKey struct{}
@@ -1054,6 +1107,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 // writePanelError maps panel failures to statuses and stable codes.
 func writePanelError(w http.ResponseWriter, err error) {
+	if serverModeCode(err) != "" {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
 	status, code := http.StatusBadGateway, "panel_error"
 	switch {
 	case errors.Is(err, panel.ErrNoBase):
@@ -1066,6 +1123,14 @@ func writePanelError(w http.ResponseWriter, err error) {
 		status, code = http.StatusBadRequest, "invalid_via"
 	case errors.Is(err, panel.ErrInvalidCode):
 		status, code = http.StatusBadRequest, "invalid_code"
+	case errors.Is(err, panel.ErrServerKeySpent):
+		status, code = http.StatusBadRequest, "server_key_spent"
+	case errors.Is(err, panel.ErrServerModeRequired):
+		status, code = http.StatusBadRequest, "server_mode_required"
+	case errors.Is(err, panel.ErrMeshRulesExternal):
+		status, code = http.StatusConflict, "mesh_rules_external"
+	case errors.Is(err, panel.ErrServerNameShared):
+		status, code = http.StatusConflict, "server_name_shared"
 	case errors.Is(err, panel.ErrRevoked):
 		status, code = http.StatusUnauthorized, "revoked"
 	case errors.Is(err, panel.ErrInactive):
@@ -1098,5 +1163,21 @@ func writeRoutesError(w http.ResponseWriter, err error) {
 }
 
 func writeError(w http.ResponseWriter, status int, err error) {
+	if code := serverModeCode(err); code != "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "code": code})
+		return
+	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})
+}
+
+// serverModeCode is the code of a server install's refusals, "" for any
+// other error.
+func serverModeCode(err error) string {
+	switch {
+	case errors.Is(err, service.ErrServerMode):
+		return "server_mode"
+	case errors.Is(err, service.ErrMachineCopied):
+		return "machine_copied"
+	}
+	return ""
 }

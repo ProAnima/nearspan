@@ -70,6 +70,7 @@ func TestRevokedRelayWithoutOwnRoutesTurnsOff(t *testing.T) {
 	t.Parallel()
 	r := relayRigWithOwnRoute(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"detail":"Unknown or revoked device"}`))
 	})
 	ctx := context.Background()
 	if err := r.svc.RemoveRoute(ctx, ownRoute); err != nil {

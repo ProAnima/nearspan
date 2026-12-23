@@ -3,7 +3,8 @@ name: Packages
 # Builds what people install, on every platform, unsigned, and keeps it as
 # the run's artifacts, so a change that breaks a package shows here and a
 # build can be tried without a local toolchain:
-#   Linux    the .deb and the .rpm (packaging/linux, in its Docker image)
+#   Linux    the .deb and the .rpm of the app and of the server package
+#            (packaging/linux, in their Docker images)
 #   Android  the APK, signed with the debug key
 #   Windows  the app with nearspan-core.exe as a zip; the installer needs
 #            ProAnima Setup from proanima-brand and is built by release.ps1
@@ -57,7 +58,7 @@ jobs:
           [ -n "$line" ] || { echo "no version+build in app/pubspec.yaml"; exit 1; }
           echo "VERSION=${line% *}" >> "$GITHUB_ENV"
           echo "BUILD=${line#* }" >> "$GITHUB_ENV"
-      - name: Cores (one per package format)
+      - name: Cores (one per package and format)
         working-directory: core
         run: |
           set -euo pipefail
@@ -66,11 +67,23 @@ jobs:
           # Every module of go.mod: the notices read the licence of each one.
           go mod download
           go run ./cmd/nearspan-licenses -out ../app/assets/licenses/core.json
-          for format in deb rpm; do
-            GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags "$TAGS" \
-              -ldflags "-s -w -X github.com/ProAnima/nearspan/core/version.Version=$VERSION -X github.com/ProAnima/nearspan/core/update.packageFormat=$format" \
-              -o "$out/core-$format/nearspan-core" ./cmd/nearspan-core
+          go run ./cmd/nearspan-licenses -text "$out/THIRD-PARTY-LICENSES.txt"
+          core() { # <package format> <architecture> <folder>
+            GOOS=linux GOARCH=$2 CGO_ENABLED=0 go build -trimpath -tags "$TAGS" \
+              -ldflags "-s -w -X github.com/ProAnima/nearspan/core/version.Version=$VERSION -X github.com/ProAnima/nearspan/core/update.packageFormat=$1" \
+              -o "$out/$3/nearspan-core" ./cmd/nearspan-core
+          }
+          core deb amd64 core-deb
+          core rpm amd64 core-rpm
+          for arch in amd64 arm64; do
+            for format in server-deb server-rpm; do core "$format" "$arch" "core-$format-$arch"; done
           done
+      - name: Server packages (Docker)
+        run: |
+          set -euo pipefail
+          docker build -t nearspan-linux-build-server packaging/linux/server
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/src:ro" -v "$GITHUB_WORKSPACE/build/linux:/out" \
+            -e "VERSION=$VERSION" nearspan-linux-build-server sh /src/packaging/linux/server/build.sh
       - name: App and packages (Docker)
         run: |
           set -euo pipefail
