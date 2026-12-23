@@ -91,7 +91,7 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> with WidgetsBindingOb
       }
     }
     if (!mounted) return;
-    final ok = await reported(context, state, () => state.setTrustedWifi([...list, trimmed]));
+    final ok = await reported(context, state, () => state.setTrustedWifi([...state.settings.trustedWifi, trimmed]));
     _failedName = ok ? '' : trimmed;
   }
 
@@ -166,7 +166,11 @@ class _TrustedWifiCardState extends State<TrustedWifiCard> with WidgetsBindingOb
                     icon: Icon(Icons.close_rounded, size: 18, color: Pa.muted),
                     onPressed: state.busy
                         ? null
-                        : () => reported(context, state, () => state.setTrustedWifi([...list]..remove(name))),
+                        : () => reported(
+                            context,
+                            state,
+                            () => state.setTrustedWifi([...state.settings.trustedWifi]..remove(name)),
+                          ),
                   ),
                 ],
               ),

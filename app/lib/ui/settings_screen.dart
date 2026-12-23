@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart' show appVersion, appPrivacyUrl;
@@ -28,7 +27,7 @@ import 'trusted_wifi.dart';
 import 'your_data.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.state, required this.locale, this.startTour, this.addServer = false});
+  const SettingsScreen({super.key, required this.state, required this.locale, this.startTour, this.addServer = false, this.addServerSeen});
   final AppState state;
   final LocaleController locale;
 
@@ -36,8 +35,10 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback? startTour;
 
   /// Opened by "Add a server": the page starts at the own routes, with the
-  /// cursor in the field for the link.
+  /// cursor in the field for the link. [addServerSeen] is told once it has:
+  /// the page built anew (the window crossed a width) stays where it is.
   final bool addServer;
+  final VoidCallback? addServerSeen;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -64,6 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (widget.addServer) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        widget.addServerSeen?.call();
         _routeField.requestFocus();
         _show(_routes);
       });
@@ -570,16 +572,20 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   }
 
   Future<void> _add() async {
-    final input = _ctrl.text.trim();
-    if (input.isEmpty) return;
+    final typed = _ctrl.text;
+    if (typed.trim().isEmpty) return;
     final l = AppLocalizations.of(context);
-    final added = await widget.state.addRoutes(input);
-    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final state = widget.state;
+    final added = await state.addRoutes(typed.trim());
     if (added == null) {
-      _say(errorText(l, widget.state.errorCode, widget.state.error), failed: true);
+      final reason = errorText(l, state.errorCode, state.error);
+      mounted ? _say(reason, failed: true) : showNote(messenger, reason, failed: true);
       return;
     }
-    _ctrl.clear();
+    // Added: the link does not wait in the field, whatever page is open now.
+    _ctrl.done(typed);
+    if (!mounted) return;
     _say(
       widget.state.lastAddedServices > 0 ? l.proxyAddedForServices : l.customRoutesAdded(added),
       forServices: widget.state.lastAddedServiceIds,
@@ -848,7 +854,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
         : sub.used > 0
         ? l.subscriptionUsed(formatBytes(l, sub.used))
         : null;
-    final date = expire == null ? null : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(expire);
+    final date = expire == null ? null : formatDay(context, expire, year: true);
     final when = date == null
         ? null
         : expire!.isAfter(now)
@@ -1302,10 +1308,9 @@ class _UpdatesCardState extends State<_UpdatesCard> {
     if (at == null) return version;
     final now = DateTime.now();
     final today = at.year == now.year && at.month == now.month && at.day == now.day;
-    final tag = Localizations.localeOf(context).toLanguageTag();
     final when = today
         ? l.updateCheckedAt(formatTime(context, at))
-        : l.updateCheckedOn('${DateFormat.MMMd(tag).format(at)}, ${formatTime(context, at)}');
+        : l.updateCheckedOn('${formatDay(context, at)}, ${formatTime(context, at)}');
     return '$version · $when';
   }
 

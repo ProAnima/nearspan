@@ -135,7 +135,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
         for (final e in state.events) (at: e.at, rec: null, ev: e),
     ]..sort((a, b) => b.at.compareTo(a.at));
     final held = _heldAt;
-    final shown = held == null ? timeline : [for (final t in timeline) if (!t.at.isAfter(held)) t];
+    final before = held == null ? timeline : [for (final t in timeline) if (!t.at.isAfter(held)) t];
+    // The log keeps only so much: once all of what stood here has gone from
+    // it, there is nothing to hold still.
+    final shown = before.isEmpty ? timeline : before;
     final waiting = timeline.length - shown.length;
     final hidden = _filter != _Filter.all && records.isEmpty && state.connections.isNotEmpty;
     void showAll() => setState(() {

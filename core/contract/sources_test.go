@@ -91,9 +91,11 @@ func TestLocalSettingsRejectBadNetworkAndFolders(t *testing.T) {
 // Chinese ones are more than 64 bytes.
 func TestFolderNamesInAnyAlphabet(t *testing.T) {
 	eff := Effective(nil, DefaultLocalSettings(), "x")
-	for _, name := range []string{strings.Repeat("Б", 64), strings.Repeat("网", 64), strings.Repeat("😀", 64)} {
+	for _, name := range []string{strings.Repeat("Б", 64), strings.Repeat("网", 64), strings.Repeat("😀", 64), strings.Repeat("स्था", 64)} {
 		l := DefaultLocalSettings()
 		l.Folders = []Folder{{Name: name}}
+		l.DeviceGroups = []string{string([]rune(name)[:len([]rune(name))/2])}
+		l.DeviceMarks = map[string]DeviceMark{"pc": {Label: name}}
 		if err := l.Validate(eff); err != nil {
 			t.Errorf("64 characters refused: %v", err)
 		}

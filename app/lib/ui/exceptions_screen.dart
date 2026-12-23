@@ -96,6 +96,8 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
   Future<void> _add(DetectedRules found) async {
     if (found.rules.isEmpty || widget.state.busy) return;
     final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final state = widget.state;
     final routes = widget.state.status?.allRoutes ?? const <RouteInfo>[];
     final picked = routes.where((r) => r.id == _route).firstOrNull;
     final route = _action == RuleAction.proxy && picked != null ? _route : '';
@@ -112,20 +114,23 @@ class _ExceptionsScreenState extends State<ExceptionsScreen> {
     final typed = _ctrl.text;
     _fedText = found.unknown.join('\n');
     final left = _ctrl.text = _fedText;
-    await widget.state.addRules(rules);
+    await state.addRules(rules);
+    final err = state.actionError;
+    if (err != null) {
+      // Not saved: the text comes back, with what was typed since under it,
+      // also into a page that was left or opened anew meanwhile.
+      final now = state.drafts['exceptions'] ?? '';
+      _fedText = now == left ? typed : '$typed\n$now';
+      state.setDraft('exceptions', _fedText);
+      if (!mounted) showNote(messenger, errorText(l, state.errorCode, err), failed: true);
+    }
     if (!mounted) return;
-    final err = widget.state.actionError;
     // Where the new rules send traffic, with the route or group they name.
     final where = route.isNotEmpty
         ? l.ruleAddedWhereVia(picked!.label)
         : group.isNotEmpty
         ? l.ruleAddedWhereVia(l.groupPickItem(groupName(pickedGroup!, l)))
         : l.ruleAddedWhere(_action.name);
-    if (err != null) {
-      // Not saved: the text comes back, with what was typed since under it.
-      _fedText = _ctrl.text == left ? typed : '$typed\n${_ctrl.text}';
-      _ctrl.text = _fedText;
-    }
     setState(() {
       _failed = err != null;
       _feedback = err != null

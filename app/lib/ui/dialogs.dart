@@ -52,23 +52,37 @@ class PaDialogRoute<T> extends DialogRoute<T> {
 /// `dlg-keep`); with nothing changed they close at once. [dirty] is asked at
 /// the moment of closing, so fields need not rebuild the window to keep it
 /// current. The window's own Cancel or Close button is a plain no and closes
-/// at once: it calls [Navigator.pop], which does not ask.
+/// at once: it calls [Navigator.pop], which does not ask. While [saving] the
+/// window stays: how the save went is said in it.
 class UnsavedGuard extends StatelessWidget {
-  const UnsavedGuard({super.key, required this.dirty, required this.child});
+  const UnsavedGuard({super.key, required this.dirty, this.saving, required this.child});
 
   final bool Function() dirty;
+  final bool Function()? saving;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) async {
-      if (didPop) return;
+      if (didPop || (saving?.call() ?? false)) return;
       if (dirty() && !await confirmDiscard(context)) return;
       if (context.mounted) Navigator.of(context).pop();
     },
     child: child,
   );
+}
+
+/// Closes the window [context] is in, once its work is done, with whatever
+/// was opened on top of it (the question of [UnsavedGuard]). A window closed
+/// by hand meanwhile is still on screen for a moment, going away: closing
+/// "the top one" then would take the page under it.
+void closeWindow<T>(BuildContext context, [T? result]) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  Navigator.of(context)
+    ..popUntil((r) => r == route)
+    ..pop(result);
 }
 
 /// "Close without saving?", in the brand's shared words (`dialog.unsaved.*`).

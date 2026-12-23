@@ -83,6 +83,17 @@ class _Core extends FakeCore {
   }
 
   @override
+  Future<MeshInfo> setNetwork({required String kind, String controlUrl = '', String authKey = ''}) async {
+    await _change('network $kind');
+    statusNow = {...statusNow, 'network': kind};
+    meshNow = {...meshNow, 'network': kind, 'control_url': controlUrl, 'state': 'Running'};
+    return devices();
+  }
+
+  @override
+  Future<void> eraseData() => _change('erase');
+
+  @override
   Future<PeerInfo> peer(String ip) async {
     asked.add('peer');
     return PeerInfo.fromJson({'known': false});
@@ -118,6 +129,17 @@ Future<void> _press(WidgetTester tester, Finder f) async {
   await tester.tap(f);
   await afterAction(tester);
 }
+
+/// What [gate] holds goes on.
+Future<void> _release(WidgetTester tester, _Core core) async {
+  core.gate!.complete();
+  core.gate = null;
+  await afterAction(tester);
+}
+
+Map<String, List<String>> _foldersOf(_Core core) => {for (final f in core.stored.folders) f.name: f.devices};
+
+String _typed(WidgetTester tester, Finder field) => tester.widget<TextField>(field).controller!.text;
 
 /// The route in use was pinned by hand and is down.
 Map<String, dynamic> _pinnedDown() {
@@ -221,6 +243,151 @@ void main() {
       expect(text(field), 'vless://half');
     });
 
+    testWidgets('a link added while another section is open does not wait in its field', (tester) async {
+      final core = _Core()..gate = Completer<void>();
+      final state = _state(core);
+      await pumpApp(tester, state, 'en', desktop);
+      await _open(tester, Icons.tune_rounded);
+      final field = find.byKey(const Key('custom-routes-input'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'vless://secret@203.0.113.5:443');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('custom-routes-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('custom-routes-add')));
+      await tester.pump();
+      await _open(tester, Icons.shield_outlined);
+      await _open(tester, Icons.tune_rounded);
+      expect(_typed(tester, field), 'vless://secret@203.0.113.5:443', reason: 'not added yet');
+      await _release(tester, core);
+      expect(core.asked, ['add']);
+      expect(state.drafts, isEmpty);
+      expect(_typed(tester, field), isEmpty, reason: 'also in the page opened anew');
+    });
+
+    testWidgets('a site sent direct from Home while Home is left is no draft; refused, it is said', (tester) async {
+      final core = _Core()..gate = Completer<void>();
+      final state = _state(core);
+      await pumpApp(tester, state, 'en', desktop);
+      Future<void> add() async {
+        await tester.enterText(find.byKey(const Key('quick-add-field')), 'example.net');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('quick-add-button')));
+        await tester.pump();
+        await _open(tester, Icons.tune_rounded);
+        await _release(tester, core);
+      }
+
+      await add();
+      expect(state.drafts, isEmpty);
+      await _open(tester, Icons.shield_outlined);
+      core
+        ..gate = Completer<void>()
+        ..refuse = _no;
+      await add();
+      expect(state.drafts, {'quick-add': 'example.net'});
+      expect(find.byKey(const Key('action-failed')), findsOneWidget);
+    });
+
+    testWidgets('"Delete my data" deletes what was typed and not sent', (tester) async {
+      final core = _Core();
+      final state = _state(core);
+      await pumpApp(tester, state, 'en', desktop);
+      await _open(tester, Icons.tune_rounded);
+      final field = find.byKey(const Key('custom-routes-input'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'vless://secret@203.0.113.5:443');
+      await tester.runAsync(state.eraseData);
+      await tester.pump();
+      expect(state.drafts, isEmpty);
+      expect(field.evaluate().isEmpty || _typed(tester, field).isEmpty, isTrue);
+    });
+
+    testWidgets('Settings opened by "Add a server" stay where they are when the window changes', (tester) async {
+      final core = _Core()
+        ..statusNow = {...statusJson(connected: false, enrolled: false), 'routes': <Object>[], 'network': 'tailscale'};
+      await pumpApp(tester, _state(core), 'en', desktop);
+      await tester.tap(find.byKey(const Key('home-add-server')));
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      final page = find.byKey(const PageStorageKey('settings'));
+      await tester.drag(page, const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(700, 800);
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byKey(const Key('custom-routes-input')));
+      expect(field.focusNode!.hasFocus, isFalse);
+      final scroll = find.descendant(of: page, matching: find.byType(Scrollable)).first;
+      expect(tester.state<ScrollableState>(scroll).position.pixels, 0);
+    });
+
+    testWidgets('two routes moved in a row are both moved', (tester) async {
+      Future<void> move(int index, String how) async {
+        await tester.tap(find.byKey(ValueKey('route-menu-$index')).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(how).last);
+        await tester.pumpAndSettle();
+      }
+
+      final ids = [for (final r in statusJson()['routes'] as List) (r as Map)['id'] as String];
+      final wanted = [ids[1], ids[0], ids[3], ids[2], ...ids.skip(4)];
+      // In a group of the person's own.
+      final core = _Core()
+        ..stored = LocalSettings.fromJson({
+          ...settingsJson(),
+          'route_groups': [
+            {'id': 'g-0000000001', 'label': 'First', 'routes': ids},
+          ],
+        })
+        ..gate = Completer<void>();
+      await pumpApp(tester, _state(core), 'en', desktop);
+      await move(1, en.routeMoveDown);
+      await move(4, en.routeMoveUp);
+      await _release(tester, core);
+      await afterAction(tester);
+      expect(core.stored.routeGroups.single.routes, wanted);
+      await tester.pumpWidget(const SizedBox());
+
+      // And in the plain list.
+      // The second route is down: it keeps its place and is not moved.
+      final plain = _OrderCore()
+        ..statusNow = statusJson(mode: 'primary')
+        ..gate = Completer<void>();
+      await pumpApp(tester, _state(plain), 'en', desktop);
+      await move(1, en.routeMoveDown);
+      await move(5, en.routeMoveUp);
+      await _release(tester, plain);
+      await afterAction(tester);
+      expect(plain.stored.routeOrder, [ids[2], ids[1], ids[0], ids[4], ids[3]]);
+    });
+
+    testWidgets('a screen reader is told of a new state, not of every second', (tester) async {
+      final handle = tester.ensureSemantics();
+      Map<String, dynamic> retry(int seconds) => {
+        ...statusJson(mode: 'reconnecting'),
+        'failover': {
+          ...statusJson(mode: 'reconnecting')['failover'] as Map<String, dynamic>,
+          'mode': 'reconnecting',
+          'next_attempt_at': DateTime.now().toUtc().add(Duration(seconds: seconds)).toIso8601String(),
+        },
+      };
+      final core = _Core()..statusNow = retry(30);
+      final state = _state(core);
+      await pumpApp(tester, state, 'en', desktop);
+      await tester.pump(const Duration(seconds: 1));
+      final live = find.semantics.byPredicate((n) => n.getSemanticsData().flagsCollection.isLiveRegion);
+      final before = live.evaluate().single;
+      expect(before.label, en.stateReconnecting);
+      state
+        ..status = CoreStatus.fromJson(retry(20))
+        ..notifyListeners();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final after = live.evaluate().single;
+      expect((after.id, after.label), (before.id, en.stateReconnecting));
+      handle.dispose();
+    });
+
     testWidgets('"Add a server" opens Settings at the field for the link', (tester) async {
       final core = _Core()
         ..statusNow = {...statusJson(connected: false, enrolled: false), 'routes': <Object>[], 'network': 'tailscale'};
@@ -298,8 +465,22 @@ void main() {
       expect(core.stored.deviceMarks['home-pc']!.favorite, isTrue);
     });
 
-    testWidgets('two stars pressed in a row are both kept', (tester) async {
+    testWidgets('stars pressed in a row are all kept', (tester) async {
       final core = _Core()..gate = Completer<void>();
+      core.meshNow = {
+        ...core.meshNow,
+        'devices': [
+          ...core.meshNow['devices'] as List,
+          {
+            'name': 'nas',
+            'dns_name': 'nas.pa.internal',
+            'os': 'linux',
+            'ips': ['100.64.0.9'],
+            'online': true,
+            'self': false,
+          },
+        ],
+      };
       await open(tester, _state(core));
       Finder star(String name) =>
           find.descendant(of: find.byKey(ValueKey('device-$name')), matching: find.byTooltip(en.favoriteAdd));
@@ -307,11 +488,222 @@ void main() {
       await tester.pump();
       await tester.tap(star('phone'));
       await tester.pump();
-      core.gate!.complete();
-      core.gate = null;
+      await tester.tap(star('nas'));
+      await tester.pump();
+      await _release(tester, core);
       await afterAction(tester);
-      expect(core.stored.deviceMarks.keys, containsAll(['home-pc', 'phone']));
+      expect(core.stored.deviceMarks.keys, containsAll(['home-pc', 'phone', 'nas']));
       expect(find.byKey(const Key('action-failed')), findsNothing);
+    });
+
+    testWidgets('"Connect VPN" is done at once and only once, whatever else runs', (tester) async {
+      final core = _Core()
+        ..statusNow = statusJson(connected: false)
+        ..stored = LocalSettings.fromJson({...settingsJson(), 'mesh_always': false})
+        ..meshNow = {...meshJson(), 'state': 'stopped'}
+        ..gate = Completer<void>();
+      final state = _state(core);
+      await open(tester, state);
+      await tester.tap(find.byKey(const Key('mesh-turn-on')));
+      await tester.pump();
+      final connect = find.byKey(const Key('mesh-connect-vpn'));
+      await tester.tap(connect);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(core.asked, ['settings', 'connect'], reason: 'not after the slow one');
+      expect(tester.widget<OutlinedButton>(connect).onPressed, isNull);
+      await tester.tap(connect, warnIfMissed: false);
+      await tester.pump();
+      await _release(tester, core);
+      expect(core.asked, ['settings', 'connect']);
+      expect(find.byKey(const Key('action-failed')), findsNothing);
+    });
+
+    testWidgets('a window stays while its save runs, and closing it never takes the page along', (tester) async {
+      final core = _Core();
+      _folders(core, {'Office': []});
+      await open(tester, _state(core));
+      Future<void> save(String name) async {
+        core.gate = Completer<void>();
+        await tester.enterText(find.byKey(const Key('folder-name')), name);
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('folder-save')));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await tester.tap(find.text(en.folderNew));
+      await tester.pumpAndSettle();
+      core.refuse = _no;
+      await save('Accounting');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(find.text(en.cancel), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('unsaved-dialog')), findsNothing);
+      await _release(tester, core);
+      expect(_typed(tester, find.byKey(const Key('folder-name'))), 'Accounting');
+      expect(find.text(errorText(en, _no.code, _no.message)), findsOneWidget);
+
+      core.refuse = null;
+      await save('Accounting');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _release(tester, core);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('folder-name')), findsNothing);
+      expect(find.byKey(const Key('devices-search')), findsOneWidget, reason: 'the page is still there');
+      expect(_foldersOf(core).keys, ['Office', 'Accounting']);
+    });
+
+    for (final many in [true, false]) {
+      testWidgets('a move can be taken back from another section (${many ? 'several' : 'one'})', (tester) async {
+        final core = _Core();
+        _folders(core, {'Office': [], 'Home': []});
+        await open(tester, _state(core));
+        if (many) {
+          await tester.longPress(find.byKey(const ValueKey('device-home-pc')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('bulk-select-all')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('bulk-move')));
+        } else {
+          await tester.tap(find.byKey(const Key('device-menu-home-pc')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('menu-move')));
+        }
+        await tester.pumpAndSettle();
+        await _press(tester, find.byKey(const Key('folder-pick-Office')));
+        expect(_foldersOf(core)['Office'], contains('home-pc'));
+        await _open(tester, Icons.receipt_long_outlined);
+        await tester.tap(find.text(en.undo));
+        await afterAction(tester);
+        expect(_foldersOf(core), {'Office': <String>[], 'Home': <String>[]});
+      });
+    }
+
+    testWidgets('a new folder to move into is asked for until it could be made', (tester) async {
+      final core = _Core()..refuse = _no;
+      _folders(core, {'Office': []});
+      await open(tester, _state(core));
+      await tester.tap(find.byKey(const Key('device-menu-home-pc')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('menu-move')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('folder-pick-${en.folderNew}')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('folder-name')), 'Servers');
+      await tester.pump();
+      await _press(tester, find.byKey(const Key('folder-save')));
+      expect(_typed(tester, find.byKey(const Key('folder-name'))), 'Servers');
+      core.refuse = null;
+      await _press(tester, find.byKey(const Key('folder-save')));
+      expect(find.byKey(const Key('folder-name')), findsNothing);
+      expect(_foldersOf(core), {
+        'Office': <String>[],
+        'Servers': ['home-pc'],
+      });
+    });
+
+    testWidgets('the groups window and the Undo of a deleted group survive a refusal', (tester) async {
+      final core = _Core()..refuse = _no;
+      core.stored = LocalSettings.fromJson({
+        ...settingsJson(),
+        'device_groups': ['Office'],
+        'device_marks': {
+          'home-pc': {
+            'groups': ['Office'],
+          },
+        },
+      });
+      await open(tester, _state(core));
+      await tester.tap(find.byKey(const Key('device-menu-home-pc')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('menu-groups')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('group-new')), 'Servers');
+      await tester.pump();
+      await _press(tester, find.byKey(const Key('groups-save')));
+      expect(find.byKey(const Key('groups-save-error')), findsOneWidget);
+      core.refuse = null;
+      await _press(tester, find.byKey(const Key('groups-save')));
+      expect(find.byKey(const Key('group-new')), findsNothing);
+      expect(core.stored.deviceMarks['home-pc']!.groups, ['Office', 'Servers']);
+
+      await tester.tap(find.byKey(const Key('groups-manage')));
+      await tester.pumpAndSettle();
+      await _press(tester, find.byKey(const Key('group-delete-Office')));
+      core.refuse = _no;
+      await _press(tester, find.byKey(const Key('group-undo')));
+      expect(find.byKey(const Key('groups-error')), findsOneWidget);
+      core.refuse = null;
+      await _press(tester, find.byKey(const Key('group-undo')));
+      expect(find.byKey(const Key('groups-error')), findsNothing);
+      expect(find.byKey(const Key('group-undo')), findsNothing);
+      expect(core.stored.deviceGroups, ['Office', 'Servers']);
+      expect(core.stored.deviceMarks['home-pc']!.groups, unorderedEquals(['Office', 'Servers']));
+    });
+
+    testWidgets('a folder brought back leaves the list at the folders it shows', (tester) async {
+      final core = _Core();
+      _folders(core, {
+        'Office': ['home-pc'],
+      });
+      final state = _state(core);
+      await open(tester, state);
+      await tester.tap(find.byTooltip(en.folderActions).first);
+      await tester.pumpAndSettle();
+      await _press(tester, find.text(en.folderDelete).last);
+      await tester.runAsync(() => state.setFolderSource('relay'));
+      core.meshNow = {...core.meshNow, 'folder_source': 'relay'};
+      await tester.pump();
+      await tester.tap(find.text(en.undo));
+      await afterAction(tester);
+      expect(core.stored.folderSource, 'relay');
+      expect(_foldersOf(core), {
+        'Office': ['home-pc'],
+      });
+    });
+
+    testWidgets('a press on a folder during a search does not fold it for later', (tester) async {
+      final core = _Core();
+      _folders(core, {
+        'Office': ['home-pc'],
+      });
+      await open(tester, _state(core));
+      await tester.enterText(find.byKey(const Key('devices-search')), 'home');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Office'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('devices-search-clear')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('device-home-pc')), findsOneWidget);
+    });
+
+    for (final (scale, beside) in [(1.0, true), (1.3, false)]) {
+      testWidgets('on a phone the address has its place at text size $scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpApp(tester, _state(_Core()), 'en', const Size(360, 2400));
+        await tester.tap(find.byIcon(Icons.desktop_windows_outlined).last);
+        await settle(tester);
+        // A phone has no Remote Desktop: only the star and the menu.
+        final row = find.byKey(const ValueKey('device-phone'));
+        final address = tester.getRect(find.descendant(of: row, matching: find.textContaining('100.64.0.')).first);
+        final star = tester.getRect(find.descendant(of: row, matching: find.byKey(const Key('device-star-phone'))));
+        expect(star.top < address.bottom, beside);
+      });
+    }
+
+    testWidgets('a key that has just come is not called expired by a clock ahead of time', (tester) async {
+      final core = _KeyCore();
+      core.key.complete(
+        EnrollCode.fromJson({
+          ...core.issueAnswer,
+          'expires_at': DateTime.now().subtract(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000,
+        }),
+      );
+      await open(tester, _state(core));
+      await _press(tester, find.text(en.addDevice));
+      expect(find.text(en.keyExpired), findsNothing);
+      await tester.pump(const Duration(minutes: 11));
+      expect(find.text(en.keyExpired), findsOneWidget);
     });
 
     testWidgets('a deleted folder comes back alone, and its offer leaves by itself', (tester) async {
@@ -450,6 +842,23 @@ void main() {
       expect(text(), 'example.org');
     });
 
+    testWidgets('rules refused after the section was left come back into the field, and it is said', (tester) async {
+      final core = _Core()
+        ..gate = Completer<void>()
+        ..refuse = _no;
+      await openExceptions(tester, _state(core));
+      const typed = 'one.example.com\ntwo.example.com';
+      await tester.enterText(find.byType(TextField).first, typed);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('exceptions-add')));
+      await tester.pump();
+      await _open(tester, Icons.receipt_long_outlined);
+      await _release(tester, core);
+      expect(find.byKey(const Key('action-failed')), findsOneWidget);
+      await _open(tester, Icons.alt_route_rounded);
+      expect(_typed(tester, find.byType(TextField).first), typed);
+    });
+
     testWidgets('a set that could not be read cannot be saved over', (tester) async {
       const own = OwnRuleSet(id: 'own.work', name: 'Work', action: RuleAction.direct, domains: ['example.com']);
       final core = _BadSetCore(own: [own]);
@@ -546,6 +955,27 @@ void main() {
       expect(find.byKey(const ValueKey('activity-row-9000')), findsOneWidget);
     });
 
+    testWidgets('an open row whose time has left the log does not hold an empty list', (tester) async {
+      final state = _state(_Core())..events = [];
+      await pumpApp(tester, state, 'en', const Size(1280, 1000));
+      await tester.tap(find.text(en.navActivity).first);
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('activity-row-1')));
+      await tester.pumpAndSettle();
+      state
+        ..connections = [
+          TrafficRecord.fromJson({
+            ...connectionsJson().first,
+            'id': 9000,
+            'start': DateTime.now().add(const Duration(minutes: 1)).toUtc().toIso8601String(),
+          }),
+        ]
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(find.text(en.noConnections), findsNothing);
+      expect(find.byKey(const ValueKey('activity-row-9000')), findsOneWidget);
+    });
+
     testWidgets('a filter that hides everything says that, not "no connections yet"', (tester) async {
       final state = _state(_Core())
         ..connections = [TrafficRecord.fromJson(connectionsJson()[1])]
@@ -609,6 +1039,46 @@ void main() {
     await pumpWidget(tester, SizedBox.new);
     await pumpWidget(tester, page);
     expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, 'https://hs.example.com');
+  });
+
+  testWidgets('the key of a joined network is forgotten, also when its page has gone', (tester) async {
+    final core = _SlowRdpCore()
+      ..statusNow = {...statusJson(), 'network': 'none'}
+      ..meshNow = {...meshJson(), 'network': 'none', 'state': '', 'devices': <Object>[]};
+    final state = _state(core);
+    await pumpApp(tester, state, 'en', const Size(1280, 1600));
+    await _open(tester, Icons.desktop_windows_outlined);
+    await tester.tap(find.byKey(const Key('network-chip-headscale')));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).at(0), 'https://hs.example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'secret-key');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('network-join')));
+    await afterAction(tester);
+    await afterAction(tester);
+    expect(core.asked, ['network headscale']);
+    expect(find.byKey(const Key('network-join')), findsNothing, reason: 'the devices took its place');
+    expect(state.drafts, isEmpty);
+  });
+
+  testWidgets('a network another page offers is no choice on this one', (tester) async {
+    final core = _Core()
+      ..statusNow = {...statusJson(), 'network': 'none'}
+      ..meshNow = {...meshJson(), 'network': 'none', 'state': ''};
+    final state = _state(core);
+    await pumpWidget(tester, () => SingleChildScrollView(child: NetworkSetup(state: state)));
+    await tester.tap(find.byKey(const Key('network-chip-none')));
+    await tester.pump();
+    await pumpWidget(tester, SizedBox.new);
+    await pumpWidget(tester, () => SingleChildScrollView(child: NetworkSetup(state: state, allowNone: false)));
+    expect(find.byKey(const Key('network-join')), findsOneWidget);
+    // Left the relay with its chip chosen: the chip is gone, and so is the choice.
+    state
+      ..setDraft('network', 'relay')
+      ..status = CoreStatus.fromJson({...statusJson(enrolled: false), 'network': 'tailscale'});
+    await pumpWidget(tester, SizedBox.new);
+    await pumpWidget(tester, () => SingleChildScrollView(child: NetworkSetup(state: state)));
+    expect(find.text(en.networkSwitchTo(en.networkRelay)), findsNothing);
   });
 
   testWidgets('a scanned code of another relay is not "added already"', (tester) async {
@@ -711,6 +1181,21 @@ void main() {
     final old = now.subtract(const Duration(days: 3));
     expect(formatWhen(context, old), endsWith(formatTime(context, old)));
     expect(formatWhen(context, old).length, greaterThan(formatTime(context, old).length));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Localizations.override(
+          context: context,
+          locale: const Locale('ar'),
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(formatWhen(context, old), isNot(matches('[٠-٩]')), reason: 'one system of digits');
   });
 
   test('an action started while another runs waits for it', () async {
@@ -726,6 +1211,76 @@ void main() {
     expect(await second, isNull);
     expect(core.stored.folders.map((f) => f.name), ['One', 'Two']);
   });
+
+  test('actions asked for in a row are done one after another', () async {
+    final core = _Core()..gate = Completer<void>();
+    final state = _state(core);
+    final all = [
+      for (final name in ['One', 'Two', 'Three', 'Four', 'Five'])
+        attempt(en, state, () => state.saveFolders([...state.settings.folders, DeviceFolder(name)])),
+    ];
+    await Future<void>.delayed(Duration.zero);
+    expect(core.asked, ['settings']);
+    core.gate!.complete();
+    core.gate = null;
+    expect(await Future.wait(all), everyElement(isNull));
+    expect(core.stored.folders.map((f) => f.name), ['One', 'Two', 'Three', 'Four', 'Five']);
+  });
+
+  test('settings read before a change do not take its place', () async {
+    final core = _LateCore();
+    final state = _state(core);
+    final refresh = state.refresh();
+    while (core.late.isEmpty) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(state.settings.meshAlways, isTrue);
+    unawaited(state.setMeshAlways(false));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    core.answer();
+    await refresh;
+    expect(state.settings.meshAlways, isFalse);
+  });
+}
+
+/// Puts its routes in the order it is given, as the core does.
+class _OrderCore extends _Core {
+  @override
+  Future<CoreStatus> status() async {
+    final order = stored.routeOrder;
+    final routes = [...statusNow['routes'] as List];
+    int at(Object? r) => order.indexOf((r! as Map)['id'] as String);
+    if (order.isNotEmpty) routes.sort((a, b) => at(a).compareTo(at(b)));
+    return CoreStatus.fromJson({...statusNow, 'routes': routes});
+  }
+}
+
+/// Answers about Remote Desktop late: the page changes before a refresh is over.
+class _SlowRdpCore extends _Core {
+  @override
+  Future<RdpStatus> rdp({String user = ''}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    return super.rdp(user: user);
+  }
+}
+
+/// Reads its settings at once and hands them over when told to.
+class _LateCore extends _Core {
+  final late = <(Completer<LocalSettings>, LocalSettings)>[];
+
+  void answer() {
+    for (final (to, what) in late) {
+      if (!to.isCompleted) to.complete(what);
+    }
+  }
+
+  @override
+  Future<LocalSettings> settings() {
+    if (late.isNotEmpty) return super.settings();
+    final to = Completer<LocalSettings>();
+    late.add((to, stored));
+    return to.future;
+  }
 }
 
 /// Keeps sets, but refuses to change settings (a set's route is one).

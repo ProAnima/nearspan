@@ -277,7 +277,7 @@
   "agentsCopy": "コピー",
   "stateBlockingSub": "VPN が戻るまで · {seconds} 秒後に再試行",
   "stateHeldSub": "「切断」を押すと解除されます",
-  "killSwitchFailed": "キルスイッチ を有効にできません: {error}",
+  "killSwitchFailed": "キルスイッチを有効にできません: {error}",
   "trayOpen": "Nearspan を開く",
   "trayQuit": "アプリを終了（VPN は動作し続けます）",
   "stateFailOpenSub": "通信は直接接続中（キルスイッチ オフ）· {seconds} 秒後に再確認",

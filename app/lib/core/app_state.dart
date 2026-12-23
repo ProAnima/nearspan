@@ -112,8 +112,16 @@ class AppState extends ChangeNotifier {
   bool get coreDown => error == 'core-not-running' || coreNotAnswering;
 
   /// What is typed in the pages' fields, by field: a page is gone when
-  /// another section opens. In memory only: a draft may hold a key.
+  /// another section opens. In memory only, and only until it is done or
+  /// the person's data is deleted: a draft may hold a key.
   final drafts = <String, String>{};
+
+  /// Changes a draft (null: there is none) from outside its field, also when
+  /// the page has been left or opened anew: the field, if any, follows.
+  void setDraft(String field, String? text) {
+    text == null ? drafts.remove(field) : drafts[field] = text;
+    _notify();
+  }
 
   /// Hides [homeError] (its close button on the home screen).
   void dismissHomeError() {
@@ -236,7 +244,10 @@ class AppState extends ChangeNotifier {
             events = tr.events.reversed.toList();
           }),
           part(() async {
-            settings = await core.settings();
+            final had = settings;
+            final read = await core.settings();
+            // Saved meanwhile: this answer may be from before that.
+            if (identical(settings, had)) settings = read;
             settingsLoaded = true;
           }),
           part(() async {
@@ -260,23 +271,42 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
-  /// Waits for the action under way, if any, for up to ten seconds: two quick
-  /// presses are then done one after the other, where [_run] would refuse
-  /// the second. What the next action saves is to be read after this.
-  Future<void> idle() async {
-    if (!busy) return;
-    final done = Completer<void>();
-    void check() {
-      if (!busy && !done.isCompleted) done.complete();
-    }
+  /// The last action asked for through [queued]: over, or still to come.
+  Future<void> _last = Future.value();
 
-    addListener(check);
-    final limit = Timer(const Duration(seconds: 10), () {
-      if (!done.isCompleted) done.complete();
-    });
-    await done.future;
-    limit.cancel();
-    removeListener(check);
+  /// How long an action waits for the ones before it.
+  static const _patience = Duration(seconds: 10);
+
+  /// Does [action] after the actions asked for before it, each with its
+  /// refresh: quick presses are done one after another, where [_run] would
+  /// refuse the second. What [action] saves is to be read in it, not before.
+  /// Behind an action that takes too long it is refused after all ("busy").
+  Future<T> queued<T>(Future<T> Function() action) async {
+    final before = _last;
+    final over = Completer<void>();
+    _last = over.future;
+    try {
+      await before.timeout(_patience, onTimeout: () {});
+      await _idle();
+      return await action();
+    } finally {
+      over.complete();
+    }
+  }
+
+  /// Waits for an action under way that is not in the queue.
+  Future<void> _idle() async {
+    var patient = true;
+    while (busy && patient) {
+      final done = Completer<void>();
+      void check() {
+        if (!busy && !done.isCompleted) done.complete();
+      }
+
+      addListener(check);
+      await done.future.timeout(_patience, onTimeout: () => patient = false);
+      removeListener(check);
+    }
   }
 
   Future<void> _run(Future<void> Function() action, {bool toggle = false, bool home = false}) async {
@@ -572,7 +602,11 @@ class AppState extends ChangeNotifier {
 
   /// Deletes the person's data in the core (`sec-data-delete`); the app's
   /// own settings go with [LocaleController.erase].
-  Future<void> eraseData() => _run(core.eraseData);
+  Future<void> eraseData() => _run(() async {
+    await core.eraseData();
+    // What was typed and not sent is the person's data too.
+    drafts.clear();
+  });
 
   /// Device folders: the relay's or this device's own.
   Future<void> setFolderSource(String source) => _run(() async {
@@ -581,8 +615,12 @@ class AppState extends ChangeNotifier {
     settings = await core.updateSettings(settings.copyWith(folderSource: source, folders: seed));
   });
 
-  Future<void> saveFolders(List<DeviceFolder> folders) => _run(() async {
-    settings = await core.updateSettings(settings.copyWith(folderSource: 'local', folders: folders));
+  /// The own folders, which the list then shows; [show] false leaves it at
+  /// the folders it shows (an Undo pressed after the switch to the relay's).
+  Future<void> saveFolders(List<DeviceFolder> folders, {bool show = true}) => _run(() async {
+    settings = await core.updateSettings(
+      show ? settings.copyWith(folderSource: 'local', folders: folders) : settings.copyWith(folders: folders),
+    );
   });
 
   /// What the user keeps about the devices (own names, notes, Favourites)
@@ -1026,7 +1064,7 @@ class AppState extends ChangeNotifier {
     // The offer stays until it worked: the same text is never offered again
     // (offers.markSeen), so a network that is down must not use it up.
     final added = await addRoutes(offer.text);
-    if (added != null && identical(clipboardOffer, offer)) {
+    if (added != null && clipboardOffer == offer) {
       clipboardOffer = null;
       _notify();
     }

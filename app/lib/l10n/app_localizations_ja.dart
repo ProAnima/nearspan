@@ -984,7 +984,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String killSwitchFailed(String error) {
-    return 'キルスイッチ を有効にできません: $error';
+    return 'キルスイッチを有効にできません: $error';
   }
 
   @override

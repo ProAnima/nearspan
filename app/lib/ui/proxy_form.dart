@@ -218,7 +218,7 @@ class _ProxyFormDialogState extends State<ProxyFormDialog> {
         : await state.addProxy(input, services: _services);
     if (!mounted) return;
     if (ok) {
-      Navigator.of(context).pop(true);
+      closeWindow(context, true);
     } else {
       setState(() => _error = _failure(l, state));
       // The refusal is the last line of a form that may be scrolled.

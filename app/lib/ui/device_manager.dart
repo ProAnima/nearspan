@@ -281,7 +281,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
           ]),
         );
       }
-      return state.saveFolders(folders);
+      return state.saveFolders(folders, show: false);
     });
     if (error != null) showNote(messenger, error, failed: true);
   }
@@ -296,28 +296,42 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
   Set<String> _landed = const {};
   var _drops = 0;
 
-  /// Devices moved into folder [to] (null: "No folder"), by a drop, a menu
-  /// or Undo. It waits for a save already on its way; the snackbar says
-  /// where they went, or why not, and can take them back.
-  Future<void> _moveTo(List<String> names, String? to, {bool undo = true, List<DeviceFolder>? base}) async {
-    if (names.isEmpty) return;
-    final l = AppLocalizations.of(context);
+  /// Devices moved into folder [to] (null: "No folder"), by a drop or a menu;
+  /// a failure is said at the bottom of the screen.
+  Future<void> _moveTo(List<String> names, String? to) async {
     final messenger = ScaffoldMessenger.of(context);
-    await state.idle();
-    if (!mounted) return;
-    final from = names.length == 1 ? _folderOf(names.first) : null;
-    final before = base ?? _ownFolders;
-    final after = moveDevices(before, names, to);
-    await state.saveFolders(after);
-    if (!mounted) return;
-    if (state.actionError != null) {
-      showNote(messenger, errorText(l, state.errorCode, state.actionError), failed: true);
-      return;
-    }
-    setState(() {
-      _landed = names.toSet();
-      _drops++;
+    final error = await _move(AppLocalizations.of(context), messenger, names, to);
+    if (error != null) showNote(messenger, error, failed: true);
+  }
+
+  /// Moves [names] into folder [to], made for them when there is no such
+  /// folder and [create]; returns why it failed, or null. The snackbar says
+  /// where they went and can take them back, also from another section.
+  Future<String?> _move(
+    AppLocalizations l,
+    ScaffoldMessengerState messenger,
+    List<String> names,
+    String? to, {
+    bool create = false,
+    bool undoing = false,
+  }) async {
+    if (names.isEmpty) return null;
+    String? from;
+    var before = const <DeviceFolder>[], after = const <DeviceFolder>[];
+    final error = await attempt(l, state, () {
+      from = names.length == 1 ? _folderOf(names.first) : null;
+      before = _ownFolders;
+      if (create && to != null && !before.any((f) => f.name == to)) before.add(DeviceFolder(to));
+      after = moveDevices(before, names, to);
+      return state.saveFolders(after, show: !undoing);
     });
+    if (error != null) return error;
+    if (mounted) {
+      setState(() {
+        _landed = names.toSet();
+        _drops++;
+      });
+    }
     final one = widget.peers.where((p) => p.name == names.first).firstOrNull;
     final title = one == null ? names.first : _title(one);
     final text = names.length == 1
@@ -326,29 +340,42 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
     showNote(
       messenger,
       text,
-      action: !undo
+      action: undoing
           ? null
           : SnackBarAction(
               label: l.undo,
-              onPressed: () => names.length == 1 ? _undoOne(names.first, from, to) : _undoMany(before, after),
+              onPressed: () async {
+                final error = names.length == 1
+                    ? await _undoOne(l, messenger, names.first, from, to)
+                    : await _undoMany(l, before, after);
+                if (error != null) showNote(messenger, error, failed: true);
+              },
             ),
     );
+    return null;
   }
 
   /// Back where the device was, only if nothing moved it since and its old
   /// folder is still there.
-  void _undoOne(String name, String? from, String? to) {
+  Future<String?> _undoOne(
+    AppLocalizations l,
+    ScaffoldMessengerState messenger,
+    String name,
+    String? from,
+    String? to,
+  ) async {
     final folders = _ownFolders;
     final now = folders.where((f) => f.devices.contains(name)).firstOrNull?.name;
-    if (now != to || (from != null && !folders.any((f) => f.name == from))) return;
-    _moveTo([name], from, undo: false);
+    if (now != to || (from != null && !folders.any((f) => f.name == from))) return null;
+    return _move(l, messenger, [name], from, undoing: true);
   }
 
   /// The folders as they were, only if nothing changed them since.
-  void _undoMany(List<DeviceFolder> before, List<DeviceFolder> after) {
+  Future<String?> _undoMany(AppLocalizations l, List<DeviceFolder> before, List<DeviceFolder> after) {
     String key(List<DeviceFolder> f) => [for (final x in f) '${x.name}:${x.devices.join(',')}'].join('|');
-    if (!mounted || key(_ownFolders) != key(after)) return;
-    reported(context, state, () => state.saveFolders(before));
+    return attempt(l, state, () async {
+      if (key(_ownFolders) == key(after)) await state.saveFolders(before, show: false);
+    });
   }
 
   void _ringDone(String name) {
@@ -373,8 +400,8 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
 
   /// Saves what [change] makes of the marks as they are once the save
   /// before this one is done: two stars pressed in a row are both kept.
-  Future<void> _saveMarks(Map<String, DeviceMark> Function() change, [List<String>? groups]) =>
-      reported(context, state, () => state.saveDeviceMarks(change(), groups ?? _allGroups));
+  Future<void> _saveMarks(Map<String, DeviceMark> Function() change) =>
+      reported(context, state, () => state.saveDeviceMarks(change(), _allGroups));
 
   Future<void> _setFavorite(Iterable<String> names, bool on) =>
       _saveMarks(() => {..._marks, for (final n in names) n: _mark(n).copyWith(favorite: on)});
@@ -397,7 +424,8 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
   }
 
   Future<void> _editGroups(List<String> names) async {
-    final out = await showDeviceGroupsDialog(
+    final l = AppLocalizations.of(context);
+    await showDeviceGroupsDialog(
       context,
       count: names.length,
       groups: _allGroups,
@@ -407,9 +435,12 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
               ? true
               : (names.any((n) => _mark(n).groups.contains(g)) ? null : false),
       },
+      save: (change, groups) => attempt(
+        l,
+        state,
+        () => state.saveDeviceMarks(setGroups(_marks, names, change), groups),
+      ),
     );
-    if (out == null) return;
-    await _saveMarks(() => setGroups(_marks, names, out.change), out.groups);
   }
 
   Future<void> _manageGroups() async {
@@ -477,24 +508,26 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
   Future<void> moveSelected() async {
     final names = _selected;
     final folders = {for (final n in names) _folderOf(n)};
-    final choice = await _pickFolder(names.length, folders.length == 1 ? folders.first : '');
-    if (choice == null) return;
-    selection.clear();
-    await _moveTo(names, choice.folder, base: choice.base);
+    await _pickFolder(names, folders.length == 1 ? folders.first : '', picked: selection.clear);
   }
 
-  /// Where to move: an own folder, "No folder" or a new folder. [current]
-  /// is the folder they are all in ('' when they are in different ones).
-  Future<({String? folder, List<DeviceFolder>? base})?> _pickFolder(int count, String? current) async {
+  /// Asks where to move [names], an own folder, "No folder" or a new folder,
+  /// and moves them. [current] is the folder they are all in ('' when they
+  /// are in different ones); [picked] is called once the answer is final.
+  Future<void> _pickFolder(List<String> names, String? current, {VoidCallback? picked}) async {
     final l = AppLocalizations.of(context);
-    final picked = await showPaDialog<String>(
+    final messenger = ScaffoldMessenger.of(context);
+    final to = await showPaDialog<String>(
       context: context,
       builder: (context) =>
-          _FolderPicker(count: count, folders: [for (final f in _ownFolders) f.name], current: current),
+          _FolderPicker(count: names.length, folders: [for (final f in _ownFolders) f.name], current: current),
     );
-    if (picked == null || !mounted) return null;
-    if (picked == _FolderPicker.none) return (folder: null, base: null);
-    if (picked != _FolderPicker.create) return (folder: picked, base: null);
+    if (to == null || !mounted) return;
+    if (to != _FolderPicker.create) {
+      picked?.call();
+      await _moveTo(names, to == _FolderPicker.none ? null : to);
+      return;
+    }
     final name = await askName(
       context,
       title: l.folderNew,
@@ -502,9 +535,9 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
       taken: {for (final f in _ownFolders) f.name},
       exists: l.folderExists,
       confirm: l.folderCreate,
+      save: (name) => _move(l, messenger, names, name, create: true),
     );
-    if (name == null) return null;
-    return (folder: name, base: [..._ownFolders, DeviceFolder(name)]);
+    if (name != null && mounted) picked?.call();
   }
 
   Future<void> _rowAction(MeshDevice d, DeviceAction action) async {
@@ -516,8 +549,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
       case DeviceAction.favorite:
         await _setFavorite([d.name], !_mark(d.name).favorite);
       case DeviceAction.move:
-        final choice = await _pickFolder(1, _folderOf(d.name));
-        if (choice != null) await _moveTo([d.name], choice.folder, base: choice.base);
+        await _pickFolder([d.name], _folderOf(d.name));
       case DeviceAction.select:
         _toggle(d);
     }
@@ -616,6 +648,8 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
       final folded = !searching && collapsed.contains(s.key);
       final members = s.devices;
       final ownFolder = _local && folder != null;
+      // A search opens every folder: there is nothing to fold then.
+      final toggle = searching ? null : () => _fold(s.key, !folded);
       final header = switch (s.kind) {
         DeviceSectionKind.favorites => _SectionHeader(
           key: const Key('section-favorites'),
@@ -625,7 +659,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
           online: members.where((d) => d.online).length,
           total: members.length,
           collapsed: folded,
-          onToggle: () => _fold(s.key, !folded),
+          onToggle: toggle,
         ),
         DeviceSectionKind.folder => _SectionHeader(
           icon: Icons.folder_outlined,
@@ -633,7 +667,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
           online: members.where((d) => d.online).length,
           total: members.length,
           collapsed: folded,
-          onToggle: () => _fold(s.key, !folded),
+          onToggle: toggle,
           onRename: ownFolder ? () => _renameFolder(folder) : null,
           onDelete: ownFolder ? () => _deleteFolder(folder) : null,
         ),
@@ -646,7 +680,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
                   online: members.where((d) => d.online).length,
                   total: members.length,
                   collapsed: folded,
-                  onToggle: () => _fold(s.key, !folded),
+                  onToggle: toggle,
                 ),
       };
       final column = Column(
@@ -1167,14 +1201,15 @@ class _NameWindowState extends State<_NameWindow> {
         return;
       }
     }
-    Navigator.of(context).pop(name);
+    closeWindow(context, name);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return UnsavedGuard(
-      dirty: () => !_saving && _name.text != widget.initial,
+      dirty: () => _name.text != widget.initial,
+      saving: () => _saving,
       child: AlertDialog(
         backgroundColor: Pa.card,
         title: Text(widget.title),
@@ -1193,11 +1228,11 @@ class _NameWindowState extends State<_NameWindow> {
           onSubmitted: (_) => _submit(),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+          TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(l.cancel)),
           FilledButton(
             key: const Key('folder-save'),
             onPressed: _saving || _name.text.trim().isEmpty || _taken ? null : _submit,
-            child: Text(widget.confirm),
+            child: BusyLabel(widget.confirm, busy: _saving),
           ),
         ],
       ),
@@ -1249,7 +1284,7 @@ class _MarkWindowState extends State<_MarkWindow> {
     final error = await widget.save(_label.text.trim(), _note.text.trim());
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop();
+      closeWindow<void>(context);
       return;
     }
     setState(() {
@@ -1262,7 +1297,8 @@ class _MarkWindowState extends State<_MarkWindow> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return UnsavedGuard(
-      dirty: () => !_saving && (_label.text != widget.mark.label || _note.text != widget.mark.note),
+      dirty: () => _label.text != widget.mark.label || _note.text != widget.mark.note,
+      saving: () => _saving,
       child: AlertDialog(
         backgroundColor: Pa.card,
         title: Text(l.deviceEdit),
@@ -1300,8 +1336,12 @@ class _MarkWindowState extends State<_MarkWindow> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-          FilledButton(key: const Key('device-mark-save'), onPressed: _saving ? null : _save, child: Text(l.save)),
+          TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(l.cancel)),
+          FilledButton(
+            key: const Key('device-mark-save'),
+            onPressed: _saving ? null : _save,
+            child: BusyLabel(l.save, busy: _saving),
+          ),
         ],
       ),
     );
@@ -1310,23 +1350,26 @@ class _MarkWindowState extends State<_MarkWindow> {
 
 /// The groups of [count] devices: each group on (all of them are in it),
 /// off, or mixed (some are) until it is touched; a new group can be made
-/// here. Null when cancelled; else the change of each touched group and the
-/// list of groups with the new ones.
-Future<({Map<String, bool> change, List<String> groups})?> showDeviceGroupsDialog(
+/// here. [save] gets the change of each touched group and the list of groups
+/// with the new ones, and returns why it could not keep them, or null: the
+/// window stays then, with what was chosen and typed.
+Future<void> showDeviceGroupsDialog(
   BuildContext context, {
   required int count,
   required List<String> groups,
   required Map<String, bool?> initial,
-}) => showPaDialog(
+  required Future<String?> Function(Map<String, bool> change, List<String> groups) save,
+}) => showPaDialog<void>(
   context: context,
-  builder: (context) => _GroupsDialog(count: count, groups: groups, initial: initial),
+  builder: (context) => _GroupsDialog(count: count, groups: groups, initial: initial, save: save),
 );
 
 class _GroupsDialog extends StatefulWidget {
-  const _GroupsDialog({required this.count, required this.groups, required this.initial});
+  const _GroupsDialog({required this.count, required this.groups, required this.initial, required this.save});
   final int count;
   final List<String> groups;
   final Map<String, bool?> initial;
+  final Future<String?> Function(Map<String, bool> change, List<String> groups) save;
 
   @override
   State<_GroupsDialog> createState() => _GroupsDialogState();
@@ -1336,6 +1379,8 @@ class _GroupsDialogState extends State<_GroupsDialog> {
   late final _groups = [...widget.groups];
   late final _value = {...widget.initial};
   final _new = TextEditingController();
+  bool _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -1357,15 +1402,26 @@ class _GroupsDialogState extends State<_GroupsDialog> {
   }
 
   /// A new group typed but not added yet is meant too.
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     _add();
-    Navigator.of(context).pop((
-      change: {
-        for (final e in _value.entries)
-          if (e.value != null && e.value != widget.initial[e.key]) e.key: e.value!,
-      },
-      groups: _groups,
-    ));
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.save({
+      for (final e in _value.entries)
+        if (e.value != null && e.value != widget.initial[e.key]) e.key: e.value!,
+    }, _groups);
+    if (!mounted) return;
+    if (error == null) {
+      closeWindow<void>(context);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
   }
 
   @override
@@ -1375,6 +1431,7 @@ class _GroupsDialogState extends State<_GroupsDialog> {
     final taken = _groups.contains(text);
     return UnsavedGuard(
       dirty: () => _dirty || _new.text.isNotEmpty,
+      saving: () => _saving,
       child: AlertDialog(
         backgroundColor: Pa.card,
         title: Text(widget.count == 1 ? l.deviceGroups : l.deviceGroupsFor(widget.count)),
@@ -1429,16 +1486,24 @@ class _GroupsDialogState extends State<_GroupsDialog> {
                     ),
                   ],
                 ),
+                if (_error != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _error!,
+                    key: const Key('groups-save-error'),
+                    style: TextStyle(color: Pa.critical, fontSize: 13),
+                  ),
+                ],
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+          TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(l.cancel)),
           FilledButton(
             key: const Key('groups-save'),
-            onPressed: taken ? null : _save,
-            child: Text(l.save),
+            onPressed: taken || _saving ? null : _save,
+            child: BusyLabel(l.save, busy: _saving),
           ),
         ],
       ),
@@ -1506,16 +1571,16 @@ class _ManageGroupsState extends State<_ManageGroups> {
   }
 
   Future<void> _delete(BuildContext context, String g) async {
-    final marks = state.settings.deviceMarks;
-    final groups = state.settings.deviceGroups;
-    final error = await attempt(
-      AppLocalizations.of(context),
-      state,
-      () => state.saveDeviceMarks(renameGroup(marks, g, null), [
+    var marks = const <String, DeviceMark>{};
+    var groups = const <String>[];
+    final error = await attempt(AppLocalizations.of(context), state, () {
+      marks = state.settings.deviceMarks;
+      groups = state.settings.deviceGroups;
+      return state.saveDeviceMarks(renameGroup(marks, g, null), [
         for (final x in groups)
           if (x != g) x,
-      ]),
-    );
+      ]);
+    });
     if (!mounted) return;
     setState(() {
       _error = error;
@@ -1532,22 +1597,25 @@ class _ManageGroupsState extends State<_ManageGroups> {
   }
 
   /// The deleted group comes back with its devices, among the groups and
-  /// marks as they are now.
+  /// marks as they are now. Refused, it can be asked for again.
   Future<void> _undo() async {
     final d = _deleted;
     if (d == null) return;
-    setState(() => _deleted = null);
-    final marks = state.settings.deviceMarks;
-    final groups = [...state.settings.deviceGroups];
-    // Only if no group of that name was made meanwhile.
-    if (groups.contains(d.name)) return;
-    groups.insert(d.at.clamp(0, groups.length), d.name);
-    final error = await attempt(
-      AppLocalizations.of(context),
-      state,
-      () => state.saveDeviceMarks(setGroups(marks, d.devices.toList(), {d.name: true}), groups),
-    );
-    if (mounted) setState(() => _error = error);
+    final error = await attempt(AppLocalizations.of(context), state, () async {
+      final groups = [...state.settings.deviceGroups];
+      // Only if no group of that name was made meanwhile.
+      if (groups.contains(d.name)) return;
+      groups.insert(d.at.clamp(0, groups.length), d.name);
+      await state.saveDeviceMarks(
+        setGroups(state.settings.deviceMarks, d.devices.toList(), {d.name: true}),
+        groups,
+      );
+    });
+    if (!mounted) return;
+    setState(() {
+      _error = error;
+      if (error == null && _deleted == d) _deleted = null;
+    });
   }
 
   @override
@@ -1712,7 +1780,9 @@ class _SectionHeader extends StatelessWidget {
   final int online;
   final int total;
   final bool collapsed;
-  final VoidCallback onToggle;
+
+  /// Null: it cannot be folded now.
+  final VoidCallback? onToggle;
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
 
@@ -1733,8 +1803,8 @@ class _SectionHeader extends StatelessWidget {
     // Narrow: the count goes under the name instead of squeezing it.
     final stacked = layoutWidth(context) < 520;
     return Semantics(
-      button: true,
-      expanded: !collapsed,
+      button: onToggle != null,
+      expanded: onToggle == null ? null : !collapsed,
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onToggle,
@@ -1742,7 +1812,10 @@ class _SectionHeader extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Icon(collapsed ? Icons.chevron_right_rounded : Icons.expand_more_rounded, color: Pa.muted, size: 20),
+              if (onToggle == null)
+                const SizedBox(width: 20)
+              else
+                Icon(collapsed ? Icons.chevron_right_rounded : Icons.expand_more_rounded, color: Pa.muted, size: 20),
               const SizedBox(width: 4),
               Icon(icon, color: iconColor ?? Pa.muted, size: 18),
               const SizedBox(width: 8),
@@ -2249,7 +2322,11 @@ class _DeviceRowState extends State<_DeviceRow> {
       // Phones: the device on top, its actions under it, so the name keeps
       // the whole width; under the name, not the avatar; with a large font
       // the actions take the whole width.
-      final indent = textScaleOf(context) > 1.2 ? 0.0 : 50.0;
+      final large = textScaleOf(context) > 1.2;
+      final indent = large ? 0.0 : 50.0;
+      // Nothing to connect with: the tools stand by the name, not alone on a
+      // line of their own; a large font needs that place for the address.
+      final beside = rdp == null && !large;
       return Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 6),
@@ -2263,9 +2340,7 @@ class _DeviceRowState extends State<_DeviceRow> {
                 avatar,
                 const SizedBox(width: 12),
                 Expanded(child: info),
-                // Nothing to connect with: the tools stand by the name, not
-                // alone on a line of their own.
-                if (rdp == null) ...tools,
+                if (beside) ...tools,
               ],
             ),
             if (pathPill != null)
@@ -2273,17 +2348,18 @@ class _DeviceRowState extends State<_DeviceRow> {
                 padding: EdgeInsetsDirectional.only(top: 8, start: indent, end: 8),
                 child: Align(alignment: AlignmentDirectional.centerStart, child: pathPill),
               ),
-            if (rdp != null) ...[
+            if (beside)
+              const SizedBox(height: 4)
+            else ...[
               const SizedBox(height: 6),
               Row(
                 children: [
                   SizedBox(width: indent),
-                  Expanded(child: rdp),
+                  Expanded(child: rdp ?? const SizedBox.shrink()),
                   ...tools,
                 ],
               ),
-            ] else
-              const SizedBox(height: 4),
+            ],
           ],
         ),
       );

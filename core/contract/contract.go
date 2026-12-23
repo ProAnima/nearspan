@@ -547,17 +547,17 @@ type DeviceMark struct {
 	Groups []string `json:"groups,omitempty"`
 }
 
-// Bounds of the device marks (LocalSettings.DeviceMarks, DeviceGroups), in
-// bytes for the texts.
+// Bounds of the device marks (LocalSettings.DeviceMarks, DeviceGroups) and
+// of the folders' names. The texts are counted in bytes, 16 for each
+// character the app's field takes: what a person sees as one character is up
+// to a dozen bytes in Hindi and more in an emoji.
 const (
 	MaxDeviceMarks     = 1024
 	MaxDeviceGroups    = 64
-	MaxDeviceLabel     = 256
-	MaxDeviceNote      = 2000
-	MaxDeviceGroupName = 128
-	// MaxFolderName is 64 characters of any alphabet, as the app's field
-	// takes them.
-	MaxFolderName = 256
+	MaxDeviceLabel     = 64 * 16
+	MaxDeviceNote      = 500 * 16
+	MaxDeviceGroupName = 32 * 16
+	MaxFolderName      = 64 * 16
 	maxDeviceName      = 255
 )
 

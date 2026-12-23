@@ -169,6 +169,15 @@ class _MeshStopped extends StatelessWidget {
   const _MeshStopped({required this.state});
   final AppState state;
 
+  /// At once, not in turn with the other actions: the press is for the VPN
+  /// as it is now, and a second one waiting behind it would turn it off.
+  Future<void> _connect(BuildContext context, AppLocalizations l) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await state.toggleConnection();
+    final error = state.homeError;
+    if (error != null) showNote(messenger, errorText(l, state.homeErrorCode, error), failed: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -184,7 +193,7 @@ class _MeshStopped extends StatelessWidget {
       if (st != null && st.canConnect && !st.active)
         OutlinedButton(
           key: const Key('mesh-connect-vpn'),
-          onPressed: state.toggling ? null : () => reported(context, state, state.toggleConnection),
+          onPressed: state.toggling ? null : () => _connect(context, l),
           child: Text(l.connectVpn),
         ),
     ];
@@ -565,12 +574,11 @@ class _NewDeviceKeyState extends State<_NewDeviceKey> {
   @override
   void initState() {
     super.initState();
+    // The key has just been made: when this computer's clock says that its
+    // time is over, it is the clock that is wrong. The relay gives ten
+    // minutes.
     final left = widget.expiresAt.difference(DateTime.now());
-    if (left <= Duration.zero) {
-      _expired = true;
-    } else {
-      _end = Timer(left, () => setState(() => _expired = true));
-    }
+    _end = Timer(left > Duration.zero ? left : const Duration(minutes: 10), () => setState(() => _expired = true));
   }
 
   @override

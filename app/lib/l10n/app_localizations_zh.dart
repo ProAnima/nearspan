@@ -980,7 +980,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String stateFailOpenSub(int seconds) {
-    return '流量直连（断网保护 已关闭）· $seconds 秒后再检查';
+    return '流量直连（断网保护已关闭）· $seconds 秒后再检查';
   }
 
   @override

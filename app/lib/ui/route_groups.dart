@@ -206,7 +206,7 @@ class _RouteGroupsEditorState extends State<RouteGroupsEditor> {
       setState(() => _error = errorText(l, state.errorCode, state.actionError));
       return;
     }
-    Navigator.of(context).pop();
+    closeWindow<void>(context);
   }
 
   @override

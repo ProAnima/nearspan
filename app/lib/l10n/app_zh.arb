@@ -280,7 +280,7 @@
   "killSwitchFailed": "无法启用 断网保护：{error}",
   "trayOpen": "打开 Nearspan",
   "trayQuit": "退出应用（VPN 继续运行）",
-  "stateFailOpenSub": "流量直连（断网保护 已关闭）· {seconds} 秒后再检查",
+  "stateFailOpenSub": "流量直连（断网保护已关闭）· {seconds} 秒后再检查",
   "stateNoDns": "网站无法打开",
   "stateNoDnsSub": "{route} 有响应，但无法解析网站名称",
   "updatesTitle": "更新",

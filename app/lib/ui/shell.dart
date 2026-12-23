@@ -309,6 +309,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         locale: widget.locale,
         startTour: _startTour,
         addServer: _addServer,
+        addServerSeen: () => setState(() => _addServer = false),
       ),
     };
 

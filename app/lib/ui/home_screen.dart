@@ -129,7 +129,7 @@ class HomeScreen extends StatelessWidget {
         ],
         if (state.update.ready) ...[_UpdateBanner(state: state), const SizedBox(height: Pa.gap)],
         if (state.clipboardOffer != null) ...[
-          _ClipboardBanner(key: ObjectKey(state.clipboardOffer), state: state, locale: locale),
+          _ClipboardBanner(key: ValueKey(state.clipboardOffer), state: state, locale: locale),
           const SizedBox(height: Pa.gap),
         ],
         if (state.enrollment.revoked) ...[
@@ -304,28 +304,33 @@ class _StatusCard extends StatelessWidget {
                   _connectButton(l, look, connected, coreDown),
                   const SizedBox(height: 14),
                 ],
-                // Only the state itself is read out as it changes: the line
-                // under it counts seconds, and would be read every time.
+                // Only the state itself is read out as it changes, as a
+                // place of its own: the line under it counts seconds, and
+                // would be read every time.
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: look.title,
+                  child: ExcludeSemantics(
+                    child: AnimatedSwitcher(
+                      duration: Pa.motion,
+                      child: Text(
+                        look.title,
+                        key: ValueKey(look.title),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: look.accent),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
                 AnimatedSwitcher(
                   duration: Pa.motion,
-                  child: Column(
-                    key: ValueKey('${look.title}|${look.subtitle}'),
-                    children: [
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          look.title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: look.accent),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        look.subtitle,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Pa.text2, fontSize: 14),
-                      ),
-                    ],
+                  child: Text(
+                    look.subtitle,
+                    key: ValueKey(look.subtitle),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Pa.text2, fontSize: 14),
                   ),
                 ),
               ],
@@ -885,28 +890,37 @@ class _RoutesCardState extends State<_RoutesCard> {
     bool dimmed(RouteInfo r) => down(r) && r.id != activeId && !_stale;
 
     // A route's number dropped on another route of the same section takes
-    // that route's place: in its group, or among the routes in no group.
-    void drop(RouteGroup? g, List<RouteInfo> members, String id, RouteInfo target) {
-      final from = members.indexWhere((r) => r.id == id);
-      final to = members.indexOf(target);
-      if (from < 0 || to < 0 || from == to) return;
-      final moved = [for (final r in members) r.id];
-      moved.insert(to, moved.removeAt(from));
-      if (g == null) {
-        reported(context, state, () => state.setRouteOrder([...placed, ...moved]));
-        return;
-      }
-      // Routes of the group that are gone for now keep their places at the end.
-      final gone = [for (final id in g.routes) if (!moved.contains(id)) id];
-      final next = [
-        for (final other in groups) other.id == g.id ? g.copyWith(routes: [...moved, ...gone]) : other,
-      ];
-      reported(context, state, () => state.setRouteGroups(next));
+    // that route's place: in its group, or among the routes in no group. The
+    // order is taken when its turn comes: the move before may have changed it.
+    void move(RouteGroup? g, String id, {String? target, int step = 0}) {
+      if (id == target) return;
+      reported(context, state, () async {
+        final known = {for (final r in state.status?.routes ?? const <RouteInfo>[]) r.id};
+        final groups = state.settings.routeGroups;
+        if (g == null) {
+          final placed = {for (final g in groups) ...g.routes.where(known.contains)};
+          final rest = [for (final id in known) if (!placed.contains(id)) id];
+          await state.setRouteOrder([...placed, ..._moved(rest, id, target: target, step: step)]);
+          return;
+        }
+        await state.setRouteGroups([
+          for (final other in groups)
+            other.id != g.id
+                ? other
+                // Routes of the group that are gone for now keep their places at the end.
+                : other.copyWith(
+                    routes: [
+                      ..._moved([...other.routes.where(known.contains)], id, target: target, step: step),
+                      ...other.routes.where((id) => !known.contains(id)),
+                    ],
+                  ),
+        ]);
+      });
     }
 
     Widget row(RouteGroup? g, List<RouteInfo> members, RouteInfo r, int index, String? dragId) {
       final at = members.indexOf(r);
-      void moveBy(int step) => drop(g, members, r.id, members[at + step]);
+      void moveBy(int step) => move(g, r.id, step: step);
       return _RouteRow(
         index: index,
         label: r.label,
@@ -976,7 +990,7 @@ class _RoutesCardState extends State<_RoutesCard> {
           DragTarget<String>(
             key: ValueKey(r.id),
             onWillAcceptWithDetails: (d) => d.data != r.id && members.any((m) => m.id == d.data),
-            onAcceptWithDetails: (d) => drop(g, members, d.data, r),
+            onAcceptWithDetails: (d) => move(g, d.data, target: r.id),
             builder: (context, candidates, _) => AnimatedContainer(
               duration: Pa.motion,
               foregroundDecoration: BoxDecoration(
@@ -1113,13 +1127,16 @@ class _RoutesCardState extends State<_RoutesCard> {
     // Drop a route's number on another route: it takes that route's place.
     // (No ReorderableListView: the home cards size by their content, which
     // a scrollable list cannot report.)
-    void drop(String id, RouteInfo target) {
-      final from = up.indexWhere((r) => r.id == id);
-      final to = up.indexOf(target);
-      if (from < 0 || to < 0 || from == to) return;
-      final moved = [...up];
-      moved.insert(to, moved.removeAt(from));
-      reported(context, state, () => state.setRouteOrder(_mergeOrder(routes, sunk, moved)));
+    // The order is taken when its turn comes: the move before may have
+    // changed it.
+    void move(String id, {String? target, int step = 0}) {
+      if (id == target) return;
+      final down = {for (final r in sunk) r.id};
+      reported(context, state, () {
+        final now = [for (final r in state.status?.routes ?? const <RouteInfo>[]) r.id];
+        final up = [for (final id in now) if (!down.contains(id)) id];
+        return state.setRouteOrder(_mergeOrder(now, down, _moved(up, id, target: target, step: step)));
+      });
     }
 
     Widget row(RouteInfo r, {bool draggable = false}) {
@@ -1138,8 +1155,8 @@ class _RoutesCardState extends State<_RoutesCard> {
         onPin: () => _pin(context, l, r.id, r.label),
         onUnpin: pinned ? () => state.pin(null) : null,
         // The same moves as a drag, for those who cannot drag.
-        onMoveUp: !draggable || at <= 0 ? null : () => drop(r.id, up[at - 1]),
-        onMoveDown: !draggable || at < 0 || at >= up.length - 1 ? null : () => drop(r.id, up[at + 1]),
+        onMoveUp: !draggable || at <= 0 ? null : () => move(r.id, step: -1),
+        onMoveDown: !draggable || at < 0 || at >= up.length - 1 ? null : () => move(r.id, step: 1),
         dragId: draggable ? r.id : null,
         dragHint: l.routesDragHint,
       );
@@ -1177,7 +1194,7 @@ class _RoutesCardState extends State<_RoutesCard> {
         DragTarget<String>(
           key: ValueKey(r.id),
           onWillAcceptWithDetails: (d) => d.data != r.id,
-          onAcceptWithDetails: (d) => drop(d.data, r),
+          onAcceptWithDetails: (d) => move(d.data, target: r.id),
           builder: (context, candidates, _) => AnimatedContainer(
             duration: Pa.motion,
             foregroundDecoration: BoxDecoration(
@@ -1214,13 +1231,22 @@ class _RoutesCardState extends State<_RoutesCard> {
 
 /// The new full order: the working routes in their new order, filling the
 /// places working routes had; routes that are down keep their places.
-List<String> _mergeOrder(List<RouteInfo> routes, List<RouteInfo> down, List<RouteInfo> newUp) {
-  final downIds = {for (final r in down) r.id};
+List<String> _mergeOrder(List<String> routes, Set<String> down, List<String> newUp) {
   final next = newUp.iterator;
   return [
-    for (final r in routes)
-      if (downIds.contains(r.id)) r.id else if (next.moveNext()) next.current.id,
+    for (final id in routes)
+      if (down.contains(id)) id else if (next.moveNext()) next.current,
   ];
+}
+
+/// [ids] with [id] in the place of [target], or [step] places further.
+List<String> _moved(List<String> ids, String id, {String? target, int step = 0}) {
+  final from = ids.indexOf(id);
+  final to = target == null ? from + step : ids.indexOf(target);
+  if (from < 0 || to < 0 || to >= ids.length) return ids;
+  return [...ids]
+    ..removeAt(from)
+    ..insert(to, id);
 }
 
 /// A group's line on the routes card: its name, how many routes it has and
@@ -1768,23 +1794,24 @@ class _QuickAddState extends State<_QuickAdd> {
 
   Future<void> _add() async {
     final l = AppLocalizations.of(context);
-    if (_ctrl.text.trim().isEmpty) return;
-    final detected = detectRule(_ctrl.text, apps: appRulesWork);
+    final messenger = ScaffoldMessenger.of(context);
+    final typed = _ctrl.text;
+    if (typed.trim().isEmpty) return;
+    final detected = detectRule(typed, apps: appRulesWork);
     if (detected == null) {
       // Not silently: the line under the field says it in red.
       setState(() => _result = (_nothing(l), false));
       return;
     }
-    await widget.state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
-    if (!mounted) return;
     final state = widget.state;
-    final failed = state.actionError != null;
-    if (!failed) _ctrl.clear();
-    setState(() {
-      _result = failed
-          ? (errorText(l, state.errorCode, state.actionError), false)
-          : (l.ruleNowDirect(isolate(detected.value)), true);
-    });
+    await state.addRule(LocalRule(kind: detected.kind, value: detected.value, action: RuleAction.direct));
+    final failed = state.actionError == null ? null : errorText(l, state.errorCode, state.actionError);
+    if (failed == null) _ctrl.done(typed);
+    if (!mounted) {
+      if (failed != null) showNote(messenger, failed, failed: true);
+      return;
+    }
+    setState(() => _result = failed != null ? (failed, false) : (l.ruleNowDirect(isolate(detected.value)), true));
   }
 
   String _nothing(AppLocalizations l) => appRulesWork ? l.detectedNothing : l.detectedNothingNoApps;

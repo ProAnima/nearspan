@@ -579,7 +579,13 @@ String formatWhen(BuildContext context, DateTime t) {
   final at = t.toLocal(), now = DateTime.now();
   final time = formatTime(context, at);
   if (at.year == now.year && at.month == now.month && at.day == now.day) return time;
-  return '${DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag()).format(at)}, $time';
+  return '${formatDay(context, at)}, $time';
+}
+
+/// A day in the current locale, in the digits of [formatTime].
+String formatDay(BuildContext context, DateTime t, {bool year = false}) {
+  final tag = Localizations.localeOf(context).toLanguageTag();
+  return ((year ? DateFormat.yMMMd(tag) : DateFormat.MMMd(tag))..useNativeDigits = false).format(t);
 }
 
 /// What the big status shows for the current connection state.
@@ -892,14 +898,15 @@ void showNote(ScaffoldMessengerState messenger, String text, {SnackBarAction? ac
     ),
   );
 
-/// Does [action] on [state], after the one still under way, and returns why
-/// it failed, or null. [action] reads what it changes from [state] itself:
-/// the action before it may have changed that.
-Future<String?> attempt(AppLocalizations l, AppState state, Future<void> Function() action) async {
-  await state.idle();
+/// Does [action] on [state], after those asked for before it, and returns
+/// why it failed, or null. [action] reads what it changes from [state]
+/// itself: the action before it may have changed that.
+Future<String?> attempt(AppLocalizations l, AppState state, Future<void> Function() action) => state.queued(() async {
+  // An action that finds nothing to do leaves no error of the one before.
+  state.actionError = null;
   await action();
   return state.actionError == null ? null : errorText(l, state.errorCode, state.actionError);
-}
+});
 
 /// [attempt] that says at the bottom of the screen why it failed: for
 /// controls with no place of their own for an error, which would otherwise
@@ -913,15 +920,47 @@ Future<bool> reported(BuildContext context, AppState state, Future<void> Functio
 
 /// A field's text that outlives its page: another section opened and closed
 /// again brings back what was typed (kept in memory only, [AppState.drafts]).
+/// The draft is the truth: changed or dropped by whoever finished the work
+/// ([done], [AppState.setDraft]), it changes the field that shows it now.
 class DraftController extends TextEditingController {
-  DraftController(AppState state, String field, {String initial = ''}) : super(text: state.drafts[field] ?? initial) {
-    addListener(() {
-      if (text == initial) {
-        state.drafts.remove(field);
-      } else {
-        state.drafts[field] = text;
-      }
-    });
+  DraftController(this._state, this._field, {String Function() initial = _empty})
+    : _initial = initial,
+      super(text: _state.drafts[_field] ?? initial()) {
+    addListener(_keep);
+    _state.addListener(_follow);
+  }
+
+  final AppState _state;
+  final String _field;
+
+  /// What the field shows with nothing typed.
+  final String Function() _initial;
+
+  static String _empty() => '';
+
+  void _keep() {
+    if (text == _initial()) {
+      _state.drafts.remove(_field);
+    } else {
+      _state.drafts[_field] = text;
+    }
+  }
+
+  void _follow() {
+    final now = _state.drafts[_field] ?? _initial();
+    if (text != now) text = now;
+  }
+
+  /// [sent] has been done: it is no draft any more, whether its page is
+  /// still there or not. What was typed since stays.
+  void done(String sent) {
+    if (_state.drafts[_field] == sent) _state.setDraft(_field, null);
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_follow);
+    super.dispose();
   }
 }
 

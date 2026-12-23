@@ -821,7 +821,7 @@ class _RuleSetEditorState extends State<RuleSetEditor> {
       _showProblem();
       return;
     }
-    Navigator.of(context).pop(true);
+    closeWindow(context, true);
   }
 
   /// The wrong lines in words, each number a link to its line; for a line
