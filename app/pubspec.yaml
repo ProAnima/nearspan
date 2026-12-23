@@ -1,7 +1,7 @@
 name: nearspan
 description: Nearspan — VPN with automatic failover, private mesh and one-click RDP.
 publish_to: none
-version: 1.0.2+26
+version: 1.0.3+27
 
 environment:
   sdk: ^3.10.0
