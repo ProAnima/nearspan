@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/ProAnima/nearspan/core/contract"
@@ -98,16 +97,19 @@ func (s *Service) ExportData() DataExport {
 func (s *Service) EraseData(ctx context.Context) error {
 	var errs []error
 	errs = append(errs, s.Stop())
-	errs = append(errs, s.LeaveRelay(ctx))
+	s.enroll.applying.Lock()
+	defer s.enroll.applying.Unlock()
+	s.noteLeft()
+	errs = append(errs, s.leaveRelay(ctx))
 	errs = append(errs, s.editSettings(ctx, func(next *contract.LocalSettings) error {
-		*next = contract.DefaultLocalSettings()
+		*next = s.defaultSettings()
 		return nil
 	}))
 	// The node of a private network of the person's own (Headscale,
 	// Tailscale): editSettings stopped it with the network gone.
-	dirs, _ := filepath.Glob(s.path("mesh-headscale-*"))
-	for _, dir := range append(dirs, s.path("mesh-tailscale")) {
-		errs = append(errs, os.RemoveAll(dir))
+	errs = append(errs, s.removeOwnNodes())
+	if s.serverMode.Load() {
+		errs = append(errs, s.keepMachine())
 	}
 	errs = append(errs, crashreport.RemoveAll(s.opts.StateDir))
 	s.noteCrashReports()

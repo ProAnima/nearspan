@@ -5,6 +5,10 @@
 //
 //	go run ./cmd/nearspan-licenses -out ../app/assets/licenses/core.json
 //	go run ./cmd/nearspan-licenses -out ../app/assets/licenses/core.json -check
+//	go run ./cmd/nearspan-licenses -text THIRD-PARTY-LICENSES.txt
+//
+// -text writes the same as one plain text file: the server package has no
+// app to show it in.
 //
 // The packaging scripts run it before every build; -check (also a test,
 // main_test.go) fails when the committed file no longer matches go.mod.
@@ -93,12 +97,17 @@ type module struct {
 func main() {
 	out := flag.String("out", "", "file to write (app/assets/licenses/core.json)")
 	check := flag.Bool("check", false, "do not write: fail when the file differs from what would be written")
+	text := flag.String("text", "", "file to write as plain text (the server package)")
 	flag.Parse()
-	if *out == "" {
-		fmt.Fprintln(os.Stderr, "nearspan-licenses: -out is required")
+	if (*out == "") == (*text == "") {
+		fmt.Fprintln(os.Stderr, "nearspan-licenses: either -out or -text is required")
 		os.Exit(2)
 	}
 	data, err := generate(".")
+	if err == nil && *text != "" {
+		*out = *text
+		data, err = plainText(data)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "nearspan-licenses:", err)
 		os.Exit(1)
@@ -217,6 +226,44 @@ func generate(coreDir string) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// plainText is the generated file for a person to read: every component with
+// the numbers of its licence texts, then the texts.
+func plainText(data []byte) ([]byte, error) {
+	var n Notices
+	if err := json.Unmarshal(data, &n); err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	out.WriteString("What Nearspan's core is built from, and the licences of each part.\n" +
+		"The numbers name the licence texts below. Nearspan itself: GPL-3.0-or-later.\n\n")
+	for _, m := range n.Modules {
+		out.WriteString(strings.TrimSpace(m.Name + " " + m.Version))
+		if m.Vendored {
+			out.WriteString(" (with changes: core/third_party/PATCHES.md in the source)")
+		}
+		for _, f := range m.Files {
+			fmt.Fprintf(&out, " [%d]", f.Text)
+		}
+		out.WriteString("\n")
+	}
+	own := map[int]bool{}
+	for _, f := range n.Product.Files {
+		own[f.Text] = true
+	}
+	for i, text := range n.Texts {
+		used := !own[i]
+		for _, m := range n.Modules {
+			for _, f := range m.Files {
+				used = used || f.Text == i
+			}
+		}
+		if used {
+			fmt.Fprintf(&out, "\n%s\n[%d]\n\n%s", strings.Repeat("=", 72), i, text)
+		}
+	}
+	return out.Bytes(), nil
 }
 
 // linkedModules lists the modules the shipped builds are made of, by path.

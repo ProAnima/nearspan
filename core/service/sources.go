@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/contract"
@@ -46,9 +47,11 @@ func (s *Service) effLocked() *contract.ServerConfig {
 	return contract.Effective(s.relayLocked(), s.local, s.deviceName())
 }
 
-// canConnectLocked: there is a route to connect through. Caller holds s.mu.
+// canConnectLocked: there is a route to connect through (never on a server,
+// whose relay's routes only carry the private network's own traffic).
+// Caller holds s.mu.
 func (s *Service) canConnectLocked() bool {
-	return len(s.local.LadderIDs(s.effLocked())) > 0
+	return !s.serverMode.Load() && len(s.local.LadderIDs(s.effLocked())) > 0
 }
 
 // meshPathsLocked is where a private network keeps its node state and its
@@ -117,6 +120,22 @@ func (s *Service) routesLocked(eff *contract.ServerConfig) []RouteInfo {
 // given, is that network's one-time or reusable key; without one Tailscale
 // asks for a sign-in in the browser (Mesh().AuthURL).
 func (s *Service) SetNetwork(ctx context.Context, n contract.Network, authKey string) error {
+	if s.serverMode.Load() {
+		// A join of a relay that is on its way must not come on top of this.
+		s.enroll.applying.Lock()
+		defer s.enroll.applying.Unlock()
+		s.noteLeft()
+	}
+	if s.machineCopied.Load() {
+		// A copied server joins as itself: with a key, and with nothing of
+		// the machine it was copied from.
+		if n.Kind == contract.NetworkRelay || strings.TrimSpace(authKey) == "" {
+			return ErrMachineCopied
+		}
+		if err := s.forgetOriginal(ctx); err != nil {
+			return err
+		}
+	}
 	next := s.Settings()
 	n.ControlURL = strings.TrimRight(strings.TrimSpace(n.ControlURL), "/")
 	nn := n
@@ -134,6 +153,12 @@ func (s *Service) SetNetwork(ctx context.Context, n contract.Network, authKey st
 	}
 	authKey = strings.TrimSpace(authKey)
 	if authKey != "" {
+		if s.serverMode.Load() {
+			// As in enrollNow: the identity is this machine's as it is now.
+			if err := s.keepMachine(); err != nil {
+				return err
+			}
+		}
 		if err := os.MkdirAll(filepath.Dir(key), 0o700); err != nil {
 			return err
 		}
@@ -194,8 +219,25 @@ func (s *Service) foldersLocked() (folders []contract.Folder, source string, rel
 // Headscale or Tailscale, if chosen); a VPN with nothing left to go through
 // is turned off. A new code enrolls it again from scratch.
 func (s *Service) LeaveRelay(ctx context.Context) error {
+	s.enroll.applying.Lock()
+	defer s.enroll.applying.Unlock()
+	s.noteLeft()
+	return s.leaveRelay(ctx)
+}
+
+// noteLeft makes an enrollment that is on its way void. Caller holds
+// enroll.applying.
+func (s *Service) noteLeft() {
+	s.enroll.mu.Lock()
+	s.enroll.left++
+	s.enroll.mu.Unlock()
+}
+
+// leaveRelay is LeaveRelay for a caller that holds enroll.applying.
+func (s *Service) leaveRelay(ctx context.Context) error {
 	s.enroll.mu.Lock()
 	s.enroll.device, s.enroll.revoked, s.enroll.refreshErr = nil, false, ""
+	s.enroll.lastAnswer = time.Time{}
 	s.enroll.mu.Unlock()
 	s.relayRevoked.Store(false)
 

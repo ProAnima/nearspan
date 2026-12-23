@@ -18,10 +18,24 @@ import (
 // their own file by its name and nothing more. Each file belongs to its
 // user, mode 0400. /run is a tmpfs: the files go with a restart of the
 // computer, as their tokens do.
-const runtimeDir = "/run/nearspan"
+const (
+	runtimeDir       = "/run/nearspan"
+	serverRuntimeDir = "/run/nearspan-server"
+)
 
 // ServiceDir is the Linux service's folder of access files.
 func ServiceDir() string { return filepath.Join(runtimeDir, "access") }
+
+// ServerDir is the folder of access files of a server install
+// (nearspan-server.service).
+func ServerDir() string { return filepath.Join(serverRuntimeDir, "access") }
+
+// RootOnly lists the one user of a server install: root, signed in or not.
+// Its commands run from cron, cloud-init or `pct exec`, where logind knows
+// no session, and nobody else has any business with a server's network.
+func RootOnly() ([]Caller, error) {
+	return []Caller{{SID: "0", Name: "root", Admin: true}}, nil
+}
 
 // OwnServiceFile is the access file the Linux service gives the user this
 // process runs as.

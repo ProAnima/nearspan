@@ -3,6 +3,7 @@
 package update
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -29,12 +30,17 @@ func LaunchInSession(uint32, bool) error {
 // StartInstaller installs a verified package with the system's package
 // tool, by the file's extension, and waits for it. It runs in a transient
 // unit of its own (systemd-run), outside the service's cgroup: the
-// package's scripts restart nearspan.service, which would otherwise take
+// package's scripts restart the service (Unit), which would otherwise take
 // the install down with it halfway. A good install ends this process (the
 // restart); the call returns only when the install failed or the service
 // was not restarted, with what the package tool said in the core's log.
 func StartInstaller(file string) error {
 	argv, err := installCommand(file, executable)
+	if err != nil {
+		return err
+	}
+	// Before the package replaces it: the file this core was started from.
+	core, err := ownCore()
 	if err != nil {
 		return err
 	}
@@ -50,7 +56,29 @@ func StartInstaller(file string) error {
 	if err != nil {
 		return fmt.Errorf("update: systemd-run: %v: %s", err, strings.TrimSpace(string(out)))
 	}
-	return waitUnit(unit+".service", installLimit)
+	return checkCore(core, waitUnit(unit+".service", installLimit))
+}
+
+// ownCore is the installed core's file; tests name another.
+var ownCore = os.Executable
+
+// errDoesNotRun: the package leaves the old core running when the new one
+// does not start here. A restart is then what takes a server away from
+// whoever reaches it through the private network.
+var errDoesNotRun = errors.New("update: the new version does not run on this machine; the old one goes on until it is " +
+	"restarted: do not restart it or the computer, install the old version again")
+
+// checkCore says so when an install that ended with failure (this process
+// still runs) left a core that does not run here. rpm calls such an install
+// a success, apt an error of the package's script.
+func checkCore(core string, failure error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := exec.CommandContext(ctx, core, "version").Run(); err != nil {
+		log.Printf("update: %s version: %v", core, err)
+		return errDoesNotRun
+	}
+	return failure
 }
 
 // installLimit is how long an install may take: the wait for another
@@ -78,7 +106,12 @@ func installCommand(file string, has func(string) bool) ([]string, error) {
 		return []string{"/usr/bin/dpkg", "--force-confdef", "--force-confold", "-i", file}, nil
 	case ".rpm":
 		if has("/usr/bin/dnf") {
-			return []string{"/usr/bin/dnf", "install", "--assumeyes", file}, nil
+			// Without the repositories first: dnf asks them all before it
+			// looks at the file, and fails where one cannot be reached (a
+			// server behind a strict firewall). They are asked when the new
+			// version needs something the system does not have.
+			const dnf = `/usr/bin/dnf install --assumeyes --disablerepo='*' "$0" || exec /usr/bin/dnf install --assumeyes "$0"`
+			return []string{"/bin/sh", "-c", dnf, file}, nil
 		}
 		if has("/usr/bin/zypper") {
 			return []string{"/usr/bin/zypper", "--non-interactive", "install", "--allow-unsigned-rpm", file}, nil
@@ -115,7 +148,7 @@ func waitUnit(unit string, limit time.Duration) error {
 					p["Result"], p["ExecMainStatus"])
 			case "inactive":
 				return errors.New("update: the package was installed, but the service did not restart; " +
-					"restart nearspan.service or the computer")
+					"restart " + Unit() + " or the computer")
 			}
 		}
 		if time.Now().After(deadline) {

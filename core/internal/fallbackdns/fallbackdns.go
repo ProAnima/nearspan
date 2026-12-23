@@ -53,6 +53,9 @@ type Dialer struct {
 	System *net.Resolver
 	// Fallback is asked when System fails or keeps quiet; nil means Servers.
 	Fallback *net.Resolver
+	// FallbackLookup replaces Fallback by anything that finds addresses;
+	// network is "ip", "ip4" or "ip6".
+	FallbackLookup func(ctx context.Context, network, host string) ([]netip.Addr, error)
 	// Timeout bounds each address tried; zero means ten seconds.
 	Timeout time.Duration
 	// HedgeAfter is how long System is asked alone; zero means a second.
@@ -134,15 +137,20 @@ func (d *Dialer) DialContext(ctx context.Context, network, addr string) (net.Con
 // the system's DNS knows is thus never sent to the public servers while it
 // works.
 func (d *Dialer) Lookup(ctx context.Context, network, host string) ([]netip.Addr, error) {
-	systems, fallback := systemResolvers(), d.Fallback
+	systems := systemResolvers()
 	if d.System != nil {
 		systems = []*net.Resolver{d.System}
 	}
 	if d.systems != nil {
 		systems = d.systems
 	}
-	if fallback == nil {
-		fallback = public
+	fallback := d.FallbackLookup
+	switch {
+	case fallback != nil:
+	case d.Fallback != nil:
+		fallback = d.Fallback.LookupNetIP
+	default:
+		fallback = public.LookupNetIP
 	}
 	quiet := d.quietUntil()
 	hedge := d.HedgeAfter
@@ -161,9 +169,9 @@ func (d *Dialer) Lookup(ctx context.Context, network, host string) ([]netip.Addr
 	lookupCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	answers := make(chan answer, 2)
-	ask := func(r *net.Resolver, public bool) {
+	ask := func(lookup func(context.Context, string, string) ([]netip.Addr, error), public bool) {
 		go func() {
-			addrs, err := r.LookupNetIP(lookupCtx, network, host)
+			addrs, err := lookup(lookupCtx, network, host)
 			if err == nil && len(addrs) == 0 {
 				err = &net.DNSError{Err: "no addresses", Name: host, IsNotFound: true}
 			}
@@ -171,7 +179,7 @@ func (d *Dialer) Lookup(ctx context.Context, network, host string) ([]netip.Addr
 		}()
 	}
 	for _, r := range systems {
-		ask(r, false)
+		ask(r.LookupNetIP, false)
 	}
 	timer := time.NewTimer(hedge)
 	defer timer.Stop()

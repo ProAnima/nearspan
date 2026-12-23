@@ -86,6 +86,8 @@ func TestAdministratorsOnly(t *testing.T) {
 		{"POST", "/v1/enroll-codes", ""},
 		{"GET", "/v1/data", ""},
 		{"POST", "/v1/data/erase", ""},
+		{"POST", "/v1/leave", ""},
+		{"POST", "/v1/machine/confirm", ""},
 		{"GET", "/v1/crash-reports", ""},
 		{"GET", "/v1/crash-reports/20261216T100000Z", ""},
 		{"DELETE", "/v1/crash-reports/20261216T100000Z", ""},

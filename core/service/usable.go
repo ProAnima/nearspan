@@ -114,6 +114,33 @@ func (s *Service) withoutBrokenRoutes(local contract.LocalSettings, startRoute s
 	return local, startRoute
 }
 
+// withoutBrokenRelayRoutes is a server's relay config as its private network
+// may be started with it. There the relay's routes only carry the private
+// network's own traffic, and the way without them is one of the ways: a
+// route sing-box cannot build must not cost the administrator the server.
+func withoutBrokenRelayRoutes(server *contract.ServerConfig) *contract.ServerConfig {
+	var kept []contract.Route
+	for _, r := range server.Routes {
+		outbound := map[string]any{}
+		err := json.Unmarshal(r.Outbound, &outbound)
+		if err == nil {
+			err = checkOutbound(outbound)
+		}
+		if err != nil {
+			log.Printf("service: the relay's route %s is left out: %s", r.ID, scrub(err.Error(), outbound))
+			continue
+		}
+		kept = append(kept, r)
+	}
+	if len(kept) == len(server.Routes) {
+		return server
+	}
+	next := *server
+	// With none left the config is still good for the direct way.
+	next.Routes, next.Local = kept, next.Local || len(kept) == 0
+	return &next
+}
+
 // unpinBroken takes the pin off the settings when the pinned route was
 // left out of a start: the engine runs unpinned, and the settings must not
 // say otherwise.

@@ -27,8 +27,9 @@ func Target() string { return runtime.GOOS }
 
 // PlatformName names this build's entry in latest.json. Android builds
 // (net.proanima.nearspan) use "android-nearspan-<arch>"; Linux builds name
-// their package too, "linux-<arch>-deb" or "linux-<arch>-rpm", so each
-// install gets the package its system installs. A Linux build from no
+// their package too, "linux-<arch>-deb" or "linux-<arch>-rpm" (the server
+// package "linux-<arch>-server-deb" or "-server-rpm"), so each install gets
+// the package its system installs. A Linux build from no
 // package (a developer's) names none and finds no update.
 func PlatformName() string {
 	if Target() == "android" {
@@ -41,9 +42,23 @@ func PlatformName() string {
 	return key
 }
 
-// packageFormat is the Linux package this core came in, "deb" or "rpm",
-// set when the package is built (packaging/linux: -ldflags -X).
+// packageFormat is the Linux package this core came in, "deb" or "rpm", for
+// the server package "server-deb" or "server-rpm", set when the package is
+// built (packaging/linux: -ldflags -X).
 var packageFormat string
+
+// ServerPackage: this core came in the nearspan-server package, so it runs
+// in server mode only, under its own unit and with a state folder of its
+// own (docs/server.md).
+func ServerPackage() bool { return strings.HasPrefix(packageFormat, "server-") }
+
+// Unit is the systemd unit of the package this core came in.
+func Unit() string {
+	if ServerPackage() {
+		return "nearspan-server.service"
+	}
+	return "nearspan.service"
+}
 
 // Arch names this architecture the way the hub (and Tauri) does.
 func Arch() string {

@@ -29,6 +29,8 @@ On first launch Nearspan asks "How do you connect?" and offers three ways. Start
 
 **Reaching a relay whose address is blocked.** After enrolment the relay tells the device its mirrors and its ingress addresses. When the main address does not answer, Nearspan tries the mirrors and then connects through an ingress, still checking the relay's own TLS certificate, so the forwarder sees nothing. The last working settings are kept on the device: if the panel cannot be reached at all, the VPN keeps running on them.
 
+**Servers.** A server, a Proxmox host, a virtual machine or a container without a desktop joins the private network with one command, `nearspan-core join`, from the package `nearspan-server`. It has no window and never starts a VPN or a kill switch ([server.md](server.md)).
+
 **Leaving a relay.** "Leave the relay" in Settings removes the relay's routes, rule sets and private network from the device. Your own servers and your own network stay. A new connection key brings the relay back.
 
 **Staying connected.** "Connect automatically": Nearspan connects on its own when the computer starts and after failures. On Windows the core is a Windows service, on Linux the systemd service `nearspan.service`; both start with the system and restart after a crash, and closing the window or the tray icon leaves the VPN running.

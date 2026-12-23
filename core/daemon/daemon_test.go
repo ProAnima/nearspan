@@ -179,6 +179,43 @@ func TestRunAccessGetsThePort(t *testing.T) {
 	}
 }
 
+// A server install stays one: the core refuses a VPN on the first run and
+// on a later run started without the option.
+func TestAServerStaysAServer(t *testing.T) {
+	dir := t.TempDir()
+	releaseCrashLog(t)
+	for _, server := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(context.Background())
+		ready := make(chan string, 1)
+		done := make(chan error, 1)
+		go func() {
+			done <- Run(ctx, Options{StateDir: dir, Listen: "127.0.0.1:0", Platform: configgen.Linux, Small: true,
+				Server: server, Ready: func(addr string) { ready <- addr },
+				Access: func(int) (access.Authorizer, func(), error) { return access.Single("t"), func() {}, nil }})
+		}()
+		var addr string
+		select {
+		case addr = <-ready:
+		case err := <-done:
+			t.Fatalf("server %v: the core did not start: %v", server, err)
+		}
+		req, _ := http.NewRequest(http.MethodPost, "http://"+addr+"/v1/connect", nil)
+		req.Header.Set("Authorization", "Bearer t")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusConflict {
+			t.Errorf("server %v: connect answered %d, want 409", server, resp.StatusCode)
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // A start finds the crash of the run before it once: the report is made and
 // the new start mark closes that run, so the next start finds nothing.
 func TestAStartKeepsTheLastRunsCrashOnce(t *testing.T) {

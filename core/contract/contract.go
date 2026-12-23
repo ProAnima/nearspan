@@ -261,7 +261,15 @@ var DefaultDNS = DNS{Remote: "1.1.1.1", Direct: "8.8.8.8"}
 type Device struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Kind is DeviceServer for a device that joined with a server key; the
+	// panel sends it only to a server install (panel.ServerFeature). It can
+	// make an install a server and never makes a server anything else
+	// (service, servermode.go); a kind not known here means nothing.
+	Kind string `json:"kind,omitempty"`
 }
+
+// DeviceServer is the Kind of a server: the private network only.
+const DeviceServer = "server"
 
 // Route is one rung of the priority ladder; Routes[0] is the primary.
 type Route struct {
