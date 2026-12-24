@@ -181,12 +181,18 @@ type = "end_processes"
 names = ["nearspan.exe", "nearspan-core.exe"]
 grace_ms = 0
 timeout_ms = 15000
+# A core stuck in a network driver cannot be ended (docs/failure-modes.md, "The network driver
+# hangs"). The new one must not start beside it: the last page asks for a restart of the computer,
+# and a silent update returns 3010.
+restart_if_running = true
 
 # The service writes api.ready once its API is up (and removes it when it stops). api.token is
 # the token of a core up to 0.5, readable by every user: it goes (the new core removes it too).
 [[step]]
 delete = ['{commonappdata}\Nearspan\state\api.ready', '{commonappdata}\Nearspan\state\api.token']
 run = ['{dir}\nearspan-core.exe', "service", "install"]
+# Then the service is only registered, for the next start of Windows, and the app is told.
+run_before_restart = ['{dir}\nearspan-core.exe', "service", "install", "--after-restart"]
 wait_file = '{commonappdata}\Nearspan\state\api.ready'
 wait_seconds = 30
 [step.label]

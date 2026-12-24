@@ -33,9 +33,9 @@ $cargo = Find-Tool $env:CARGO (Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
 # ProAnima Setup is built from this commit of proanima-brand (rule inst-source: a pinned
 # version), whatever the brand checkout has in its working tree or on its branch. A change
 # to the installer is made in the brand first; then this commit moves.
-# Brand 2.17.0: an uninstall no longer touches a new install in the same folder, and takes only
-# what Setup wrote from a folder that is not Nearspan's own.
-$setupCommit = '6304cdc4c252fc733ddde38df53322d684f26da4'
+# Brand 2.18.3: the installer asks for a restart of the computer when the old core does not end
+# (restart_if_running and run_before_restart in setup.toml, which an older one refuses).
+$setupCommit = 'd8db391e6dd8ecdd36a44254a1ade6a5e73bbe34'
 
 # Asked before the long builds, so a missing checkout fails at once.
 if (-not $Brand) { $Brand = Join-Path (Split-Path $root -Parent) 'proanima-brand' }

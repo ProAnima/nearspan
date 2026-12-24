@@ -94,20 +94,20 @@ func installService(afterRestart bool) error {
 	if err := protectStateDir(state); err != nil {
 		return err
 	}
-	if s, err := m.OpenService(serviceName); err == nil {
-		s.Close()
-		return fmt.Errorf("service %s is already installed", serviceName)
+	var s *mgr.Service
+	// The old service goes once it has stopped and nobody has it open, which
+	// may take a moment longer than its uninstall waited.
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(500 * time.Millisecond) {
+		s, err = createService(m, exe)
+		if !errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+			break
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("Windows has not let go of the old service %s: restart the computer and run the setup again: %w", serviceName, err)
+		}
 	}
-	s, err := m.CreateService(serviceName, exe, mgr.Config{
-		DisplayName: "Nearspan",
-		Description: "Nearspan: VPN, private network and remote desktop",
-		StartType:   mgr.StartAutomatic,
-		// Its own service SID: the kill switch's firewall filters let
-		// exactly this service through by it.
-		SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED,
-	}, "service", "run")
-	if errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
-		return fmt.Errorf("Windows has not let go of the old service %s: restart the computer and run the setup again: %w", serviceName, err)
+	if errors.Is(err, windows.ERROR_SERVICE_EXISTS) {
+		return fmt.Errorf("service %s is already installed", serviceName)
 	}
 	if err != nil {
 		return err
@@ -135,6 +135,18 @@ func installService(afterRestart bool) error {
 		return nil
 	}
 	return s.Start()
+}
+
+// createService registers this program as the service, started with Windows.
+func createService(m *mgr.Mgr, exe string) (*mgr.Service, error) {
+	return m.CreateService(serviceName, exe, mgr.Config{
+		DisplayName: "Nearspan",
+		Description: "Nearspan: VPN, private network and remote desktop",
+		StartType:   mgr.StartAutomatic,
+		// Its own service SID: the kill switch's firewall filters let
+		// exactly this service through by it.
+		SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED,
+	}, "service", "run")
 }
 
 func uninstallService() error {
