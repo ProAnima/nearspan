@@ -131,6 +131,10 @@ type Options struct {
 	// daemon gives the install a new id and forgets the statistics not
 	// sent. nil: unused.
 	OnErase func()
+	// Restart ends the core so that whoever started it (Windows' service
+	// manager, systemd) starts it again: the healer's last step (heal.go).
+	// nil: nobody would.
+	Restart func()
 	// Server makes this state folder a server's for good: the private
 	// network only, no VPN and no kill switch (servermode.go). A folder
 	// that is one already stays one without it.
@@ -252,6 +256,13 @@ type Status struct {
 	// FailOpen: every route is down and the kill switch is off, so traffic
 	// goes direct until a route answers again.
 	FailOpen bool `json:"fail_open,omitempty"`
+	// AdapterStuck: the VPN is wanted and cannot start, because the system
+	// does not let go of an earlier connection's network adapter. As a rule
+	// only a restart of the computer ends that (stuck.go).
+	AdapterStuck bool `json:"adapter_stuck,omitempty"`
+	// NotRecovering: a server of the VPN answers, but nothing goes through
+	// the VPN, and starting it anew did not help (heal.go).
+	NotRecovering bool `json:"not_recovering,omitempty"`
 	// DNSError: while the VPN runs, names do not resolve on the device the
 	// way apps ask for them (checked apart from the routes: watchDNS), so
 	// sites do not open although the route answers. Why, for the log.
@@ -415,8 +426,16 @@ type Service struct {
 	lastActive string
 	// failOpen: the running engine sends traffic direct (see keepFailOpen).
 	failOpen bool
-	// dnsError is Status.DNSError for the running engine (see watchDNS).
-	dnsError string
+	// dnsError is Status.DNSError for the running engine (see watchDNS),
+	// dnsWorked: a check of it has succeeded; dnsChecked is when one last
+	// ended, or the engine started.
+	dnsError   string
+	dnsWorked  bool
+	dnsChecked time.Time
+	// notRecovering is Status.NotRecovering; askServer (tests only) stands
+	// for the VPN's servers (heal.go).
+	notRecovering atomic.Bool
+	askServer     func() bool
 	// The check of who carries the device's traffic (routeowner.go).
 	routeChecked time.Time
 	routeMisses  int
@@ -430,6 +449,21 @@ type Service struct {
 	// relayRevoked mirrors enroll.revoked for code that holds s.mu: the
 	// relay that revoked this device gives it nothing any more.
 	relayRevoked atomic.Bool
+
+	// stuck names the adapters of engines given up on, slowStarts counts the
+	// starts given up on in a row, adapterStuck: the last VPN start failed
+	// for want of an adapter. closing: the core is stopping, ksReleased: the
+	// blocker is off for good (stuck.go).
+	stuck        heldAdapters
+	slowStarts   atomic.Int32
+	adapterStuck atomic.Bool
+	closing      atomic.Bool
+	ksReleased   atomic.Bool
+	limits       engineLimits
+	// startMesh and stopEngine are the engine's own; tests put slow ones
+	// in their place.
+	startMesh  func(context.Context, []byte) (*engine.Engine, error)
+	stopEngine func(*engine.Engine) error
 
 	// starting counts VPN engine starts under way (Status.Starting).
 	starting atomic.Int32
@@ -544,6 +578,7 @@ func New(opts Options) (*Service, error) {
 	s.noteCrashReports()
 	s.enroll.kick = make(chan struct{}, 1)
 	s.meshSignIn = engine.MeshSignIn
+	s.limits, s.startMesh, s.stopEngine = defaultLimits, engine.StartMesh, (*engine.Engine).Close
 	s.wakeSup = make(chan struct{}, 1)
 	s.traffic.SetOnClose(s.connectionClosed)
 	if len(opts.RetryBackoff) == 0 {
@@ -883,9 +918,6 @@ func (s *Service) saveSettingsOnly(edit func(next *contract.LocalSettings) error
 // serialises the operations, s.mu only guards the fields for a moment, and
 // the local API (Status, Settings) always answers at once.
 
-// closeTimeout bounds how long a stop may block the next start.
-const closeTimeout = 15 * time.Second
-
 // Connect builds the config, starts the engine and the failover loop.
 func (s *Service) Connect(ctx context.Context) error { return s.connect(false) }
 
@@ -924,8 +956,9 @@ func (s *Service) connectOp(onlyIfWanted bool) error {
 		s.stopMeshOp()
 	}
 	err := s.startVPNOp(server, local)
-	if err != nil {
-		// Keep RDP reachable while the VPN retries.
+	if err != nil && s.stopping.Load() == 0 {
+		// Keep RDP reachable while the VPN retries. With Off waiting for its
+		// turn this is left to it.
 		_ = s.startMeshOp()
 	}
 	return err
@@ -982,28 +1015,42 @@ func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.Lo
 		}
 		return engine.Start(s.opts.BaseContext, config, targets, s.traffic)
 	}
-	eng, err := start(slot)
+	try := func(slot int) (*engine.Engine, error) {
+		return s.startBounded(s.vpnAdapter(slot), func() (*engine.Engine, error) { return start(slot) }, s.offWaits)
+	}
+	eng, err := try(slot)
+	if either && stuckError(err) && s.vpnAdapter(slot) != s.vpnAdapter(1-slot) && s.stopping.Load() == 0 && !s.closing.Load() {
+		// This adapter is out until the system lets go of it; the other may
+		// be free. No use in waiting for either.
+		slot = 1 - slot
+		eng, err = try(slot)
+	}
 	for attempt := 1; err != nil && attempt <= 3 && s.tunBusy(err); attempt++ {
 		// Windows removes a stopped adapter in the background, and one with
 		// the same name cannot be configured until that is done ("configure
 		// tun interface: The system cannot find the file specified"; seen
 		// lasting minutes next to another VPN app). The other adapter is
 		// free, so a fresh start moves there at once; a seamless swap,
-		// whose other adapter carries the traffic, waits instead.
-		if either {
+		// whose other adapter carries the traffic, waits instead, and so
+		// does a start whose other adapter is held by a stuck engine.
+		move := either && !s.stuck.has(s.vpnAdapter(1-slot))
+		if move {
 			slot = 1 - slot
 		}
-		if !either || attempt > 1 {
+		if !move || attempt > 1 {
 			delay := s.opts.TunRetryDelay
 			if delay == 0 {
 				delay = time.Second
 			}
 			time.Sleep(time.Duration(attempt) * delay)
 		}
-		eng, err = start(slot)
+		eng, err = try(slot)
 	}
+	s.adapterStuck.Store(stuckError(err))
 	if err != nil {
-		s.setLastError(err.Error())
+		if !stuckError(err) || s.stopping.Load() == 0 { // not of a start that Off ended
+			s.setLastError(err.Error())
+		}
 		return nil, nil, slot, err
 	}
 	// The controller knows every route of the ladder (any may be pinned);
@@ -1022,7 +1069,7 @@ func (s *Service) startEngineOp(server *contract.ServerConfig, local contract.Lo
 		err = ctrl.Pin(s.opts.Now(), local.PinnedRoute)
 	}
 	if err != nil {
-		s.closeEngine(eng)
+		s.closeEngine(eng, s.vpnAdapter(slot))
 		s.setLastError(err.Error())
 		return nil, nil, slot, err
 	}
@@ -1045,7 +1092,7 @@ func (s *Service) installEngine(eng *engine.Engine, ctrl *failover.Controller, s
 	s.engine, s.ctrl, s.stopLoop, s.tunSlot = eng, ctrl, cancel, slot
 	s.groups = groups
 	s.failOpen = false
-	s.dnsError = ""
+	s.dnsError, s.dnsWorked, s.dnsChecked = "", false, s.opts.Now().Round(0)
 	s.failures.reset()
 	s.netIface = eng.DefaultInterface()
 	s.wake = make(chan struct{}, 1)
@@ -1107,10 +1154,10 @@ func (s *Service) swapVPNOp() bool {
 	s.installEngine(eng, ctrl, slot)
 	if oldStop != nil {
 		oldStop()
-		<-oldDone
+		s.waitLoop(oldDone)
 	}
 	if oldEng != nil {
-		s.closeEngine(oldEng)
+		s.closeEngine(oldEng, s.vpnAdapter(1-slot))
 	}
 	s.mu.Lock()
 	s.pendingTun = ""
@@ -1158,7 +1205,7 @@ func (s *Service) applyKillSwitch() {
 	// turn the VPN off themselves. A pause on a trusted Wi-Fi lifts it, the
 	// relay's hold too, but only while the device is known to be on that
 	// network (pausedHereLocked): the user's own rule for it.
-	on := s.want.Load() && s.local.KillSwitch && (s.canConnectLocked() || s.relayRevoked.Load()) &&
+	on := !s.ksReleased.Load() && s.want.Load() && s.local.KillSwitch && (s.canConnectLocked() || s.relayRevoked.Load()) &&
 		!s.pausedHereLocked()
 	var ifaces []string
 	if on && s.engine != nil {
@@ -1197,28 +1244,6 @@ func (s *Service) setLastError(msg string) {
 	s.mu.Lock()
 	s.lastError = msg
 	s.mu.Unlock()
-}
-
-// closeEngine stops an engine, giving up waiting after closeTimeout so a
-// stuck stop cannot block everything after it.
-func (s *Service) closeEngine(eng *engine.Engine) {
-	done := make(chan struct{})
-	go func() {
-		_ = eng.Close()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(closeTimeout):
-		s.setLastError("engine: stopping took longer than 15 s")
-		// The hung engine may still hold its adapter: the next start takes
-		// the other one.
-		s.mu.Lock()
-		if s.engine == nil || s.engine == eng {
-			s.tunSlot = 1 - s.tunSlot
-		}
-		s.mu.Unlock()
-	}
 }
 
 // loop runs the controller whenever it is due or woken.
@@ -1339,8 +1364,8 @@ func (s *Service) stopVPNOp() {
 		return
 	}
 	stop()
-	<-done
-	s.closeEngine(eng)
+	s.waitLoop(done)
+	s.closeEngine(eng, s.vpnAdapter(slot))
 	// Windows goes on removing the adapter after the engine stopped: the
 	// next start (a quick off-on) takes the other one instead of waiting.
 	s.mu.Lock()
@@ -1526,19 +1551,6 @@ func (s *Service) ForgetIntentUnlessAutoConnect() {
 	s.syncWant()
 }
 
-// Shutdown stops everything when the core exits; unlike Stop it keeps the
-// user's intent (in memory and in wantFile), so the next start reconnects.
-func (s *Service) Shutdown() error {
-	s.mu.Lock()
-	s.stopBlipLocked()
-	s.mu.Unlock()
-	s.opMu.Lock()
-	defer s.opMu.Unlock()
-	s.stopVPNOp()
-	s.stopMeshOp()
-	return nil
-}
-
 // startMeshOp starts the private network alone. Caller holds opMu.
 func (s *Service) startMeshOp() error {
 	s.mu.Lock()
@@ -1561,7 +1573,9 @@ func (s *Service) startMeshOp() error {
 	}
 	if err == nil {
 		var eng *engine.Engine
-		eng, err = engine.StartMesh(s.opts.BaseContext, config)
+		eng, err = s.startBounded(s.meshAdapter(), func() (*engine.Engine, error) {
+			return s.startMesh(s.opts.BaseContext, config)
+		}, nil)
 		if err == nil {
 			ctx, cancel := context.WithCancel(context.Background())
 			s.mu.Lock()
@@ -1722,7 +1736,7 @@ func (s *Service) stopMeshOp() {
 	}
 	stop()
 	s.mesh.Store(nil)
-	s.closeEngine(eng)
+	s.closeEngine(eng, s.meshAdapter())
 }
 
 // keepMeshOp runs the private network alone exactly when it should:
@@ -2213,6 +2227,8 @@ func (s *Service) Status() Status {
 		Blocking: s.ksApplied && s.ksOn && s.engine == nil, KillSwitchError: s.ksError,
 		FailOpen: s.failOpen && s.engine != nil,
 	}
+	st.AdapterStuck = st.Wanted && !st.Connected && s.adapterStuck.Load() && s.stuck.any()
+	st.NotRecovering = st.Wanted && s.notRecovering.Load()
 	if s.engine != nil {
 		st.DNSError = s.dnsError
 		st.RouteTakenBy = s.routeTaken

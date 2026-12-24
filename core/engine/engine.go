@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"sync"
 	"time"
 
@@ -18,6 +19,8 @@ import (
 	"github.com/sagernet/sing-box/protocol/group"
 	"github.com/sagernet/sing/common/control"
 	sjson "github.com/sagernet/sing/common/json"
+	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 
 	"github.com/ProAnima/nearspan/core/configgen"
 	"github.com/ProAnima/nearspan/core/internal/awg"
@@ -285,6 +288,16 @@ func (e *Engine) DefaultInterface() string {
 		}
 	}
 	return ""
+}
+
+// DialDirect opens a TCP connection to address ("host:port") past the VPN,
+// through the system's own network, as the traffic of a direct rule goes.
+func (e *Engine) DialDirect(ctx context.Context, address string) (net.Conn, error) {
+	ob, ok := e.box.Outbound().Outbound(configgen.TagDirect)
+	if !ok {
+		return nil, fmt.Errorf("engine: config has no %q outbound", configgen.TagDirect)
+	}
+	return ob.DialContext(ctx, N.NetworkTCP, M.ParseSocksaddr(address))
 }
 
 // Close stops sing-box and releases the tunnel.

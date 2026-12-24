@@ -126,8 +126,10 @@ func (s *Service) EraseData(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
-	if err := os.Remove(s.path("core.log.1")); err != nil && !errors.Is(err, os.ErrNotExist) {
-		errs = append(errs, err)
+	for _, name := range []string{"core.log.1", stallLog, stallLog + ".1"} {
+		if err := os.Remove(s.path(name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
 	}
 	// The crash log keeps the raw output of earlier crashes; it starts over
 	// with this run's mark, so a crash of this run is still found.

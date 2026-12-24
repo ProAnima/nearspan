@@ -18,6 +18,8 @@ type serveOptions struct {
 	systemShutdown func() bool
 	// readyFile: see daemon.Options.ReadyFile.
 	readyFile string
+	// startedAgain: see daemon.Options.StartedAgain.
+	startedAgain bool
 	// server: see daemon.Options.Server.
 	server bool
 	// joinFile: see daemon.Options.JoinFile.
@@ -38,6 +40,7 @@ func serve(ctx context.Context, o serveOptions) error {
 		Access:         o.access,
 		SystemShutdown: o.systemShutdown,
 		ReadyFile:      o.readyFile,
+		StartedAgain:   o.startedAgain,
 		Server:         o.server,
 		JoinFile:       o.joinFile,
 	})

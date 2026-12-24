@@ -385,6 +385,7 @@ func TestASystemShutdownLeavesTheStartToAutoConnect(t *testing.T) {
 		t.Fatal("auto-connect is off: nothing is remembered across a shutdown of the computer")
 	}
 
+	r = newLiveRigWith(t, nil, nil) // a core that has stopped starts nothing
 	auto := r.svc.Settings()
 	auto.AutoConnect = true
 	if err := r.svc.UpdateSettings(context.Background(), auto); err != nil {

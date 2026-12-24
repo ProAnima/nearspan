@@ -64,6 +64,10 @@ func (s *Service) noteDNS(eng *engine.Engine, failures int, err error) {
 	if s.engine != eng {
 		return
 	}
+	s.dnsChecked = s.opts.Now().Round(0)
+	if err == nil {
+		s.dnsWorked = true
+	}
 	switch {
 	case msg != "" && s.dnsError == "":
 		log.Printf("dns: names do not resolve through the VPN: %s", msg)

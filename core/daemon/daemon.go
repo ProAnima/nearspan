@@ -71,6 +71,11 @@ type Options struct {
 	// connections and the access files are there, and removed at the stop:
 	// the installer waits for it to know the new service is up.
 	ReadyFile string
+	// StartedAgain: whoever runs the core starts it again when Run returns an
+	// error (Windows' service manager, systemd). The healer may then end it
+	// (service.Options.Restart).
+	StartedAgain bool
+	restart      chan struct{} // the healer's request; tests make their own
 	// Started is called with the service once it exists (Android keeps it
 	// to pass on what only the system knows, like a revoked VPN).
 	Started func(*service.Service)
@@ -145,7 +150,21 @@ func Run(ctx context.Context, o Options) error {
 	if o.Small {
 		trafficLog = smallTrafficLog
 	}
+	restart := o.restart
+	if restart == nil {
+		restart = make(chan struct{}, 1)
+	}
+	var restartCore func()
+	if o.StartedAgain {
+		restartCore = func() {
+			select {
+			case restart <- struct{}{}:
+			default:
+			}
+		}
+	}
 	svc, err = service.New(service.Options{
+		Restart:        restartCore,
 		StateDir:       o.StateDir,
 		Platform:       o.Platform,
 		LogPath:        filepath.Join(o.StateDir, "sing-box.log"),
@@ -221,6 +240,7 @@ func Run(ctx context.Context, o Options) error {
 	defer stopBG()
 	go svc.RunRefresher(bg)
 	go svc.RunSupervisor(bg)
+	go svc.RunHealer(bg)
 	go svc.RunPeerInfo(bg)
 	go svc.RunJoinFile(bg)
 	if !o.Small {
@@ -245,8 +265,14 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 
-	<-ctx.Done()
-	log.Print("shutting down")
+	var again error
+	select {
+	case <-ctx.Done():
+		log.Print("shutting down")
+	case <-restart:
+		again = errRestart
+		log.Print("shutting down to be started again")
+	}
 	stopBG()
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -257,8 +283,11 @@ func Run(ctx context.Context, o Options) error {
 	if o.SystemShutdown != nil && o.SystemShutdown() {
 		svc.ForgetIntentUnlessAutoConnect()
 	}
-	return svc.Shutdown()
+	return errors.Join(again, svc.Shutdown())
 }
+
+// errRestart: the core ended itself to be started again.
+var errRestart = errors.New("the VPN did not recover: the core restarts")
 
 // lockFile in the state folder is held by the core that uses the folder.
 const lockFile = "core.lock"

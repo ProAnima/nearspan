@@ -79,6 +79,40 @@ func startCore(t *testing.T, dir, listen string) string {
 	return ""
 }
 
+// The healer's last step: Run ends as after a stop, but with an error, for
+// whoever runs the core to start it again.
+func TestRunEndsWithAnErrorToBeStartedAgain(t *testing.T) {
+	dir := t.TempDir()
+	releaseCrashLog(t)
+	readyFile := filepath.Join(dir, "api.ready")
+	restart := make(chan struct{}, 1)
+	ready := make(chan string, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- Run(context.Background(), Options{StateDir: dir, Listen: "127.0.0.1:0", Platform: configgen.Android, Small: true,
+			ReadyFile: readyFile, StartedAgain: true, restart: restart, Ready: func(addr string) { ready <- addr }})
+	}()
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatalf("Run: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the core did not start")
+	}
+	restart <- struct{}{}
+	select {
+	case err := <-done:
+		if !errors.Is(err, errRestart) {
+			t.Fatalf("Run: %v", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the core did not stop")
+	}
+	if _, err := os.Stat(readyFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the ready file stayed: %v", err)
+	}
+}
+
 // Another program on the core's port (one that took it while the core was
 // down, say) does not keep the core from starting: it listens on a free
 // port and names it in its access file, written only once the port is
