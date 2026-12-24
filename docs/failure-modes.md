@@ -112,6 +112,24 @@ Windows may not have finished removing the previous adapter.
 
 - **Recovery:** the engine alternates between two adapters, skips a busy one and retries (`TunRetryDelay`).
 
+### The network driver hangs
+
+On 24 December 2026, on a computer under heavy load, Windows hung while it removed Nearspan's adapter. A thread in such a call cannot be ended, nor can its process. An update gave the old process up and started the new version beside it. The old one still held the kill switch's rules, so the internet stayed closed while the new version showed a red status it could do nothing about. Only a restart of the computer helped. Why the VPN had failed some minutes before that is not known.
+
+- **Before:** a stop of an engine was given up after 15 seconds, a start never. A start that hung kept the engine operations to itself, so Off, a reconnect and a stop of the service all waited for it. The kill switch only came off with the process.
+- **Now** (`service/stuck.go`): a start is given a minute, and twice that after each one given up, up to four, because a busy computer is slow, not stuck. An adapter whose start or stop has not returned is left alone and the other one is used (`TestHungStartMovesToTheOtherAdapter`, `TestHungStopKeepsItsAdapterOutOfUse`). Off ends a start that has taken more than 15 seconds. `Shutdown` ends within 19 seconds and always takes the kill switch off (`TestShutdownLiftsTheKillSwitchThoughAnEngineDoesNotStop`, `TestShutdownDoesNotWaitForAHungStart`), and the Windows service ends within 25 seconds whatever the core does (`TestServiceStopsWithoutTheCore`).
+- **Shown:** with both adapters held the status has `adapter_stuck`. Home says that a restart of the computer helps, with a button for it and one that opens the internet without the VPN; the tray says it too. When the system lets go after all, the VPN comes up by itself (`TestBothAdaptersHeldIsSaidAndEnds`).
+- **Open:** the private network has one adapter. When that one is held, the VPN works and the private network waits for a restart of the computer; only the error in Devices says so.
+- **Not tested on a real driver that hangs:** the tests make the engine's start and stop hang instead.
+
+### The VPN runs, and nothing goes through it
+
+- **Before:** it stayed so until the person turned the VPN off and on, or restarted the computer.
+- **Now** (`service/heal.go`, on computers): when every route is down or names do not resolve for two minutes, and a server of the VPN takes a TCP connection past it, the VPN starts anew. Three minutes later the core itself restarts, if it runs as a service. That happens at most once in six hours. It is left out with the kill switch on, because the internet would be open until the next core closes it, and while an adapter is held, because the old process would not end. What is left then is `not_recovering` in the status, and Home says so.
+- A core whose own checks have not come back for four minutes counts as sick too, whatever the servers say (`TestHealerSeesChecksThatHang`).
+- `stall.log` in the state folder keeps the state at each step: routes, adapters, errors and the stacks of all goroutines. Diagnostics in Settings shows its beginning.
+- **Open:** a route over UDP cannot be asked this way. With only such routes and no private network the healer does nothing unless the core's own checks hang.
+
 ### A panic
 
 - **In the supervisor:** recovered (`guard`); the error is shown and the next tick runs.
@@ -120,7 +138,7 @@ Windows may not have finished removing the previous adapter.
 
 ### The core crashes again and again
 
-- **Recovery:** the Windows service is restarted after 1 second, 5 seconds, then every 30 seconds without end. The kill switch's firewall rules belong to the running core (a dynamic WFP session), so a dead core does not hold the internet closed.
+- **Recovery:** the Windows service is restarted after 1 second, 5 seconds, then every 30 seconds without end. The kill switch's firewall rules belong to the running core (a dynamic WFP session), so a dead core does not hold the internet closed; one that stops takes them off itself, in case its process does not end (see "The network driver hangs").
 - **Open:** nothing stops auto-connect after several crashes in a row during a start; a start that crashes the core is tried again on every restart.
 
 ### The core runs but does not answer
@@ -131,6 +149,7 @@ Windows may not have finished removing the previous adapter.
 ### An update fails halfway
 
 - The update is installed only when its signature, its version and its file name match, and the version is newer than the one installed (0.6.0). On Linux a failed apt or dnf run leaves the old version running.
+- **The old process does not end** (Windows): the installer writes the new files, registers the service for the next start of Windows (`nearspan-core service install --after-restart`) and asks for a restart instead of starting the new version beside the old one. The app finds no core and a mark that goes with the restart (`cmd/nearspan-core/restart_windows.go`), and says the same.
 - **Open:** not audited in depth in this pass. On Windows the installer stops the service and replaces the files; a failure in between relies on the installer's own rollback.
 
 ## Servers

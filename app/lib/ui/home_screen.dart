@@ -17,6 +17,7 @@ import 'motion.dart';
 import 'network_setup.dart' show openInBrowser;
 import 'onboarding_screen.dart';
 import 'qr_scan.dart' show openConnectStep;
+import 'restart_card.dart';
 import 'route_groups.dart';
 import 'tour.dart';
 
@@ -76,7 +77,10 @@ class HomeScreen extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: Pa.headerGap),
-        if (coreDown) ...[
+        if (RestartCard.shownFor(state)) ...[
+          RestartCard(key: const Key('restart-card'), state: state),
+          const SizedBox(height: Pa.gap),
+        ] else if (coreDown) ...[
           CoreUnavailable(
             notAnswering: state.coreNotAnswering,
             onReport: () => openFeedback(context, state, screen: 'home'),
@@ -376,7 +380,7 @@ class _StatusCard extends StatelessWidget {
               ],
             ),
           ],
-          if ((state.status?.lastError ?? '').isNotEmpty && !coreDown) ...[
+          if ((state.status?.lastError ?? '').isNotEmpty && !coreDown && !state.status!.adapterStuck) ...[
             const SizedBox(height: 8),
             _StartError(state.status!.lastError),
           ],

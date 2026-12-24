@@ -123,6 +123,26 @@ void statesShots() {
         }
       }, variant: variantAt(w));
 
+      // What only a restart of the computer cures.
+      testWidgets('states restart $lang $w', (tester) async {
+        final stuck = {...statusJson(connected: false, wanted: true), 'adapter_stuck': true, 'blocking': true};
+        final dead = {...statusJson(mode: 'primary'), 'not_recovering': true, 'dns_error': 'timeout'};
+        for (final (name, status) in [('stuck', stuck), ('not_recovering', dead)]) {
+          await start(tester, () => fakeState()..status = CoreStatus.fromJson(status));
+          await settle(tester);
+          await shot(tester, 'restart_$name');
+          await tester.pumpWidget(const SizedBox());
+        }
+        await start(
+          tester,
+          () => fakeState()
+            ..error = 'core-not-running'
+            ..restartNeeded = true,
+        );
+        await settle(tester);
+        await shot(tester, 'restart_update');
+      }, variant: variantAt(w));
+
       // The statistics question, last step of the first start.
       testWidgets('states consent $lang $w', (tester) async {
         await start(

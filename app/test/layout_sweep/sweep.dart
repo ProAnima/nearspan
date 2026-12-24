@@ -206,6 +206,11 @@ final _homeStates = <String, AppState Function()>{
   }),
   // The relay revoked this device and nothing else is left: the kill switch
   // holds the internet until the user turns the VPN off.
+  'adapter stuck': () => _withStatus({'connected': false, 'wanted': true, 'blocking': true, 'adapter_stuck': true}),
+  'not recovering': () => _withStatus({'not_recovering': true}),
+  'update needs a restart': () => _withStatus({})
+    ..error = 'core-not-running'
+    ..restartNeeded = true,
   'held after revoke': () => _withStatus({'connected': false, 'wanted': true, 'blocking': true, 'can_connect': false}),
   'primary': () => fakeState(mode: 'primary'),
   'pinned': () => fakeState(mode: 'pinned'),

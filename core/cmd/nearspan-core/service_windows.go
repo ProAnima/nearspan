@@ -38,7 +38,13 @@ func serviceCommand(args []string) error {
 	}
 	switch args[0] {
 	case "install":
-		return installService()
+		switch {
+		case len(args) == 1:
+			return installService(false)
+		case len(args) == 2 && args[1] == "--after-restart":
+			return installService(true)
+		}
+		return errors.New("usage: nearspan-core service install [--after-restart]")
 	case "uninstall":
 		return uninstallService()
 	case "start":
@@ -57,7 +63,9 @@ func serviceCommand(args []string) error {
 	return fmt.Errorf("unknown service command %q", args[0])
 }
 
-func installService() error {
+// installService registers the service and starts it, or with afterRestart
+// leaves its first start to the next start of Windows (restart_windows.go).
+func installService(afterRestart bool) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -86,18 +94,21 @@ func installService() error {
 	if err := protectStateDir(state); err != nil {
 		return err
 	}
-	if s, err := m.OpenService(serviceName); err == nil {
-		s.Close()
+	var s *mgr.Service
+	// The old service goes once it has stopped and nobody has it open, which
+	// may take a moment longer than its uninstall waited.
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(500 * time.Millisecond) {
+		s, err = createService(m, exe)
+		if !errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+			break
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("Windows has not let go of the old service %s: restart the computer and run the setup again: %w", serviceName, err)
+		}
+	}
+	if errors.Is(err, windows.ERROR_SERVICE_EXISTS) {
 		return fmt.Errorf("service %s is already installed", serviceName)
 	}
-	s, err := m.CreateService(serviceName, exe, mgr.Config{
-		DisplayName: "Nearspan",
-		Description: "Nearspan: VPN, private network and remote desktop",
-		StartType:   mgr.StartAutomatic,
-		// Its own service SID: the kill switch's firewall filters let
-		// exactly this service through by it.
-		SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED,
-	}, "service", "run")
 	if err != nil {
 		return err
 	}
@@ -115,7 +126,27 @@ func installService() error {
 	if err := s.SetRecoveryActionsOnNonCrashFailures(true); err != nil {
 		return err
 	}
+	if afterRestart {
+		// The service is there, which is what counts: what fails now only
+		// makes the app say less.
+		if err := noteRestartNeeded(state); err != nil {
+			log.Print(err)
+		}
+		return nil
+	}
 	return s.Start()
+}
+
+// createService registers this program as the service, started with Windows.
+func createService(m *mgr.Mgr, exe string) (*mgr.Service, error) {
+	return m.CreateService(serviceName, exe, mgr.Config{
+		DisplayName: "Nearspan",
+		Description: "Nearspan: VPN, private network and remote desktop",
+		StartType:   mgr.StartAutomatic,
+		// Its own service SID: the kill switch's firewall filters let
+		// exactly this service through by it.
+		SidType: windows.SERVICE_SID_TYPE_UNRESTRICTED,
+	}, "service", "run")
 }
 
 func uninstallService() error {
@@ -164,6 +195,11 @@ func controlService(start bool) error {
 	return err
 }
 
+// stopLimit is how long a stop of the service may take. The core bounds its
+// own (daemon.Run, at most 24 s); this is for what it
+// did not think of. uninstallService waits longer.
+const stopLimit = 25 * time.Second
+
 // coreService runs serve() under the Windows service manager.
 type coreService struct{}
 
@@ -175,6 +211,7 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 		log.SetOutput(f)
 		defer f.Close()
 	}
+	clearRestartNeeded()
 	// The core resolves names itself (the core's own process sends the
 	// queries) instead of through the system's DNS client service: with the
 	// kill switch on, DNS outside the VPN is blocked for every program but
@@ -182,6 +219,7 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 	// hub and subscriptions while it is held.
 	net.DefaultResolver.PreferGo = true
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	var shuttingDown atomic.Bool
 	// Sign-ins, unlocks and sign-outs, for the users' access files. Never
 	// waited on: when it is full the next check finds the change.
@@ -194,16 +232,34 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 			access:         func(port int) (access.Authorizer, func(), error) { return userAccess(port, sessions) },
 			systemShutdown: shuttingDown.Load,
 			// The installer waits for it (packaging/windows/setup.toml).
-			readyFile: filepath.Join(state, readyFile),
+			readyFile:    filepath.Join(state, readyFile),
+			startedAgain: true, // the recovery actions
 		})
 	}()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown | svc.AcceptSessionChange}
+	return attend(requests, status, done, sessions, stopLimit, func(shutdown bool) {
+		shuttingDown.Store(shutdown)
+		cancel()
+	})
+}
+
+// attend answers the service manager until the core has ended (done), or has
+// not within limit after stop was called, and returns what Execute does.
+func attend(requests <-chan svc.ChangeRequest, status chan<- svc.Status, done <-chan error, sessions chan<- access.SessionEvent,
+	limit time.Duration, stop func(shutdown bool)) (bool, uint32) {
+	// Set at a stop: when it is no longer waited for. Requests are answered
+	// until then, or the service manager would wait for its own timeout.
+	var giveUp <-chan time.Time
 	for {
 		select {
+		case <-giveUp:
+			log.Printf("the core did not stop in %s: the process ends", limit)
+			return false, 0
 		case err := <-done:
-			cancel()
 			if err != nil {
 				log.Printf("core stopped: %v", err)
+			}
+			if err != nil && giveUp == nil {
 				return true, 1 // non-zero: the recovery actions restart us
 			}
 			return false, 0
@@ -223,11 +279,12 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 					}
 				}
 			case svc.Stop, svc.Shutdown:
-				shuttingDown.Store(r.Cmd == svc.Shutdown)
-				status <- svc.Status{State: svc.StopPending}
-				cancel()
-				<-done
-				return false, 0
+				if giveUp != nil {
+					continue
+				}
+				status <- svc.Status{State: svc.StopPending, WaitHint: uint32(limit / time.Millisecond)}
+				giveUp = time.After(limit)
+				stop(r.Cmd == svc.Shutdown)
 			}
 		}
 	}

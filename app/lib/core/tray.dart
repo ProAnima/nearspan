@@ -143,7 +143,11 @@ class TrayController {
     final tray = trayStateFor(st, coreDown: coreDown);
     final look = describeState(l, st, now);
     final headline = coreDown
-        ? (state.coreNotAnswering ? l.coreNotAnsweringTitle : l.coreNotRunningTitle)
+        ? (state.restartNeeded
+              ? l.updateRestartTitle
+              : state.coreNotAnswering
+              ? l.coreNotAnsweringTitle
+              : l.coreNotRunningTitle)
         : '${look.title} · ${look.subtitle}';
     // The tooltip holds at most 127 characters.
     final update = state.update;

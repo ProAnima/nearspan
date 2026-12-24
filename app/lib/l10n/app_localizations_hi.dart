@@ -1017,6 +1017,55 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get stateStuck => 'VPN शुरू नहीं हो पा रहा';
+
+  @override
+  String get stateStuckSub => 'नेटवर्क एडेप्टर व्यस्त है, रीस्टार्ट ज़रूरी है';
+
+  @override
+  String get adapterStuckTitle => 'रीस्टार्ट से ठीक हो जाएगा';
+
+  @override
+  String get adapterStuckBody =>
+      'सिस्टम पिछले कनेक्शन का नेटवर्क एडेप्टर नहीं छोड़ रहा, इसलिए VPN शुरू नहीं हो पा रहा।';
+
+  @override
+  String get adapterStuckHeld =>
+      'रीस्टार्ट होने तक किल स्विच इंटरनेट रोके रखेगा।';
+
+  @override
+  String get notRecoveringTitle => 'VPN अपने आप ठीक नहीं हुआ';
+
+  @override
+  String get notRecoveringBody =>
+      'सर्वर जवाब दे रहा है, पर VPN से कुछ नहीं गुज़र रहा। दोबारा कनेक्ट करने से फ़ायदा नहीं हुआ। कंप्यूटर रीस्टार्ट करके देखें।';
+
+  @override
+  String get updateRestartTitle =>
+      'अपडेट पूरा करने के लिए कंप्यूटर रीस्टार्ट करें';
+
+  @override
+  String get updateRestartBody =>
+      'Nearspan का पिछला संस्करण बंद नहीं हुआ। नया संस्करण रीस्टार्ट के बाद चलेगा; तब तक VPN और निजी नेटवर्क बंद हैं।';
+
+  @override
+  String get restartComputer => 'रीस्टार्ट करें';
+
+  @override
+  String get openWithoutVpn => 'VPN के बिना इंटरनेट खोलें';
+
+  @override
+  String get restartConfirmTitle => 'कंप्यूटर रीस्टार्ट करें?';
+
+  @override
+  String get restartConfirmBody =>
+      'पहले खुले प्रोग्रामों में अपना काम सहेजें: वे बंद हो जाएँगे।';
+
+  @override
+  String get restartFailed =>
+      'रीस्टार्ट शुरू नहीं हुआ। स्टार्ट मेन्यू से कंप्यूटर रीस्टार्ट करें।';
+
+  @override
   String get stateNoDns => 'साइटें नहीं खुल रहीं';
 
   @override

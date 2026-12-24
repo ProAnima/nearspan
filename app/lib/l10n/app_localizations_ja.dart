@@ -999,6 +999,50 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get stateStuck => 'VPN を開始できません';
+
+  @override
+  String get stateStuckSub => 'ネットワークアダプターが使用中のため再起動が必要です';
+
+  @override
+  String get adapterStuckTitle => '再起動で解決します';
+
+  @override
+  String get adapterStuckBody => '以前の接続のネットワークアダプターをシステムが解放しないため、VPN を開始できません。';
+
+  @override
+  String get adapterStuckHeld => '再起動するまで、キルスイッチがインターネットを遮断します。';
+
+  @override
+  String get notRecoveringTitle => 'VPN は自動で復旧しませんでした';
+
+  @override
+  String get notRecoveringBody =>
+      'サーバーは応答していますが、VPN を通る通信がありません。再接続しても直りませんでした。コンピューターを再起動してみてください。';
+
+  @override
+  String get updateRestartTitle => '更新を完了するにはコンピューターを再起動してください';
+
+  @override
+  String get updateRestartBody =>
+      '以前のバージョンの Nearspan が終了しませんでした。新しいバージョンは再起動後に動作します。それまで VPN とプライベートネットワークはオフです。';
+
+  @override
+  String get restartComputer => '再起動';
+
+  @override
+  String get openWithoutVpn => 'VPN なしでインターネットを使う';
+
+  @override
+  String get restartConfirmTitle => 'コンピューターを再起動しますか？';
+
+  @override
+  String get restartConfirmBody => '開いているプログラムは閉じられます。先に作業内容を保存してください。';
+
+  @override
+  String get restartFailed => '再起動が始まりませんでした。スタートメニューからコンピューターを再起動してください。';
+
+  @override
   String get stateNoDns => 'サイトが開きません';
 
   @override

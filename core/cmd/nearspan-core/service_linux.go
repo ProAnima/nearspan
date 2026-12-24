@@ -115,6 +115,7 @@ func runService() error {
 		access:         userAccessLinux,
 		systemShutdown: systemStopping,
 		readyFile:      filepath.Join(state, readyFile),
+		startedAgain:   true, // Restart=on-failure
 		server:         server,
 		joinFile:       serverJoinFile(),
 	})

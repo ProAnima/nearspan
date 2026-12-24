@@ -1024,6 +1024,55 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get stateStuck => 'Das VPN startet nicht';
+
+  @override
+  String get stateStuckSub => 'Netzwerkadapter belegt, Neustart nötig';
+
+  @override
+  String get adapterStuckTitle => 'Ein Neustart hilft';
+
+  @override
+  String get adapterStuckBody =>
+      'Das System gibt den Netzwerkadapter einer früheren Verbindung nicht frei, deshalb startet das VPN nicht.';
+
+  @override
+  String get adapterStuckHeld =>
+      'Bis zum Neustart hält der Kill Switch das Internet gesperrt.';
+
+  @override
+  String get notRecoveringTitle => 'Das VPN hat sich nicht von selbst erholt';
+
+  @override
+  String get notRecoveringBody =>
+      'Der Server antwortet, aber durch das VPN geht nichts. Eine neue Verbindung hat nicht geholfen. Starten Sie den Computer neu.';
+
+  @override
+  String get updateRestartTitle =>
+      'Starten Sie den Computer neu, um das Update abzuschließen';
+
+  @override
+  String get updateRestartBody =>
+      'Die vorherige Version von Nearspan wurde nicht beendet. Die neue startet nach dem Neustart; bis dahin sind das VPN und das private Netzwerk aus.';
+
+  @override
+  String get restartComputer => 'Neu starten';
+
+  @override
+  String get openWithoutVpn => 'Internet ohne VPN freigeben';
+
+  @override
+  String get restartConfirmTitle => 'Computer neu starten?';
+
+  @override
+  String get restartConfirmBody =>
+      'Speichern Sie zuerst Ihre Arbeit in offenen Programmen: Sie werden geschlossen.';
+
+  @override
+  String get restartFailed =>
+      'Der Neustart hat nicht begonnen. Starten Sie den Computer über das Startmenü neu.';
+
+  @override
   String get stateNoDns => 'Websites öffnen sich nicht';
 
   @override

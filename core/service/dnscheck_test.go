@@ -3,13 +3,14 @@ package service
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/ProAnima/nearspan/core/engine"
 )
 
 func TestDNSErrorNeedsFailuresInARow(t *testing.T) {
 	eng := &engine.Engine{}
-	s := &Service{engine: eng}
+	s := &Service{engine: eng, opts: Options{Now: time.Now}}
 	broken := errors.New("lookup www.gstatic.com: tls: failed to verify certificate")
 
 	s.noteDNS(eng, 1, broken)

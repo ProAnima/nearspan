@@ -16,6 +16,11 @@ func (s *Service) Logs(lines int) string {
 		lines = 400
 	}
 	var b bytes.Buffer
+	if data := head(filepath.Join(s.opts.StateDir, stallLog), stallShown); len(data) > 0 {
+		b.WriteString("== " + stallLog + " ==\n")
+		b.Write(data)
+		b.WriteString("\n")
+	}
 	for _, name := range []string{"crash.log", "core.log", "sing-box.log"} {
 		b.WriteString("== " + name + " ==\n")
 		b.Write(tail(filepath.Join(s.opts.StateDir, name), lines))
@@ -55,6 +60,22 @@ func (s *Service) noteCrashReports() {
 	}
 	s.crashReports.Store(int32(len(list)))
 	s.crashNewest.Store(newest)
+}
+
+// stallShown is how much of stallLog Logs shows: the state it begins with and
+// the first stacks.
+const stallShown = 16 << 10
+
+// head reads the whole lines among the first n bytes of path; nothing when
+// there is no such file.
+func head(path string, n int64) []byte {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	data, _ := io.ReadAll(io.LimitReader(f, n))
+	return data[:bytes.LastIndexByte(data, '\n')+1]
 }
 
 // tail reads at most the last 256 KB of path and keeps the last n lines.

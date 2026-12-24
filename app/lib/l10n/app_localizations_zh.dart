@@ -984,6 +984,49 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get stateStuck => 'VPN 无法启动';
+
+  @override
+  String get stateStuckSub => '网络适配器被占用，需要重启';
+
+  @override
+  String get adapterStuckTitle => '重启即可解决';
+
+  @override
+  String get adapterStuckBody => '系统没有释放之前连接的网络适配器，因此 VPN 无法启动。';
+
+  @override
+  String get adapterStuckHeld => '重启之前，断网保护会继续阻止上网。';
+
+  @override
+  String get notRecoveringTitle => 'VPN 未能自行恢复';
+
+  @override
+  String get notRecoveringBody => '服务器有响应，但没有任何流量通过 VPN。重新连接也没有用。请尝试重启电脑。';
+
+  @override
+  String get updateRestartTitle => '请重启电脑以完成更新';
+
+  @override
+  String get updateRestartBody =>
+      '旧版 Nearspan 没有退出。新版会在重启后运行，在此之前 VPN 和私有网络处于关闭状态。';
+
+  @override
+  String get restartComputer => '重启';
+
+  @override
+  String get openWithoutVpn => '不使用 VPN 上网';
+
+  @override
+  String get restartConfirmTitle => '要重启电脑吗？';
+
+  @override
+  String get restartConfirmBody => '请先保存已打开程序中的工作，它们将会关闭。';
+
+  @override
+  String get restartFailed => '重启没有开始。请从“开始”菜单重启电脑。';
+
+  @override
   String get stateNoDns => '网站无法打开';
 
   @override
