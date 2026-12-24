@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1018,6 +1019,54 @@ class AppLocalizationsAr extends AppLocalizations {
   String stateFailOpenSub(int seconds) {
     return 'تمر حركة البيانات مباشرة (مفتاح الإيقاف معطّل) · الفحص التالي بعد $seconds ث';
   }
+
+  @override
+  String get stateStuck => 'يتعذّر بدء VPN';
+
+  @override
+  String get stateStuckSub => 'محوّل الشبكة مشغول، يلزم إعادة التشغيل';
+
+  @override
+  String get adapterStuckTitle => 'إعادة التشغيل ستحل المشكلة';
+
+  @override
+  String get adapterStuckBody =>
+      'لا يحرّر النظام محوّل الشبكة الخاص باتصال سابق، لذلك لا يمكن بدء VPN.';
+
+  @override
+  String get adapterStuckHeld =>
+      'حتى إعادة التشغيل يُبقي مفتاح الإيقاف الإنترنت محجوبًا.';
+
+  @override
+  String get notRecoveringTitle => 'لم يستعد VPN عمله تلقائيًا';
+
+  @override
+  String get notRecoveringBody =>
+      'الخادم يستجيب، لكن لا شيء يمر عبر VPN. لم تنفع إعادة الاتصال. جرّب إعادة تشغيل الحاسوب.';
+
+  @override
+  String get updateRestartTitle => 'أعد تشغيل الحاسوب لإكمال التحديث';
+
+  @override
+  String get updateRestartBody =>
+      'لم يتوقف الإصدار السابق من Nearspan. سيعمل الإصدار الجديد بعد إعادة التشغيل، وحتى ذلك الحين يكون VPN والشبكة الخاصة متوقفين.';
+
+  @override
+  String get restartComputer => 'إعادة التشغيل';
+
+  @override
+  String get openWithoutVpn => 'فتح الإنترنت بدون VPN';
+
+  @override
+  String get restartConfirmTitle => 'هل تريد إعادة تشغيل الحاسوب؟';
+
+  @override
+  String get restartConfirmBody =>
+      'احفظ عملك في البرامج المفتوحة أولًا، فسيتم إغلاقها.';
+
+  @override
+  String get restartFailed =>
+      'لم تبدأ إعادة التشغيل. أعد تشغيل الحاسوب من قائمة ابدأ.';
 
   @override
   String get stateNoDns => 'لا تُفتح المواقع';

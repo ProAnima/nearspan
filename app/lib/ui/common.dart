@@ -665,6 +665,18 @@ StateLook describeState(
       icon: Icons.sync_rounded,
     );
   }
+  if (st != null && !st.connected && st.adapterStuck) {
+    // It retries, but only a restart of the computer is likely to help: no
+    // countdown to a retry that fails like the last one.
+    final color = st.blocking ? Pa.critical : Pa.warning;
+    return StateLook(
+      st.blocking ? l.stateBlocking : l.stateStuck,
+      l.stateStuckSub,
+      color,
+      color.withValues(alpha: 0.14),
+      icon: st.blocking ? Icons.lock_rounded : Icons.restart_alt_rounded,
+    );
+  }
   if (st != null && !st.connected && st.wanted && st.blocking) {
     // The kill switch holds the internet closed: nothing calm about it.
     // With nothing to retry through (the relay revoked this device) it

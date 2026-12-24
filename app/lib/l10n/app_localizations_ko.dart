@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -995,6 +996,51 @@ class AppLocalizationsKo extends AppLocalizations {
   String stateFailOpenSub(int seconds) {
     return '트래픽 직접 연결 중(킬 스위치 꺼짐) · $seconds초 후 다시 확인';
   }
+
+  @override
+  String get stateStuck => 'VPN을 시작할 수 없어요';
+
+  @override
+  String get stateStuckSub => '네트워크 어댑터가 사용 중이라 다시 시작해야 해요';
+
+  @override
+  String get adapterStuckTitle => '다시 시작하면 해결돼요';
+
+  @override
+  String get adapterStuckBody =>
+      '시스템이 이전 연결의 네트워크 어댑터를 놓아주지 않아 VPN을 시작할 수 없어요.';
+
+  @override
+  String get adapterStuckHeld => '다시 시작할 때까지 킬 스위치가 인터넷을 차단해요.';
+
+  @override
+  String get notRecoveringTitle => 'VPN이 스스로 복구되지 않았어요';
+
+  @override
+  String get notRecoveringBody =>
+      '서버는 응답하지만 VPN으로 아무것도 전달되지 않아요. 다시 연결해도 나아지지 않았어요. 컴퓨터를 다시 시작해 보세요.';
+
+  @override
+  String get updateRestartTitle => '업데이트를 마치려면 컴퓨터를 다시 시작하세요';
+
+  @override
+  String get updateRestartBody =>
+      '이전 버전의 Nearspan이 종료되지 않았어요. 새 버전은 컴퓨터를 다시 시작한 뒤 실행되고, 그때까지 VPN과 사설 네트워크는 꺼져 있어요.';
+
+  @override
+  String get restartComputer => '다시 시작';
+
+  @override
+  String get openWithoutVpn => 'VPN 없이 인터넷 사용';
+
+  @override
+  String get restartConfirmTitle => '컴퓨터를 다시 시작할까요?';
+
+  @override
+  String get restartConfirmBody => '열려 있는 프로그램이 닫히니 먼저 작업을 저장하세요.';
+
+  @override
+  String get restartFailed => '다시 시작하지 못했어요. 시작 메뉴에서 컴퓨터를 다시 시작하세요.';
 
   @override
   String get stateNoDns => '사이트가 열리지 않아요';

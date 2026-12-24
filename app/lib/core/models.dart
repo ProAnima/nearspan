@@ -371,6 +371,8 @@ class CoreStatus {
       meshOnly = j['mesh_only'] == true,
       blocking = j['blocking'] == true,
       failOpen = j['fail_open'] == true,
+      adapterStuck = j['adapter_stuck'] == true,
+      notRecovering = j['not_recovering'] == true,
       dnsError = _str(j['dns_error']),
       killSwitchError = _str(j['kill_switch_error']),
       routeTakenBy = _str(j['route_taken_by']),
@@ -459,6 +461,15 @@ class CoreStatus {
 
   /// Every route is down and the kill switch is off: traffic goes direct.
   final bool failOpen;
+
+  /// The VPN is wanted and cannot start: the system does not let go of an
+  /// earlier connection's network adapter. As a rule only a restart of the
+  /// computer ends that.
+  final bool adapterStuck;
+
+  /// A server of the VPN answers, but nothing goes through the VPN, and
+  /// starting it anew did not help.
+  final bool notRecovering;
 
   /// While the VPN runs, names do not resolve on the device the way apps ask
   /// for them, so sites do not open although the route answers; the core's

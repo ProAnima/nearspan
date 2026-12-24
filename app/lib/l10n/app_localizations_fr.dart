@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1029,6 +1030,56 @@ class AppLocalizationsFr extends AppLocalizations {
   String stateFailOpenSub(int seconds) {
     return 'Le trafic passe en direct (kill switch désactivé) · prochaine vérification dans $seconds s';
   }
+
+  @override
+  String get stateStuck => 'Le VPN ne démarre pas';
+
+  @override
+  String get stateStuckSub =>
+      'Adaptateur réseau occupé, redémarrage nécessaire';
+
+  @override
+  String get adapterStuckTitle => 'Un redémarrage résoudra le problème';
+
+  @override
+  String get adapterStuckBody =>
+      'Le système ne libère pas l’adaptateur réseau d’une connexion précédente : le VPN ne peut pas démarrer.';
+
+  @override
+  String get adapterStuckHeld =>
+      'Jusqu’au redémarrage, le kill switch garde Internet bloqué.';
+
+  @override
+  String get notRecoveringTitle => 'Le VPN ne s’est pas rétabli tout seul';
+
+  @override
+  String get notRecoveringBody =>
+      'Le serveur répond, mais rien ne passe par le VPN. Une nouvelle connexion n’a rien changé. Essayez de redémarrer l’ordinateur.';
+
+  @override
+  String get updateRestartTitle =>
+      'Redémarrez l’ordinateur pour terminer la mise à jour';
+
+  @override
+  String get updateRestartBody =>
+      'La version précédente de Nearspan ne s’est pas arrêtée. La nouvelle démarrera après le redémarrage ; d’ici là, le VPN et le réseau privé sont désactivés.';
+
+  @override
+  String get restartComputer => 'Redémarrer';
+
+  @override
+  String get openWithoutVpn => 'Ouvrir Internet sans le VPN';
+
+  @override
+  String get restartConfirmTitle => 'Redémarrer l’ordinateur ?';
+
+  @override
+  String get restartConfirmBody =>
+      'Enregistrez d’abord votre travail dans les programmes ouverts : ils vont se fermer.';
+
+  @override
+  String get restartFailed =>
+      'Le redémarrage n’a pas commencé. Redémarrez l’ordinateur depuis le menu Démarrer.';
 
   @override
   String get stateNoDns => 'Les sites ne s’ouvrent pas';

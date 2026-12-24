@@ -1802,6 +1802,90 @@ abstract class AppLocalizations {
   /// **'Трафик идёт напрямую (kill switch выключен) · проверка через {seconds} с'**
   String stateFailOpenSub(int seconds);
 
+  /// No description provided for @stateStuck.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN не запускается'**
+  String get stateStuck;
+
+  /// No description provided for @stateStuckSub.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сетевой адаптер занят, нужна перезагрузка'**
+  String get stateStuckSub;
+
+  /// No description provided for @adapterStuckTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Поможет перезагрузка'**
+  String get adapterStuckTitle;
+
+  /// No description provided for @adapterStuckBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Система не освобождает сетевой адаптер прошлого подключения, поэтому VPN не запускается.'**
+  String get adapterStuckBody;
+
+  /// No description provided for @adapterStuckHeld.
+  ///
+  /// In ru, this message translates to:
+  /// **'До перезагрузки защита от утечек держит интернет закрытым.'**
+  String get adapterStuckHeld;
+
+  /// No description provided for @notRecoveringTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'VPN не восстановился сам'**
+  String get notRecoveringTitle;
+
+  /// No description provided for @notRecoveringBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервер отвечает, но через VPN ничего не проходит. Новое подключение не помогло. Попробуйте перезагрузить компьютер.'**
+  String get notRecoveringBody;
+
+  /// No description provided for @updateRestartTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перезагрузите компьютер, чтобы закончить обновление'**
+  String get updateRestartTitle;
+
+  /// No description provided for @updateRestartBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прежняя версия Nearspan не завершилась. Новая запустится после перезагрузки, а до неё VPN и частная сеть выключены.'**
+  String get updateRestartBody;
+
+  /// No description provided for @restartComputer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перезагрузить'**
+  String get restartComputer;
+
+  /// No description provided for @openWithoutVpn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть интернет без VPN'**
+  String get openWithoutVpn;
+
+  /// No description provided for @restartConfirmTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перезагрузить компьютер?'**
+  String get restartConfirmTitle;
+
+  /// No description provided for @restartConfirmBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала сохраните работу в открытых программах: они закроются.'**
+  String get restartConfirmBody;
+
+  /// No description provided for @restartFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перезагрузка не началась. Перезагрузите компьютер через меню «Пуск».'**
+  String get restartFailed;
+
   /// No description provided for @stateNoDns.
   ///
   /// In ru, this message translates to:

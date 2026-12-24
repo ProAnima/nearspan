@@ -10,6 +10,7 @@ import 'package:nearspan/core/autostart.dart';
 import 'package:nearspan/core/core_client.dart';
 import 'package:nearspan/core/locale_controller.dart';
 import 'package:nearspan/core/models.dart';
+import 'package:nearspan/core/system_restart.dart';
 import 'package:nearspan/l10n/app_localizations.dart';
 import 'package:nearspan/main.dart';
 import 'package:nearspan/theme/tokens.dart';
@@ -83,12 +84,34 @@ class FakeCore extends CoreClient {
   }
 }
 
+/// Restarts nothing, and says what the test wants.
+class FakeRestart implements SystemRestart {
+  FakeRestart({this.supported = true});
+  @override
+  final bool supported;
+  bool mark = false, fails = false;
+  int asked = 0, restarts = 0;
+
+  @override
+  Future<bool> needed() async {
+    asked++;
+    return mark;
+  }
+
+  @override
+  Future<void> restart() async {
+    restarts++;
+    if (fails) throw Exception('shutdown: 5');
+  }
+}
+
 /// State filled from fixtures; never talks to a core.
-AppState fakeState({String mode = 'reserve', bool enrolled = true}) {
+AppState fakeState({String mode = 'reserve', bool enrolled = true, SystemRestart? system}) {
   final s = AppState(
     FakeCore(),
     autostart: const NoAutostart(),
     windowsAccount: r'HOME-PC\Анна',
+    system: system ?? FakeRestart(),
   );
   s.status = CoreStatus.fromJson(statusJson(mode: mode, enrolled: enrolled));
   s.settings = LocalSettings.fromJson(settingsJson());

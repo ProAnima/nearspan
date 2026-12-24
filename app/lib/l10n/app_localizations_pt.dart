@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1023,6 +1024,55 @@ class AppLocalizationsPt extends AppLocalizations {
   String stateFailOpenSub(int seconds) {
     return 'O tráfego vai direto (kill switch desligado) · próxima verificação em $seconds s';
   }
+
+  @override
+  String get stateStuck => 'A VPN não inicia';
+
+  @override
+  String get stateStuckSub => 'Adaptador de rede ocupado, é preciso reiniciar';
+
+  @override
+  String get adapterStuckTitle => 'Reiniciar vai resolver';
+
+  @override
+  String get adapterStuckBody =>
+      'O sistema não libera o adaptador de rede de uma conexão anterior, por isso a VPN não inicia.';
+
+  @override
+  String get adapterStuckHeld =>
+      'Até o reinício, o kill switch mantém a Internet bloqueada.';
+
+  @override
+  String get notRecoveringTitle => 'A VPN não se recuperou sozinha';
+
+  @override
+  String get notRecoveringBody =>
+      'O servidor responde, mas nada passa pela VPN. Conectar de novo não ajudou. Tente reiniciar o computador.';
+
+  @override
+  String get updateRestartTitle =>
+      'Reinicie o computador para concluir a atualização';
+
+  @override
+  String get updateRestartBody =>
+      'A versão anterior do Nearspan não foi encerrada. A nova inicia depois do reinício; até lá, a VPN e a rede privada ficam desligadas.';
+
+  @override
+  String get restartComputer => 'Reiniciar';
+
+  @override
+  String get openWithoutVpn => 'Abrir a Internet sem a VPN';
+
+  @override
+  String get restartConfirmTitle => 'Reiniciar o computador?';
+
+  @override
+  String get restartConfirmBody =>
+      'Salve antes seu trabalho nos programas abertos: eles serão fechados.';
+
+  @override
+  String get restartFailed =>
+      'O reinício não começou. Reinicie o computador pelo menu Iniciar.';
 
   @override
   String get stateNoDns => 'Os sites não abrem';

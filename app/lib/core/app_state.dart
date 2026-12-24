@@ -13,6 +13,7 @@ import 'feedback.dart';
 import 'link_offer.dart';
 import 'linux_update.dart';
 import 'models.dart';
+import 'system_restart.dart';
 
 /// Single source of truth for the UI. Polls the core and exposes actions.
 class AppState extends ChangeNotifier {
@@ -24,6 +25,7 @@ class AppState extends ChangeNotifier {
     FeedbackClient? feedback,
     ClipboardOffers? offers,
     DateTime Function()? now,
+    this.system = const SystemRestart(),
   }) : autostart = autostart ?? Autostart.forPlatform(),
        windowsAccount = windowsAccount ?? currentWindowsAccount(),
        feedback = feedback ?? FeedbackClient(),
@@ -42,6 +44,25 @@ class AppState extends ChangeNotifier {
 
   final CoreClient core;
   final Autostart autostart;
+
+  /// Restarts the computer, and knows whether an update waits for that.
+  final SystemRestart system;
+
+  /// No core runs because an update finishes only after a restart of the
+  /// computer (looked up while the core does not answer).
+  bool restartNeeded = false;
+  DateTime? _restartLooked;
+
+  /// Asks for the mark of such an update, at most every ten seconds.
+  Future<void> _lookForRestart() async {
+    final at = _restartLooked;
+    if (!system.supported || (at != null && now().difference(at) < const Duration(seconds: 10))) return;
+    _restartLooked = now();
+    final needed = await system.needed();
+    if (needed == restartNeeded || statusError == null) return;
+    restartNeeded = needed;
+    _notify();
+  }
 
   /// Sends the feedback form to ProAnima Hub.
   final FeedbackClient feedback;
@@ -211,6 +232,7 @@ class AppState extends ChangeNotifier {
       status = await core.status();
       statusAt = now();
       statusError = null;
+      restartNeeded = false;
       error = null;
       _expireSpeeds();
       _notify();
@@ -268,6 +290,7 @@ class AppState extends ChangeNotifier {
     } on Object catch (e) {
       error = statusError = '$e';
     }
+    if (statusError != null) unawaited(_lookForRestart());
     _notify();
   }
 
@@ -386,6 +409,19 @@ class AppState extends ChangeNotifier {
       return;
     }
     await _toggle();
+  }
+
+  /// Turns the VPN off, whatever its state is by now: the way out when it
+  /// does not come back. A connect still under way is called off.
+  Future<void> turnOff() async {
+    if (!toggling) return _run(() async => status = await core.disconnect(), toggle: true);
+    _calledOff = true;
+    try {
+      status = await core.disconnect();
+    } on CoreException {
+      // The refresh after the first press shows what came of it.
+    }
+    _notify();
   }
 
   Future<void> _toggle() => _run(() async {

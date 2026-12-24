@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1022,6 +1023,55 @@ class AppLocalizationsRu extends AppLocalizations {
   String stateFailOpenSub(int seconds) {
     return 'Трафик идёт напрямую (kill switch выключен) · проверка через $seconds с';
   }
+
+  @override
+  String get stateStuck => 'VPN не запускается';
+
+  @override
+  String get stateStuckSub => 'Сетевой адаптер занят, нужна перезагрузка';
+
+  @override
+  String get adapterStuckTitle => 'Поможет перезагрузка';
+
+  @override
+  String get adapterStuckBody =>
+      'Система не освобождает сетевой адаптер прошлого подключения, поэтому VPN не запускается.';
+
+  @override
+  String get adapterStuckHeld =>
+      'До перезагрузки защита от утечек держит интернет закрытым.';
+
+  @override
+  String get notRecoveringTitle => 'VPN не восстановился сам';
+
+  @override
+  String get notRecoveringBody =>
+      'Сервер отвечает, но через VPN ничего не проходит. Новое подключение не помогло. Попробуйте перезагрузить компьютер.';
+
+  @override
+  String get updateRestartTitle =>
+      'Перезагрузите компьютер, чтобы закончить обновление';
+
+  @override
+  String get updateRestartBody =>
+      'Прежняя версия Nearspan не завершилась. Новая запустится после перезагрузки, а до неё VPN и частная сеть выключены.';
+
+  @override
+  String get restartComputer => 'Перезагрузить';
+
+  @override
+  String get openWithoutVpn => 'Открыть интернет без VPN';
+
+  @override
+  String get restartConfirmTitle => 'Перезагрузить компьютер?';
+
+  @override
+  String get restartConfirmBody =>
+      'Сначала сохраните работу в открытых программах: они закроются.';
+
+  @override
+  String get restartFailed =>
+      'Перезагрузка не началась. Перезагрузите компьютер через меню «Пуск».';
 
   @override
   String get stateNoDns => 'Сайты не открываются';

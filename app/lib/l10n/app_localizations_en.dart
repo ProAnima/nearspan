@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1018,6 +1019,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String stateFailOpenSub(int seconds) {
     return 'Traffic goes direct (kill switch off) · next check in $seconds s';
   }
+
+  @override
+  String get stateStuck => 'The VPN cannot start';
+
+  @override
+  String get stateStuckSub =>
+      'The network adapter is busy, a restart is needed';
+
+  @override
+  String get adapterStuckTitle => 'A restart will help';
+
+  @override
+  String get adapterStuckBody =>
+      'The system does not let go of the network adapter of an earlier connection, so the VPN cannot start.';
+
+  @override
+  String get adapterStuckHeld =>
+      'Until the restart the kill switch keeps the internet closed.';
+
+  @override
+  String get notRecoveringTitle => 'The VPN did not recover on its own';
+
+  @override
+  String get notRecoveringBody =>
+      'The server answers, but nothing goes through the VPN. Connecting again did not help. Try restarting the computer.';
+
+  @override
+  String get updateRestartTitle => 'Restart the computer to finish the update';
+
+  @override
+  String get updateRestartBody =>
+      'The previous version of Nearspan did not shut down. The new one starts after the restart; until then the VPN and the private network are off.';
+
+  @override
+  String get restartComputer => 'Restart';
+
+  @override
+  String get openWithoutVpn => 'Open the internet without the VPN';
+
+  @override
+  String get restartConfirmTitle => 'Restart the computer?';
+
+  @override
+  String get restartConfirmBody =>
+      'Save your work in open programs first: they will close.';
+
+  @override
+  String get restartFailed =>
+      'The restart did not begin. Restart the computer from the Start menu.';
 
   @override
   String get stateNoDns => 'Sites do not open';
