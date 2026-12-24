@@ -2,7 +2,7 @@
 
 Each `## [X.Y.Z]` section becomes that version's release notes (packaging/release.ps1) and the text the app shows next to "Install".
 
-## [Unreleased]
+## [1.0.4] - 2026-12-25
 
 - **A stopped Nearspan never keeps the internet closed.** When Windows did not finish removing Nearspan's network adapter, as happened on a busy computer, the old process could not end and went on blocking the internet, also after an update, until the computer was restarted. The kill switch now comes off at every stop, whether the adapter closed or not.
 - **Nothing waits for an adapter that hangs.** A start that does not finish is given up, the VPN moves to its other adapter, and "Disconnect" and a stop of the service no longer wait for it. When only a restart of the computer helps, Home says so, with a button that restarts it and one that opens the internet without the VPN.
