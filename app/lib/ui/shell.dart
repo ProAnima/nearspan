@@ -326,7 +326,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           return Scaffold(
             body: SafeArea(child: _animated(page)),
             bottomNavigationBar: MediaQuery(
-              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(fit)),
+              // Without the top inset, as Scaffold gives it to its bar: the
+              // bar would keep clear of the status bar or the camera, which
+              // are at the other end of the screen.
+              data: MediaQuery.of(context).removePadding(removeTop: true).copyWith(textScaler: TextScaler.linear(fit)),
               child: TourAnchor(
                 anchors: _anchors,
                 id: 'bar',

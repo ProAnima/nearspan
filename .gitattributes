@@ -33,6 +33,7 @@ go.sum text eol=lf
 *.pbxproj text eol=lf
 *.plist text eol=lf
 *.entitlements text eol=lf
+*.xcprivacy text eol=lf
 *.xcconfig text eol=lf
 *.xcscheme text eol=lf
 *.xcworkspacedata text eol=lf

@@ -1,8 +1,10 @@
 name: Apple
 
-# Builds the iOS app (for the simulator) and the macOS app, both unsigned, so
-# a change that breaks them shows here. The signed, notarized macOS app is
-# apple-release.yml.
+# Builds the iOS app and the macOS app, both unsigned, and starts the iOS app
+# in a simulator, so a change that breaks them shows here. The iOS app for a
+# device is kept with the run (nearspan-ios-<version>): an iPhone does not
+# install it before it is signed. The signed iOS app goes to TestFlight with
+# testflight.yml; the signed, notarized macOS app is apple-release.yml.
 
 on:
   pull_request:
@@ -14,12 +16,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: The Mac to build on. Another one when GitHub has none of these free (the job then ends after 15 minutes in the queue)
+        type: choice
+        options: [macos-latest, macos-26-intel]
+        default: macos-latest
 
 permissions:
   contents: read
 
 concurrency:
-  group: apple-${{ github.ref }}
+  group: apple-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 env:
@@ -28,9 +36,9 @@ env:
   FLUTTER_VERSION: 3.50.1
 
 jobs:
-  build:
-    name: iOS and macOS (unsigned)
-    runs-on: macos-latest
+  ios:
+    name: iOS (unsigned)
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,18 +57,69 @@ jobs:
           go version
           flutter --version
 
-      # gomobile bind: one xcframework with the iOS device, iOS simulator and
-      # macOS slices, which both Xcode projects link.
-      - name: Core for iOS and macOS
-        run: bash packaging/apple/build-core.sh
+      # gomobile bind: the xcframework both Xcode projects link, each job
+      # with the slices it needs.
+      - name: Core for iOS
+        run: TARGETS=ios,iossimulator bash packaging/apple/build-core.sh
 
       - name: Dart packages
         working-directory: app
         run: flutter pub get
 
-      - name: iOS app and packet tunnel (simulator, unsigned)
+      # The archive testflight.yml signs, and the .ipa made of it.
+      - name: iOS app and packet tunnel (device, unsigned)
+        run: bash packaging/apple/build-ios.sh
+      - name: Version
+        run: echo "VERSION=$(sed -n 's/^version:[[:space:]]*\([0-9.]*\)+.*/\1/p' app/pubspec.yaml)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nearspan-ios-${{ env.VERSION }}
+          path: build/ios/*.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      # Signed "to run locally", which needs no account: a simulator gives
+      # the app its App Group only so.
+      - name: iOS app (simulator)
         working-directory: app
-        run: flutter build ios --simulator --no-codesign
+        run: flutter build ios --simulator
+      - name: iOS app starts in the simulator
+        run: bash packaging/apple/check-simulator.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nearspan-ios-simulator-screens
+          path: build/ios/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS (unsigned)
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Tools
+        run: |
+          xcodebuild -version
+          go version
+          flutter --version
+
+      - name: Core for macOS
+        run: TARGETS=macos bash packaging/apple/build-core.sh
+
+      - name: Dart packages
+        working-directory: app
+        run: flutter pub get
 
       # flutter build macos signs to run locally, and a system extension
       # with its entitlements cannot be signed so; Xcode builds the project
@@ -76,14 +135,10 @@ jobs:
       - name: What was built
         working-directory: app
         run: |
-          ls -la build/ios/iphonesimulator/Runner.app/PlugIns
           app="build/macos-xcode/Build/Products/Release/Nearspan.app"
           ls -la "$app/Contents/Library/SystemExtensions"
-          du -sh build/ios/iphonesimulator/Runner.app "$app"
+          du -sh "$app"
 
-# The signed macOS release is apple-release.yml (run by hand, in the
-# protected environment "apple-release"). Still to do before it runs, once
-# the Apple Developer account exists (docs/apple.md, "Signing and release"):
-# the identifiers net.proanima.nearspan and net.proanima.nearspan.tunnel with
-# Network Extensions, App Groups and (macOS) System Extension, and the
-# environment's secrets. iOS (TestFlight) waits for the App Store question.
+# The signed builds are testflight.yml (iOS) and apple-release.yml (macOS),
+# run by hand in the protected environment "apple-release". Both wait for the
+# Apple Developer account: docs/apple.md, "Signing and release".

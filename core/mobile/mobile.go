@@ -157,6 +157,7 @@ func Start(stateDir, deviceName string, platform Platform) error {
 			Ready:       func(string) { ready <- nil },
 			OnHold:      platform.Hold,
 			Small:       networkExtension.Load() && platformKind == configgen.IOS,
+			NoTunnel:    !networkExtension.Load() && platformKind == configgen.IOS,
 			// Under mu: Start holds it until the API is up.
 			Started: func(s *coresvc.Service) { core = s },
 		})

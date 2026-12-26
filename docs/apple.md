@@ -1,6 +1,6 @@
 # Nearspan on iPhone, iPad and Mac
 
-Status on 13 December 2026: the code and the Xcode projects are in the repository and a GitHub Actions workflow ([apple.yml](../.github/workflows/apple.yml)) builds both apps unsigned on a macOS runner. Nothing has run on a device yet: there was no Mac when this was written, and a packet tunnel does not run in the iOS simulator at all. Signing, notarization and the App Store come later ([Signing and release](#signing-and-release)), and one legal question comes before the App Store ([GPL v3 and the App Store](#gpl-v3-and-the-app-store)).
+Status on 26 December 2026: the code and the Xcode projects are in the repository and a GitHub Actions workflow ([apple.yml](../.github/workflows/apple.yml)) builds both apps unsigned on a macOS runner, the iOS app for a device too, and starts it in a simulator. Nothing has run on a device yet: there is no Mac and no Apple Developer account, and a packet tunnel does not run in the iOS simulator at all. Signing, notarization and the App Store come later ([Signing and release](#signing-and-release)), and one legal question comes before the App Store ([GPL v3 and the App Store](#gpl-v3-and-the-app-store)).
 
 ## The shape
 
@@ -71,7 +71,7 @@ A system extension runs as root, and the app as the signed-in user; neither shou
 
 ### What does not work yet, and why
 
-- iOS: a start the core begins by itself while it runs in the app (auto-connect at launch, the always-on private network after a restart of the app) fails with "VPN permission is not granted": the app's core has no tunnel to give. The person presses Connect. TODO: connect on demand (`onDemandRules`) from the auto-connect setting, and a hand-over at launch.
+- iOS: the core in the app starts nothing by itself (`service.Options.NoTunnel`): it has no tunnel to give, so auto-connect at launch and the always-on private network wait until the person presses Connect. In the tunnel's core both work as elsewhere. TODO: connect on demand (`onDemandRules`) from the auto-connect setting, and a hand-over at launch.
 - macOS starts the core with the system, as the Windows service is: the VPN configuration has an on-demand "always" rule, so the system brings the tunnel up at boot and again after it ended it. A person who disconnects it in System Settings turns the rule off with it; the app's next start turns it on again. The core keeps the person's intent across its restarts as the services do (`vpn-wanted`, `service.keepsIntent`); since no shutdown reaches the system extension, an intent written in an earlier run of the Mac (the boot id `kern.bootsessionuuid` in the file, which a clock set after the start does not move) does not count, and auto-connect alone decides, as on Windows.
 - No kill switch on iOS and macOS yet; the setting is not shown there, and the app saves the configuration with `includeAllNetworks` off. TODO(apple), to be built and tested on a Mac: `includeAllNetworks` stays in the system's configuration across restarts and uninstalls while the core's intent does not, so tied to the moment's state (VPN wanted) it can leave a Mac without internet behind an idle tunnel, after a restart with auto-connect off, after an agent disconnects while the app is closed, or after the app is removed. A sound design ties it to the setting alone and has the core in the extension pass traffic directly while the VPN is off, and must check that the extension's own sockets (Go, DNS through mDNSResponder) still get out under `includeAllNetworks`; removing the app needs a step that removes the configuration (`removeFromPreferences`).
 - App rules and "apps outside the VPN": a packet tunnel is not told which app a connection belongs to. The config generator leaves app rules out on Apple.
@@ -123,13 +123,21 @@ The app's own core (tunnel off) runs in the app's process, where this limit does
 On a Mac with Xcode, Go (the version of `core/go.mod`) and Flutter (the version of `ci.yml`):
 
 ```sh
-packaging/apple/build-core.sh              # app/apple/Frameworks/NearspanCore.xcframework
-cd app
-flutter build ios --simulator --no-codesign  # builds; the tunnel does not run in the simulator
-flutter build macos                          # needs signing set up (below) to run
+packaging/apple/build-core.sh       # app/apple/Frameworks/NearspanCore.xcframework
+(cd app && flutter pub get)
+packaging/apple/build-ios.sh        # the iOS app for a device, unsigned: build/ios/Nearspan-<version>-ios-unsigned.ipa
+(cd app && flutter build ios --simulator)
+packaging/apple/check-simulator.sh  # starts it in a simulator and checks the core; the tunnel does not run there
+(cd app && flutter build macos)     # needs signing set up (below) to run
 ```
 
-CI does the same on `macos-latest` without signing: [apple.yml](../.github/workflows/apple.yml). The macOS step uses `flutter build macos --config-only` and then `xcodebuild` with signing off, because `flutter build macos` signs to run locally and a system extension with its entitlements cannot be signed so.
+CI does the same on `macos-latest` without signing: [apple.yml](../.github/workflows/apple.yml). Each run keeps the iOS app for a device (`nearspan-ios-<version>`) and the pictures the simulator check took (`nearspan-ios-simulator-screens`) for 14 days.
+
+**The unsigned `.ipa`** has the tunnel inside and carries its entitlements in an ad hoc signature. An iPhone does not install it as it is. Signed again with a team of the paid Apple Developer Program it works like the TestFlight build; the tools that sign with a free Apple ID install the app, but Apple gives such an account no Network Extensions, so the VPN cannot start.
+
+`build-ios.sh` also looks for what App Store Connect would refuse: a tunnel with another version than the app, a missing architecture, and a system call that needs a reason without one in `app/apple/PrivacyInfo.xcprivacy` (the privacy manifest of the app and of the tunnel; it also lists what goes to ProAnima Hub, so it changes together with the table in the README).
+
+The macOS step uses `flutter build macos --config-only` and then `xcodebuild` with signing off, because `flutter build macos` signs to run locally and a system extension with its entitlements cannot be signed so.
 
 gomobile builds every Apple slice with `GOOS=ios`, the macOS one with the tag `macos` added (`golang.org/x/mobile/cmd/gomobile/env.go`: GOOS darwin with the tag ios gives broken builds, go.dev/issue/52299). So sing-box takes the macOS library for iOS (`C.IsIos`), which is why the config generator has `macos` apart from `ios`. The library's cgo flags do not travel with the static archive: the Xcode targets link the frameworks they ask for themselves (`-lresolv`, Security, CoreFoundation, SystemConfiguration, Network; UIKit on iOS, IOKit on macOS; the full list is the `#cgo LDFLAGS` lines of the packages `go list -deps` gives).
 
@@ -137,21 +145,36 @@ On Windows only part of this can be checked: `GOOS=darwin go vet` (with and with
 
 ## Not verified without a Mac
 
-Everything below is written against the documentation, gomobile's sources and sing-box's own Apple client, not run:
+CI builds both projects, and `check-simulator.sh` runs the iOS app: its first start, the core in the app with its state in the App Group, a restart, and the port given up in the background and taken again. Everything below is written against the documentation, gomobile's sources and sing-box's own Apple client, not run:
 
-- That both Xcode projects build: the tunnel targets and the app's Swift files were added to the generated `project.pbxproj` files by a script (the first CI run is the check), the Swift signatures of the gomobile protocols (`MobilePlatformProtocol`, `MobileNetworkListenerProtocol`; a Go `string` result comes as a nonnull `NSString` with an `NSError**`, which Swift does not import as `throws`), and the link flags.
-- Everything at run time: the hand-over on iOS, the utun descriptor, routes and DNS of the tunnel, the memory use on iOS; on macOS the extension's state folder under root, a tunnel that stays up with no routes (`NEPacketTunnelNetworkSettings` without addresses), the token by provider message, a second activation request for an extension already active, the menu bar item; links.
-- The app icons and menu bar marks in the asset catalogs (copied from the brand, not looked at on a Mac).
+- The rest at run time: the hand-over to the tunnel on iOS, the utun descriptor, routes and DNS of the tunnel, the memory use on iOS; on macOS the extension's state folder under root, a tunnel that stays up with no routes (`NEPacketTunnelNetworkSettings` without addresses), the token by provider message, a second activation request for an extension already active, the menu bar item; links.
+- The menu bar marks in the asset catalog (copied from the brand, not looked at on a Mac).
+- The signing and the upload to TestFlight.
 
 ## Signing and release
+
+### iOS: to TestFlight, without a Mac
+
+[testflight.yml](../.github/workflows/testflight.yml) builds, signs and sends the iOS app; Apple keeps the distribution certificate and signs with it for the API key (cloud signing). All of the preparation is done in a browser, once:
+
+1. The paid Apple Developer Program, and its agreements accepted. For the team's own testers (up to 100 people of the App Store Connect team, no review) an individual account is enough; outside testers and a public link go through Apple's beta review, where the VPN rule below (an organization) can be asked for.
+2. [Identifiers](https://developer.apple.com/account/resources/identifiers/list): the App Group `group.net.proanima.nearspan`, then the App IDs `net.proanima.nearspan` and `net.proanima.nearspan.tunnel`, both with Network Extensions and with App Groups set to that group.
+3. [App Store Connect](https://appstoreconnect.apple.com/apps): a new iOS app "Nearspan" with the bundle ID `net.proanima.nearspan`.
+4. App Store Connect → Users and Access → Integrations: a team key with the role Admin (only that role may use cloud signing). Its `.p8` file can be downloaded once.
+5. GitHub → Settings → Environments → `apple-release`: deployments from `main` only, a required reviewer, and the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (the `.p8` file as base64).
+6. Actions → TestFlight → Run workflow. Some minutes later the build is in App Store Connect under TestFlight; it asks about encryption (point 6 below), then the testers get it.
+
+The signing and the upload have not run yet: there is no account. What comes before them, the archive, is built and checked by every run of apple.yml.
+
+### The whole list
 
 In this order, once the Apple Developer account exists:
 
 1. **Account.** VPN apps on the App Store must come from a developer enrolled as an organization (App Store Review Guideline 5.4); the studio is an Armenian sole proprietor (ИП), so check whether it can enrol as an organization (it needs a D-U-N-S number) before anything else for iOS. Developer ID for macOS has no such rule.
 2. **Identifiers and capabilities.** App IDs `net.proanima.nearspan` and `net.proanima.nearspan.tunnel` for iOS and macOS with Network Extensions and App Groups; the App Group `group.net.proanima.nearspan` (iOS); System Extension for the macOS app.
-3. **Profiles.** iOS: App Store (and development) profiles for both ids. macOS: Developer ID profiles for both, because the Network Extension entitlement needs one even outside the store; `packet-tunnel-provider-systemextension` is the value for Developer ID.
-4. **Projects.** `DEVELOPMENT_TEAM` in both projects (or from CI), manual signing for release builds, and the hardened runtime (already on for the macOS targets).
-5. **CI release job.** [apple-release.yml](../.github/workflows/apple-release.yml) does this for macOS (run by hand with the draft's tag and commit, in the protected environment `apple-release`; its header lists the secrets); iOS waits for the App Store question. In a protected environment only: import the certificates into a temporary keychain, build signed, notarize the macOS app (`xcrun notarytool submit --wait`, then `xcrun stapler staple`), upload the iOS build to TestFlight, delete the keychain. The steps are listed at the end of [apple.yml](../.github/workflows/apple.yml); every new action pinned by commit hash (`sec-dep-actions`), the signing material only in the environment's secrets (`sec-upd-key`, `sec-dep-ci`).
+3. **Profiles.** iOS: none by hand, Xcode makes the App Store profiles for both ids through the API key. macOS: Developer ID profiles for both, because the Network Extension entitlement needs one even outside the store; `packet-tunnel-provider-systemextension` is the value for Developer ID.
+4. **Projects.** The team comes from CI, not from the projects; the hardened runtime is already on for the macOS targets.
+5. **CI release jobs.** Run by hand in the protected environment `apple-release`, their headers list the secrets: [testflight.yml](../.github/workflows/testflight.yml) for iOS (above) and [apple-release.yml](../.github/workflows/apple-release.yml) for macOS (with the draft's tag and commit; the certificate goes into a temporary keychain, the app is notarized and stapled). Every new action pinned by commit hash (`sec-dep-actions`), the signing material only in the environment's secrets (`sec-upd-key`, `sec-dep-ci`).
 6. **Export compliance.** A VPN uses encryption beyond the exempt cases: App Store Connect asks, and `ITSAppUsesNonExemptEncryption` goes into the iOS Info.plist once the answer is known.
 7. **Licence notices.** `core/cmd/nearspan-licenses` lists the modules of every build, the iOS and macOS slices of the gomobile library included.
 8. **Brand and standard.** Record the new platforms and Swift in `engineering.products.nearspan` and the product's row of `standard.products` in ProAnima Brand (AGENTS.md: "another stack or a new technology is recorded in the brand first"; Swift is in the brand's table of languages).

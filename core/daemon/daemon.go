@@ -90,6 +90,8 @@ type Options struct {
 	// (the App Store updates the app) and no route reports run, and the
 	// traffic log keeps fewer connections.
 	Small bool
+	// NoTunnel: see service.Options.NoTunnel.
+	NoTunnel bool
 }
 
 // smallTrafficLog is how many connections the traffic log keeps in a Small
@@ -178,6 +180,7 @@ func Run(ctx context.Context, o Options) error {
 		InstallUpdate:  installerFor(o.Platform, o.StateDir),
 		OnHold:         o.OnHold,
 		TrafficLog:     trafficLog,
+		NoTunnel:       o.NoTunnel,
 		OnStatsOff: func() {
 			if stats != nil {
 				stats.Erase()
