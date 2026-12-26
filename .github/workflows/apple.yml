@@ -50,8 +50,6 @@ jobs:
           xcodebuild -version
           go version
           flutter --version
-          xcodebuild -help | sed -n "/exportOptionsPlist/,\$p"
-          xcrun altool --help 2>&1 | head -150 || true
 
       # gomobile bind: the xcframework both Xcode projects link, each job
       # with the slices it needs.

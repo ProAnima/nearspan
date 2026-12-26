@@ -55,7 +55,7 @@ for bundle in "$app" "$tunnel"; do
   plutil -lint -s "$bundle/PrivacyInfo.xcprivacy"
   symbols="$(nm -u "$binary")"
   while read -r category calls; do
-    used="$(printf '%s\n' "$symbols" | grep -xE "_($calls)" | tr -d _ | tr '\n' ' ' || true)"
+    used="$(printf '%s\n' "$symbols" | grep -xE "_($calls)" | sed 's/^_//' | tr '\n' ' ' || true)"
     [ -n "$used" ] || continue
     echo "$name: $category: $used"
     grep -q "NSPrivacyAccessedAPICategory$category<" "$bundle/PrivacyInfo.xcprivacy" \

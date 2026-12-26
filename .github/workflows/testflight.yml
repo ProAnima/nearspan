@@ -145,9 +145,9 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/asc
         run: |
-          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-package "$IPA" --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" \
+            --p8-file-path "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           echo "Sent. App Store Connect works on it for some minutes, then it is under TestFlight." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up

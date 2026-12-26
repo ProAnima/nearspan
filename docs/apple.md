@@ -153,13 +153,28 @@ Everything below is written against the documentation, gomobile's sources and si
 
 ## Signing and release
 
+### iOS: to TestFlight, without a Mac
+
+[testflight.yml](../.github/workflows/testflight.yml) builds, signs and sends the iOS app; Apple keeps the distribution certificate and signs with it for the API key (cloud signing). All of the preparation is done in a browser, once:
+
+1. The paid Apple Developer Program, and its agreements accepted. For the team's own testers (up to 100 people of the App Store Connect team, no review) an individual account is enough; outside testers and a public link go through Apple's beta review, where the VPN rule below (an organization) can be asked for.
+2. [Identifiers](https://developer.apple.com/account/resources/identifiers/list): the App Group `group.net.proanima.nearspan`, then the App IDs `net.proanima.nearspan` and `net.proanima.nearspan.tunnel`, both with Network Extensions and with App Groups set to that group.
+3. [App Store Connect](https://appstoreconnect.apple.com/apps): a new iOS app "Nearspan" with the bundle ID `net.proanima.nearspan`.
+4. App Store Connect → Users and Access → Integrations: a team key with the role Admin (only that role may use cloud signing). Its `.p8` file can be downloaded once.
+5. GitHub → Settings → Environments → `apple-release`: deployments from `main` only, a required reviewer, and the secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` (the `.p8` file as base64).
+6. Actions → TestFlight → Run workflow. Some minutes later the build is in App Store Connect under TestFlight; it asks about encryption (point 6 below), then the testers get it.
+
+The signing and the upload have not run yet: there is no account. What comes before them, the archive, is built and checked by every run of apple.yml.
+
+### The whole list
+
 In this order, once the Apple Developer account exists:
 
 1. **Account.** VPN apps on the App Store must come from a developer enrolled as an organization (App Store Review Guideline 5.4); the studio is an Armenian sole proprietor (ИП), so check whether it can enrol as an organization (it needs a D-U-N-S number) before anything else for iOS. Developer ID for macOS has no such rule.
 2. **Identifiers and capabilities.** App IDs `net.proanima.nearspan` and `net.proanima.nearspan.tunnel` for iOS and macOS with Network Extensions and App Groups; the App Group `group.net.proanima.nearspan` (iOS); System Extension for the macOS app.
-3. **Profiles.** iOS: App Store (and development) profiles for both ids. macOS: Developer ID profiles for both, because the Network Extension entitlement needs one even outside the store; `packet-tunnel-provider-systemextension` is the value for Developer ID.
-4. **Projects.** `DEVELOPMENT_TEAM` in both projects (or from CI), manual signing for release builds, and the hardened runtime (already on for the macOS targets).
-5. **CI release job.** [apple-release.yml](../.github/workflows/apple-release.yml) does this for macOS (run by hand with the draft's tag and commit, in the protected environment `apple-release`; its header lists the secrets); iOS waits for the App Store question. In a protected environment only: import the certificates into a temporary keychain, build signed, notarize the macOS app (`xcrun notarytool submit --wait`, then `xcrun stapler staple`), upload the iOS build to TestFlight, delete the keychain. The steps are listed at the end of [apple.yml](../.github/workflows/apple.yml); every new action pinned by commit hash (`sec-dep-actions`), the signing material only in the environment's secrets (`sec-upd-key`, `sec-dep-ci`).
+3. **Profiles.** iOS: none by hand, Xcode makes the App Store profiles for both ids through the API key. macOS: Developer ID profiles for both, because the Network Extension entitlement needs one even outside the store; `packet-tunnel-provider-systemextension` is the value for Developer ID.
+4. **Projects.** The team comes from CI, not from the projects; the hardened runtime is already on for the macOS targets.
+5. **CI release jobs.** Run by hand in the protected environment `apple-release`, their headers list the secrets: [testflight.yml](../.github/workflows/testflight.yml) for iOS (above) and [apple-release.yml](../.github/workflows/apple-release.yml) for macOS (with the draft's tag and commit; the certificate goes into a temporary keychain, the app is notarized and stapled). Every new action pinned by commit hash (`sec-dep-actions`), the signing material only in the environment's secrets (`sec-upd-key`, `sec-dep-ci`).
 6. **Export compliance.** A VPN uses encryption beyond the exempt cases: App Store Connect asks, and `ITSAppUsesNonExemptEncryption` goes into the iOS Info.plist once the answer is known.
 7. **Licence notices.** `core/cmd/nearspan-licenses` lists the modules of every build, the iOS and macOS slices of the gomobile library included.
 8. **Brand and standard.** Record the new platforms and Swift in `engineering.products.nearspan` and the product's row of `standard.products` in ProAnima Brand (AGENTS.md: "another stack or a new technology is recorded in the brand first"; Swift is in the brand's table of languages).

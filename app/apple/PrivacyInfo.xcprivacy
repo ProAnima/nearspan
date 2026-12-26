@@ -114,6 +114,17 @@
 				<string>35F9.1</string>
 			</array>
 		</dict>
+		<!-- statfs: the free space an SFTP client asks for before it writes.
+		     It is in the binary with sing-box's SSH server for the private
+		     network, which Nearspan's config never turns on. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>
