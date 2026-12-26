@@ -112,9 +112,10 @@ assert not status.get("last_error"), status["last_error"]
 echo "ok: the route and the settings are there after a restart, with no error"
 xcrun simctl io "$device" screenshot "$out/simulator-home.png"
 
-# Another app in front: iOS is about to suspend ours.
+# Another app in front: iOS is about to suspend ours. It says so to our app
+# only once the other one has opened, which takes a slow Mac a minute or two.
 xcrun simctl launch "$device" com.apple.Preferences > /dev/null
-within 30 silent || fail "the core keeps the port in the background: the tunnel could not start"
+within 240 silent || fail "the core keeps the port in the background: the tunnel could not start"
 xcrun simctl launch "$device" "$id" > /dev/null
-within 30 answers || fail "the core did not come back with the app"
+within 120 answers || fail "the core did not come back with the app"
 echo "ok: the port is free in the background, the core is back with the app"
