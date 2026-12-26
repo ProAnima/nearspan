@@ -28,6 +28,11 @@ on:
         description: Only for the team's own testers (no review by Apple). Off - also for outside testers and a public link, after Apple's beta review
         type: boolean
         default: true
+      runner:
+        description: The Mac to build on. Another one when GitHub has none of these free (the job then ends after 15 minutes in the queue)
+        type: choice
+        options: [macos-latest, macos-26-intel]
+        default: macos-latest
 
 permissions:
   contents: read
@@ -47,7 +52,7 @@ jobs:
     # Only main is built and signed: another branch would run build scripts
     # nobody reviewed next to the signing key.
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     environment: apple-release
     steps:
