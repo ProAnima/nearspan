@@ -931,6 +931,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get errVpnPermission => '接続には VPN の許可が必要です。もう一度「接続」をタップして許可してください。';
 
   @override
+  String get errVpnPermissionApple =>
+      'VPN には許可が必要です。もう一度「接続」をタップし、VPN 構成の追加を許可してください。';
+
+  @override
+  String get errVpnNotSigned =>
+      'このコピーの署名には VPN を使う権限がないため、接続できません。無料の Apple ID ではこの権限は得られず、有料の Apple Developer アカウントが必要です。';
+
+  @override
   String rdpPhoneTitle(String name) {
     return '$name に接続';
   }

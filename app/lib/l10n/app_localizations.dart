@@ -1688,6 +1688,18 @@ abstract class AppLocalizations {
   /// **'Без разрешения на VPN Android не даст подключиться. Нажмите «Подключить» ещё раз и разрешите.'**
   String get errVpnPermission;
 
+  /// No description provided for @errVpnPermissionApple.
+  ///
+  /// In ru, this message translates to:
+  /// **'Без вашего разрешения VPN не включится. Нажмите «Подключить» ещё раз и разрешите добавить конфигурацию VPN.'**
+  String get errVpnPermissionApple;
+
+  /// No description provided for @errVpnNotSigned.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта копия подписана без права на VPN, поэтому подключиться не может. Бесплатный Apple ID такого права не даёт: нужен платный аккаунт Apple Developer.'**
+  String get errVpnNotSigned;
+
   /// No description provided for @rdpPhoneTitle.
   ///
   /// In ru, this message translates to:

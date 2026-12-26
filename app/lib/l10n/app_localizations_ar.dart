@@ -951,6 +951,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'يحتاج Android إلى إذن VPN للاتصال. اضغط «اتصال» مجددًا واسمح به.';
 
   @override
+  String get errVpnPermissionApple =>
+      'يحتاج VPN إلى إذنك. اضغط «اتصال» مجددًا واسمح بإضافة إعداد VPN.';
+
+  @override
+  String get errVpnNotSigned =>
+      'هذه النسخة موقّعة دون حق استخدام VPN، لذلك لا يمكنها الاتصال. لا يمنح Apple ID المجاني هذا الحق: يلزم حساب Apple Developer مدفوع.';
+
+  @override
   String rdpPhoneTitle(String name) {
     return 'الاتصال بـ $name';
   }

@@ -11,7 +11,7 @@ Status on 26 December 2026: the code and the Xcode projects are in the repositor
 | macOS app | `net.proanima.nearspan` | The Flutter app (`app/macos`, `Nearspan.app`) with a menu bar item |
 | macOS packet tunnel | `net.proanima.nearspan.tunnel` | A system extension, `net.proanima.nearspan.tunnel.systemextension` in `Contents/Library/SystemExtensions`, for Developer ID distribution outside the App Store |
 
-App Group, shared by the app and its tunnel: `group.net.proanima.nearspan` on iOS, `<team id>.net.proanima.nearspan` on macOS (the team id comes in front there, `$(TeamIdentifierPrefix)`; in an unsigned build it is empty). The value reaches the Swift code through the `NearspanAppGroup` key of each Info.plist.
+App Group, shared by the app and its tunnel: `group.net.proanima.nearspan` on iOS, `<team id>.net.proanima.nearspan` on macOS (the team id comes in front there, `$(TeamIdentifierPrefix)`; in an unsigned build it is empty). The value reaches the Swift code through the `NearspanAppGroup` key of each Info.plist; an iOS copy signed with another account finds its own group in its profile (below).
 
 Entitlements:
 
@@ -126,6 +126,7 @@ On a Mac with Xcode, Go (the version of `core/go.mod`) and Flutter (the version 
 packaging/apple/build-core.sh       # app/apple/Frameworks/NearspanCore.xcframework
 (cd app && flutter pub get)
 packaging/apple/build-ios.sh        # the iOS app for a device, unsigned: build/ios/Nearspan-<version>-ios-unsigned.ipa
+packaging/apple/check-resigned.sh   # what the app makes of a copy signed with another account
 (cd app && flutter build ios --simulator)
 packaging/apple/check-simulator.sh  # starts it in a simulator and checks the core; the tunnel does not run there
 (cd app && flutter build macos)     # needs signing set up (below) to run
@@ -134,6 +135,10 @@ packaging/apple/check-simulator.sh  # starts it in a simulator and checks the co
 CI does the same on `macos-latest` without signing: [apple.yml](../.github/workflows/apple.yml). Each run keeps the iOS app for a device (`nearspan-ios-<version>`) and the pictures the simulator check took (`nearspan-ios-simulator-screens`) for 14 days.
 
 **The unsigned `.ipa`** has the tunnel inside and carries its entitlements in an ad hoc signature. An iPhone does not install it as it is. Signed again with a team of the paid Apple Developer Program it works like the TestFlight build; the tools that sign with a free Apple ID install the app, but Apple gives such an account no Network Extensions, so the VPN cannot start.
+
+Signing with another account changes the ids: the app, the tunnel and the App Group get names of that account. So on iOS the app reads the tunnel's id from the extension inside it, and the app and the tunnel look for a group with "nearspan" in its name in their profiles (`embedded.mobileprovision`) when the one of Info.plist does not open (`NearspanShared.swift`). When a profile has no `packet-tunnel-provider`, or the tool took the extension out, a connect says that this copy is signed without the right to a VPN instead of asking for a permission nobody can give. `check-resigned.sh` runs this code on a copy of the built app with made-up profiles; no such copy has run on an iPhone yet.
+
+**A test build for people who sign it themselves** is a GitHub prerelease with a tag that is not a version (`iphone-<version>-test<N>`): "latest", the download buttons of the site and the update channels of ProAnima Hub all leave it alone. Its file is the artifact of an "Apple" run on exactly the tagged commit. The steps for people are in the [README](../README.md#iphone-installing-by-hand).
 
 `build-ios.sh` also looks for what App Store Connect would refuse: a tunnel with another version than the app, a missing architecture, and a system call that needs a reason without one in `app/apple/PrivacyInfo.xcprivacy` (the privacy manifest of the app and of the tunnel; it also lists what goes to ProAnima Hub, so it changes together with the table in the README).
 
@@ -197,6 +202,7 @@ The trust boundaries this touches, by the rules of ProAnima Brand (`dist/enginee
 - `sec-shell-ipc`: the provider answers one message only, matched byte for byte, with the core's access file (port and token); the system delivers provider messages only from the app that saved the VPN configuration.
 - `sec-input-boundary`, `sec-inj-url`, `sec-shell-links`: links from the system are passed on only when they are `nearspan:` and at most 8192 characters long, and the app parses them as before; `openUrl` opens only http and https addresses with a host, in the system's browser.
 - `sec-shell-files`: the macOS app is sandboxed; it reaches its group container and the files the person picks, nothing else.
+- `sec-input-boundary`, `sec-shell-files`: on iOS the names in the signing profile and in the extension's Info.plist come from whoever signed the copy. They only choose which tunnel is started and which App Group is opened, never grant anything, and a group without "nearspan" in its name is not used: the other apps of that account in it could read the device's keys.
 - `sec-shell-rights`: the only root process is the system extension, which the system starts. It keeps its state in a folder fixed in its code, takes no path, user or group from the app and changes the owner of no file.
 - `sec-dep-new`: no new dependency. gomobile and gobind come from `golang.org/x/mobile`, already a tool of `core/go.mod`, at its pinned version; NetworkExtension and SystemExtensions are system frameworks.
 - `sec-dep-actions`: the workflow uses only the actions `ci.yml` already pins.

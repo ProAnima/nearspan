@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
@@ -1041,7 +1042,8 @@ String errorText(AppLocalizations l, String code, String? message) => switch (co
   // The Windows service: what only an administrator of the computer may do,
   // asked by a user who is not one (core/api).
   'admin_required' => l.errAdminRequired,
-  'vpn_permission' => l.errVpnPermission,
+  'vpn_permission' => Platform.isAndroid ? l.errVpnPermission : l.errVpnPermissionApple,
+  'vpn_not_signed' => l.errVpnNotSigned,
   'no_routes' => l.errNoRoutes,
   'install_permission' => l.errInstallPermission,
   'routes_unrecognized' => l.errRoutesUnrecognized,

@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'core_client.dart' show CoreException;
+
 /// The Android side of the app (MainActivity / CoreBridge.kt): the core runs
 /// inside the app, the VPN interface comes from NearspanVpnService.
 ///
@@ -22,9 +24,17 @@ class AndroidBridge {
   /// it; empty while the core does not run.
   static Future<String> token() async => await _channel.invokeMethod<String>('token') ?? '';
 
-  /// Asks Android for VPN permission (the system dialog, once); true when
-  /// granted.
-  static Future<bool> prepareVpn() async => await _channel.invokeMethod<bool>('prepareVpn') ?? false;
+  /// Asks the system for VPN permission (its own dialog, once); true when
+  /// granted. An iPhone copy whose signature has no right to a VPN (a free
+  /// Apple ID) is told apart: no permission of the person's helps there.
+  static Future<bool> prepareVpn() async {
+    try {
+      return await _channel.invokeMethod<bool>('prepareVpn') ?? false;
+    } on PlatformException catch (e) {
+      if (e.code != 'vpn_not_signed') rethrow;
+      throw CoreException(e.message ?? e.code, code: e.code);
+    }
+  }
 
   /// Whether the app may post notifications (Android 13+ asks):
   /// 'granted', 'ask' while it has not asked yet, or 'off' once it has

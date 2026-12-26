@@ -69,6 +69,8 @@ jobs:
       # The archive testflight.yml signs, and the .ipa made of it.
       - name: iOS app and packet tunnel (device, unsigned)
         run: bash packaging/apple/build-ios.sh
+      - name: A copy signed with another Apple account finds its tunnel
+        run: bash packaging/apple/check-resigned.sh
       - name: Version
         run: echo "VERSION=$(sed -n 's/^version:[[:space:]]*\([0-9.]*\)+.*/\1/p' app/pubspec.yaml)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

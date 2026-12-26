@@ -948,6 +948,14 @@ class AppLocalizationsHi extends AppLocalizations {
       'कनेक्ट करने के लिए Android को VPN अनुमति चाहिए। फिर से कनेक्ट दबाएँ और अनुमति दें।';
 
   @override
+  String get errVpnPermissionApple =>
+      'VPN के लिए आपकी अनुमति चाहिए। फिर से कनेक्ट दबाएँ और VPN कॉन्फ़िगरेशन की अनुमति दें।';
+
+  @override
+  String get errVpnNotSigned =>
+      'यह कॉपी VPN के अधिकार के बिना साइन की गई है, इसलिए कनेक्ट नहीं हो सकती। मुफ़्त Apple ID यह अधिकार नहीं देती: सशुल्क Apple Developer खाता चाहिए।';
+
+  @override
   String rdpPhoneTitle(String name) {
     return '$name से कनेक्ट करें';
   }

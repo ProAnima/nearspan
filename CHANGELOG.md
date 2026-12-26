@@ -5,6 +5,7 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 ## [Unreleased]
 
 - **More room on a phone.** The bar with Home, Devices and the other sections had an empty strip above its icons, as high as the phone's status bar. It is gone, and the page is taller by that much.
+- **iPhone: a copy you sign yourself.** The VPN and the private network find their parts under the names your Apple account gives them, and a copy signed without the right to a VPN, as with a free Apple ID, says so when you connect.
 
 ## [1.0.4] - 2026-12-25
 

@@ -262,6 +262,8 @@
   "meshNeedsLogin": "此设备已退出私有网络：请输入新的连接密钥。",
   "backToApp": "返回应用",
   "errVpnPermission": "Android 需要 VPN 权限才能连接。请再次点击“连接”并允许。",
+  "errVpnPermissionApple": "VPN 需要您的许可。请再次点击“连接”并允许添加 VPN 配置。",
+  "errVpnNotSigned": "此副本的签名没有 VPN 权限，因此无法连接。免费的 Apple ID 不提供该权限，需要付费的 Apple Developer 账户。",
   "rdpPhoneTitle": "连接到 {name}",
   "rdpPhoneSteps": "地址将被复制。在 Windows App 中点击“+”→“添加电脑”，粘贴地址并用 Windows 账户密码登录（PIN 不可用）。只需一次，之后电脑会留在列表中。",
   "rdpPhoneOpen": "复制地址并打开 Windows App",

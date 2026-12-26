@@ -262,6 +262,8 @@
   "meshNeedsLogin": "このデバイスはプライベート ネットワークからサインアウトされました。新しい接続キーを入力してください。",
   "backToApp": "アプリに戻る",
   "errVpnPermission": "接続には VPN の許可が必要です。もう一度「接続」をタップして許可してください。",
+  "errVpnPermissionApple": "VPN には許可が必要です。もう一度「接続」をタップし、VPN 構成の追加を許可してください。",
+  "errVpnNotSigned": "このコピーの署名には VPN を使う権限がないため、接続できません。無料の Apple ID ではこの権限は得られず、有料の Apple Developer アカウントが必要です。",
   "rdpPhoneTitle": "{name} に接続",
   "rdpPhoneSteps": "アドレスがコピーされます。Windows App で「+」→「PC の追加」をタップし、貼り付けて Windows アカウントのパスワードでサインインしてください（PIN は使えません）。初回のみで、その後は一覧に残ります。",
   "rdpPhoneOpen": "アドレスをコピーして Windows App を開く",

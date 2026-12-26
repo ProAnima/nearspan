@@ -262,6 +262,8 @@
   "meshNeedsLogin": "This device was signed out of the private network: enter a new connection key.",
   "backToApp": "Back to the app",
   "errVpnPermission": "Android needs VPN permission to connect. Tap Connect again and allow it.",
+  "errVpnPermissionApple": "The VPN needs your permission. Tap Connect again and allow the VPN configuration.",
+  "errVpnNotSigned": "This copy is signed without the right to a VPN, so it can't connect. A free Apple ID doesn't give that right: a paid Apple Developer account is needed.",
   "rdpPhoneTitle": "Connect to {name}",
   "rdpPhoneSteps": "The address will be copied. In Windows App tap “+” → “Add PC”, paste it and sign in with your Windows account password (a PIN won't work). Only once: the PC then stays in the list.",
   "rdpPhoneOpen": "Copy the address and open Windows App",
