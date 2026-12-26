@@ -30,8 +30,8 @@ env:
   FLUTTER_VERSION: 3.50.1
 
 jobs:
-  build:
-    name: iOS and macOS (unsigned)
+  ios:
+    name: iOS (unsigned)
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -50,12 +50,13 @@ jobs:
           xcodebuild -version
           go version
           flutter --version
-          echo "=== TEMP"; xcodebuild -help | sed -n "/exportOptionsPlist/,\$p"; xcrun altool --help 2>&1 | head -150
+          xcodebuild -help | sed -n "/exportOptionsPlist/,\$p"
+          xcrun altool --help 2>&1 | head -150 || true
 
-      # gomobile bind: one xcframework with the iOS device, iOS simulator and
-      # macOS slices, which both Xcode projects link.
-      - name: Core for iOS and macOS
-        run: bash packaging/apple/build-core.sh
+      # gomobile bind: the xcframework both Xcode projects link, each job
+      # with the slices it needs.
+      - name: Core for iOS
+        run: TARGETS=ios,iossimulator bash packaging/apple/build-core.sh
 
       - name: Dart packages
         working-directory: app
@@ -87,6 +88,34 @@ jobs:
           path: build/ios/*.png
           retention-days: 14
           if-no-files-found: ignore
+
+  macos:
+    name: macOS (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Tools
+        run: |
+          xcodebuild -version
+          go version
+          flutter --version
+
+      - name: Core for macOS
+        run: TARGETS=macos bash packaging/apple/build-core.sh
+
+      - name: Dart packages
+        working-directory: app
+        run: flutter pub get
 
       # flutter build macos signs to run locally, and a system extension
       # with its entitlements cannot be signed so; Xcode builds the project

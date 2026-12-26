@@ -123,13 +123,21 @@ The app's own core (tunnel off) runs in the app's process, where this limit does
 On a Mac with Xcode, Go (the version of `core/go.mod`) and Flutter (the version of `ci.yml`):
 
 ```sh
-packaging/apple/build-core.sh              # app/apple/Frameworks/NearspanCore.xcframework
-cd app
-flutter build ios --simulator --no-codesign  # builds; the tunnel does not run in the simulator
-flutter build macos                          # needs signing set up (below) to run
+packaging/apple/build-core.sh       # app/apple/Frameworks/NearspanCore.xcframework
+(cd app && flutter pub get)
+packaging/apple/build-ios.sh        # the iOS app for a device, unsigned: build/ios/Nearspan-<version>-ios-unsigned.ipa
+(cd app && flutter build ios --simulator)
+packaging/apple/check-simulator.sh  # starts it in a simulator and checks the core; the tunnel does not run there
+(cd app && flutter build macos)     # needs signing set up (below) to run
 ```
 
-CI does the same on `macos-latest` without signing: [apple.yml](../.github/workflows/apple.yml). The macOS step uses `flutter build macos --config-only` and then `xcodebuild` with signing off, because `flutter build macos` signs to run locally and a system extension with its entitlements cannot be signed so.
+CI does the same on `macos-latest` without signing: [apple.yml](../.github/workflows/apple.yml). Each run keeps the iOS app for a device (`nearspan-ios-<version>`) and the pictures the simulator check took (`nearspan-ios-simulator-screens`) for 14 days.
+
+**The unsigned `.ipa`** has the tunnel inside and carries its entitlements in an ad hoc signature. An iPhone does not install it as it is. Signed again with a team of the paid Apple Developer Program it works like the TestFlight build; the tools that sign with a free Apple ID install the app, but Apple gives such an account no Network Extensions, so the VPN cannot start.
+
+`build-ios.sh` also looks for what App Store Connect would refuse: a tunnel with another version than the app, a missing architecture, and a system call that needs a reason without one in `app/apple/PrivacyInfo.xcprivacy` (the privacy manifest of the app and of the tunnel; it also lists what goes to ProAnima Hub, so it changes together with the table in the README).
+
+The macOS step uses `flutter build macos --config-only` and then `xcodebuild` with signing off, because `flutter build macos` signs to run locally and a system extension with its entitlements cannot be signed so.
 
 gomobile builds every Apple slice with `GOOS=ios`, the macOS one with the tag `macos` added (`golang.org/x/mobile/cmd/gomobile/env.go`: GOOS darwin with the tag ios gives broken builds, go.dev/issue/52299). So sing-box takes the macOS library for iOS (`C.IsIos`), which is why the config generator has `macos` apart from `ios`. The library's cgo flags do not travel with the static archive: the Xcode targets link the frameworks they ask for themselves (`-lresolv`, Security, CoreFoundation, SystemConfiguration, Network; UIKit on iOS, IOKit on macOS; the full list is the `#cgo LDFLAGS` lines of the packages `go list -deps` gives).
 
