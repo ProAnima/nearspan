@@ -1,6 +1,6 @@
 # Nearspan on iPhone, iPad and Mac
 
-Status on 13 December 2026: the code and the Xcode projects are in the repository and a GitHub Actions workflow ([apple.yml](../.github/workflows/apple.yml)) builds both apps unsigned on a macOS runner. Nothing has run on a device yet: there was no Mac when this was written, and a packet tunnel does not run in the iOS simulator at all. Signing, notarization and the App Store come later ([Signing and release](#signing-and-release)), and one legal question comes before the App Store ([GPL v3 and the App Store](#gpl-v3-and-the-app-store)).
+Status on 26 December 2026: the code and the Xcode projects are in the repository and a GitHub Actions workflow ([apple.yml](../.github/workflows/apple.yml)) builds both apps unsigned on a macOS runner, the iOS app for a device too, and starts it in a simulator. Nothing has run on a device yet: there is no Mac and no Apple Developer account, and a packet tunnel does not run in the iOS simulator at all. Signing, notarization and the App Store come later ([Signing and release](#signing-and-release)), and one legal question comes before the App Store ([GPL v3 and the App Store](#gpl-v3-and-the-app-store)).
 
 ## The shape
 
@@ -71,7 +71,7 @@ A system extension runs as root, and the app as the signed-in user; neither shou
 
 ### What does not work yet, and why
 
-- iOS: a start the core begins by itself while it runs in the app (auto-connect at launch, the always-on private network after a restart of the app) fails with "VPN permission is not granted": the app's core has no tunnel to give. The person presses Connect. TODO: connect on demand (`onDemandRules`) from the auto-connect setting, and a hand-over at launch.
+- iOS: the core in the app starts nothing by itself (`service.Options.NoTunnel`): it has no tunnel to give, so auto-connect at launch and the always-on private network wait until the person presses Connect. In the tunnel's core both work as elsewhere. TODO: connect on demand (`onDemandRules`) from the auto-connect setting, and a hand-over at launch.
 - macOS starts the core with the system, as the Windows service is: the VPN configuration has an on-demand "always" rule, so the system brings the tunnel up at boot and again after it ended it. A person who disconnects it in System Settings turns the rule off with it; the app's next start turns it on again. The core keeps the person's intent across its restarts as the services do (`vpn-wanted`, `service.keepsIntent`); since no shutdown reaches the system extension, an intent written in an earlier run of the Mac (the boot id `kern.bootsessionuuid` in the file, which a clock set after the start does not move) does not count, and auto-connect alone decides, as on Windows.
 - No kill switch on iOS and macOS yet; the setting is not shown there, and the app saves the configuration with `includeAllNetworks` off. TODO(apple), to be built and tested on a Mac: `includeAllNetworks` stays in the system's configuration across restarts and uninstalls while the core's intent does not, so tied to the moment's state (VPN wanted) it can leave a Mac without internet behind an idle tunnel, after a restart with auto-connect off, after an agent disconnects while the app is closed, or after the app is removed. A sound design ties it to the setting alone and has the core in the extension pass traffic directly while the VPN is off, and must check that the extension's own sockets (Go, DNS through mDNSResponder) still get out under `includeAllNetworks`; removing the app needs a step that removes the configuration (`removeFromPreferences`).
 - App rules and "apps outside the VPN": a packet tunnel is not told which app a connection belongs to. The config generator leaves app rules out on Apple.
@@ -145,11 +145,11 @@ On Windows only part of this can be checked: `GOOS=darwin go vet` (with and with
 
 ## Not verified without a Mac
 
-Everything below is written against the documentation, gomobile's sources and sing-box's own Apple client, not run:
+CI builds both projects, and `check-simulator.sh` runs the iOS app: its first start, the core in the app with its state in the App Group, a restart, and the port given up in the background and taken again. Everything below is written against the documentation, gomobile's sources and sing-box's own Apple client, not run:
 
-- That both Xcode projects build: the tunnel targets and the app's Swift files were added to the generated `project.pbxproj` files by a script (the first CI run is the check), the Swift signatures of the gomobile protocols (`MobilePlatformProtocol`, `MobileNetworkListenerProtocol`; a Go `string` result comes as a nonnull `NSString` with an `NSError**`, which Swift does not import as `throws`), and the link flags.
-- Everything at run time: the hand-over on iOS, the utun descriptor, routes and DNS of the tunnel, the memory use on iOS; on macOS the extension's state folder under root, a tunnel that stays up with no routes (`NEPacketTunnelNetworkSettings` without addresses), the token by provider message, a second activation request for an extension already active, the menu bar item; links.
-- The app icons and menu bar marks in the asset catalogs (copied from the brand, not looked at on a Mac).
+- The rest at run time: the hand-over to the tunnel on iOS, the utun descriptor, routes and DNS of the tunnel, the memory use on iOS; on macOS the extension's state folder under root, a tunnel that stays up with no routes (`NEPacketTunnelNetworkSettings` without addresses), the token by provider message, a second activation request for an extension already active, the menu bar item; links.
+- The menu bar marks in the asset catalog (copied from the brand, not looked at on a Mac).
+- The signing and the upload to TestFlight.
 
 ## Signing and release
 

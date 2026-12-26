@@ -90,6 +90,11 @@ type Options struct {
 	// TrafficLog is how many connections the traffic log keeps; 0 keeps
 	// defaultTrafficLog (the iOS packet tunnel keeps fewer).
 	TrafficLog int
+	// NoTunnel: this core has no tunnel to open, so it starts neither the
+	// VPN nor the private network by itself (iOS: the core in the app while
+	// the packet tunnel is off, docs/apple.md). Each try would only fail,
+	// and the app would show an error nobody caused.
+	NoTunnel bool
 	// KillSwitch blocks traffic outside the VPN while the user wants it on
 	// and the "kill switch" setting is on; nil where the platform has none.
 	KillSwitch killswitch.Func
@@ -1553,6 +1558,9 @@ func (s *Service) ForgetIntentUnlessAutoConnect() {
 
 // startMeshOp starts the private network alone. Caller holds opMu.
 func (s *Service) startMeshOp() error {
+	if s.opts.NoTunnel {
+		return nil
+	}
 	s.mu.Lock()
 	vpnCarries := s.engine != nil && configgen.MeshInVPN(s.opts.Platform)
 	server, local := s.effLocked(), s.local
@@ -1820,7 +1828,7 @@ func (s *Service) pokeSupervisor() {
 // with backoff, forever. It returns when ctx ends.
 func (s *Service) RunSupervisor(ctx context.Context) {
 	s.mu.Lock()
-	auto := (s.local.AutoConnect || s.wantedBefore()) && s.canConnectLocked()
+	auto := !s.opts.NoTunnel && (s.local.AutoConnect || s.wantedBefore()) && s.canConnectLocked()
 	s.mu.Unlock()
 	if auto {
 		s.want.Store(true)

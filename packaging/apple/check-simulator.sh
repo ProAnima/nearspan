@@ -100,14 +100,16 @@ json.dump(ui, open(path, "w"))
 PY
 xcrun simctl launch "$device" "$id"
 within 60 answers || fail "the core does not answer after the second start"
+sleep 10
+# Auto-connect is on by default; the core in the app leaves it alone.
 call GET /v1/status | python3 -c '
 import json, sys
 status = json.load(sys.stdin)
 assert any(r["label"] == "Example" for r in status["routes"]), "the route is gone"
-assert not status["connected"], "connected, with no tunnel"
-' || fail "the state did not survive a restart"
-echo "ok: the route and the settings are there after a restart"
-sleep 10
+assert not status["connected"] and not status["wanted"], "it connects by itself, with no tunnel"
+assert not status.get("last_error"), status["last_error"]
+' || fail "the second start"
+echo "ok: the route and the settings are there after a restart, with no error"
 xcrun simctl io "$device" screenshot "$out/simulator-home.png"
 
 # Another app in front: iOS is about to suspend ours.
