@@ -25,6 +25,8 @@
 		3B6DE78B86D745182EE33443 /* NearspanCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 131E2760ED751077E1001D7E /* NearspanCore.xcframework */; };
 		EAEE65C2B6434FF892429B76 /* NearspanCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 131E2760ED751077E1001D7E /* NearspanCore.xcframework */; };
 		11A7F88A5DAAEAD62C21E4DC /* NearspanTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EC3B3558BAC91551D0DB45E7 /* NearspanTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5C1E7A91D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5C1E7A90D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy */; };
+		5C1E7A92D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5C1E7A90D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -95,6 +97,7 @@
 		608A9E1C40528C1E541E1A95 /* Tunnel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Tunnel.entitlements; path = Tunnel/iOS/Tunnel.entitlements; sourceTree = "<group>"; };
 		EC3B3558BAC91551D0DB45E7 /* NearspanTunnel.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = NearspanTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		527B1FDE357E54F376CA65C9 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		5C1E7A90D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -186,6 +189,7 @@
 				22BE429E62B07A242346AB10 /* PacketTunnelProvider.swift */,
 				5BDDA74AC9C781CDDDB7F708 /* Info.plist */,
 				608A9E1C40528C1E541E1A95 /* Tunnel.entitlements */,
+				5C1E7A90D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy */,
 			);
 			name = "Nearspan (app/apple)";
 			path = ../apple;
@@ -315,6 +319,7 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+				5C1E7A91D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -322,6 +327,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5C1E7A92D4B34F6E8A2C7F10 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

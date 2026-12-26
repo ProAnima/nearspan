@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -88,6 +89,43 @@ func TestPrivateNetworkStaysUpWithoutVPN(t *testing.T) {
 	cancel()
 	if st := r.svc.Status(); st.MeshOnly || st.Connected {
 		t.Fatalf("Shutdown must stop both engines: %+v", st)
+	}
+}
+
+// iOS: the core in the app, with the tunnel off, has no tunnel to open. By
+// itself it starts neither the VPN (auto-connect is on by default) nor the
+// private network, so the app opens without an error nobody caused.
+func TestACoreWithoutATunnelStartsNothingByItself(t *testing.T) {
+	t.Parallel()
+	ticks := make(chan struct{}, 100)
+	starts := &atomic.Int32{}
+	r := newLiveRigWith(t, nil, func(o *Options) { o.NoTunnel = true })
+	r.svc.startMesh = func(context.Context, []byte) (*engine.Engine, error) {
+		starts.Add(1)
+		return nil, errors.New("VPN permission is not granted")
+	}
+	if s := r.svc.Settings(); !s.AutoConnect || !s.MeshAlways {
+		t.Fatalf("the test needs the defaults: %+v", s)
+	}
+	tick := func() {
+		select {
+		case ticks <- struct{}{}:
+		default:
+		}
+	}
+	r.svc.afterTick.Store(&tick)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go r.svc.RunSupervisor(ctx)
+	for range 2 {
+		r.svc.pokeSupervisor()
+		<-ticks
+	}
+	if st := r.svc.Status(); st.Wanted || st.Connected || st.LastError != "" || st.MeshError != "" || !st.NextRetryAt.IsZero() {
+		t.Fatalf("nothing was asked for: %+v", st)
+	}
+	if n := starts.Load(); n != 0 {
+		t.Fatalf("the private network was started %d times", n)
 	}
 }
 

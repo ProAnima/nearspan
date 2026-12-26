@@ -22,7 +22,7 @@ import 'package:nearspan/ui/route_groups.dart';
 
 import 'fixtures.dart';
 import 'rule_sets_test.dart' show SetCore, openExceptions, setsState;
-import 'screens_test.dart' show FakeCore, afterAction, desktop, pumpApp, settle;
+import 'screens_test.dart' show FakeCore, afterAction, desktop, fakeState, phone, pumpApp, settle;
 
 /// A core that answers everything, keeps the settings it is given, and can
 /// hold ([gate]) or refuse ([refuse]) whatever changes something.
@@ -164,6 +164,17 @@ void _folders(_Core core, Map<String, List<String>> folders) {
 void main() {
   late AppLocalizations en;
   setUpAll(() async => en = await AppLocalizations.delegate.load(const Locale('en')));
+
+  // A phone with a camera cut into its screen (iPhone 17: 59 and 34 points).
+  testWidgets('the bar of sections keeps no room for the top of the screen', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 59, bottom: 34);
+    await pumpApp(tester, fakeState(), 'en', phone);
+    final bar = tester.getRect(find.byType(NavigationBar));
+    expect(bar.height, 68 + 34);
+    expect(bar.bottom, phone.height);
+    expect(tester.getTopLeft(find.text('Home').first).dy, greaterThan(59));
+  });
 
   group('home', () {
     testWidgets('a pinned route that is down is no protection: said, with the way out', (tester) async {

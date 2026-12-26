@@ -180,7 +180,7 @@ You need Go (the version in `core/go.mod`) and Flutter (stable, the version in `
 
 iOS and macOS build on a Mac: [docs/apple.md](docs/apple.md#building).
 
-Every change to `main` is also built in GitHub Actions: the "Packages" workflow keeps the Linux packages, an APK signed with the debug key and the Windows app as a zip, and the "Apple" workflow builds the iOS and macOS apps, all unsigned. They are for trying a change; the releases are the signed builds from ProAnima Hub.
+Every change to `main` is also built in GitHub Actions: the "Packages" workflow keeps the Linux packages, an APK signed with the debug key and the Windows app as a zip, and the "Apple" workflow builds the iOS and macOS apps and keeps the iOS one, all unsigned. An iPhone does not install an unsigned app ([docs/apple.md](docs/apple.md#building)). They are for trying a change; the releases are the signed builds from ProAnima Hub.
 
 <details>
 <summary>The Windows installer, versions and third-party licences</summary>

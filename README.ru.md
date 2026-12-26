@@ -174,7 +174,7 @@ flowchart LR
 
 iOS и macOS собираются на Mac: [docs/apple.md](docs/apple.md#building).
 
-Каждое изменение в `main` собирается и в GitHub Actions: workflow «Packages» сохраняет пакеты Linux, APK с отладочной подписью и приложение Windows в zip, а workflow «Apple» собирает приложения для iOS и macOS, всё без подписи. Эти сборки нужны, чтобы попробовать изменение; выпуски — это подписанные сборки из ProAnima Hub.
+Каждое изменение в `main` собирается и в GitHub Actions: workflow «Packages» сохраняет пакеты Linux, APK с отладочной подписью и приложение Windows в zip, а workflow «Apple» собирает приложения для iOS и macOS и сохраняет сборку для iOS, всё без подписи. Приложение без подписи на iPhone не установится ([docs/apple.md](docs/apple.md#building)). Эти сборки нужны, чтобы попробовать изменение; выпуски — это подписанные сборки из ProAnima Hub.
 
 <details>
 <summary>Установщик Windows, версии и лицензии третьих сторон</summary>
