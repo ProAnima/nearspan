@@ -76,12 +76,12 @@ Map<String, dynamic> settingsJson() => {
       'id': 's-9f8e7d6c5b',
       'label': 'Server-1',
       'link': 'trojan://secret@5.6.7.8:443',
-      'source': 'https://sub.example.net/s/abc',
+      'source': 'sub-00000000a1',
     },
   ],
   'subscriptions': [
-    {'url': 'https://sub.example.net/s/abc', 'updated_at': 1795000000},
-    {'url': 'https://broken.example.org/sub', 'error': 'HTTP 404'},
+    {'id': 'sub-00000000a1', 'host': 'sub.example.net', 'updated_at': 1795000000},
+    {'id': 'sub-00000000b2', 'host': 'broken.example.org', 'error': 'HTTP 404'},
   ],
 };
 
@@ -209,6 +209,9 @@ Map<String, dynamic> shareJson({required String label, required String link, int
       [for (var x = 0; x < size; x++) (x * 7 + y * 13 + x * y) % 3 == 0 ? '1' : '0'].join(),
   ],
 };
+
+/// What the core shares of the fixture's first subscription.
+const shareSubscriptionLink = 'https://sub.example.net/s/abc';
 
 const shareRouteLink =
     'vless://11111111-1111-4111-8111-111111111111@203.0.113.5:443?encryption=none&fp=chrome&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&security=reality&sid=ab&sni=ya.ru&type=tcp#%D0%9C%D0%BE%D0%B9%20VLESS';

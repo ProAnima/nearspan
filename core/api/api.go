@@ -19,7 +19,8 @@
 //	GET    /v1/status
 //	POST   /v1/connect
 //	POST   /v1/disconnect
-//	GET    /v1/settings          own routes come without their links (see /v1/routes/share); a proxy
+//	GET    /v1/settings          own routes come without their links and subscriptions without their URLs,
+//	                             as {"id": "sub-...", "host", ...} (see /v1/routes/share); a proxy
 //	                             comes with the fields of its form, never its password
 //	PUT    /v1/settings          own routes and subscriptions are not changed here; a change of
 //	                             "network" is [admin]
@@ -54,8 +55,8 @@
 //	PUT    /v1/routes/custom/{id}/proxy  the same "proxy" fields: edit a proxy (an empty password keeps it)
 //	DELETE /v1/routes/custom/{id}
 //	POST   /v1/routes/exit        {"id": "u-..."}: where the route's traffic comes out
-//	POST   /v1/routes/share       {"id": "u-..."} or {"subscription": "https://..."}: the link and its QR code [admin]
-//	POST   /v1/subscriptions/remove  {"url": "..."}
+//	POST   /v1/routes/share       {"id": "u-..."} or {"subscription": "sub-..."}: the link and its QR code [admin]
+//	POST   /v1/subscriptions/remove  {"id": "sub-..."}, or {"url": "..."} of a caller that knows it
 //	POST   /v1/subscriptions/refresh
 //	POST   /v1/relay/leave       forget the relay (own routes and network stay)
 //	POST   /v1/leave             forget the relay and a private network of the person's own, with this
@@ -93,6 +94,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -765,12 +767,13 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 	})
 	mux.HandleFunc("POST /v1/subscriptions/remove", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
+			ID  string `json:"id"`
 			URL string `json:"url"`
 		}
 		if !readJSON(w, r, &body) {
 			return
 		}
-		if err := core.RemoveSubscription(r.Context(), body.URL); err != nil {
+		if err := core.RemoveSubscription(r.Context(), cmp.Or(body.ID, body.URL)); err != nil {
 			writeError(w, http.StatusNotFound, err)
 			return
 		}
@@ -1020,7 +1023,8 @@ func withAuth(next http.Handler, auth access.Authorizer) http.Handler {
 
 // routeView is an own route as a caller gets it: without its link and
 // outbound. Those hold the server's secrets and are given out one at a
-// time, by POST /v1/routes/share, when the user asks. A proxy that can be
+// time, by POST /v1/routes/share, when the user asks. Source is the id of the
+// subscription the route came from. A proxy that can be
 // edited comes with the fields of its form - and of its password only
 // whether there is one.
 type routeView struct {
@@ -1033,24 +1037,30 @@ type routeView struct {
 	Proxy    *service.ProxyInfo `json:"proxy,omitempty"`
 }
 
-// settingsOut is the settings with the own routes as routeView (the outer
-// field hides the embedded one of the same name).
+// settingsOut is the settings with the own routes as routeView and the
+// subscriptions without their URLs (an outer field hides the embedded one of
+// the same name).
 type settingsOut struct {
 	contract.LocalSettings
-	ExtraRoutes []routeView `json:"extra_routes"`
+	ExtraRoutes   []routeView                `json:"extra_routes"`
+	Subscriptions []service.SubscriptionInfo `json:"subscriptions"`
 }
 
 // settingsView is the settings as a caller gets them (see routeView).
 func settingsView(s contract.LocalSettings) settingsOut {
 	routes := make([]routeView, len(s.ExtraRoutes))
 	for i, r := range s.ExtraRoutes {
-		routes[i] = routeView{ID: r.ID, Label: r.Label, Source: r.Source, Services: r.Services, Direct: r.Direct,
+		routes[i] = routeView{ID: r.ID, Label: r.Label, Source: service.SubscriptionID(r.Source), Services: r.Services, Direct: r.Direct,
 			UDP: r.UDP, Proxy: service.ProxyView(r)}
 	}
-	s.ExtraRoutes = nil
+	subscriptions := make([]service.SubscriptionInfo, len(s.Subscriptions))
+	for i, sub := range s.Subscriptions {
+		subscriptions[i] = service.SubscriptionView(sub)
+	}
+	s.ExtraRoutes, s.Subscriptions = nil, nil
 	// Own rule sets can be large: they come from /v1/rule-sets.
 	s.OwnRuleSets = nil
-	return settingsOut{LocalSettings: s, ExtraRoutes: routes}
+	return settingsOut{LocalSettings: s, ExtraRoutes: routes, Subscriptions: subscriptions}
 }
 
 // setBody is an own rule set as the app's editor sends it.

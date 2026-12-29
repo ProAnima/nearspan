@@ -11,7 +11,7 @@ const _gb = 1024 * 1024 * 1024;
 int _unix(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
 
 Subscription _sub({int up = 0, int down = 0, int total = 0, DateTime? expire}) => Subscription.fromJson({
-  'url': 'https://sub.example.net/s/abc',
+  'id': 'sub-00000000a1', 'host': 'sub.example.net',
   'upload': up,
   'download': down,
   'total': total,
@@ -42,7 +42,7 @@ void main() {
 
   test('values past what can be real load as not reported', () {
     final wild = Subscription.fromJson({
-      'url': 'https://sub.example.net/s/abc',
+      'id': 'sub-00000000a1', 'host': 'sub.example.net',
       'upload': 4611686018427387904,
       'download': -5,
       'total': 1e300,
@@ -52,7 +52,7 @@ void main() {
     expect(wild.download, 0);
     expect(wild.total, 0);
     expect(wild.expire, isNull);
-    final edge = Subscription.fromJson({'url': 'x', 'expire': 253402300799});
+    final edge = Subscription.fromJson({'id': 'x', 'expire': 253402300799});
     expect(edge.expire!.toUtc().year, 9999);
   });
 
@@ -62,22 +62,22 @@ void main() {
     final soon = DateTime.now().add(const Duration(days: 3));
     settings['subscriptions'] = [
       {
-        'url': 'https://sub.example.net/s/abc',
+        'id': 'sub-00000000a1', 'host': 'sub.example.net',
         'updated_at': 1795000000,
         'upload': 1 * _gb,
         'download': 4 * _gb,
         'total': 50 * _gb,
         'expire': _unix(DateTime.now().add(const Duration(days: 90))),
       },
-      {'url': 'https://almost.example.org/sub', 'updated_at': 1795000000, 'download': 48 * _gb, 'total': 50 * _gb},
-      {'url': 'https://short.example.org/sub', 'updated_at': 1795000000, 'expire': _unix(soon)},
-      {'url': 'https://quiet.example.org/sub', 'updated_at': 1795000000},
+      {'id': 'sub-00000000b2', 'host': 'almost.example.org', 'updated_at': 1795000000, 'download': 48 * _gb, 'total': 50 * _gb},
+      {'id': 'sub-00000000c3', 'host': 'short.example.org', 'updated_at': 1795000000, 'expire': _unix(soon)},
+      {'id': 'sub-00000000d4', 'host': 'quiet.example.org', 'updated_at': 1795000000},
     ];
     s.settings = LocalSettings.fromJson(settings);
     await pumpApp(tester, s, 'en', const Size(1264, 1400));
     await tester.tap(find.byIcon(Icons.tune_rounded).first);
     await settle(tester);
-    final usage = find.byKey(const ValueKey('usage-https://sub.example.net/s/abc'));
+    final usage = find.byKey(const ValueKey('usage-sub-00000000a1'));
     await tester.dragUntilVisible(usage, find.byType(ListView).last, const Offset(0, -300));
     await tester.pump();
 
@@ -90,14 +90,14 @@ void main() {
     expect(bar.color, Pa.accent);
 
     // Near the end: the warning colour.
-    final almost = find.byKey(const ValueKey('usage-https://almost.example.org/sub'));
+    final almost = find.byKey(const ValueKey('usage-sub-00000000b2'));
     final almostBar = find.descendant(of: almost, matching: find.byType(LinearProgressIndicator));
     expect(tester.widget<LinearProgressIndicator>(almostBar).color, Pa.warning);
     final shortText = tester.widget<Text>(
-      find.descendant(of: find.byKey(const ValueKey('usage-https://short.example.org/sub')), matching: find.byType(Text)),
+      find.descendant(of: find.byKey(const ValueKey('usage-sub-00000000c3')), matching: find.byType(Text)),
     );
     expect(shortText.style?.color, Pa.warning);
     // A provider that said nothing: no line, no bar.
-    expect(find.byKey(const ValueKey('usage-https://quiet.example.org/sub')), findsNothing);
+    expect(find.byKey(const ValueKey('usage-sub-00000000d4')), findsNothing);
   });
 }

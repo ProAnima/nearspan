@@ -340,7 +340,9 @@ type RouteInfo struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 	// Custom marks the user's own routes (manual or from a subscription).
-	Custom bool   `json:"custom,omitempty"`
+	Custom bool `json:"custom,omitempty"`
+	// Source is the id of the subscription the route came from
+	// (SubscriptionID), "" for a route added by itself.
 	Source string `json:"source,omitempty"`
 	// Protocol is the route's protocol ("vless", "hysteria2", ...).
 	Protocol string `json:"protocol,omitempty"`

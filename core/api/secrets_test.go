@@ -1,27 +1,34 @@
 package api
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/ProAnima/nearspan/core/access"
 	"github.com/ProAnima/nearspan/core/configgen"
+	"github.com/ProAnima/nearspan/core/contract"
 	"github.com/ProAnima/nearspan/core/service"
 )
 
-// What is secret in the own routes of the tests below.
+// What is secret in the own routes and subscriptions of the tests below.
 const (
 	secretUUID     = "11111111-2222-4333-8444-555555555555"
 	secretPassword = "proxy-pass-7Q"
+	secretToken    = "SUBTOKEN-41c7"
+	// Nothing listens there: a refresh fails at once, and its error is told.
+	subscriptionURL = "https://127.0.0.1:1/sub/" + secretToken
 )
 
 // ordinaryCalls are the calls a user who is not an administrator may make,
-// in the order the test makes them. {id} is an own route's id.
+// in the order the test makes them. {id} is an own route's id, {sub} the
+// subscription's.
 var ordinaryCalls = []struct{ pattern, body string }{
 	{"GET /v1/status", ""},
 	{"GET /v1/settings", ""},
@@ -37,7 +44,8 @@ var ordinaryCalls = []struct{ pattern, body string }{
 	{"POST /v1/routes/known", `{"input": "vless://x"}`},
 	{"PUT /v1/routes/custom/{id}", `{"services": true, "direct": false}`},
 	{"PUT /v1/routes/custom/{id}/proxy", `{"type": "socks5", "host": "198.51.100.9", "port": 1080}`},
-	{"POST /v1/subscriptions/remove", `{"url": "https://sub.example.com/none"}`},
+	{"POST /v1/subscriptions/refresh", ""},
+	{"GET /v1/settings", ""},
 	{"GET /v1/rule-sets", ""},
 	{"GET /v1/rule-sets/{id}", ""},
 	{"POST /v1/rule-sets", `{"name": "Mine", "action": "direct", "domains": ["example.com"]}`},
@@ -48,34 +56,35 @@ var ordinaryCalls = []struct{ pattern, body string }{
 	{"GET /v1/update", ""},
 	{"GET /v1/debug/log", ""},
 	{"DELETE /v1/routes/custom/{id}", ""},
+	{"POST /v1/subscriptions/remove", `{"id": "{sub}"}`},
 }
 
 // notCalled are the ordinary calls the test leaves out: they start the VPN,
 // reach the network or the system, or wait long. None may answer with
 // settings that did not go through settingsView.
 var notCalled = map[string]string{
-	"POST /v1/connect":               "starts the VPN; answers with the status",
-	"POST /v1/disconnect":            "acts on the VPN; answers with the status",
-	"POST /v1/network-changed":       "acts on the network; no settings in the answer",
-	"POST /v1/relay/leave":           "talks to the relay; answers with the status",
-	"GET /v1/devices/peer":           "asks another device",
-	"POST /v1/devices/ping":          "asks another device",
-	"GET /v1/rdp":                    "reads the system's Remote Desktop",
-	"POST /v1/enroll":                "talks to the relay",
-	"POST /v1/config/refresh":        "talks to the relay",
-	"POST /v1/routes/custom":         "the test adds its routes with it and checks the answers",
-	"PUT /v1/wifi":                   "reports the device's Wi-Fi",
-	"POST /v1/routes/speedtest":      "measures over the network; answers with ids and times",
-	"POST /v1/routes/exit":           "goes out through the route; answers with an address",
-	"POST /v1/subscriptions/refresh": "fetches from the network; answers with the status",
-	"POST /v1/update/check":          "asks the Hub",
-	"POST /v1/update/install":        "installs a release",
-	"GET /v1/debug/stacks":           "goroutine stacks",
+	"POST /v1/connect":          "starts the VPN; answers with the status",
+	"POST /v1/disconnect":       "acts on the VPN; answers with the status",
+	"POST /v1/network-changed":  "acts on the network; no settings in the answer",
+	"POST /v1/relay/leave":      "talks to the relay; answers with the status",
+	"GET /v1/devices/peer":      "asks another device",
+	"POST /v1/devices/ping":     "asks another device",
+	"GET /v1/rdp":               "reads the system's Remote Desktop",
+	"POST /v1/enroll":           "talks to the relay",
+	"POST /v1/config/refresh":   "talks to the relay",
+	"POST /v1/routes/custom":    "the test adds its routes with it and checks the answers",
+	"PUT /v1/wifi":              "reports the device's Wi-Fi",
+	"POST /v1/routes/speedtest": "measures over the network; answers with ids and times",
+	"POST /v1/routes/exit":      "goes out through the route; answers with an address",
+	"POST /v1/update/check":     "asks the Hub",
+	"POST /v1/update/install":   "installs a release",
+	"GET /v1/debug/stacks":      "goroutine stacks",
 }
 
 // No call open to an ordinary user of the computer answers with an own
-// route's link, its outbound or a proxy's password: those are given out by
-// POST /v1/routes/share, to administrators (sec-auth-object). A new call
+// route's link, its outbound, a proxy's password or a subscription's URL,
+// also not in an error: those are given out by POST /v1/routes/share, to
+// administrators (sec-auth-object). A new call
 // without admin(...) fails the test until it is put in one of the lists.
 func TestOrdinaryCallsHideSecrets(t *testing.T) {
 	source, err := os.ReadFile("api.go")
@@ -92,17 +101,33 @@ func TestOrdinaryCallsHideSecrets(t *testing.T) {
 		}
 	}
 
-	svc, err := service.New(service.Options{StateDir: t.TempDir(), Platform: configgen.Windows, RDP: &fakeRDP{}})
+	// A subscription as a version before this rule stored it, with its URL in
+	// the error too, and a route it brought.
+	dir := t.TempDir()
+	stored, err := json.Marshal(contract.LocalSettings{
+		Subscriptions: []contract.Subscription{{URL: subscriptionURL, UpdatedAt: 1795000000,
+			Error: `subscription unreachable: Get "` + subscriptionURL + `": dial tcp 127.0.0.1:1: connection refused`}},
+		ExtraRoutes: []contract.ExtraRoute{{ID: "s-00000000aa", Label: "From the subscription", Source: subscriptionURL,
+			Link: "trojan://" + secretPassword + "@203.0.113.8:443?sni=example.com"}},
+	})
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, "local-settings.json"), stored, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := service.New(service.Options{StateDir: dir, Platform: configgen.Windows, RDP: &fakeRDP{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(HandlerFor(svc, users{"user-token": access.Caller{SID: "S-1-5-21-1-2-3-1001", Name: `PC\anna`}}))
 	defer srv.Close()
+	fill := strings.NewReplacer("{sub}", service.SubscriptionID(subscriptionURL))
 	call := func(pattern, id, body string) int {
 		t.Helper()
 		method, path, _ := strings.Cut(pattern, " ")
 		req, _ := http.NewRequest(method, srv.URL+strings.ReplaceAll(path, "{id}", id),
-			strings.NewReader(strings.ReplaceAll(body, "{id}", id)))
+			strings.NewReader(fill.Replace(strings.ReplaceAll(body, "{id}", id))))
 		req.Header.Set("Authorization", "Bearer user-token")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -110,7 +135,7 @@ func TestOrdinaryCallsHideSecrets(t *testing.T) {
 		}
 		defer resp.Body.Close()
 		out, _ := io.ReadAll(resp.Body)
-		for _, secret := range []string{secretUUID, secretPassword, `"link"`, `"outbound"`} {
+		for _, secret := range []string{secretUUID, secretPassword, secretToken, `"link"`, `"outbound"`} {
 			if strings.Contains(string(out), secret) {
 				t.Errorf("a user: %s answers with %s", pattern, secret)
 			}
@@ -126,13 +151,17 @@ func TestOrdinaryCallsHideSecrets(t *testing.T) {
 		}
 	}
 	routes := svc.Settings().ExtraRoutes
-	if len(routes) != 2 || !strings.Contains(routes[0].Link+routes[1].Link, secretUUID) {
+	if len(routes) != 3 || routes[0].Source != subscriptionURL || !strings.Contains(routes[1].Link, secretUUID) {
 		t.Fatalf("the core does not keep the routes with their links: %d", len(routes))
 	}
 	for _, c := range ordinaryCalls {
-		code := call(c.pattern, routes[1].ID, c.body)
-		if c.pattern == "POST /v1/routes/groups/by-country" && code != http.StatusOK {
+		code := call(c.pattern, routes[2].ID, c.body)
+		// These must work for the test to mean something.
+		if (c.pattern == "POST /v1/routes/groups/by-country" || c.pattern == "POST /v1/subscriptions/remove") && code != http.StatusOK {
 			t.Errorf("%s: %d; the test needs its answer", c.pattern, code)
 		}
+	}
+	if left := svc.Settings(); len(left.Subscriptions) != 0 || len(left.ExtraRoutes) != 1 {
+		t.Errorf("a subscription removed by its id: %d subscriptions, %d routes left", len(left.Subscriptions), len(left.ExtraRoutes))
 	}
 }
