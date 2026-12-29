@@ -102,7 +102,11 @@ func (s *Service) EraseData(ctx context.Context) error {
 	s.noteLeft()
 	errs = append(errs, s.leaveRelay(ctx))
 	errs = append(errs, s.editSettings(ctx, func(next *contract.LocalSettings) error {
+		// Not data of the person: without the mark the installer's old answer
+		// about the statistics would be taken once more (TakeSetupChoice).
+		taken := next.SetupHandoff
 		*next = s.defaultSettings()
+		next.SetupHandoff = taken
 		return nil
 	}))
 	// The node of a private network of the person's own (Headscale,

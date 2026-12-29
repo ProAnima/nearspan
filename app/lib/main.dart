@@ -101,7 +101,8 @@ Future<void> main(List<String> args) async {
     );
   }
   await locale.load();
-  // The language picked in the installer, once (Windows).
+  // The language picked in the installer, once (Windows). The answer about
+  // statistics given there is taken by the core.
   await locale.takeSetupChoice(LocaleController.setupChoiceFile());
   // Started in the tray at sign-in: no window to feed until it is opened.
   if (args.contains('--tray')) state.setVisible(false);

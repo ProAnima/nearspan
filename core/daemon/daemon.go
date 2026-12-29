@@ -85,6 +85,9 @@ type Options struct {
 	Server bool
 	// JoinFile: see service.Options.JoinFile.
 	JoinFile string
+	// SetupDir, when set, is the folder where the installer leaves what was
+	// chosen in its window (service.TakeSetupChoice; the Windows service).
+	SetupDir string
 	// Small: the core runs in a process the system holds to a few tens of
 	// megabytes (the iOS packet tunnel, docs/apple.md). No update checks
 	// (the App Store updates the app) and no route reports run, and the
@@ -128,6 +131,14 @@ func Run(ctx context.Context, o Options) error {
 	// The usage statistics, when they run (a released build): turning them
 	// off or deleting the person's data erases what waits to be sent.
 	var stats *update.Stats
+	eraseStats := func() {
+		if stats == nil {
+			// Not running (yet): what an earlier run left on disk goes.
+			(&update.Stats{Dir: o.StateDir}).Erase()
+			return
+		}
+		stats.Erase()
+	}
 	// The statistics and the update checks send the same install id
 	// (ProAnima Brand rule stat-updates); turning the statistics off
 	// replaces it (stat-switch).
@@ -182,9 +193,7 @@ func Run(ctx context.Context, o Options) error {
 		TrafficLog:     trafficLog,
 		NoTunnel:       o.NoTunnel,
 		OnStatsOff: func() {
-			if stats != nil {
-				stats.Erase()
-			}
+			eraseStats()
 			if err := installID.Renew(); err != nil {
 				log.Printf("stats: the new install id is not saved: %v", err)
 			}
@@ -195,9 +204,7 @@ func Run(ctx context.Context, o Options) error {
 		JoinFile:   o.JoinFile,
 		Preflight:  func() []preflight.Problem { return preflight.Check(configgen.MeshAdapter) },
 		OnErase: func() {
-			if stats != nil {
-				stats.Erase()
-			}
+			eraseStats()
 			if err := installID.Renew(); err != nil {
 				log.Printf("erase: the new install id is not saved: %v", err)
 			}
@@ -205,6 +212,12 @@ func Run(ctx context.Context, o Options) error {
 	})
 	if err != nil {
 		return err
+	}
+	if o.SetupDir != "" {
+		// Before anyone can ask for the settings, and before the statistics run.
+		if err := svc.TakeSetupChoice(o.SetupDir); err != nil {
+			log.Printf("setup: the choice made in the installer is not saved: %v", err)
+		}
 	}
 	if o.Started != nil {
 		o.Started(svc)

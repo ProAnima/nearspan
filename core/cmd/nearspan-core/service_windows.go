@@ -225,8 +225,14 @@ func (coreService) Execute(_ []string, requests <-chan svc.ChangeRequest, status
 	// waited on: when it is full the next check finds the change.
 	sessions := make(chan access.SessionEvent, 16)
 	done := make(chan error, 1)
+	// The installer leaves the choices of its window beside the programs.
+	setupDir := ""
+	if exe, err := os.Executable(); err == nil {
+		setupDir = filepath.Dir(exe)
+	}
 	go func() {
 		done <- serve(ctx, serveOptions{
+			setupDir:       setupDir,
 			state:          state,
 			listen:         defaultListen,
 			access:         func(port int) (access.Authorizer, func(), error) { return userAccess(port, sessions) },

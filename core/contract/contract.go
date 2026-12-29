@@ -486,6 +486,9 @@ type LocalSettings struct {
 	// until then the app asks. Cores up to 0.7 kept the answer as no_stats and
 	// stats_asked: UnmarshalJSON reads them.
 	StatisticsAsked string `json:"statistics.asked,omitempty"`
+	// SetupHandoff is the brand's `setup.handoff`: the time stamp of the
+	// installer's choice taken last (service.TakeSetupChoice; Windows).
+	SetupHandoff int64 `json:"setup.handoff,omitempty"`
 	// ServerReports sends route reports to the relay that issued the config
 	// (ProAnima Brand shared setting "server_reports", on by default): nil
 	// means on. See ServerReportsOn.

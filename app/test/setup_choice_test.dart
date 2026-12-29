@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,26 @@ void main() {
   test('an older code of the same language is read', () async {
     choice.writeAsStringSync('{"language": "pt", "written_at": 9}');
     expect((await start()).code, 'pt-BR');
+  });
+
+  test('the brand’s examples are read as every product reads them', () async {
+    // client/vectors/setup.json of the brand, one copy for the core and the app.
+    final cases = jsonDecode(File('../core/service/testdata/setup-choice.json').readAsStringSync())['read'] as List;
+    for (final c in cases) {
+      if (ui.existsSync()) ui.deleteSync();
+      choice.writeAsStringSync(c['text'] as String);
+      final locale = await start();
+      final read = c['choice'] as Map?;
+      expect(locale.setupHandoff, read?['written_at'], reason: c['text'] as String);
+      expect(locale.code, read?['language'], reason: c['text'] as String);
+    }
+  });
+
+  test('a file with the answer about statistics alone leaves the language', () async {
+    choice.writeAsStringSync('{"statistics": true, "written_at": 1798500000}');
+    final locale = await start();
+    expect(locale.code, isNull);
+    expect(locale.setupHandoff, 1798500000);
   });
 
   test('only Windows has an installer to hand anything over', () {

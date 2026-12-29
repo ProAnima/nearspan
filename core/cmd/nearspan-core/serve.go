@@ -24,6 +24,8 @@ type serveOptions struct {
 	server bool
 	// joinFile: see daemon.Options.JoinFile.
 	joinFile string
+	// setupDir: see daemon.Options.SetupDir.
+	setupDir string
 }
 
 // defaultListen is where the local API listens unless that port is taken
@@ -43,5 +45,6 @@ func serve(ctx context.Context, o serveOptions) error {
 		StartedAgain:   o.startedAgain,
 		Server:         o.server,
 		JoinFile:       o.joinFile,
+		SetupDir:       o.setupDir,
 	})
 }
