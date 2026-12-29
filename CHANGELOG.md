@@ -5,6 +5,7 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 ## [Unreleased]
 
 - **More room on a phone.** The bar with Home, Devices and the other sections had an empty strip above its icons, as high as the phone's status bar. It is gone, and the page is taller by that much.
+- **Links of your servers stay with the administrator.** On a Windows computer with several users, grouping the routes by country gave the app of any signed-in user the links of the own servers and the passwords of the proxies. The answer now leaves them out, as the rest of the settings do.
 
 ## [1.0.4] - 2026-12-25
 

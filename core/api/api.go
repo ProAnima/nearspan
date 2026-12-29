@@ -379,7 +379,7 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 			writeError(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, core.Settings())
+		writeJSON(w, http.StatusOK, settingsView(core.Settings()))
 	})
 	mux.HandleFunc("DELETE /v1/routes/pin", func(w http.ResponseWriter, r *http.Request) {
 		if err := core.Pin(r.Context(), ""); err != nil {
