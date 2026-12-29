@@ -50,6 +50,28 @@ type RelayData struct {
 	DeviceName string `json:"device_name"`
 }
 
+// InstallIDs returns the install's random id ("" without one) and the ones
+// replaced because the statistics were turned off, the latest first, until
+// caller closes the message about them (ProAnima Brand rules stat-number,
+// stat-number-old). They are apart from Settings on purpose: those are
+// saved and copied, and a previous id lives in memory only.
+func (s *Service) InstallIDs(caller string) (id string, previous []string) {
+	if s.opts.InstallID != nil {
+		id = s.opts.InstallID()
+	}
+	if s.opts.PreviousInstallIDs != nil {
+		previous = s.opts.PreviousInstallIDs(caller)
+	}
+	return id, previous
+}
+
+// ClosePreviousInstallID: caller has read the message about a previous id.
+func (s *Service) ClosePreviousInstallID(caller, id string) {
+	if s.opts.ClosePreviousInstallID != nil {
+		s.opts.ClosePreviousInstallID(caller, id)
+	}
+}
+
 // ExportData returns a copy of the person's data (see DataExport).
 func (s *Service) ExportData() DataExport {
 	out := DataExport{
@@ -92,8 +114,9 @@ func (s *Service) ExportData() DataExport {
 // person's own goes with its node, and the crash reports, the route reports,
 // the activity and traffic history and the logs go too. OnErase then gives
 // the install a new id and forgets the statistics not sent. What stays is
-// the program and what an administrator set up on the computer beyond the
-// VPN (Remote Desktop: its own screen undoes it).
+// the program, what an administrator set up on the computer beyond the
+// VPN (Remote Desktop: its own screen undoes it), and in memory the previous
+// install ids nobody has read yet (InstallIDs).
 func (s *Service) EraseData(ctx context.Context) error {
 	var errs []error
 	errs = append(errs, s.Stop())
@@ -102,7 +125,11 @@ func (s *Service) EraseData(ctx context.Context) error {
 	s.noteLeft()
 	errs = append(errs, s.leaveRelay(ctx))
 	errs = append(errs, s.editSettings(ctx, func(next *contract.LocalSettings) error {
+		// Not data of the person: without the mark the installer's old answer
+		// about the statistics would be taken once more (TakeSetupChoice).
+		taken := next.SetupHandoff
 		*next = s.defaultSettings()
+		next.SetupHandoff = taken
 		return nil
 	}))
 	// The node of a private network of the person's own (Headscale,

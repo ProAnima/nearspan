@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -313,6 +315,71 @@ func TestARealCrashBecomesAReport(t *testing.T) {
 	for _, want := range []string{"panic: runtime error: index out of range [3] with length 0", "goroutine ", "TestARealCrashBecomesAReport", "core: the line before the crash"} {
 		if !strings.Contains(r.Text, want) {
 			t.Errorf("the report has no %q:\n%s", want, r.Text)
+		}
+	}
+}
+
+// The tick taken off in the Windows installer turned the statistics off
+// before any window was there: the first answer with the settings names the
+// number they went under, and nothing in the state folder does.
+func TestTheInstallersNoLeavesThePreviousNumberForTheApp(t *testing.T) {
+	dir, setup := t.TempDir(), t.TempDir()
+	releaseCrashLog(t)
+	const old = "6f1c2f0e-3a67-4d53-9a3c-0d8a4f5e7b21"
+	for path, text := range map[string]string{
+		filepath.Join(dir, "install-id"):          old + "\n",
+		filepath.Join(dir, "local-settings.json"): `{"statistics.enabled": true, "statistics.asked": "2026-12-16"}`,
+		filepath.Join(setup, "setup-choice.json"): `{"statistics": false, "written_at": 1798500000}`,
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type settings struct {
+		On       bool     `json:"statistics.enabled"`
+		ID       string   `json:"install_id"`
+		Previous []string `json:"previous_install_ids"`
+	}
+	// The service starts twice: the second start has nothing to say.
+	for run, want := range [][]string{{old}, nil} {
+		ctx, cancel := context.WithCancel(context.Background())
+		ready := make(chan string, 1)
+		done := make(chan error, 1)
+		go func() {
+			done <- Run(ctx, Options{StateDir: dir, SetupDir: setup, Listen: "127.0.0.1:0", Platform: configgen.Android,
+				Small: true, Ready: func(addr string) { ready <- addr },
+				Access: func(int) (access.Authorizer, func(), error) { return access.Single("t"), func() {}, nil }})
+		}()
+		var addr string
+		select {
+		case addr = <-ready:
+		case err := <-done:
+			t.Fatalf("run %d: the core did not start: %v", run, err)
+		}
+		req, _ := http.NewRequest(http.MethodGet, "http://"+addr+"/v1/settings", nil)
+		req.Header.Set("Authorization", "Bearer t")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got settings
+		err = json.NewDecoder(resp.Body).Decode(&got)
+		resp.Body.Close()
+		if err != nil || got.On || got.ID == "" || got.ID == old || !slices.Equal(got.Previous, want) {
+			t.Errorf("run %d: %+v %v; want the statistics off, a new number and %v before it", run, got, err, want)
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if data, err := os.ReadFile(filepath.Join(dir, f.Name())); err == nil && strings.Contains(string(data), old) {
+			t.Errorf("the previous number is in %s", f.Name())
 		}
 	}
 }

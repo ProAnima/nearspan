@@ -16,6 +16,10 @@ icon = "assets/nearspan.ico"
 tile = "assets/nearspan-512.png"
 # Two columns, every choice on one page (inst-window).
 layout = "detailed"
+# The window asks about usage statistics with a tick above "Install" (inst-statistics). The core
+# takes the answer from setup-choice.json at its first start (core/service/setupchoice.go), and
+# the app does not ask again.
+statistics = true
 # Next to the log of the core. Removed with the enrollment at uninstall.
 log = '{commonappdata}\Nearspan\install.log'
 

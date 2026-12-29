@@ -1145,6 +1145,24 @@ class AppLocalizationsEs extends AppLocalizations {
       'Versión, sistema, inicios y duración de las sesiones. Sin archivos, nombres ni direcciones.';
 
   @override
+  String get installIdLabel => 'Número de instalación';
+
+  @override
+  String get installIdHint =>
+      'Con él, el estudio encuentra los datos de esta instalación si usted pide que se eliminen.';
+
+  @override
+  String get installIdOld => 'Número de instalación anterior';
+
+  @override
+  String installIdOldHint(String email) {
+    return 'Para que el estudio elimine lo que ya se envió, mande este número a $email. Después no volverá a mostrarse aquí.';
+  }
+
+  @override
+  String get installIdCopied => 'Número copiado';
+
+  @override
   String get serverReports => 'Enviar al servidor el estado de la conexión';
 
   @override

@@ -718,6 +718,8 @@ class LocalSettings {
     this.routeGroups = const [],
     this.ruleSetGroups = const {},
     this.selectedGroup = '',
+    this.installId = '',
+    this.previousInstallIds = const [],
     bool sendGroups = false,
   }) : _sendGroups = sendGroups;
 
@@ -761,6 +763,8 @@ class LocalSettings {
           if (e.value is String) e.key: e.value as String,
       },
       selectedGroup = _str(j['selected_group']),
+      installId = _str(j['install_id']),
+      previousInstallIds = ((j['previous_install_ids'] as List?) ?? const []).whereType<String>().toList(),
       _sendGroups = false;
 
   /// The groups of routes, in the user's order.
@@ -773,6 +777,16 @@ class LocalSettings {
   /// The group the VPN keeps to; empty for all routes. Read only here:
   /// changed through /v1/routes/group, as the pin through /v1/routes/pin.
   final String selectedGroup;
+
+  /// The install's random number (ProAnima Brand `stat-number`), empty when
+  /// the core names none (an earlier version). It comes with the settings
+  /// but is not one: never sent back.
+  final String installId;
+
+  /// The numbers replaced because the statistics were turned off, the latest
+  /// first, as this core knows them. The screens show
+  /// AppState.previousInstallIds.
+  final List<String> previousInstallIds;
 
   /// The groups were changed here and go to the core with the next save.
   /// Otherwise they are not sent: a copy read before a subscription refresh
@@ -880,6 +894,8 @@ class LocalSettings {
     routeGroups: routeGroups ?? this.routeGroups,
     ruleSetGroups: ruleSetGroups ?? this.ruleSetGroups,
     selectedGroup: selectedGroup,
+    installId: installId,
+    previousInstallIds: previousInstallIds,
     sendGroups: _sendGroups || routeGroups != null,
   );
 

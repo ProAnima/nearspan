@@ -155,6 +155,34 @@ void statesShots() {
         await shot(tester, 'consent');
       }, variant: variantAt(w));
 
+      // The install's number in Privacy, the previous one in its place after
+      // the statistics went off, and the question about deleting the data.
+      testWidgets('states install number $lang $w', (tester) async {
+        final off = {
+          ...settingsJson(),
+          'statistics.enabled': false,
+          'previous_install_ids': ['0b9d5a11-7c42-4e0f-8d36-52f1c7a9e604'],
+        };
+        Future<void> privacy(Map<String, dynamic> settings, String key, String name) async {
+          await tester.pumpWidget(const SizedBox());
+          await start(tester, () => fakeState()..settings = LocalSettings.fromJson(settings));
+          final icon = find.byIcon(Icons.tune_rounded);
+          await tester.tap(w >= 900 ? icon.first : icon.last);
+          await settle(tester);
+          await tester.ensureVisible(find.byKey(Key(key)));
+          await settle(tester);
+          await shot(tester, name);
+        }
+
+        await privacy(settingsJson(), 'install-id', 'install_number');
+        await privacy(off, 'previous-install-id', 'install_number_previous');
+        await tester.ensureVisible(find.byKey(const Key('data-erase')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('data-erase')));
+        await settle(tester);
+        await shot(tester, 'install_number_erase');
+      }, variant: variantAt(w));
+
       // The introduction tour: the welcome, the button, the routes, each
       // section and the end.
       testWidgets('states tour $lang $w', (tester) async {

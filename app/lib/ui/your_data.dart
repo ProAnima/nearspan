@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
 import 'dialogs.dart';
+import 'install_number.dart';
 
 /// Writes [text] to a file the person chooses: the system's "save as" with
 /// [name] offered, or the export sheet on iOS (file_dialogs.dart). Where it
@@ -24,9 +25,12 @@ SaveTextFile saveDataFile = saveJsonFile;
 /// its deletion, as on a fresh install. Both are an administrator's on a
 /// shared Windows computer; the core says so (admin_required).
 class YourDataBlock extends StatelessWidget {
-  const YourDataBlock({super.key, required this.state, required this.locale});
+  const YourDataBlock({super.key, required this.state, required this.locale, this.onAsking});
   final AppState state;
   final LocaleController locale;
+
+  /// Told when the question about deleting opens and when it is answered.
+  final ValueChanged<bool>? onAsking;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +97,9 @@ class YourDataBlock extends StatelessWidget {
   Future<void> _erase(BuildContext context) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    // The number as it is now: after the deletion it is another one.
+    final install = installNumberToErase(state);
+    onAsking?.call(true);
     final ok = await showPaDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -100,7 +107,20 @@ class YourDataBlock extends StatelessWidget {
         backgroundColor: Pa.card,
         title: Text(l.dataEraseTitle),
         scrollable: true,
-        content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Text(l.dataEraseBody)),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l.dataEraseBody),
+              if (install != null) ...[
+                const SizedBox(height: 16),
+                InstallNumberBox(number: install.number, previous: install.previous),
+              ],
+            ],
+          ),
+        ),
         // The safe answer has the focus; the one that deletes is in the
         // critical colour, not the accent.
         actions: [
@@ -119,8 +139,9 @@ class YourDataBlock extends StatelessWidget {
         ],
       ),
     );
+    if (ok == true) await state.eraseData(shown: install?.number);
+    onAsking?.call(false);
     if (ok != true) return;
-    await state.eraseData();
     final error = state.actionError;
     // Nothing was erased (not allowed, the service away or busy): the app's
     // own choices stay too.

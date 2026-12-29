@@ -243,6 +243,10 @@ class CoreClient {
   Future<LocalSettings> updateSettings(LocalSettings next) async =>
       LocalSettings.fromJson(await _call('PUT', '/v1/settings', body: next.toJson()) as Map<String, dynamic>);
 
+  /// The person closed the message about a previous install number: the core
+  /// does not name it to this user again.
+  Future<void> closePreviousInstallId(String id) => _call('POST', '/v1/install-id/close', body: {'id': id});
+
   Future<void> pin(String routeId) => _call('PUT', '/v1/routes/pin', body: {'route': routeId});
 
   /// The group of routes the VPN keeps to; '' for all routes. A pin gives

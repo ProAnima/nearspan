@@ -57,6 +57,9 @@ Map<String, dynamic> statusJson({
   },
 };
 
+/// The install's random number in [settingsJson].
+const installNumber = '6f1c2f0e-3a67-4d53-9a3c-0d8a4f5e7b21';
+
 Map<String, dynamic> settingsJson() => {
   'rules': [
     {'kind': 'domain', 'value': 'office.example.org', 'action': 'direct'},
@@ -67,6 +70,7 @@ Map<String, dynamic> settingsJson() => {
   // The statistics question was answered (the screens under test follow it).
   'statistics.enabled': true,
   'statistics.asked': '2026-12-01',
+  'install_id': installNumber,
   'pinned_route': '',
   'kill_switch': true,
   'auto_connect': true,

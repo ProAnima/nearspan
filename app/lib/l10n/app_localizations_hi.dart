@@ -1134,6 +1134,24 @@ class AppLocalizationsHi extends AppLocalizations {
       'संस्करण, सिस्टम, लॉन्च और सत्र की अवधि। फ़ाइलें, नाम और पते नहीं।';
 
   @override
+  String get installIdLabel => 'इंस्टॉल नंबर';
+
+  @override
+  String get installIdHint =>
+      'अगर आप डेटा हटाने का अनुरोध करते हैं, तो स्टूडियो इसी नंबर से इस इंस्टॉल का डेटा खोजता है।';
+
+  @override
+  String get installIdOld => 'पिछला इंस्टॉल नंबर';
+
+  @override
+  String installIdOldHint(String email) {
+    return 'पहले भेजा गया डेटा हटवाने के लिए यह नंबर $email पर भेजें। बाद में यह यहां नहीं दिखेगा।';
+  }
+
+  @override
+  String get installIdCopied => 'नंबर कॉपी हो गया';
+
+  @override
   String get serverReports => 'सर्वर को कनेक्शन की स्थिति भेजें';
 
   @override

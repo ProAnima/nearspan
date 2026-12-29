@@ -129,9 +129,14 @@ type Options struct {
 	// statistics off (StatsOn from true to false); the daemon gives the
 	// install a new id there (ProAnima Brand rule stat-switch). nil: unused.
 	OnStatsOff func()
-	// InstallID is the install's random id, for the copy of the person's
-	// data (ExportData). nil: none.
+	// InstallID is the install's random id, for the person to see
+	// (InstallIDs) and for the copy of their data (ExportData). nil: none.
 	InstallID func() string
+	// PreviousInstallIDs are the ids OnStatsOff replaced whose message
+	// caller has not closed, the latest first; ClosePreviousInstallID closes
+	// one (update.InstallIDs). nil: none are kept.
+	PreviousInstallIDs     func(caller string) []string
+	ClosePreviousInstallID func(caller, id string)
 	// OnErase is called once EraseData deleted the person's data: the
 	// daemon gives the install a new id and forgets the statistics not
 	// sent. nil: unused.

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -105,12 +106,28 @@ func writeNewInstallID(dir string) (string, error) {
 
 // InstallIDs holds the install id of a running core: the usage statistics
 // and the update checks read it on every request, and turning the
-// statistics off replaces it (Renew). Safe for concurrent use.
+// statistics off replaces it (Replace). Safe for concurrent use.
 type InstallIDs struct {
 	dir string
 	mu  sync.Mutex
 	id  string
+	// previous are the ids Replace put away, the latest first. In memory
+	// only: never in a file, a log or the copy of the person's data.
+	previous []previousID
 }
+
+// previousID is an install id the statistics were sent under until they
+// were turned off.
+type previousID struct {
+	id string
+	// closed holds the callers of the API who have closed the message about
+	// it (access.Caller.SID; "" for the one user of a core of their own).
+	closed map[string]bool
+}
+
+// maxPrevious bounds the ids kept: somebody turning the statistics on and
+// off all day must not fill the memory.
+const maxPrevious = 10
 
 // LoadInstallID reads the install id kept in dir, making one if there is
 // none yet (see InstallID).
@@ -126,13 +143,57 @@ func (i *InstallIDs) Get() string {
 }
 
 // Renew replaces the install id with a new random one and keeps it, so
-// that the events sent before cannot be tied to those sent after (ProAnima
-// Brand rule stat-switch: the person turned the statistics off). The new
+// that what was sent before cannot be tied to what is sent after. The new
 // id is in use even when it could not be written; the error says so.
 func (i *InstallIDs) Renew() error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	return i.renewLocked()
+}
+
+func (i *InstallIDs) renewLocked() error {
 	id, err := writeNewInstallID(i.dir)
 	i.id = id
 	return err
+}
+
+// Replace renews the install id because the statistics were turned off
+// (ProAnima Brand rule stat-switch) and remembers the one before for the
+// person: the studio finds the statistics already sent only by it
+// (stat-number-old). See Previous.
+func (i *InstallIDs) Replace() error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.id != "" {
+		i.previous = slices.Insert(i.previous, 0, previousID{id: i.id, closed: map[string]bool{}})
+		i.previous = i.previous[:min(len(i.previous), maxPrevious)]
+	}
+	return i.renewLocked()
+}
+
+// Previous returns the ids replaced while this core runs whose message
+// caller has not closed, the latest first.
+func (i *InstallIDs) Previous(caller string) []string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	var ids []string
+	for _, p := range i.previous {
+		if !p.closed[caller] {
+			ids = append(ids, p.id)
+		}
+	}
+	return ids
+}
+
+// ClosePrevious: caller has read the message about the previous id. It
+// stays for the other users of the computer, whose statistics went under
+// the same id.
+func (i *InstallIDs) ClosePrevious(caller, id string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	for _, p := range i.previous {
+		if p.id == id {
+			p.closed[caller] = true
+		}
+	}
 }

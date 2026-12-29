@@ -20,6 +20,7 @@ import 'about.dart';
 import 'agents_card.dart';
 import 'appearance.dart';
 import 'common.dart';
+import 'install_number.dart';
 import 'proxy_form.dart';
 import 'qr_scan.dart';
 import 'share_dialog.dart';
@@ -1464,10 +1465,21 @@ class _UpdatesCardState extends State<_UpdatesCard> {
 /// Privacy (ProAnima Brand set-order: after Updates): usage statistics to
 /// the studio and route reports to the relay, each with its switch, and a
 /// word on update checks, which are not statistics (stat-updates).
-class _PrivacyCard extends StatelessWidget {
+class _PrivacyCard extends StatefulWidget {
   const _PrivacyCard({super.key, required this.state, required this.locale});
   final AppState state;
   final LocaleController locale;
+
+  @override
+  State<_PrivacyCard> createState() => _PrivacyCardState();
+}
+
+class _PrivacyCardState extends State<_PrivacyCard> {
+  AppState get state => widget.state;
+  LocaleController get locale => widget.locale;
+
+  /// The question about deleting the data is open.
+  bool _asking = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1485,6 +1497,7 @@ class _PrivacyCard extends StatelessWidget {
             onChanged: state.busy ? null : state.setShareStats,
             report: state,
           ),
+          InstallNumber(state: state, asking: _asking),
           SwitchRow(
             title: l.serverReports,
             body: l.serverReportsBody,
@@ -1528,7 +1541,13 @@ class _PrivacyCard extends StatelessWidget {
             padding: const EdgeInsets.only(top: 12, bottom: 4),
             child: Text(l.consentUpdates, style: TextStyle(color: Pa.muted, fontSize: 13, height: 1.4)),
           ),
-          YourDataBlock(state: state, locale: locale),
+          YourDataBlock(
+            state: state,
+            locale: locale,
+            onAsking: (asking) {
+              if (mounted) setState(() => _asking = asking);
+            },
+          ),
           // What is sent and kept, in full (ProAnima Brand `about-links`).
           const SizedBox(height: 4),
           Flush(

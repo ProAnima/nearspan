@@ -1142,6 +1142,24 @@ class AppLocalizationsRu extends AppLocalizations {
       'Версия, система, запуски и длительность сеансов. Без файлов, имён и адресов.';
 
   @override
+  String get installIdLabel => 'Номер установки';
+
+  @override
+  String get installIdHint =>
+      'По нему студия найдёт данные этой установки, если вы попросите их удалить.';
+
+  @override
+  String get installIdOld => 'Прежний номер установки';
+
+  @override
+  String installIdOldHint(String email) {
+    return 'Чтобы студия удалила уже отправленное, пришлите этот номер на $email. Позже он здесь не появится.';
+  }
+
+  @override
+  String get installIdCopied => 'Номер скопирован';
+
+  @override
   String get serverReports => 'Сообщать серверу о работе подключения';
 
   @override

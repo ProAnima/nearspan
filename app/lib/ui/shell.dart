@@ -260,7 +260,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     // Statistics: asked once, after the first start's tour (right after the
     // setup when the tour is off or was seen before; once on a device set up
-    // before the question existed). Nothing is sent until the answer.
+    // before the question existed). Not asked when the tick in the Windows
+    // installer was left on: the core has that answer before the app opens.
+    // Nothing is sent until the answer.
     if (st != null &&
         widget.state.settingsLoaded &&
         !widget.state.settings.statsAsked &&

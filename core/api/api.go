@@ -20,9 +20,14 @@
 //	POST   /v1/connect
 //	POST   /v1/disconnect
 //	GET    /v1/settings          own routes come without their links (see /v1/routes/share); a proxy
-//	                             comes with the fields of its form, never its password
+//	                             comes with the fields of its form, never its password. "install_id" is
+//	                             the install's random number (none: no field), "previous_install_ids" the
+//	                             ones replaced because the statistics were turned off, the latest first,
+//	                             until this caller closes them; neither is a setting: not saved, not taken
 //	PUT    /v1/settings          own routes and subscriptions are not changed here; a change of
-//	                             "network" is [admin]
+//	                             "network" is [admin]; answers as GET, so turning the statistics off
+//	                             answers with the number just replaced
+//	POST   /v1/install-id/close  {"id": "..."}: this caller has read the message about a previous number
 //	PUT    /v1/routes/pin        {"route": "vless-ingress"}
 //	DELETE /v1/routes/pin
 //	GET    /v1/traffic?since=N
@@ -125,6 +130,8 @@ type Core interface {
 	Start(ctx context.Context) error
 	Stop() error
 	Settings() contract.LocalSettings
+	InstallIDs(caller string) (id string, previous []string)
+	ClosePreviousInstallID(caller, id string)
 	UpdateSettings(ctx context.Context, next contract.LocalSettings) error
 	Pin(ctx context.Context, routeID string) error
 	SelectGroup(ctx context.Context, groupID string) error
@@ -261,8 +268,26 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, core.Status())
 	})
-	mux.HandleFunc("GET /v1/settings", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, settingsView(core.Settings()))
+	// Everyone who reads the settings sees the install's number, on a shared
+	// computer too: one number counts for all its users, it is random and
+	// says nothing about them, and each may ask the studio to delete what was
+	// sent under it. A previous one stays until each of them has closed it.
+	writeSettings := func(w http.ResponseWriter, r *http.Request) {
+		out := settingsView(core.Settings())
+		out.InstallID, out.PreviousInstallIDs = core.InstallIDs(callerOf(r).SID)
+		writeJSON(w, http.StatusOK, out)
+	}
+	mux.HandleFunc("GET /v1/settings", writeSettings)
+	// The id comes in the body: an address may end up in a log.
+	mux.HandleFunc("POST /v1/install-id/close", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ID string `json:"id"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		core.ClosePreviousInstallID(callerOf(r).SID, body.ID)
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("PUT /v1/settings", func(w http.ResponseWriter, r *http.Request) {
 		// Overlay on the current settings: a field the caller does not send
@@ -339,7 +364,7 @@ func HandlerFor(core Core, auth access.Authorizer) http.Handler {
 			writeError(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, settingsView(core.Settings()))
+		writeSettings(w, r)
 	})
 	mux.HandleFunc("PUT /v1/routes/pin", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -958,7 +983,7 @@ var serverCalls = map[string]bool{
 	"POST /v1/relay/leave": true, "POST /v1/leave": true, "POST /v1/machine/confirm": true, "POST /v1/devices/ping": true,
 	"POST /v1/enroll": true, "POST /v1/enroll-codes": true, "POST /v1/config/refresh": true,
 	"POST /v1/update/check": true, "POST /v1/update/install": true, "DELETE /v1/crash-reports/{id}": true,
-	"POST /v1/data/erase": true, "POST /v1/network-changed": true,
+	"POST /v1/data/erase": true, "POST /v1/network-changed": true, "POST /v1/install-id/close": true,
 }
 
 func serverOnly(mux *http.ServeMux, core Core) http.Handler {
@@ -1034,10 +1059,13 @@ type routeView struct {
 }
 
 // settingsOut is the settings with the own routes as routeView (the outer
-// field hides the embedded one of the same name).
+// field hides the embedded one of the same name) and the install's number,
+// which is not one of the settings (service.InstallIDs).
 type settingsOut struct {
 	contract.LocalSettings
-	ExtraRoutes []routeView `json:"extra_routes"`
+	ExtraRoutes        []routeView `json:"extra_routes"`
+	InstallID          string      `json:"install_id,omitempty"`
+	PreviousInstallIDs []string    `json:"previous_install_ids,omitempty"`
 }
 
 // settingsView is the settings as a caller gets them (see routeView).

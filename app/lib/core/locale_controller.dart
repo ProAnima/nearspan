@@ -108,8 +108,10 @@ class LocaleController extends ChangeNotifier {
   int? setupHandoff;
 
   /// The installer's choice (rule `inst-handoff`): `setup-choice.json` next
-  /// to the app, written only when the person picked another language in
-  /// the installer's window. Windows only; elsewhere there is no installer.
+  /// to the app, with the language when the person picked another one in the
+  /// installer's window. The answer about statistics in the same file is the
+  /// core's (core/service/setupchoice.go): it is one for the computer.
+  /// Windows only; elsewhere there is no installer.
   static File? setupChoiceFile() {
     if (!Platform.isWindows) return null;
     return File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}setup-choice.json');
@@ -122,10 +124,12 @@ class LocaleController extends ChangeNotifier {
   Future<bool> takeSetupChoice(File? file) async {
     if (file == null) return false;
     try {
+      // A few short fields: anything larger is not the installer's.
+      if (await file.length() > 4096) return false;
       final j = jsonDecode(await file.readAsString());
       if (j is! Map) return false;
       final at = j['written_at'];
-      if (at is! int || at == setupHandoff) return false;
+      if (at is! int || at <= 0 || at == setupHandoff) return false;
       setupHandoff = at;
       var lang = j['language'];
       if (lang is String) lang = _aliases[lang] ?? lang;
