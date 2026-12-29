@@ -74,7 +74,38 @@ class AppState extends ChangeNotifier {
   bool launchAtLogin = false;
 
   CoreStatus? status;
-  LocalSettings settings = const LocalSettings();
+  LocalSettings _settings = const LocalSettings();
+
+  /// The core's settings as last read or saved.
+  LocalSettings get settings => _settings;
+  set settings(LocalSettings next) {
+    _settings = next;
+    previousInstallIds = [
+      for (final id in {...next.previousInstallIds, ...previousInstallIds})
+        if (!_closedInstallIds.contains(id)) id,
+    ];
+  }
+
+  /// The install numbers replaced because the statistics were turned off,
+  /// the latest first, until the person closes the message about each
+  /// (ProAnima Brand `stat-number-old`). In memory only. The core keeps them
+  /// too, but one that starts again has forgotten them (on iOS the tunnel's
+  /// core takes over from the app's), and they cannot be found anywhere else.
+  List<String> previousInstallIds = const [];
+  final _closedInstallIds = <String>{};
+
+  /// Closes the message about the previous number [id]. Not a [_run] action:
+  /// it holds no other control, and with the core gone it is closed here.
+  Future<void> closePreviousInstallId(String id) async {
+    _closedInstallIds.add(id);
+    previousInstallIds = [...previousInstallIds.where((p) => p != id)];
+    _notify();
+    try {
+      await core.closePreviousInstallId(id);
+    } on Object {
+      // The core forgets it when it stops; here it stays closed.
+    }
+  }
 
   /// The core's settings have been read at least once: until then the app
   /// does not know whether the statistics question was answered.
@@ -637,11 +668,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// Deletes the person's data in the core (`sec-data-delete`); the app's
-  /// own settings go with [LocaleController.erase].
-  Future<void> eraseData() => _run(() async {
+  /// own settings go with [LocaleController.erase]. [shown] is the install
+  /// number the question named: no message about it follows.
+  Future<void> eraseData({String? shown}) => _run(() async {
     await core.eraseData();
     // What was typed and not sent is the person's data too.
     drafts.clear();
+    if (shown != null) await closePreviousInstallId(shown);
   });
 
   /// Device folders: the relay's or this device's own.

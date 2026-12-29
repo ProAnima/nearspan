@@ -1093,6 +1093,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareStatsBody => '版本、系统、启动次数和会话时长。不含文件、姓名和地址。';
 
   @override
+  String get installIdLabel => '安装编号';
+
+  @override
+  String get installIdHint => '如果您要求删除数据，工作室会凭此编号找到本次安装的数据。';
+
+  @override
+  String get installIdOld => '之前的安装编号';
+
+  @override
+  String installIdOldHint(String email) {
+    return '如需工作室删除已发送的数据，请将此编号发送至 $email。此编号之后不会再显示。';
+  }
+
+  @override
+  String get installIdCopied => '编号已复制';
+
+  @override
   String get serverReports => '向服务器报告连接状况';
 
   @override

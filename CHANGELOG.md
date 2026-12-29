@@ -5,6 +5,7 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 ## [Unreleased]
 
 - **The Windows installer asks about statistics.** A tick above "Install" sends anonymous usage statistics; it is on until you take it off. Leave it on, and Nearspan does not ask again. Take it off, and nothing is sent; Nearspan asks once itself. An answer you gave in Nearspan before stays, and Settings → "Privacy" changes it.
+- **The install number is shown.** Settings → "Privacy" has the random number of this installation, with "Copy": the studio finds its statistics by it if you ask for them to be deleted. Turning the statistics off gives the installation a new number, so Nearspan shows the previous one until you close the message, also when the tick in the installer turned them off. "Delete my data" shows the number before anything is deleted.
 - **More room on a phone.** The bar with Home, Devices and the other sections had an empty strip above its icons, as high as the phone's status bar. It is gone, and the page is taller by that much.
 
 ## [1.0.4] - 2026-12-25

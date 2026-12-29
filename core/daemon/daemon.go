@@ -141,7 +141,8 @@ func Run(ctx context.Context, o Options) error {
 	}
 	// The statistics and the update checks send the same install id
 	// (ProAnima Brand rule stat-updates); turning the statistics off
-	// replaces it (stat-switch).
+	// replaces it (stat-switch), and the app shows the one before until the
+	// person closes the message (stat-number-old).
 	installID := update.LoadInstallID(o.StateDir)
 	settings := func() contract.LocalSettings {
 		if svc == nil {
@@ -194,16 +195,21 @@ func Run(ctx context.Context, o Options) error {
 		NoTunnel:       o.NoTunnel,
 		OnStatsOff: func() {
 			eraseStats()
-			if err := installID.Renew(); err != nil {
+			if err := installID.Replace(); err != nil {
 				log.Printf("stats: the new install id is not saved: %v", err)
 			}
 		},
-		InstallID:  installID.Get,
-		Server:     o.Server,
-		MachineIDs: machine.IDs,
-		JoinFile:   o.JoinFile,
-		Preflight:  func() []preflight.Problem { return preflight.Check(configgen.MeshAdapter) },
+		InstallID:              installID.Get,
+		PreviousInstallIDs:     installID.Previous,
+		ClosePreviousInstallID: installID.ClosePrevious,
+		Server:                 o.Server,
+		MachineIDs:             machine.IDs,
+		JoinFile:               o.JoinFile,
+		Preflight:              func() []preflight.Problem { return preflight.Check(configgen.MeshAdapter) },
 		OnErase: func() {
+			// The app's question has shown the id. Statistics that were on
+			// went off with the settings (OnStatsOff), so the other users of
+			// the computer still learn it.
 			eraseStats()
 			if err := installID.Renew(); err != nil {
 				log.Printf("erase: the new install id is not saved: %v", err)

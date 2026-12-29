@@ -1136,6 +1136,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'الإصدار والنظام ومرات التشغيل ومدة الجلسات. من دون ملفات أو أسماء أو عناوين.';
 
   @override
+  String get installIdLabel => 'رقم التثبيت';
+
+  @override
+  String get installIdHint =>
+      'يعثر الاستوديو من خلاله على بيانات هذا التثبيت إذا طلبت حذفها.';
+
+  @override
+  String get installIdOld => 'رقم التثبيت السابق';
+
+  @override
+  String installIdOldHint(String email) {
+    return 'لحذف ما أُرسل من قبل، أرسل هذا الرقم إلى $email. لن يظهر هنا لاحقًا.';
+  }
+
+  @override
+  String get installIdCopied => 'تم نسخ الرقم';
+
+  @override
   String get serverReports => 'إبلاغ الخادم بحالة الاتصال';
 
   @override

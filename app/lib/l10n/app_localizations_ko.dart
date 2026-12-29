@@ -1108,6 +1108,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareStatsBody => '버전, 시스템, 실행 횟수, 세션 길이. 파일, 이름, 주소는 포함되지 않습니다.';
 
   @override
+  String get installIdLabel => '설치 번호';
+
+  @override
+  String get installIdHint => '데이터 삭제를 요청하시면 스튜디오가 이 번호로 이 설치의 데이터를 찾습니다.';
+
+  @override
+  String get installIdOld => '이전 설치 번호';
+
+  @override
+  String installIdOldHint(String email) {
+    return '이미 보낸 데이터를 삭제하려면 이 번호를 $email(으)로 보내 주세요. 이 번호는 나중에 여기에 다시 표시되지 않습니다.';
+  }
+
+  @override
+  String get installIdCopied => '번호를 복사했습니다';
+
+  @override
   String get serverReports => '서버에 연결 상태 알리기';
 
   @override

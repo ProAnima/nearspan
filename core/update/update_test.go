@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -370,6 +371,46 @@ func TestInstallIDRenews(t *testing.T) {
 	}
 	if kept := LoadInstallID(dir).Get(); kept != renewed {
 		t.Fatalf("after a restart %q, want the renewed %q", kept, renewed)
+	}
+}
+
+// The ids replaced because the statistics were turned off wait for the
+// person in memory, the latest first, for each user until they close it; a
+// restart forgets them, and there are never many.
+func TestReplacedInstallIDsWaitInMemory(t *testing.T) {
+	dir := t.TempDir()
+	ids := LoadInstallID(dir)
+	first := ids.Get()
+	if err := ids.Renew(); err != nil || ids.Previous("") != nil {
+		t.Fatalf("a new id for another reason leaves no message: %v %v", ids.Previous(""), err)
+	}
+	second := ids.Get()
+	for range 2 {
+		if err := ids.Replace(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := ids.Previous("anna")
+	if len(got) != 2 || got[1] != second || slices.Contains(got, first) || slices.Contains(got, ids.Get()) {
+		t.Fatalf("previous %v, want the last two with %q second", got, second)
+	}
+	ids.ClosePrevious("anna", got[0])
+	if left := ids.Previous("anna"); !slices.Equal(left, []string{second}) {
+		t.Fatalf("after closing the later one: %v", left)
+	}
+	if other := ids.Previous("boris"); !slices.Equal(other, got) {
+		t.Fatalf("another user's: %v, want %v", other, got)
+	}
+	if again := LoadInstallID(dir); again.Get() != ids.Get() || again.Previous("boris") != nil {
+		t.Fatalf("after a restart: %q %v", again.Get(), again.Previous("boris"))
+	}
+	for range 2 * maxPrevious {
+		if err := ids.Replace(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(ids.Previous("boris")); n != maxPrevious {
+		t.Fatalf("%d ids kept, want %d", n, maxPrevious)
 	}
 }
 

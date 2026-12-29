@@ -1109,6 +1109,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareStatsBody => 'バージョン、システム、起動回数、セッションの長さ。ファイル、名前、アドレスは含みません。';
 
   @override
+  String get installIdLabel => 'インストール番号';
+
+  @override
+  String get installIdHint => 'データの削除をご依頼いただいた場合、スタジオはこの番号でこのインストールのデータを探します。';
+
+  @override
+  String get installIdOld => '以前のインストール番号';
+
+  @override
+  String installIdOldHint(String email) {
+    return '送信済みのデータの削除をご希望の場合は、この番号を $email までお送りください。この番号は後からここに表示されません。';
+  }
+
+  @override
+  String get installIdCopied => '番号をコピーしました';
+
+  @override
   String get serverReports => '接続状況をサーバーに送信';
 
   @override

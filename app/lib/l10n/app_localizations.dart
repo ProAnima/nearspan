@@ -1994,6 +1994,36 @@ abstract class AppLocalizations {
   /// **'Версия, система, запуски и длительность сеансов. Без файлов, имён и адресов.'**
   String get shareStatsBody;
 
+  /// Settings, Privacy, under the statistics switch: the random number of this installation (ProAnima Brand settings.install_id.*)
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер установки'**
+  String get installIdLabel;
+
+  /// No description provided for @installIdHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'По нему студия найдёт данные этой установки, если вы попросите их удалить.'**
+  String get installIdHint;
+
+  /// Title of the message with the number replaced when the statistics were turned off
+  ///
+  /// In ru, this message translates to:
+  /// **'Прежний номер установки'**
+  String get installIdOld;
+
+  /// No description provided for @installIdOldHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы студия удалила уже отправленное, пришлите этот номер на {email}. Позже он здесь не появится.'**
+  String installIdOldHint(String email);
+
+  /// No description provided for @installIdCopied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Номер скопирован'**
+  String get installIdCopied;
+
   /// No description provided for @serverReports.
   ///
   /// In ru, this message translates to:
