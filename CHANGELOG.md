@@ -2,10 +2,10 @@
 
 Each `## [X.Y.Z]` section becomes that version's release notes (packaging/release.ps1) and the text the app shows next to "Install".
 
-## [Unreleased]
+## [1.0.5] - 2026-12-30
 
+- **Links of your servers and subscriptions stay with the administrator.** On a Windows computer with several users, the core gave the app of any signed-in user the addresses of the subscriptions, which hold a personal key, and, after the routes were grouped by country, the links of the own servers and the passwords of the proxies. It now names a subscription by its host only, and an error of a download or of a link no longer repeats the address. "Share" shows them to an administrator, as before. If other people sign in to your computer with accounts of their own, replace the keys of your subscriptions and servers after the update: what was read before stays known.
 - **More room on a phone.** The bar with Home, Devices and the other sections had an empty strip above its icons, as high as the phone's status bar. It is gone, and the page is taller by that much.
-- **Links of your servers and subscriptions stay with the administrator.** On a Windows computer with several users, the core gave the app of any signed-in user the addresses of the subscriptions, which hold a personal key, and, after the routes were grouped by country, the links of the own servers and the passwords of the proxies. It now names a subscription by its host only, and an error of a download or of a link no longer repeats the address. "Share" shows them to an administrator, as before.
 
 ## [1.0.4] - 2026-12-25
 
