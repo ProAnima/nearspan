@@ -148,7 +148,7 @@ func (s *Service) serviceRoutesLocked() []RouteInfo {
 		if !r.Services {
 			continue
 		}
-		info := RouteInfo{ID: r.ID, Label: r.Label, Custom: true, Source: r.Source, Services: true}
+		info := RouteInfo{ID: r.ID, Label: r.Label, Custom: true, Source: SubscriptionID(r.Source), Services: true}
 		if parsed, err := r.Route(); err == nil {
 			info.Protocol = parsed.Protocol()
 			info.ThroughVPN = configgen.ThroughVPN(r, parsed.Outbound)

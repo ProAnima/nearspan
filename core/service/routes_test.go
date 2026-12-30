@@ -50,7 +50,7 @@ func TestUserRoutesAndSubscriptions(t *testing.T) {
 		t.Fatalf("add subscription: %d %v", added, err)
 	}
 	routes := r.svc.Status().Routes
-	if len(routes) != 8 || !routes[4].Custom || routes[7].Source != sub.URL || routes[4].Label != "RU whitelist" {
+	if len(routes) != 8 || !routes[4].Custom || routes[7].Source != SubscriptionID(sub.URL) || routes[4].Label != "RU whitelist" {
 		t.Fatalf("ladder: %+v", routes)
 	}
 

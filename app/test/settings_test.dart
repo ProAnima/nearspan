@@ -91,7 +91,7 @@ void main() {
     expect(find.text('1 маршрут из неё тоже пропадёт.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('remove-confirm')));
     await afterAction(tester);
-    expect(core.removedSubscriptions, ['https://sub.example.net/s/abc']);
+    expect(core.removedSubscriptions, ['sub-00000000a1']);
   });
 
   testWidgets('on a phone a route keeps its whole title and its actions are named in one menu', (tester) async {

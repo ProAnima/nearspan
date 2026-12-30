@@ -225,7 +225,8 @@ class RouteInfo {
   /// The user's own route (a pasted link or a subscription), after ours.
   final bool custom;
 
-  /// Subscription URL the route came from; empty for a pasted link.
+  /// Id of the subscription the route came from ([Subscription.id]); empty
+  /// for a pasted link.
   final String source;
 }
 
@@ -650,9 +651,12 @@ class ShareInfo {
   final List<String> qr;
 }
 
+/// A subscription as the core lists it: without its URL, which holds the
+/// person's token (CoreClient.share gives it out).
 class Subscription {
   Subscription.fromJson(Map<String, dynamic> j)
-    : url = _str(j['url']),
+    : id = _str(j['id']),
+      host = _str(j['host']),
       updatedAt = _int(j['updated_at']) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_int(j['updated_at']) * 1000),
       error = _str(j['error']),
       upload = _bounded(j['upload'], _maxBytes),
@@ -668,7 +672,10 @@ class Subscription {
   static const _maxExpire = 253402300799; // 9999-12-31 23:59:59 UTC
 
   static int _bounded(Object? v, int max) => v is num && v >= 0 && v <= max ? v.toInt() : 0;
-  final String url;
+  final String id;
+
+  /// The provider's host: what the subscription is called in the app.
+  final String host;
   final DateTime? updatedAt;
   final String error;
 

@@ -651,7 +651,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       action: l.subscriptionRemove,
     );
     if (!ok || !mounted) return;
-    await widget.state.removeSubscription(sub.url);
+    await widget.state.removeSubscription(sub.id);
     if (!mounted) return;
     if (widget.state.actionError != null) _say(_failure(l), failed: true);
   }
@@ -815,8 +815,8 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
   }
 
   Widget _subscription(BuildContext context, AppLocalizations l, Subscription sub) {
-    final count = widget.state.settings.extraRoutes.where((r) => r.source == sub.url).length;
-    final host = Uri.tryParse(sub.url)?.host ?? sub.url;
+    final count = widget.state.settings.extraRoutes.where((r) => r.source == sub.id).length;
+    final host = sub.host;
     final detail = sub.error.isNotEmpty
         ? l.subscriptionError(plainReason(l, sub.error))
         : l.subscriptionInfo(count, sub.updatedAt == null ? '—' : formatWhen(context, sub.updatedAt!));
@@ -826,7 +826,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
       host,
       detail,
       onShare: () =>
-          showShareDialog(context, widget.state, name: host, subscription: sub.url, subscriptionError: sub.error),
+          showShareDialog(context, widget.state, name: host, subscription: sub.id, subscriptionError: sub.error),
       onRemove: () => _removeSubscription(sub, host, count),
       removeLabel: l.subscriptionRemove,
       compact: _compact(context),
@@ -861,7 +861,7 @@ class _CustomRoutesCardState extends State<_CustomRoutesCard> {
         ? l.subscriptionExpires(date)
         : l.subscriptionExpired(date);
     return Padding(
-      key: ValueKey('usage-${sub.url}'),
+      key: ValueKey('usage-${sub.id}'),
       padding: const EdgeInsetsDirectional.only(top: 4, end: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

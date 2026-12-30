@@ -404,7 +404,7 @@ class CoreClient {
   );
 
   /// The share link and QR code of an own route ([id]) or of a subscription
-  /// ([subscription], its URL). The link is the server's secret: ask for it
+  /// ([subscription], its id). The link is the server's secret: ask for it
   /// only when the user wants to pass it on.
   Future<ShareInfo> share({String id = '', String subscription = ''}) async => ShareInfo.fromJson(
     await _call('POST', '/v1/routes/share', body: {'id': id, 'subscription': subscription}) as Map<String, dynamic>,
@@ -425,7 +425,7 @@ class CoreClient {
 
   Future<void> removeRoute(String id) => _call('DELETE', '/v1/routes/custom/${Uri.encodeComponent(id)}');
 
-  Future<void> removeSubscription(String url) => _call('POST', '/v1/subscriptions/remove', body: {'url': url});
+  Future<void> removeSubscription(String id) => _call('POST', '/v1/subscriptions/remove', body: {'id': id});
 
   Future<void> refreshSubscriptions() => _call('POST', '/v1/subscriptions/refresh');
 

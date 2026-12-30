@@ -22,12 +22,12 @@ type ShareInfo struct {
 }
 
 // Share returns the link and the QR code of one of the user's own routes
-// (by id) or of a subscription (by its URL).
-func (s *Service) Share(routeID, subscriptionURL string) (ShareInfo, error) {
+// (by id) or of a subscription (by its id or its URL).
+func (s *Service) Share(routeID, subscription string) (ShareInfo, error) {
 	local := s.Settings()
-	if subscriptionURL != "" {
+	if subscription != "" {
 		for _, sub := range local.Subscriptions {
-			if sub.URL == subscriptionURL {
+			if isSubscription(sub, subscription) {
 				return shareInfo(sub.URL, sub.URL), nil
 			}
 		}

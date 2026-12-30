@@ -168,7 +168,7 @@ func prefixes(list string) ([]string, error) {
 // parseWireGuardURI reads wireguard://<private key>@host:port?publickey=
 // &address=&presharedkey=&mtu=&jc=...#label (v2rayN / Hiddify style).
 func parseWireGuardURI(link string) (*Route, error) {
-	u, err := url.Parse(link)
+	u, err := parseURL(link)
 	if err != nil {
 		return nil, err
 	}

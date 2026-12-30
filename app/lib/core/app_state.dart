@@ -813,7 +813,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> removeRoute(String id) => _run(() => core.removeRoute(id));
 
-  Future<void> removeSubscription(String url) => _run(() => core.removeSubscription(url));
+  Future<void> removeSubscription(String id) => _run(() => core.removeSubscription(id));
 
   Future<void> refreshSubscriptions() => _run(core.refreshSubscriptions);
 

@@ -69,6 +69,60 @@ func shortID(prefix string, parts ...string) string {
 	return prefix + hex.EncodeToString(sum[:])[:10]
 }
 
+// SubscriptionID names a subscription to the callers of the local API. Its
+// URL holds the person's token at the provider: Share gives it out, to an
+// administrator, and nothing else does. "" is no subscription.
+func SubscriptionID(subURL string) string {
+	if subURL == "" {
+		return ""
+	}
+	return shortID("sub-", subURL)
+}
+
+// SubscriptionInfo is a subscription as the callers of the local API get it:
+// with its id and host in place of its URL (see SubscriptionID).
+type SubscriptionInfo struct {
+	ID        string `json:"id"`
+	Host      string `json:"host"`
+	UpdatedAt int64  `json:"updated_at,omitempty"`
+	Error     string `json:"error,omitempty"`
+	contract.SubscriptionUsage
+}
+
+// SubscriptionView is sub as SubscriptionInfo.
+func SubscriptionView(sub contract.Subscription) SubscriptionInfo {
+	info := SubscriptionInfo{ID: SubscriptionID(sub.URL), UpdatedAt: sub.UpdatedAt, Error: sub.Error,
+		SubscriptionUsage: sub.SubscriptionUsage}
+	if u, err := url.Parse(sub.URL); err == nil {
+		info.Host = u.Hostname()
+	}
+	// Versions up to 1.0.4 stored errors with the URL or a link in quotes;
+	// such a one stays until the next download.
+	if strings.Contains(info.Error, "://") || strings.Contains(info.Error, `Get "`) {
+		info.Error, _, _ = strings.Cut(info.Error, `"`)
+		info.Error = strings.TrimSuffix(strings.TrimSpace(info.Error), ": Get")
+	}
+	return info
+}
+
+// withoutURL is an error of net/http without the URL it names: the
+// subscription's, or the one it was redirected to.
+func withoutURL(err error) error {
+	var named *url.Error
+	for errors.As(err, &named) {
+		err = named.Err
+	}
+	if strings.Contains(err.Error(), "Location header") {
+		return errors.New("redirected to a malformed address")
+	}
+	return err
+}
+
+// isSubscription: key, an id (SubscriptionID) or the URL itself, names sub.
+func isSubscription(sub contract.Subscription, key string) bool {
+	return sub.URL == key || SubscriptionID(sub.URL) == key
+}
+
 // extraRoute makes an entry a stored route. Its id is a hash of what it was
 // added as - the link's text, or the outbound of a route from a config - so
 // adding the same thing twice (or refreshing a subscription) gives the same
@@ -316,13 +370,13 @@ func fetchSubscription(ctx context.Context, subURL string) ([]contract.ExtraRout
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, subURL, nil)
 	if err != nil {
-		return nil, usage, err
+		return nil, usage, withoutURL(err)
 	}
 	// Providers return plain share links to v2rayN-style clients.
 	req.Header.Set("User-Agent", "Nearspan/0.1 (v2rayN compatible)")
 	resp, err := subscriptionClient.Do(req)
 	if err != nil {
-		return nil, usage, fmt.Errorf("subscription unreachable: %w", err)
+		return nil, usage, fmt.Errorf("subscription unreachable: %w", withoutURL(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -562,12 +616,16 @@ func (s *Service) RemoveRoute(ctx context.Context, id string) error {
 	return s.UpdateSettings(ctx, next)
 }
 
-// RemoveSubscription removes a subscription and every route it brought.
-func (s *Service) RemoveSubscription(ctx context.Context, subURL string) error {
+// RemoveSubscription removes a subscription, given by its id or its URL, and
+// every route it brought.
+func (s *Service) RemoveSubscription(ctx context.Context, key string) error {
 	next := s.Settings()
 	subs := next.Subscriptions[:0:0]
+	subURL := ""
 	for _, sub := range next.Subscriptions {
-		if sub.URL != subURL {
+		if isSubscription(sub, key) {
+			subURL = sub.URL
+		} else {
 			subs = append(subs, sub)
 		}
 	}
