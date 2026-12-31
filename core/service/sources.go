@@ -92,7 +92,7 @@ func (s *Service) routesLocked(eff *contract.ServerConfig) []RouteInfo {
 		byID[r.ID] = RouteInfo{ID: r.ID, Label: r.Label, Protocol: head.Type}
 	}
 	for _, r := range s.local.ExtraRoutes {
-		info := RouteInfo{ID: r.ID, Label: r.Label, Custom: true, Source: r.Source}
+		info := RouteInfo{ID: r.ID, Label: r.Label, Custom: true, Source: SubscriptionID(r.Source)}
 		if parsed, err := r.Route(); err == nil {
 			info.Protocol = parsed.Protocol()
 			info.TCPOnly = r.TCPOnly(parsed.Outbound)

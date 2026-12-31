@@ -25,7 +25,7 @@ import 'fixtures.dart';
 class FakeCore extends CoreClient {
   FakeCore() : super(base: Uri.parse('http://127.0.0.1:1'), tokenFile: File('missing'));
 
-  /// What was asked to be shared: route ids and subscription URLs.
+  /// What was asked to be shared: route and subscription ids.
   final shared = <String>[];
   Future<ShareInfo> Function()? shareAnswer;
 
@@ -78,7 +78,7 @@ class FakeCore extends CoreClient {
     if (answer != null) return answer();
     return ShareInfo.fromJson(
       subscription.isNotEmpty
-          ? shareJson(label: subscription, link: subscription, size: 97)
+          ? shareJson(label: shareSubscriptionLink, link: shareSubscriptionLink, size: 97)
           : shareJson(label: id, link: shareRouteLink),
     );
   }
@@ -717,13 +717,13 @@ void main() {
 
     // A subscription is shared as its URL.
     await pressShare(tester, 1);
-    expect(core.shared.last, 'https://sub.example.net/s/abc');
+    expect(core.shared.last, 'sub-00000000a1');
     expect(find.text('Поделиться подпиской'), findsOneWidget);
     expect(find.textContaining('ключ доступа к серверу'), findsOneWidget);
     expect(tester.widget<QrCode>(find.byType(QrCode)).rows, hasLength(97));
     await tester.tap(find.text('Скопировать ссылку'));
     await tester.pump();
-    expect(copied, 'https://sub.example.net/s/abc');
+    expect(copied, shareSubscriptionLink);
   });
 
   // The dialog on its own (test/layout_sweep opens it over the

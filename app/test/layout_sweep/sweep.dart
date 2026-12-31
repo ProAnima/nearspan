@@ -51,7 +51,7 @@ AppState _crowded() {
     'label': 'Очень длинное название собственного маршрута из подписки · Франкфурт-на-Майне #12',
     'custom': true,
     'protocol': 'amneziawg',
-    'source': 'https://sub.example.net/s/abc',
+    'source': 'sub-00000000a1',
   }, {
     'id': 'u-b0',
     'label': 'Маршрут из старого конфига, который ядро не может собрать',
@@ -85,15 +85,17 @@ AppState _crowded() {
     {'kind': 'app', 'value': 'com.example.android.application.with.a.long.package.name', 'action': 'direct'},];
   settings['subscriptions'] = <dynamic>[...(settings['subscriptions'] as List), {
     // Traffic and an end near: the bar and the warning line.
-    'url': 'https://another-long-provider-name.example.com/api/v1/client/subscribe?token=0123456789',
+    'id': 'sub-00000000c3',
+    'host': 'another-long-provider-name.example.com',
     'updated_at': 1795000000,
     'upload': 123456789012,
     'download': 987654321098,
     'total': 1099511627776,
     'expire': DateTime.now().add(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000,
   }, {
-    'url': 'https://a-very-long-subscription-host-name.example-provider.net/sub/0123456789abcdef',
-    'error': 'Get "https://a-very-long-subscription-host-name.example-provider.net/sub": context deadline exceeded',
+    'id': 'sub-00000000d4',
+    'host': 'a-very-long-subscription-host-name.example-provider.net',
+    'error': 'subscription unreachable: context deadline exceeded',
   }];
   settings['folders'] = [
     {'name': 'Офис на Большой Конюшенной, третий этаж', 'devices': ['home-pc']},

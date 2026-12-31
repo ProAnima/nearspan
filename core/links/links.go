@@ -150,10 +150,25 @@ type parsed struct {
 	label string
 }
 
-func split(link string) (*parsed, error) {
+// parseURL is url.Parse with an error that does not repeat the link, nor a
+// piece of it: the link holds the server's key, and the error goes into the
+// status and the log.
+func parseURL(link string) (*url.URL, error) {
 	u, err := url.Parse(link)
+	if err == nil {
+		return u, nil
+	}
+	var escape url.EscapeError
+	if errors.As(err, &escape) {
+		return nil, errors.New("invalid link: a % in it is not followed by two hex digits")
+	}
+	return nil, errors.New("invalid link: its address is malformed")
+}
+
+func split(link string) (*parsed, error) {
+	u, err := parseURL(link)
 	if err != nil {
-		return nil, fmt.Errorf("invalid link: %w", err)
+		return nil, err
 	}
 	host := u.Hostname()
 	port, err := strconv.Atoi(u.Port())

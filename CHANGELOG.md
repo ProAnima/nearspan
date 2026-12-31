@@ -4,8 +4,12 @@ Each `## [X.Y.Z]` section becomes that version's release notes (packaging/releas
 
 ## [Unreleased]
 
-- **More room on a phone.** The bar with Home, Devices and the other sections had an empty strip above its icons, as high as the phone's status bar. It is gone, and the page is taller by that much.
 - **iPhone: a copy you sign yourself.** The VPN and the private network find their parts under the names your Apple account gives them, and a copy signed without the right to a VPN, as with a free Apple ID, says so when you connect.
+
+## [1.0.5] - 2026-12-30
+
+- **Links of your servers and subscriptions stay with the administrator.** On a Windows computer with several users, the core gave the app of any signed-in user the addresses of the subscriptions, which hold a personal key, and, after the routes were grouped by country, the links of the own servers and the passwords of the proxies. It now names a subscription by its host only, and an error of a download or of a link no longer repeats the address. "Share" shows them to an administrator, as before. If other people sign in to your computer with accounts of their own, replace the keys of your subscriptions and servers after the update: what was read before stays known.
+- **More room on a phone.** The bar with Home, Devices and the other sections had an empty strip above its icons, as high as the phone's status bar. It is gone, and the page is taller by that much.
 
 ## [1.0.4] - 2026-12-25
 
