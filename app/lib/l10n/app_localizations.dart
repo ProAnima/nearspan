@@ -5054,6 +5054,12 @@ abstract class AppLocalizations {
   /// **'Сбросить фильтры'**
   String get filtersReset;
 
+  /// Above the device list: how many devices the filter chips hide
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыто фильтрами: {count}'**
+  String devicesHidden(int count);
+
   /// Under an empty own folder: how to put a device in it
   ///
   /// In ru, this message translates to:

@@ -2988,6 +2988,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get filtersReset => '필터 초기화';
 
   @override
+  String devicesHidden(int count) {
+    return '필터로 숨겨진 기기: $count';
+  }
+
+  @override
   String get folderEmptyHint => '기기를 여기로 끌어오거나 기기 메뉴에서 \'폴더로 이동\'을 고르세요';
 
   @override

@@ -3094,6 +3094,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filtersReset => 'Restablecer filtros';
 
   @override
+  String devicesHidden(int count) {
+    return 'Ocultos por los filtros: $count';
+  }
+
+  @override
   String get folderEmptyHint =>
       'Arrastra un dispositivo aquí o elige «Mover a carpeta» en su menú';
 

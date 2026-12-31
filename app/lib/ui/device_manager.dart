@@ -565,6 +565,11 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
   void _resetFilters() {
     _search.clear();
     _query = '';
+    _clearChips();
+  }
+
+  /// The chips off; what is typed in the search stays.
+  void _clearChips() {
     _systems.clear();
     _groups.clear();
     locale.setDevicesOnlineOnly(false);
@@ -641,6 +646,7 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
             if (seen.add(d.name)) d,
     ];
     final shown = {for (final s in sections) ...s.devices.map((d) => d.name)};
+    final hidden = hiddenByFilters(widget.peers, _marks, filter);
     final selecting = selection.active;
 
     Widget section(DeviceSection s) {
@@ -758,6 +764,20 @@ class _DeviceManagerState extends State<DeviceManager> implements DeviceBulkActi
                       key: const Key('devices-no-match'),
                       style: TextStyle(color: Pa.text2, fontSize: 14),
                     ),
+            ),
+          if (shown.isNotEmpty && hidden > 0)
+            Wrap(
+              key: const Key('devices-hidden'),
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l.devicesHidden(hidden), style: TextStyle(color: Pa.text2, fontSize: 13)),
+                TextButton(
+                  key: const Key('devices-show-all'),
+                  onPressed: _clearChips,
+                  child: Text(l.filtersReset),
+                ),
+              ],
             ),
           for (final s in sections) section(s),
         ],

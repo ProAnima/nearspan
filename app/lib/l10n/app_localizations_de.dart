@@ -3098,6 +3098,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get filtersReset => 'Filter zurücksetzen';
 
   @override
+  String devicesHidden(int count) {
+    return 'Durch Filter ausgeblendet: $count';
+  }
+
+  @override
   String get folderEmptyHint =>
       'Ziehen Sie ein Gerät hierher oder wählen Sie „In Ordner verschieben“ in seinem Menü';
 

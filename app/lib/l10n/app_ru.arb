@@ -1672,6 +1672,8 @@
   "@devicesNoFilterMatch": {"description": "The filter chips leave no device in the list"},
   "filtersReset": "Сбросить фильтры",
   "@filtersReset": {"description": "Turn every filter chip off and clear the search"},
+  "devicesHidden": "Скрыто фильтрами: {count}",
+  "@devicesHidden": {"description": "Above the device list: how many devices the filter chips hide", "placeholders": {"count": {"type": "int"}}},
   "folderEmptyHint": "Перетащите сюда устройство или выберите «Переместить в папку» в его меню",
   "@folderEmptyHint": {"description": "Under an empty own folder: how to put a device in it"},
   "moveDevicesTitle": "{count, plural, one{Переместить {count} устройство} few{Переместить {count} устройства} many{Переместить {count} устройств} other{Переместить {count} устройства}}",

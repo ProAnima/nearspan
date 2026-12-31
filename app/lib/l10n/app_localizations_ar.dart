@@ -3125,6 +3125,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get filtersReset => 'إعادة ضبط المرشحات';
 
   @override
+  String devicesHidden(int count) {
+    return 'مخفية بالمرشحات: $count';
+  }
+
+  @override
   String get folderEmptyHint =>
       'اسحب جهازًا إلى هنا، أو اختر «نقل إلى مجلد» من قائمته';
 

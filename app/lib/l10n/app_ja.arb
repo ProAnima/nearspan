@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, other{{count} 台のデバイスをフォルダーから出しました}}",
   "devicesNoFilterMatch": "この絞り込みに合うデバイスはありません",
   "filtersReset": "絞り込みを解除",
+  "devicesHidden": "絞り込みで非表示：{count}",
   "folderEmptyHint": "ここにデバイスをドラッグするか、デバイスのメニューで「フォルダーへ移動」を選びます",
   "moveDevicesTitle": "{count, plural, other{{count} 台のデバイスを移動}}",
   "statePinnedDown": "固定したルートが応答しません",

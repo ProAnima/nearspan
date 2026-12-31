@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, one{{count} डिवाइस अब किसी फ़ोल्डर में नहीं है} other{{count} डिवाइस अब किसी फ़ोल्डर में नहीं हैं}}",
   "devicesNoFilterMatch": "इन फ़िल्टरों से कोई डिवाइस मेल नहीं खाता",
   "filtersReset": "फ़िल्टर हटाएँ",
+  "devicesHidden": "फ़िल्टर से छिपे डिवाइस: {count}",
   "folderEmptyHint": "कोई डिवाइस यहाँ खींचें, या उसके मेनू में “फ़ोल्डर में ले जाएँ” चुनें",
   "moveDevicesTitle": "{count, plural, one{{count} डिवाइस ले जाएँ} other{{count} डिवाइस ले जाएँ}}",
   "statePinnedDown": "पिन किया रूट जवाब नहीं दे रहा",
