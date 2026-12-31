@@ -475,6 +475,14 @@ void devicesShots() {
           );
           await shot('devices');
 
+          // A filter on: the line above the list says how many it hides.
+          final online = find.byKey(const Key('filter-online'));
+          await tester.tap(online);
+          await tester.pumpAndSettle();
+          await shot('filtered');
+          await tester.tap(online);
+          await tester.pumpAndSettle();
+
           // Two devices selected: the bar at the bottom acts on both.
           Future<void> pick(String name) async {
             final row = find.byKey(ValueKey('device-$name'));

@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, other{기기 {count}대를 폴더에서 뺐어요}}",
   "devicesNoFilterMatch": "이 필터에 맞는 기기가 없어요",
   "filtersReset": "필터 초기화",
+  "devicesHidden": "필터로 숨겨진 기기: {count}",
   "folderEmptyHint": "기기를 여기로 끌어오거나 기기 메뉴에서 '폴더로 이동'을 고르세요",
   "moveDevicesTitle": "{count, plural, other{기기 {count}대 이동}}",
   "statePinnedDown": "고정한 경로가 응답하지 않아요",

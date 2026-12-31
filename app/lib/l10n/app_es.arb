@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, one{{count} dispositivo ya no está en ninguna carpeta} other{{count} dispositivos ya no están en ninguna carpeta}}",
   "devicesNoFilterMatch": "Ningún dispositivo coincide con estos filtros",
   "filtersReset": "Restablecer filtros",
+  "devicesHidden": "Ocultos por los filtros: {count}",
   "folderEmptyHint": "Arrastra un dispositivo aquí o elige «Mover a carpeta» en su menú",
   "moveDevicesTitle": "{count, plural, one{Mover {count} dispositivo} other{Mover {count} dispositivos}}",
   "statePinnedDown": "La ruta fijada no responde",

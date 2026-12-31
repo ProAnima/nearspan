@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, zero{لم يُخرج أي جهاز من مجلده} one{لم يعد جهاز واحد في أي مجلد} two{لم يعد جهازان في أي مجلد} few{لم تعد {count} أجهزة في أي مجلد} many{لم يعد {count} جهازًا في أي مجلد} other{لم يعد {count} جهاز في أي مجلد}}",
   "devicesNoFilterMatch": "لا يطابق أي جهاز هذه المرشحات",
   "filtersReset": "إعادة ضبط المرشحات",
+  "devicesHidden": "مخفية بالمرشحات: {count}",
   "folderEmptyHint": "اسحب جهازًا إلى هنا، أو اختر «نقل إلى مجلد» من قائمته",
   "moveDevicesTitle": "{count, plural, zero{نقل الأجهزة} one{نقل جهاز واحد} two{نقل جهازين} few{نقل {count} أجهزة} many{نقل {count} جهازًا} other{نقل {count} جهاز}}",
   "statePinnedDown": "المسار المثبَّت لا يستجيب",

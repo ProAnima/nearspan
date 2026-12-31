@@ -2987,6 +2987,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get filtersReset => '絞り込みを解除';
 
   @override
+  String devicesHidden(int count) {
+    return '絞り込みで非表示：$count';
+  }
+
+  @override
   String get folderEmptyHint => 'ここにデバイスをドラッグするか、デバイスのメニューで「フォルダーへ移動」を選びます';
 
   @override

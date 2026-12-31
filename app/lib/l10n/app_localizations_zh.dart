@@ -2936,6 +2936,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filtersReset => '重置筛选';
 
   @override
+  String devicesHidden(int count) {
+    return '已被筛选隐藏：$count';
+  }
+
+  @override
   String get folderEmptyHint => '把设备拖到这里，或在设备菜单中选择“移动到文件夹”';
 
   @override

@@ -125,6 +125,7 @@ Future<void> _open(WidgetTester tester, AppState state, {Size size = _tall, Loca
   await settle(tester);
 }
 
+final _rows = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_DeviceRow');
 Finder _row(String name) => find.byKey(ValueKey('device-$name'));
 
 Future<void> _ctrlTap(WidgetTester tester, String name) async {
@@ -173,6 +174,14 @@ void main() {
         filter: const DeviceFilter(query: 'nas'),
       );
       expect([for (final s in found) s.key], ['none']);
+    });
+
+    test('hidden by the filters: only what the search would show', () {
+      final peers = [dev('pc-1'), dev('pc-2', online: false), dev('nas', os: 'linux', online: false)];
+      expect(hiddenByFilters(peers, const {}, const DeviceFilter()), 0);
+      expect(hiddenByFilters(peers, const {}, const DeviceFilter(query: 'pc')), 0);
+      expect(hiddenByFilters(peers, const {}, const DeviceFilter(onlineOnly: true)), 2);
+      expect(hiddenByFilters(peers, const {}, const DeviceFilter(query: 'pc', onlineOnly: true)), 1);
     });
 
     test('filters: online, system and group together; search reads own names and notes', () {
@@ -563,6 +572,35 @@ void main() {
     await tester.pump();
     expect(locale.devicesOnlineOnly, isFalse);
     expect(_row('phone'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the list says how many devices the filters hide, and shows them all again', (tester) async {
+    final locale = _locale();
+    final core = _ManagerCore();
+    await _open(tester, _state(core), locale: locale);
+    expect(find.byKey(const Key('devices-hidden')), findsNothing);
+    final all = _rows.evaluate().length;
+    // Every chip on, as they are easy to take for a legend of what is shown.
+    await tester.tap(find.byKey(const Key('filter-online')));
+    for (final chip in find.byType(FilterChip).evaluate().toList()) {
+      final key = chip.widget.key! as ValueKey<String>;
+      if (key.value.startsWith('filter-os-')) await tester.tap(find.byKey(key));
+    }
+    await tester.pump();
+    final left = _rows.evaluate().length;
+    expect(left, lessThan(all));
+    expect(find.text('Hidden by filters: ${all - left}'), findsOneWidget);
+
+    // The online filter is still on after a restart, and so is the line.
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, _state(core), locale: locale);
+    expect(find.text('Hidden by filters: ${all - left}'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('devices-show-all')));
+    await tester.pump();
+    expect(locale.devicesOnlineOnly, isFalse);
+    expect(_rows, findsNWidgets(all));
+    expect(find.byKey(const Key('devices-hidden')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

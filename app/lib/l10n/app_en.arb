@@ -826,6 +826,7 @@
   "devicesMovedOut": "{count, plural, one{{count} device is in no folder now} other{{count} devices are in no folder now}}",
   "devicesNoFilterMatch": "No device matches these filters",
   "filtersReset": "Reset filters",
+  "devicesHidden": "Hidden by filters: {count}",
   "folderEmptyHint": "Drag a device here, or choose “Move to folder” in its menu",
   "moveDevicesTitle": "{count, plural, one{Move {count} device} other{Move {count} devices}}",
   "statePinnedDown": "The pinned route does not answer",

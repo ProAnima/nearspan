@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, other{{count} 台设备已不在任何文件夹中}}",
   "devicesNoFilterMatch": "没有符合这些筛选条件的设备",
   "filtersReset": "重置筛选",
+  "devicesHidden": "已被筛选隐藏：{count}",
   "folderEmptyHint": "把设备拖到这里，或在设备菜单中选择“移动到文件夹”",
   "moveDevicesTitle": "{count, plural, other{移动 {count} 台设备}}",
   "statePinnedDown": "固定的线路没有响应",

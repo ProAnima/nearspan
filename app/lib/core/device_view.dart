@@ -63,6 +63,18 @@ bool deviceMatches(MeshDevice d, DeviceMark m, DeviceFilter f) {
   return [d.name, d.dnsName, d.os, m.label, m.note, ...m.groups, ...d.ips].any((s) => s.toLowerCase().contains(q));
 }
 
+/// How many devices the filter chips alone keep out of the list: those the
+/// search would show. The list says so, as the chips are easy to take for a
+/// legend, and the online one stays on after a restart.
+int hiddenByFilters(List<MeshDevice> peers, Map<String, DeviceMark> marks, DeviceFilter filter) {
+  if (!filter.filtersOn) return 0;
+  final search = DeviceFilter(query: filter.query);
+  return peers.where((d) {
+    final m = marks[d.name] ?? DeviceMark.none;
+    return deviceMatches(d, m, search) && !deviceMatches(d, m, filter);
+  }).length;
+}
+
 /// Compares names as people read them: "pc-2" before "pc-10", case aside.
 int compareNatural(String a, String b) {
   final x = a.toLowerCase();

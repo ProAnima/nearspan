@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, one{{count} Gerät ist jetzt in keinem Ordner} other{{count} Geräte sind jetzt in keinem Ordner}}",
   "devicesNoFilterMatch": "Kein Gerät passt zu diesen Filtern",
   "filtersReset": "Filter zurücksetzen",
+  "devicesHidden": "Durch Filter ausgeblendet: {count}",
   "folderEmptyHint": "Ziehen Sie ein Gerät hierher oder wählen Sie „In Ordner verschieben“ in seinem Menü",
   "moveDevicesTitle": "{count, plural, one{{count} Gerät verschieben} other{{count} Geräte verschieben}}",
   "statePinnedDown": "Fixierte Route antwortet nicht",

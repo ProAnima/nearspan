@@ -823,6 +823,7 @@
   "devicesMovedOut": "{count, plural, one{{count} dispositivo não está mais em nenhuma pasta} other{{count} dispositivos não estão mais em nenhuma pasta}}",
   "devicesNoFilterMatch": "Nenhum dispositivo corresponde a estes filtros",
   "filtersReset": "Limpar filtros",
+  "devicesHidden": "Ocultos pelos filtros: {count}",
   "folderEmptyHint": "Arraste um dispositivo para cá ou escolha “Mover para pasta” no menu dele",
   "moveDevicesTitle": "{count, plural, one{Mover {count} dispositivo} other{Mover {count} dispositivos}}",
   "statePinnedDown": "A rota fixada não responde",

@@ -3079,6 +3079,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get filtersReset => 'Сбросить фильтры';
 
   @override
+  String devicesHidden(int count) {
+    return 'Скрыто фильтрами: $count';
+  }
+
+  @override
   String get folderEmptyHint =>
       'Перетащите сюда устройство или выберите «Переместить в папку» в его меню';
 

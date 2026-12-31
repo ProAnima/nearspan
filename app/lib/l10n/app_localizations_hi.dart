@@ -3077,6 +3077,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get filtersReset => 'फ़िल्टर हटाएँ';
 
   @override
+  String devicesHidden(int count) {
+    return 'फ़िल्टर से छिपे डिवाइस: $count';
+  }
+
+  @override
   String get folderEmptyHint =>
       'कोई डिवाइस यहाँ खींचें, या उसके मेनू में “फ़ोल्डर में ले जाएँ” चुनें';
 
