@@ -262,6 +262,8 @@
   "meshNeedsLogin": "이 기기가 프라이빗 네트워크에서 로그아웃됐어요. 새 연결 키를 입력하세요.",
   "backToApp": "앱으로 돌아가기",
   "errVpnPermission": "연결하려면 Android의 VPN 권한이 필요해요. 연결을 다시 탭하고 허용하세요.",
+  "errVpnPermissionApple": "VPN을 켜려면 허용이 필요해요. 연결을 다시 탭하고 VPN 구성 추가를 허용하세요.",
+  "errVpnNotSigned": "이 사본은 VPN 권한 없이 서명되어 연결할 수 없어요. 무료 Apple ID로는 이 권한을 받을 수 없고, 유료 Apple Developer 계정이 필요해요.",
   "rdpPhoneTitle": "{name}에 연결",
   "rdpPhoneSteps": "주소가 복사돼요. Windows App에서 “+” → “PC 추가”를 탭하고 주소를 붙여넣은 다음 Windows 계정 비밀번호로 로그인하세요(PIN은 안 돼요). 한 번만 하면 돼요. 이후에는 PC가 목록에 남아요.",
   "rdpPhoneOpen": "주소 복사 후 Windows App 열기",

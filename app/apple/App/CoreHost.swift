@@ -106,6 +106,10 @@ final class CoreHost: NSObject {
       #endif
     case "prepareVpn":
       #if os(iOS)
+      guard NearspanShared.tunnelAllowed(app: Bundle.main.bundleURL, plugIns: Bundle.main.builtInPlugInsURL) else {
+        result(FlutterError(code: "vpn_not_signed", message: "this copy is signed without the right to a VPN", details: nil))
+        return
+      }
       Task { @MainActor in
         let ready = await self.prepareVpn()
         result(ready)

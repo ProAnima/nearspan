@@ -916,6 +916,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errVpnPermission => 'Android 需要 VPN 权限才能连接。请再次点击“连接”并允许。';
 
   @override
+  String get errVpnPermissionApple => 'VPN 需要您的许可。请再次点击“连接”并允许添加 VPN 配置。';
+
+  @override
+  String get errVpnNotSigned =>
+      '此副本的签名没有 VPN 权限，因此无法连接。免费的 Apple ID 不提供该权限，需要付费的 Apple Developer 账户。';
+
+  @override
   String rdpPhoneTitle(String name) {
     return '连接到 $name';
   }

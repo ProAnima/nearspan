@@ -262,6 +262,8 @@
   "meshNeedsLogin": "Este dispositivo foi desconectado da rede privada: digite uma nova chave de conexão.",
   "backToApp": "Voltar ao aplicativo",
   "errVpnPermission": "O Android precisa da permissão de VPN para conectar. Toque em Conectar de novo e permita.",
+  "errVpnPermissionApple": "A VPN precisa da sua permissão. Toque em Conectar de novo e permita a configuração de VPN.",
+  "errVpnNotSigned": "Esta cópia foi assinada sem o direito de usar uma VPN, por isso não pode conectar. Um Apple ID gratuito não dá esse direito: é preciso uma conta paga do Apple Developer.",
   "rdpPhoneTitle": "Conectar a {name}",
   "rdpPhoneSteps": "O endereço será copiado. No Windows App, toque em “+” → “Adicionar PC”, cole-o e entre com a senha da sua conta do Windows (PIN não funciona). Só uma vez: depois o PC fica na lista.",
   "rdpPhoneOpen": "Copiar o endereço e abrir o Windows App",

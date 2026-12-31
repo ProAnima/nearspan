@@ -133,6 +133,20 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 > [!NOTE]
 > Nearspan 0.3.0 is a clean start. It does not update over ProAnima Bridge or over Nearspan 0.2.0 and earlier: install it fresh and add the device again with a connection key.
 
+### iPhone: installing by hand
+
+There is no App Store or TestFlight version yet, only a [test build](https://github.com/ProAnima/nearspan/releases/tag/iphone-1.0.4-test1). iOS runs nothing that is not signed, so unlike an APK the file is signed with an Apple account of your own while it is being installed.
+
+> [!IMPORTANT]
+> **The VPN needs a paid account.** Apple gives the right to a VPN only to members of the paid [Apple Developer Program](https://developer.apple.com/help/account/reference/supported-capabilities-ios). With a free Apple ID Nearspan installs and opens, but neither the VPN nor the private network can start, and it says so when you press Connect. Nobody has run the VPN of this build on an iPhone yet.
+
+1. Download `Nearspan-<version>-ios-unsigned.ipa` to a computer.
+2. Sign and install it with a tool for that, for example [Sideloadly](https://sideloadly.io) (Windows, macOS). It is not ours and it asks for your Apple account, so a separate account is the safer choice. Leave the app extensions in: the VPN is one of them.
+3. iOS 16 and later: turn on Settings → Privacy & Security → Developer Mode. The switch appears after the first installation.
+4. If iOS does not trust the developer, allow the account in Settings → General → VPN & Device Management.
+
+With a free Apple ID the app stops opening after 7 days until it is installed again. A test build does not update itself.
+
 ## Platforms
 
 | Platform | State | Package |
@@ -140,7 +154,7 @@ No relay yet? Choose "Own server" and paste a link or a config, or "Only a priva
 | Windows 10 and 11 (x64) | available | `Nearspan-Setup-<version>.exe` |
 | Android 7.0 and later | available | `Nearspan-<version>.apk` |
 | macOS 12 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
-| iOS 15 and later | in progress: builds in CI, not released ([docs/apple.md](docs/apple.md)) | |
+| iOS 15 and later | test build to sign and install by hand ([how](#iphone-installing-by-hand)); not in the App Store | `Nearspan-<version>-ios-unsigned.ipa` |
 | Linux, x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 and later) | available since 1.0.0, without app rules and Remote Desktop ([docs/linux.md](docs/linux.md)) | `nearspan_<version>_amd64.deb`, `nearspan-<version>-1.x86_64.rpm` |
 | Linux servers without a desktop, Proxmox VE, virtual machines and containers, x86_64 and arm64 | available since 1.0.3: the private network only, never a VPN ([docs/server.md](docs/server.md)) | `nearspan-server_<version>_amd64.deb`, `nearspan-server-<version>-1.x86_64.rpm`; for arm64 `_arm64.deb`, `.aarch64.rpm` |
 

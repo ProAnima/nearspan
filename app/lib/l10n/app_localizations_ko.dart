@@ -929,6 +929,14 @@ class AppLocalizationsKo extends AppLocalizations {
       '연결하려면 Android의 VPN 권한이 필요해요. 연결을 다시 탭하고 허용하세요.';
 
   @override
+  String get errVpnPermissionApple =>
+      'VPN을 켜려면 허용이 필요해요. 연결을 다시 탭하고 VPN 구성 추가를 허용하세요.';
+
+  @override
+  String get errVpnNotSigned =>
+      '이 사본은 VPN 권한 없이 서명되어 연결할 수 없어요. 무료 Apple ID로는 이 권한을 받을 수 없고, 유료 Apple Developer 계정이 필요해요.';
+
+  @override
   String rdpPhoneTitle(String name) {
     return '$name에 연결';
   }

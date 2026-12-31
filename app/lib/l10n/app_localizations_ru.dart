@@ -955,6 +955,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Без разрешения на VPN Android не даст подключиться. Нажмите «Подключить» ещё раз и разрешите.';
 
   @override
+  String get errVpnPermissionApple =>
+      'Без вашего разрешения VPN не включится. Нажмите «Подключить» ещё раз и разрешите добавить конфигурацию VPN.';
+
+  @override
+  String get errVpnNotSigned =>
+      'Эта копия подписана без права на VPN, поэтому подключиться не может. Бесплатный Apple ID такого права не даёт: нужен платный аккаунт Apple Developer.';
+
+  @override
   String rdpPhoneTitle(String name) {
     return 'Подключение к $name';
   }

@@ -962,6 +962,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Android a besoin de l’autorisation VPN pour se connecter. Touchez de nouveau Se connecter et autorisez-la.';
 
   @override
+  String get errVpnPermissionApple =>
+      'Le VPN a besoin de votre autorisation. Touchez de nouveau Se connecter et autorisez la configuration VPN.';
+
+  @override
+  String get errVpnNotSigned =>
+      'Cette copie est signée sans le droit d’utiliser un VPN et ne peut donc pas se connecter. Un identifiant Apple gratuit ne donne pas ce droit : il faut un compte Apple Developer payant.';
+
+  @override
   String rdpPhoneTitle(String name) {
     return 'Se connecter à $name';
   }

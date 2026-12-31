@@ -8,8 +8,44 @@ import UIKit
 /// the extension and of the App Group, the folder of the core's state, and
 /// the name the device takes in the private network.
 enum NearspanShared {
-  /// The packet tunnel: an app extension on iOS, a system extension on macOS.
-  static let tunnelBundle = "net.proanima.nearspan.tunnel"
+  /// The packet tunnel: an app extension on iOS, a system extension on
+  /// macOS. On iOS its name is read from the extension itself: a copy signed
+  /// with somebody else's Apple account has other ids (docs/apple.md,
+  /// "The unsigned .ipa").
+  static let tunnelBundle: String = {
+    #if os(iOS)
+    if let found = packetTunnel(in: Bundle.main.builtInPlugInsURL)?.id { return found }
+    #endif
+    return "net.proanima.nearspan.tunnel"
+  }()
+
+  /// The packet tunnel among an app's extensions; nil when there is none
+  /// (some signing tools take the extensions out).
+  static func packetTunnel(in plugIns: URL?) -> (id: String, url: URL)? {
+    guard let plugIns,
+      let all = try? FileManager.default.contentsOfDirectory(at: plugIns, includingPropertiesForKeys: nil)
+    else { return nil }
+    for url in all where url.pathExtension == "appex" {
+      if let data = try? Data(contentsOf: url.appendingPathComponent("Info.plist")),
+        let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+        let point = (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String,
+        point == "com.apple.networkextension.packet-tunnel",
+        let id = info["CFBundleIdentifier"] as? String
+      {
+        return (id, url)
+      }
+    }
+    return nil
+  }
+
+  /// Whether the app in this folder may start its tunnel: the tunnel is
+  /// there, and the profile of the app and of the tunnel give the right to
+  /// it. A free Apple ID cannot give it. Without a profile (the App Store,
+  /// a simulator) nothing speaks against it.
+  static func tunnelAllowed(app: URL, plugIns: URL?) -> Bool {
+    guard let tunnel = packetTunnel(in: plugIns) else { return false }
+    return [app, tunnel.url].allSatisfy { SigningProfile(of: $0)?.packetTunnel ?? true }
+  }
 
   /// The port the core's local API tries first, the same as on Windows and
   /// Android, and the one to use when an access file names none. On iOS the
@@ -34,9 +70,21 @@ enum NearspanShared {
   /// The App Group, from Info.plist (NearspanAppGroup): "group.net.proanima.nearspan"
   /// on iOS, "<team id>.net.proanima.nearspan" on macOS, where the team id
   /// comes in front ($(TeamIdentifierPrefix), empty in an unsigned build).
-  static var appGroup: String {
-    (Bundle.main.object(forInfoDictionaryKey: "NearspanAppGroup") as? String) ?? "group.net.proanima.nearspan"
-  }
+  ///
+  /// iOS: a copy signed with another Apple account has a group of another
+  /// name; the app and the tunnel then find it in their profiles.
+  static let appGroup: String = {
+    let named = (Bundle.main.object(forInfoDictionaryKey: "NearspanAppGroup") as? String) ?? "group.net.proanima.nearspan"
+    #if os(iOS)
+    let opens = { (group: String) in
+      FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+    }
+    if !opens(named), let other = SigningProfile(of: Bundle.main.bundleURL)?.ownGroups.first(where: opens) {
+      return other
+    }
+    #endif
+    return named
+  }()
 
   /// The app's state folder: the App Group container. On iOS the core's
   /// state (settings, keys, the API token) is there, and the app and the
@@ -125,6 +173,40 @@ enum NearspanShared {
       }
     }
     return result == 0
+  }
+}
+
+/// What the Apple account that signed an app or an extension lets it do: its
+/// embedded.mobileprovision, a property list inside a signed envelope. The
+/// system has checked the signature before it started the app; here the list
+/// is only read, and what it says grants nothing.
+struct SigningProfile {
+  let appGroups: [String]
+  let packetTunnel: Bool
+
+  /// nil when the bundle has no profile (the App Store takes it out).
+  init?(of bundle: URL) {
+    guard let data = try? Data(contentsOf: bundle.appendingPathComponent("embedded.mobileprovision")) else { return nil }
+    self.init(data)
+  }
+
+  init?(_ data: Data) {
+    guard let start = data.range(of: Data("<?xml".utf8)),
+      let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+      let list = try? PropertyListSerialization.propertyList(
+        from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any],
+      let rights = list["Entitlements"] as? [String: Any]
+    else { return nil }
+    appGroups = rights["com.apple.security.application-groups"] as? [String] ?? []
+    packetTunnel = (rights["com.apple.developer.networking.networkextension"] as? [String] ?? [])
+      .contains("packet-tunnel-provider")
+  }
+
+  /// The groups that are Nearspan's by their name, in one order for the app
+  /// and the tunnel. Another group of the same account is never taken: the
+  /// other apps in it could read the device's keys (sec-shell-files).
+  var ownGroups: [String] {
+    appGroups.filter { $0.lowercased().contains("nearspan") }.sorted()
   }
 }
 
